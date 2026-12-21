@@ -1,3 +1,22 @@
+> # WITHDRAWN — 21 December 2026
+>
+> Superseded by `ARCHITECTURE-2026-12.md`. Kept because the audit trail is
+> worth more than the document: it was reviewed twice and found to have four
+> load-bearing errors, and the record of what they were is useful.
+>
+> - It **struck the scoped listener** — the one read lever the codebase was
+>   built for — quoting a 30 September figure it did not re-derive, while
+>   repurposing `inPools`, the field that exists to serve it.
+> - Its central mechanism was **circular**: §2.2 depends on a redefinition of
+>   "entry" that §2.1 makes silently.
+> - **Phase B replaced `resolveBoardPlayers`, which Phase C introduces** —
+>   breaking its own ordering guarantee by blending two branches.
+> - **`cast()` mandates a resident registry**, which is the cost Phase F
+>   deferred; B and F are one decision and it split them.
+>
+> Plus an invariant contradicted by its own storage table, a scheduled
+> three-hour ticket that quietly reversed a reasoned implementation comment,
+> and estimates ~30% under their own line items.
 # DraftBoard — architecture and implementation plan
 
 **21 December 2026.** Written against `firebase0.2` at `b839f1c`, with
