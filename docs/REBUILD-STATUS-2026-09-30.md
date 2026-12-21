@@ -1,6 +1,6 @@
 # The rebuild so far — honest status, 2026-09-30
 
-64 commits, `35a7d89..HEAD`, pushed as `firebase0.2`. Last updated 1 October. Measured against
+63 commits, `35a7d89..HEAD`, pushed as `firebase0.2`. Last updated 1 October. Measured against
 `SPEC.md` (requirements) and `REBUILD-PLAN.md` (the plan), with an independent
 audit of the work in `AUDIT-2026-09-30.md`.
 
