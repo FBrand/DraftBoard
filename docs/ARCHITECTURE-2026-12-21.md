@@ -29,7 +29,7 @@ and they disagree:
 | `boards/{b}/entries/{docId}` | `playerId` **or a name-derived key** | `writeEntries` |
 | the derived pool | — | `castFromEntries`, `applyProspects`, `unionOfFiles` |
 
-Verified, and this is the mechanism behind all three reports:
+Verified against the branch — but see the audit correction below on what they do and do not explain:
 
 - `addProspect` writes a prospect document and **does not mint a
   `players/{id}` record** (`prospects.js`).
@@ -40,6 +40,20 @@ Verified, and this is the mechanism behind all three reports:
   the player resolves to a name at best and is dropped at worst.
 - `inPools` — the field that expresses "which seasons' casts is this player in"
   — is **written by the seeder and read by nothing**.
+
+**Audited 21 Dec — one claim above was an overreach and is corrected here.**
+"This is the mechanism behind all three reports" was asserted without a
+reproduction. It is demonstrated for the 2027 blank board, traced independently
+with no masking path. It is NOT demonstrated for the other two: an independent
+repro found `useBoardRankings.js:164` calling `resolveAll(...)` with the default
+`create: true`, which mints and attaches a player id to a freshly-added prospect
+*before* `ScoutingView` writes his entry — so `entryDocId`'s name-key fallback is
+dead code in the simple single-session case.
+
+That does not rescue the model; it relocates the defect and makes it worse. A
+read path that mints registry records is a larger violation of **I9** than the
+`draftPlayer` example this document cites, and it is on the path every board load
+takes. It is now **A5** in Phase A.
 
 `SPEC.md` §4 already settles the correct model in one sentence: *"A player added
 this way arrives unranked and is otherwise an ordinary player."* The
@@ -121,7 +135,8 @@ Numbered so tests and review can cite them.
 
 | | Invariant | Enforced by |
 |---|---|---|
-| **I1** | Every reference to a person is a `players/{id}`. No document id or field anywhere is derived from a name. | `entryDocId` with no fallback; a test that greps for `identityKey` in id positions |
+| **I1** | Every reference to **a person** is a `players/{id}`. No document id or field that identifies a person is derived from a name. | `entryDocId` with no fallback; a test that greps for `identityKey` in id positions |
+| **I1a** | A statement *about* a file player — an override or a hide — may stay keyed by `aboutKey`, because it is about an identity the file supplies and not about a record we own. | — |
 | **I2** | The cast is derived from the registry, never from placements. | `cast(seasonId)` is the only producer |
 | **I3** | "Not loaded" is distinguishable from "empty" at every layer, and only a caller that has been *answered* may decide anything. | `store.shared()` returns null; adapters throw rather than returning `{}` |
 | **I4** | A write that may not be published is this person's own work (`mine`), never a refusal. | `canWrite` in the store |
@@ -206,6 +221,10 @@ draft_state/{seasonId}                               turn-tracking + lead
 Two changes, both narrowing: a prospect is keyed by the player it is about, and
 an entry's id is never a name-derived string.
 
+`prospect_edits` and `prospect_hidden` stay `aboutKey`-keyed, which as first
+written contradicted I1 two sections earlier. I1 is now scoped to identifying a
+PERSON; these identify a row in a file we do not own. See I1a.
+
 ---
 
 ## 6. Implementation plan
@@ -231,6 +250,10 @@ only; an unmatched name is a player the app has not been told about. *1 h.*
 the app refuses. Add the `ownerRevoked` branch to the app's guard so the two
 agree. *1 h.*
 
+**A5. A read path mints registry records.** `useBoardRankings.js:164` resolves
+unmatched names with the default `create: true`, on every board load. Violates
+I9 more broadly than A2 does. Found by the audit, not by me. *1 h.*
+
 **A4. `readAll` hides corruption.** Returning `{}` on bad JSON makes "corrupt"
 indistinguishable from "empty" — I3. Throw, let the store mark the read failed,
 let the app say so. Audit callers for the new throw. *2.5 h.*
@@ -251,6 +274,13 @@ provenance keyed by that id. *4 h.*
 
 **B2. `cast(seasonId)` in `domain/cast.js`.** Derived from the registry via
 `inPools`. The one producer of a season's available players. *2 h.*
+
+**B2a. `cast()` honours hides and edits.** `applyProspects` currently drops
+hidden players and applies overrides on the way through; a cast derived from
+`inPools` does neither, so **hidden players reappear the moment Phase B ships**.
+The filter and the override application move into `domain/cast.js` with the
+derivation. Unscoped in the first draft of this plan, and the reason Phase B's
+estimate was wrong. *4 h.*
 
 **B3. `boardView(board)` in `app/boardView.js`.** The left join: cast, with
 placements overlaid, unplaced players unranked. Replaces `castFromEntries` and
@@ -352,12 +382,12 @@ strategy is specific.
 
 | Phase | Work | Effort |
 |---|---|---|
-| A | Four confirmed defects + hygiene | **0.5 day** |
-| B | The player model | **2 days** |
+| A | Five confirmed defects + hygiene | **0.75 day** |
+| B | The player model | **2.5–3 days** |
 | C | Ranking correctness (port `a29b6e9`) | **1 day** |
 | D | Layering | **2–3 days** |
 | E | Authority and lifecycle | **2 days** |
-| **Total** | | **7.5–8.5 days** |
+| **Total** | | **8–9 days** |
 | F | Relay and delta | unscheduled, needs a host |
 
 Phases A, B and C are the ones that close reported bugs. D and E are structural
