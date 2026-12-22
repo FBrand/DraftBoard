@@ -77,10 +77,24 @@ export function isMigrated(path) {
  * the call sites unchanged: `store.ready(...)` still reads as a store.
  */
 let instance = null;
-const real = () => (instance ??= createStore(fromLegacyAdapter(repository.adapter)));
+// A layered adapter already holds a store; a second one over it would swallow
+// every failure twice and keep its own copy of unsent work.
+const real = () => (instance ??= repository.adapter.store
+    ?? createStore(fromLegacyAdapter(repository.adapter)));
+
+async function write(changes) {
+    const results = await real().write(changes);
+    results.forEach((r) => {
+        if (r.outcome === 'stored') return;
+        const change = changes.find(c => c.collection === r.collection && c.id === r.id);
+        repository.writeFailed(change, r.error);
+    });
+    return results;
+}
 
 export const store = new Proxy({}, {
     get(_target, prop) {
+        if (prop === 'write') return write;
         const value = real()[prop];
         return typeof value === 'function' ? value.bind(real()) : value;
     },

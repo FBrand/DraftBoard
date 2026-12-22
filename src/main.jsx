@@ -1,3 +1,5 @@
+// First: it replaces localStorage before any module reads it.
+import './data/storagePrefix'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

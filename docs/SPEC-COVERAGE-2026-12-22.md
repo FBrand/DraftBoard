@@ -141,7 +141,7 @@ concern, and both position tables exist and are editable.
 | Phone down to a narrow screen | Partial | `BUGS.md`: draft/UDFA are a 2160px canvas at phone width; tap targets under 28px |
 | Any view linkable, returns as it was | Met | `useUrlParam` |
 | Work survives closing the browser | Met | localStorage; `db_own_*` for own layers |
-| A failed save is visible, never silent, work not lost | **Contradicted on the shared build** | See "Added since the table was built"; plan phase P |
+| A failed save is visible, never silent, work not lost | Partial | Writes: fixed 22 Dec (plan P). Reads of corrupt data: plan I3, I15 |
 | Help button | Met | `HelpModal` |
 | Undo in every stage, steps back through that stage | Partial | Per-stage undo exists; the draft's is one step |
 | Clearing and scrapping sit outside undo and warn first | Partial | Warnings exist; scrap has no count |
@@ -191,7 +191,7 @@ unreliable one; `Met` rows needed positive evidence to earn the mark.
 | §6 admins | **Absent** | Plan phase J |
 | §5 a scrapped season is hidden and can be started again | **Absent** | `scrapSeason` deletes. Plan phase D |
 | §6 private boards hidden | Partial | Entries follow visibility; the board document is `allow read: if true`. Plan phase J |
-| §9 a failed save is visible (shared build) | **Contradicted** | A refused write raises nothing and shows as saved; merges replace documents. Plan phase P |
+| §9 a failed save is visible (shared build) | Met | Fixed 22 Dec (plan P); `tests/rules/writePath.test.js` |
 | §5 a new season works as its own year | **Contradicted** | `DRAFT_YEAR = 2026` is stamped on picks and imports. Plan phase Q |
 
 ## Defects that map to no SPEC clause

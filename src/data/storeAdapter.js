@@ -46,6 +46,14 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
     // Which paths have been read. See load().
     const read = new Set();
 
+    // The store reports outcomes and never throws; the repository's retry and
+    // refusal handling runs on a throw. Without this a refused write showed as
+    // saved.
+    async function send(changes) {
+        const failed = (await store.write(changes)).find(r => r.outcome !== 'stored');
+        if (failed) throw failed.error ?? new Error(`Write ${failed.outcome}: ${failed.collection}/${failed.id}`);
+    }
+
     const adapter = {
         name: `store(${backend.name})`,
 
@@ -77,21 +85,21 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
         },
 
         async set(path, id, doc, opts) {
-            await store.write([{ collection: path, id, doc, mine: opts?.mine, merge: opts?.merge }]);
+            await send([{ collection: path, id, doc, mine: opts?.mine, merge: opts?.merge }]);
         },
 
         async remove(path, id, opts) {
-            await store.write([{ collection: path, id, doc: null, mine: opts?.mine }]);
+            await send([{ collection: path, id, doc: null, mine: opts?.mine }]);
         },
 
         async commit(path, changes, opts) {
-            await store.write((changes ?? []).map(c => ({
+            await send((changes ?? []).map(c => ({
                 collection: path, id: c.id, doc: c.doc, merge: c.merge, mine: opts?.mine,
             })));
         },
 
         async commitMany(items, opts) {
-            await store.write((items ?? []).map(c => ({
+            await send((items ?? []).map(c => ({
                 collection: c.path, id: c.id, doc: c.doc, merge: c.merge, mine: opts?.mine,
             })));
         },

@@ -129,12 +129,19 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
      * mid-tick.
      */
     let pending = null;
+    // Writes an older build left unsent. Held apart: sending them now would replay
+    // them over whatever has been written since, so a person decides.
+    let stranded = [];
+    const bare = ({ src, ...change }) => change;
+
     const writeOwn = () => {
         pending = null;
         try {
             globalThis.localStorage?.setItem(OWN_KEY, JSON.stringify({
                 mine: Object.fromEntries([...mine.entries()]),
-                unsent: [...unsent.values()],
+                unsent: [...unsent.values()].map(bare),
+                stranded,
+                v: 2,
             }));
         } catch { /* a full quota must not break a write */ }
     };
@@ -144,15 +151,18 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
         pending = setTimeout(writeOwn, 0);
     };
 
-    const recallOwn = () => {
+    const recallOwn = (name = OWN_KEY) => {
         try {
-            const raw = globalThis.localStorage?.getItem(OWN_KEY);
+            const raw = globalThis.localStorage?.getItem(name);
             if (!raw) return;
             const saved = JSON.parse(raw);
+            const old = backend.capabilities.shared && saved?.v !== 2;
+            stranded.push(...(saved?.stranded ?? []));
+            if (old) stranded.push(...(saved?.unsent ?? []));
             Object.entries(saved?.mine ?? {}).forEach(([collection, docs]) => {
                 if (docs && typeof docs === 'object') mine.set(collection, docs);
             });
-            (saved?.unsent ?? []).forEach((c) => {
+            (old ? [] : saved?.unsent ?? []).forEach((c) => {
                 if (c?.collection && c?.id !== undefined) unsent.set(key(c.collection, c.id), c);
             });
         } catch { /* unreadable is the same as absent */ }
@@ -162,7 +172,14 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
     // HERE and not at the declarations above: a `const` arrow referenced before
     // its own definition is a temporal dead zone, which is the second time that
     // has cost me a working app in this rebuild.
-    recallOwn();
+    // Remarks and prospects once had a second store with its own file.
+    const SECOND = `db_own_store(${backend.name})_v1`;
+    if (backend.capabilities.shared && globalThis.localStorage?.getItem(SECOND)) {
+        recallOwn(SECOND);
+        recallOwn();
+        writeOwn();
+        globalThis.localStorage.removeItem(SECOND);
+    } else recallOwn();
 
     const announce = (collection) => {
         (listeners.get(collection) ?? []).forEach((fn) => {
@@ -285,7 +302,8 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
 
             own.forEach((c) => {
                 const layer = { ...(mine.get(c.collection) ?? {}) };
-                if (c.merge && c.doc) layer[c.id] = { ...(layer[c.id] ?? {}), ...c.doc };
+                const under = layer[c.id] ?? shared.get(c.collection)?.[c.id];
+                if (c.merge && c.doc) layer[c.id] = { ...(under ?? {}), ...c.doc };
                 else layer[c.id] = c.doc;
                 mine.set(c.collection, layer);
             });
@@ -298,7 +316,14 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
             }
             changes = send;
 
-            changes.forEach(c => unsent.set(key(c.collection, c.id), c));
+            changes.forEach((c) => {
+                const k = key(c.collection, c.id);
+                const held = unsent.get(k);
+                // A patch on top of a write still in flight adds to it.
+                unsent.set(k, c.merge && held?.doc
+                    ? { ...c, doc: { ...held.doc, ...c.doc }, merge: held.merge, src: c }
+                    : { ...c, src: c });
+            });
             rememberOwn();
             new Set(changes.map(c => c.collection)).forEach(announce);
 
@@ -306,9 +331,10 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
 
             results.forEach((r) => {
                 const k = key(r.collection, r.id);
-                const change = unsent.get(k);
+                const change = changes.find(c => c.collection === r.collection && c.id === r.id);
+                const latest = unsent.get(k)?.src === change;
                 if (r.outcome === 'stored') {
-                    unsent.delete(k);
+                    if (latest) unsent.delete(k);
                     // Reflected locally so the screen does not wait for a
                     // round trip it has already been told the answer to.
                     const base = { ...(shared.get(r.collection) ?? {}) };
@@ -323,7 +349,7 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
                     else base[r.id] = change?.doc;
                     shared.set(r.collection, base);
                 } else if (r.outcome === 'refused') {
-                    unsent.delete(k);
+                    if (latest) unsent.delete(k);
                     refused.set(k, { ...change, error: r.error });
                 }
                 // unreached: left in `unsent`, which is where a retry finds it.
@@ -379,7 +405,27 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
 
         /** Work issued and not yet acknowledged. */
         pending() {
-            return [...unsent.values()];
+            return [...unsent.values()].map(bare);
+        },
+
+        /** Forgets an in-flight write that has been abandoned. */
+        drop(collection, id) {
+            if (unsent.delete(key(collection, id))) {
+                rememberOwn();
+                announce(collection);
+            }
+        },
+
+        stranded() {
+            return [...stranded];
+        },
+
+        /** Hands the older build's unsent writes over, once. */
+        takeStranded() {
+            const out = stranded;
+            stranded = [];
+            rememberOwn({ now: true });
+            return out;
         },
 
         /** This person's own documents, kept apart from the shared ones. */

@@ -37,6 +37,8 @@
  */
 
 /** The current document shape. Bumped when a stored shape changes meaning. */
+import { classifyWriteError } from './writeErrors';
+
 export const DOC_VERSION = 1;
 
 /**
@@ -191,22 +193,27 @@ export function fromLegacyAdapter(adapter) {
         },
 
         async write(changes) {
-            // Grouped by collection AND by privacy, because a batch may hold
-            // both: the adapter takes one flag for the whole call, so a private
-            // change and a publishable one cannot travel together.
-            const byCollection = new Map();
+            // Grouped by privacy, because the adapter takes one flag for the
+            // whole call. Then by collection, unless the adapter can commit
+            // across collections, which keeps the batch all-or-nothing.
+            const groups = new Map();
             changes.forEach((c) => {
-                const key = `${c.mine ? 'mine' : 'shared'}\u0000${c.collection}`;
-                if (!byCollection.has(key)) byCollection.set(key, []);
-                byCollection.get(key).push(c);
+                const privacy = c.mine ? 'mine' : 'shared';
+                const key = adapter.commitMany ? privacy : `${privacy} ${c.collection}`;
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(c);
             });
 
             const results = [];
-            for (const [key, group] of byCollection) {
-                const [privacy, collection] = key.split('\u0000');
-                const opts = privacy === 'mine' ? { mine: true } : undefined;
+            for (const group of groups.values()) {
+                const opts = group[0].mine ? { mine: true } : undefined;
+                const { collection } = group[0];
                 try {
-                    if (adapter.commit) {
+                    if (group.some(c => c.collection !== collection)) {
+                        await adapter.commitMany(group.map(c => ({
+                            path: c.collection, id: c.id, doc: c.doc, merge: c.merge,
+                        })), opts);
+                    } else if (adapter.commit) {
                         await adapter.commit(collection, group.map(({ id, doc, merge }) => ({ id, doc, merge })), opts);
                     } else {
                         for (const { id, doc } of group) {
@@ -214,13 +221,12 @@ export function fromLegacyAdapter(adapter) {
                             else await adapter.set(collection, id, doc, opts);
                         }
                     }
-                    group.forEach(c => results.push({ collection, id: c.id, outcome: 'stored' }));
+                    group.forEach(c => results.push({ collection: c.collection, id: c.id, outcome: 'stored' }));
                 } catch (error) {
-                    // Which of the two this is decides whether it may be
-                    // retried, and the old adapters do not say — so the
-                    // classification stays where it already lives, above this,
-                    // and every failure arrives here as unreached.
-                    group.forEach(c => results.push({ collection, id: c.id, outcome: 'unreached', error }));
+                    // Refused work must not be retried or shown as stored;
+                    // unreached work must be.
+                    const outcome = classifyWriteError(error).permanent ? 'refused' : 'unreached';
+                    group.forEach(c => results.push({ collection: c.collection, id: c.id, outcome, error }));
                 }
             }
             return results;

@@ -283,7 +283,9 @@ describe('a write the store will never take', () => {
     it('still keeps the change — refused is not the same as discarded', async () => {
         const repo = createRepository(refusing('invalid-argument'));
         await repo.set('boards', 'b1', { id: 'b1', label: 'Still here' });
-        expect(repo.get('boards', 'b1').label).toBe('Still here');
+        expect(repo.refusedWrites()[0].doc.label).toBe('Still here');
+        // Kept, and not shown as though it had been stored.
+        expect(repo.get('boards', 'b1')).toBeFalsy();
     });
 
     it('keeps retrying something that was merely unreachable', async () => {

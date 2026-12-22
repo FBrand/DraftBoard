@@ -218,9 +218,10 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
 
             for (const group of chunk(changes)) {
                 const batch = writeBatch(db);
-                group.forEach(({ id, doc }) => {
+                group.forEach(({ id, doc, merge }) => {
                     const ref = docRef(db, path, id);
                     if (doc === null) batch.delete(ref);
+                    else if (merge) batch.set(ref, doc, { merge: true });
                     else batch.set(ref, doc);
                 });
                 await batch.commit();

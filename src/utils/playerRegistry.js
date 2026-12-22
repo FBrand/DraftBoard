@@ -93,6 +93,11 @@ function lean(record) {
     return playerFields.lean(out);
 }
 
+/** Unlike lean(), keeps nulls: in a patch, null is how a fact is cleared. */
+function patchOf(changed) {
+    return playerFields.lean({ ...changed, updatedAt: Date.parse(changed.updatedAt) });
+}
+
 function writeOne(record, opts) {
     repository.set(PLAYERS, record.id, lean(record), opts);
 }
@@ -394,20 +399,27 @@ export function setFacts(id, patch, opts) {
     const record = byId(id);
     if (!record) return false;
 
-    const next = { ...record };
-    let changed = false;
+    const changed = changedFacts(record, patch);
+    if (!changed) return false;
+
+    repository.commit(PLAYERS, [{ id, doc: patchOf(changed), merge: true }], opts);
+    return true;
+}
+
+/**
+ * The facts a patch actually changes, or null. Only these are written, so two
+ * people correcting different facts of one player both keep theirs.
+ */
+function changedFacts(record, patch) {
+    const out = {};
     FACT_FIELDS.forEach(f => {
         if (!(f in patch)) return;
         const value = cleanFact(f, patch[f]);
-        if (next[f] === value) return;
-        next[f] = value;
-        changed = true;
+        if ((record[f] ?? null) !== value) out[f] = value;
     });
-    if (!changed) return false;
-
-    next.updatedAt = new Date().toISOString();
-    writeOne(next, opts);
-    return true;
+    if (!Object.keys(out).length) return null;
+    out.updatedAt = new Date().toISOString();
+    return out;
 }
 
 /**
@@ -437,23 +449,11 @@ export function setFactsMany(updates, opts) {
         const record = byId(id);
         if (!record || !patch) return;
 
-        const next = { ...record };
-        let changed = false;
-        FACT_FIELDS.forEach(f => {
-            if (!(f in patch)) return;
-            const value = cleanFact(f, patch[f]);
-            if (next[f] === value) return;
-            next[f] = value;
-            changed = true;
-        });
-
-        if (changed) {
-            next.updatedAt = new Date().toISOString();
-            changes.push({ id, doc: next });
-        }
+        const changed = changedFacts(record, patch);
+        if (changed) changes.push({ id, doc: patchOf(changed), merge: true });
     });
 
-    if (changes.length) repository.commit(PLAYERS, changes.map(c => ({ ...c, doc: c.doc ? lean(c.doc) : c.doc })), opts);
+    if (changes.length) repository.commit(PLAYERS, changes, opts);
     return changes.length;
 }
 

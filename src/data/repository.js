@@ -78,6 +78,7 @@ export function createRepository(adapter = localAdapter) {
         const lay = (w) => {
             if (w.collection !== collection) return;
             if (w.doc === null) delete merged[w.id];
+            else if (w.merge) merged[w.id] = { ...(merged[w.id] ?? {}), ...w.doc };
             else merged[w.id] = w.doc;
         };
         sending.forEach(lay);   // sent, not acknowledged
@@ -136,10 +137,10 @@ export function createRepository(adapter = localAdapter) {
      */
     const sending = new Map();
 
-    function startSending(collection, id, doc, op) {
+    function startSending(collection, id, doc, op, merge) {
         if (id == null) return () => {};
         const key = keyOf(collection, id);
-        sending.set(key, { collection, id, doc, op });
+        sending.set(key, { collection, id, doc, op, merge });
         return () => sending.delete(key);
     }
 
@@ -584,7 +585,7 @@ export function createRepository(adapter = localAdapter) {
         // discard work the store rejected. Losing it on refresh is the same
         // silent revert that dropping it from reads would have been.
         refused.forEach((w, k) => byKey.set(k, {
-            collection: w.collection, id: w.id, doc: w.doc, op: w.op, attempts: 0, refused: true,
+            collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, attempts: 0, refused: true,
         }));
         return [...byKey.values()];
     }
@@ -626,7 +627,29 @@ export function createRepository(adapter = localAdapter) {
         return () => clearTimeout(timer);
     }
 
+    /** Writes an older build never sent: a person chooses what happens to them. */
+    function sendStranded() {
+        (adapter.store?.takeStranded() ?? []).forEach(({ collection, id, doc, merge }) => {
+            enqueue({ collection, id, doc, merge, op: doc === null ? 'remove' : 'set' });
+        });
+        return flush();
+    }
+
+    function discardStranded() {
+        const n = adapter.store?.takeStranded().length ?? 0;
+        announce();
+        return n;
+    }
+
     function restoreQueue() {
+        // What the layered store still holds unsent is retried with the rest.
+        (adapter.store?.pending() ?? []).forEach(({ collection, id, doc, merge }) => {
+            pending.set(keyOf(collection, id), {
+                collection, id, doc, merge, op: doc === null ? 'remove' : 'set', attempts: 0,
+            });
+        });
+        if (pending.size) scheduleRetry();
+
         let saved = null;
         try { saved = JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null'); } catch { saved = null; }
         if (!Array.isArray(saved) || !saved.length) return;
@@ -660,6 +683,10 @@ export function createRepository(adapter = localAdapter) {
 
     /** What the UI shows: are we saved, saving, behind, or beaten. */
     function syncState() {
+        const stranded = adapter.store?.stranded().length ?? 0;
+        if (stranded && !refused.size && !pending.size && !inFlight && !gaveUp) {
+            return { state: 'stranded', stranded, pending: 0, refused: 0, error: null, advice: null };
+        }
         if (refused.size) {
             return {
                 state: 'failed', pending: pending.size, refused: refused.size,
@@ -706,10 +733,15 @@ export function createRepository(adapter = localAdapter) {
      * history nobody asked for. The attempt count follows the DOCUMENT, so a
      * document that keeps failing still runs out of patience.
      */
-    function enqueue({ collection, id, doc, op }) {
+    function enqueue({ collection, id, doc, op, merge }) {
         const key = keyOf(collection, id);
-        const attempts = pending.get(key)?.attempts ?? 0;
-        pending.set(key, { collection, id, doc, op, attempts });
+        const held = pending.get(key);
+        const attempts = held?.attempts ?? 0;
+        // A patch on top of a parked write adds to it rather than replacing it.
+        const next = merge && held?.doc
+            ? { collection, id, doc: { ...held.doc, ...doc }, op, merge: held.merge, attempts }
+            : { collection, id, doc, op, merge, attempts };
+        pending.set(key, next);
         persistQueue();
         scheduleRetry();
         announce();
@@ -722,6 +754,48 @@ export function createRepository(adapter = localAdapter) {
         retryTimer = setTimeout(() => { retryTimer = null; flush(); }, wait);
     }
 
+    /**
+     * A write that did not land: refused work is held apart and leaves the
+     * screen, unreached work is queued. Returns whether it was refused.
+     */
+    function failed(write, err) {
+        const verdict = classifyWriteError(err, { canRefetch: !!adapter.watch });
+        lastError = err?.message ?? String(err);
+        lastAdvice = verdict.advice;
+        if (verdict.permanent) {
+            const key = keyOf(write.collection, write.id);
+            pending.delete(key);
+            refused.set(key, { ...write, error: err, advice: verdict.advice });
+            gaveUp = true;
+            persistQueue();
+        } else {
+            enqueue(write);
+        }
+        return verdict;
+    }
+
+    /** Drops a refused value from the cache so reads show what the store says. */
+    function revert(collection) {
+        const held = fromStore.get(collection);
+        if (held) cache.set(collection, withPending(collection, held));
+        else {
+            // Never read, so the cache holds only what was written here.
+            const next = { ...(cache.get(collection) ?? {}) };
+            refused.forEach((w) => { if (w.collection === collection) delete next[w.id]; });
+            cache.set(collection, next);
+        }
+        notify(collection);
+    }
+
+    /** For writes made to the store directly — remarks, prospects, stages. */
+    function writeFailed({ collection, id, doc, merge }, error) {
+        const write = { collection, id, doc, op: doc === null ? 'remove' : 'set', merge };
+        const verdict = failed(write, error);
+        if (verdict.permanent) revert(collection);
+        announce();
+        reportWriteError({ collection, id, op: write.op, error, permanent: verdict.permanent, advice: verdict.advice });
+    }
+
     /** Tries everything parked. Called on a timer, and by hand from the UI. */
     async function flush() {
         if (!pending.size) return;
@@ -731,9 +805,10 @@ export function createRepository(adapter = localAdapter) {
         for (const write of batch) {
             const key = keyOf(write.collection, write.id);
             try {
-                await (write.doc === null
-                    ? adapter.remove(write.collection, write.id)
-                    : adapter.set(write.collection, write.id, write.doc));
+                if (write.doc === null) await adapter.remove(write.collection, write.id);
+                else if (write.merge && adapter.commit) {
+                    await adapter.commit(write.collection, [{ id: write.id, doc: write.doc, merge: true }]);
+                } else await adapter.set(write.collection, write.id, write.doc);
                 pending.delete(key);
                 persistQueue();
                 lastError = null;
@@ -807,6 +882,7 @@ export function createRepository(adapter = localAdapter) {
     function discardPending() {
         const count = pending.size;
         if (!count) return 0;
+        pending.forEach(p => adapter.store?.drop(p.collection, p.id));
         pending.clear();
         if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
         gaveUp = false;
@@ -827,7 +903,7 @@ export function createRepository(adapter = localAdapter) {
         // changed" is the whole reason this exists — signing in is exactly
         // what turns a permission-denied into a write that lands. They are
         // kept out of READS, not out of retries.
-        refused.forEach((w, k) => pending.set(k, { collection: w.collection, id: w.id, doc: w.doc, op: w.op, attempts: 0 }));
+        refused.forEach((w, k) => pending.set(k, { collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, attempts: 0 }));
         refused.clear();
         pending.forEach((w, k) => pending.set(k, { ...w, attempts: 0 }));
         if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
@@ -841,47 +917,25 @@ export function createRepository(adapter = localAdapter) {
      * The local change is NOT put back. That is the whole point: the screen
      * keeps what you did, and the queue keeps trying to make it true.
      */
-    function attempt(collection, id, doc, op, run) {
+    function attempt(collection, id, doc, op, run, merge) {
         let rejected = false;
         inFlight += 1;
-        const settled = startSending(collection, id, doc, op);
+        const settled = startSending(collection, id, doc, op, merge);
         const cancelPersist = persistIfStillSending();
         announce();
         return Promise.resolve(run())
             .then(() => { lastError = null; })
             .catch(err => {
-                const verdict = classifyWriteError(err, { canRefetch: !!adapter.watch });
-                lastError = err?.message ?? String(err);
-                lastAdvice = verdict.advice;
-                if (verdict.permanent) {
-                    // Straight to `refused`, never into the queue. The queue
-                    // exists so work is not lost to a store that is merely
-                    // unreachable; a store that has JUDGED this will judge it
-                    // the same way every time, and holding it there is what
-                    // made withPending show it as stored for good.
-                    refused.set(keyOf(collection, id), { collection, id, doc, op, error: err, advice: verdict.advice });
-                    // The optimistic value has to leave the cache so a read
-                    // falls back to what the store actually says. Deferred to
-                    // the finally below, because the write is still in
-                    // `sending` here and withPending would lay it straight
-                    // back on — the rejected version is held in `refused`, not
-                    // lost, and the interface shows it there.
-                    rejected = true;
-                    persistQueue();
-                    gaveUp = true;
-                } else {
-                    enqueue({ collection, id, doc, op });
-                }
+                const verdict = failed({ collection, id, doc, op, merge }, err);
+                // Reverted in the finally: until then the write is still in
+                // `sending` and would be laid straight back on.
+                rejected = verdict.permanent;
                 reportWriteError({ collection, id, op, error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
             .finally(() => {
                 cancelPersist();
                 settled();
-                if (rejected) {
-                    const held = fromStore.get(collection);
-                    if (held) cache.set(collection, withPending(collection, held));
-                    notify(collection);
-                }
+                if (rejected) revert(collection);
                 persistQueue();
                 inFlight = Math.max(0, inFlight - 1);
                 announce();
@@ -890,7 +944,7 @@ export function createRepository(adapter = localAdapter) {
 
     function set(collection, id, doc, opts) {
         applyLocal(collection, id, doc);
-        return attempt(collection, id, doc, 'set', () => adapter.set(collection, id, doc, opts));
+        return attempt(collection, id, doc, 'set', () => adapter.set(collection, id, doc, opts), opts?.merge);
     }
 
     function update(collection, id, patch) {
@@ -913,8 +967,9 @@ export function createRepository(adapter = localAdapter) {
     function commit(collection, changes, opts) {
         const current = cache.get(collection) ?? {};
         const next = { ...current };
-        changes.forEach(({ id, doc }) => {
+        changes.forEach(({ id, doc, merge }) => {
             if (doc === null) delete next[id];
+            else if (merge) next[id] = { ...(next[id] ?? {}), ...doc };
             else next[id] = doc;
         });
         cache.set(collection, next);
@@ -928,26 +983,25 @@ export function createRepository(adapter = localAdapter) {
 
         inFlight += 1;
         const settled = changes.map(c => startSending(
-            collection, c.id, c.doc, c.doc === null ? 'remove' : 'set',
+            collection, c.id, c.doc, c.doc === null ? 'remove' : 'set', c.merge,
         ));
+        const rejected = new Set();
         const cancelPersist = persistIfStillSending();
         announce();
         return Promise.resolve(write)
             .then(() => { lastError = null; })
             .catch(err => {
-                const verdict = classifyWriteError(err, { canRefetch: !!adapter.watch });
-                lastError = err?.message ?? String(err);
-                lastAdvice = verdict.advice;
-                // A batch that failed becomes individual pending writes: the
-                // store may take some of them, and one poisoned document
-                // should not hold the rest hostage for ever.
-                changes.forEach(c => enqueue({
-                    collection, id: c.id, doc: c.doc, op: c.doc === null ? 'remove' : 'set',
-                }));
-                if (verdict.permanent) { gaveUp = true; persistQueue(); }
-                reportWriteError({ collection, id: null, op: 'commit', error: err, permanent: verdict.permanent, advice: verdict.advice });
+                let verdict;
+                changes.forEach(c => {
+                    verdict = failed({
+                        collection: collection, id: c.id, doc: c.doc, merge: c.merge,
+                        op: c.doc === null ? 'remove' : 'set',
+                    }, err);
+                    if (verdict.permanent) rejected.add(collection);
+                });
+                reportWriteError({ collection: collection, id: null, op: 'commit', error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
-            .finally(() => { cancelPersist(); settled.forEach(done => done()); persistQueue(); inFlight = Math.max(0, inFlight - 1); announce(); });
+            .finally(() => { cancelPersist(); settled.forEach(done => done()); rejected.forEach(revert); persistQueue(); inFlight = Math.max(0, inFlight - 1); announce(); });
     }
 
     /**
@@ -984,27 +1038,25 @@ export function createRepository(adapter = localAdapter) {
 
         inFlight += 1;
         const settled = items.map(c => startSending(
-            c.collection, c.id, c.doc, c.doc === null ? 'remove' : 'set',
+            c.collection, c.id, c.doc, c.doc === null ? 'remove' : 'set', c.merge,
         ));
+        const rejected = new Set();
         const cancelPersist = persistIfStillSending();
         announce();
         return Promise.resolve(write)
             .then(() => { lastError = null; })
             .catch(err => {
-                const verdict = classifyWriteError(err, { canRefetch: !!adapter.watch });
-                lastError = err?.message ?? String(err);
-                lastAdvice = verdict.advice;
-                items.forEach(c => enqueue({
-                    collection: c.collection, id: c.id, doc: c.doc, op: c.doc === null ? 'remove' : 'set',
-                }));
-                if (verdict.permanent) { gaveUp = true; persistQueue(); }
-                // One collection is reported for a multi-collection write the
-                // same way commit() reports one — an approximation, not a new
-                // error shape; the queued entries above carry each item's own
-                // collection precisely, this is only the summary event.
+                let verdict;
+                items.forEach(c => {
+                    verdict = failed({
+                        collection: c.collection, id: c.id, doc: c.doc, merge: c.merge,
+                        op: c.doc === null ? 'remove' : 'set',
+                    }, err);
+                    if (verdict.permanent) rejected.add(c.collection);
+                });
                 reportWriteError({ collection: items[0]?.collection ?? null, id: null, op: 'commitMany', error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
-            .finally(() => { cancelPersist(); settled.forEach(done => done()); persistQueue(); inFlight = Math.max(0, inFlight - 1); announce(); });
+            .finally(() => { cancelPersist(); settled.forEach(done => done()); rejected.forEach(revert); persistQueue(); inFlight = Math.max(0, inFlight - 1); announce(); });
     }
 
     function clear(collection) {
@@ -1036,7 +1088,7 @@ export function createRepository(adapter = localAdapter) {
 
     return {
         ready, readyVia, ensureLoaded, docs, storedDocs, isLoaded, collections, loadFailed, isLive, follow, get, all, query,
-        refusedWrites, discardRefused,
+        refusedWrites, discardRefused, writeFailed, sendStranded, discardStranded,
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, discardPending, adapter,
         identity, newAuthorId, isExpert,

@@ -1,0 +1,122 @@
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+
+import { createFirebaseAdapter } from '../../src/data/firebaseAdapter';
+import { fromLegacyAdapter } from '../../src/data/contract';
+import { createStoreAdapter } from '../../src/data/storeAdapter';
+import { createRepository } from '../../src/data/repository';
+
+/**
+ * The shared build's write chain against the emulator and the real rules:
+ * what reaches the database, and what the app says about what did not.
+ */
+const h = vi.hoisted(() => ({ db: null }));
+vi.mock('../../src/data/firebaseApp', () => ({ connect: async () => ({ firestore: h.db }) }));
+
+const storage = new Map();
+vi.stubGlobal('localStorage', {
+    getItem: k => storage.get(k) ?? null,
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: k => storage.delete(k),
+    clear: () => storage.clear(),
+});
+
+let env;
+
+const database = (uid) => env.authenticatedContext(uid, {
+    firebase: { sign_in_provider: 'google.com' },
+    email: `${uid}@example.com`,
+    email_verified: true,
+}).firestore();
+
+/** One browser: its own repository over its own connection. */
+async function client(uid, db = database(uid)) {
+    h.db = db;
+    const repository = createRepository(createStoreAdapter(
+        fromLegacyAdapter(createFirebaseAdapter({ identity: () => uid })),
+        { canWrite: () => true },
+    ));
+    // The adapter takes its connection on first use.
+    await repository.ready('seasons');
+    return repository;
+}
+
+async function stored(path, id) {
+    let data = null;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+        data = (await getDoc(doc(ctx.firestore(), path, id))).data() ?? null;
+    });
+    return data;
+}
+
+async function seed(docs) {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+        for (const [path, data] of Object.entries(docs)) await setDoc(doc(ctx.firestore(), path), data);
+    });
+}
+
+beforeAll(async () => {
+    env = await initializeTestEnvironment({
+        projectId: 'demo-writepath',
+        firestore: {
+            host: '127.0.0.1',
+            port: 8080,
+            rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'),
+        },
+    });
+});
+
+afterAll(async () => { await env?.cleanup(); });
+
+beforeEach(async () => {
+    storage.clear();
+    await env.clearFirestore();
+    await seed({
+        'email2author/dan@example.com': { invitedBy: 'x' },
+        'email2author/ryan@example.com': { invitedBy: 'x' },
+    });
+});
+
+describe('the shared write path, against the rules', () => {
+    it('keeps the draft state when the lead is claimed', async () => {
+        await seed({ 'draft_state/s1': { value: { currentPick: 41 } } });
+        const dan = await client('dan');
+        await dan.commitMany([{ collection: 'draft_state', id: 's1', doc: { o: 'dan' }, merge: true }]);
+        expect(await stored('draft_state', 's1')).toEqual({ value: { currentPick: 41 }, o: 'dan' });
+    });
+
+    it('says refused, keeps it out of the database, and still says so after a reload', async () => {
+        await seed({ 'draft_state/s1': { o: 'ryan' } });
+        const db = database('dan');
+        const dan = await client('dan', db);
+        await dan.commitMany([{ collection: 'draft_state', id: 's1', doc: { o: 'dan' }, merge: true }]);
+        expect(dan.syncState()).toMatchObject({ state: 'failed', refused: 1 });
+        expect(await stored('draft_state', 's1')).toEqual({ o: 'ryan' });
+
+        const reloaded = await client('dan', db);
+        expect(reloaded.syncState()).toMatchObject({ state: 'failed', refused: 1 });
+    });
+
+    it('lands a batch across collections whole or not at all', async () => {
+        const dan = await client('dan');
+        await dan.commitMany([
+            { collection: 'players', id: 'p1', doc: { n: 'Allowed' } },
+            { collection: 'email2author', id: 'x@example.com', doc: { invitedBy: 'somebody else' } },
+        ]);
+        expect(dan.syncState().state).toBe('failed');
+        expect(await stored('players', 'p1')).toBeNull();
+    });
+
+    it('lets two people change different facts of one player and loses neither', async () => {
+        await seed({ 'players/p1': { n: 'Both' } });
+        const dan = await client('dan');
+        const ryan = await client('ryan');
+        await Promise.all([
+            dan.commit('players', [{ id: 'p1', doc: { s: 'Miami' }, merge: true }]),
+            ryan.commit('players', [{ id: 'p1', doc: { p: 'OT' }, merge: true }]),
+        ]);
+        expect(await stored('players', 'p1')).toEqual({ n: 'Both', s: 'Miami', p: 'OT' });
+    });
+});
