@@ -63,10 +63,23 @@ export function createMemoryAdapter({ latency = 0, failWrites = false } = {}) {
 
     const read = (collection) => ({ ...(store.get(collection) ?? {}) });
 
-    const write = async (collection, docs) => {
+    // The change is applied when the write lands, to what is there then. Reading
+    // first and storing later let the second of two writes drop the first's.
+    const write = async (collection, change) => {
         await wait();
         if (failWrites) throw new Error('memory adapter: writes disabled');
+        const docs = read(collection);
+        change(docs);
         store.set(collection, docs);
+    };
+
+    const apply = (docs, { id, doc, merge }) => {
+        if (doc === null) delete docs[id];
+        // A MERGE changes the fields it names. Firestore does this itself; a
+        // store that replaces instead makes the flag a lie one layer below the
+        // caller who set it.
+        else if (merge) docs[id] = { ...(docs[id] ?? {}), ...doc };
+        else docs[id] = doc;
     };
 
     return {
@@ -111,38 +124,22 @@ export function createMemoryAdapter({ latency = 0, failWrites = false } = {}) {
         },
 
         async set(collection, id, doc) {
-            await write(collection, { ...read(collection), [id]: doc });
+            await write(collection, docs => apply(docs, { id, doc }));
         },
 
         async remove(collection, id) {
-            const docs = read(collection);
-            delete docs[id];
-            await write(collection, docs);
+            await write(collection, docs => apply(docs, { id, doc: null }));
         },
 
         async commit(collection, changes) {
-            const docs = read(collection);
-            changes.forEach(({ id, doc, merge }) => {
-                if (doc === null) delete docs[id];
-                // A MERGE changes the fields it names. Firestore does this
-                // itself; a store that replaces instead makes the flag a lie one
-                // layer below the caller who set it.
-                else if (merge) docs[id] = { ...(docs[id] ?? {}), ...doc };
-                else docs[id] = doc;
-            });
-            await write(collection, docs);
+            await write(collection, docs => changes.forEach(c => apply(docs, c)));
         },
 
         /** Like commit(), but items may span different collections. */
         async commitMany(items) {
-            const byPath = new Map();
-            items.forEach(({ path, id, doc }) => {
-                if (!byPath.has(path)) byPath.set(path, read(path));
-                const docs = byPath.get(path);
-                if (doc === null) delete docs[id];
-                else docs[id] = doc;
-            });
-            for (const [path, docs] of byPath) await write(path, docs);
+            const paths = [...new Set(items.map(i => i.path))];
+            await Promise.all(paths.map(path => write(path,
+                docs => items.filter(i => i.path === path).forEach(c => apply(docs, c)))));
         },
 
         async clear(collection) {

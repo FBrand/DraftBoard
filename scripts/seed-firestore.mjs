@@ -445,6 +445,8 @@ async function build() {
             const mine = own.get(key);
             return {
                 ...p,
+                // This analyst's reading of where he plays, where the file has one.
+                position: mine?.position || p.position,
                 id: idByName.get(key) ?? null,
                 // Absent from this analyst's file means unranked here, which is
                 // a null round rather than a bad one.
@@ -517,8 +519,15 @@ async function build() {
             // Anybody the pool could not account for keeps no id, and
             // writeDraft mints him — a UDFA or a player from another class is
             // a real pick and has to end up in the registry, not dropped.
-            const unresolved = draftedPlayers.filter(d => !d.playerId && !d.id).length;
-            if (unresolved) console.log(`  ${unresolved} picks had no pool match; writeDraft will register them.`);
+            // A UDFA or a player from another class is a real pick and has to end
+            // up in the registry. Registering is the seeder's act: writeDraft
+            // hangs picks on records and never creates one.
+            const unresolved = draftedPlayers.filter(d => !d.playerId && !d.id);
+            if (unresolved.length) {
+                const minted = resolveAll(unresolved.map(d => ({ name: d.name, position: d.position, school: d.school })));
+                unresolved.forEach((d, i) => { d.playerId = minted[i]; });
+                console.log(`  ${unresolved.length} picks had no pool match; registered them.`);
+            }
             writeDraft(season.id, {
                 draftedPlayers,
                 ourPicksLeft: imported.ourPicksLeft,
