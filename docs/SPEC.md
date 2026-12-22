@@ -138,9 +138,10 @@ It shows the numbers — total rank, position rank, athletic matrix total and
 positional matrix — and bullet lists for strengths, weaknesses and notes.
 
 It shows **every** evaluation of that player, from every author, not just one.
-Remarks are grouped under the author's name as a common heading, with no
-separate heading per kind, and only where something has actually been written.
-Facts with no value stay hidden.
+Remarks are grouped **Kind → Author → Year**: strengths, weaknesses and notes
+each take their own heading, and under each, who wrote it and in which season.
+Only headings with something written under them appear. Facts with no value stay
+hidden. See §12.7.
 
 Read-only by default outside Scouting; one pencil button unlocks the card for editing.
 
@@ -519,3 +520,13 @@ sentence contradicted. The user guide invented a third table.
 
 The user guide is right. Clearing everything cannot be undone, and scrapping a
 season destroys it; both warn first. §9 overstated it.
+
+### 12.7 Remarks group Kind → Author → Year
+
+*Was:* §3 said remarks are *"grouped under the author's name as a common
+heading, **with no separate heading per kind**."* That is reversed: kind is now
+the outermost grouping, then author, then the season it was written in.
+
+Recorded because the old rule was explicit, and because the stored shape is the
+opposite nesting — one document per author, keyed by season, with strengths,
+weaknesses and notes inside. The card transposes; the store does not change.
