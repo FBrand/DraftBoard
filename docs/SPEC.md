@@ -22,16 +22,22 @@ UDFA, Roster — with each stage feeding the next where that makes sense.
 
 ### Free Agency
 
-Not a signings tracker and not a budget tool. It shows **needs and possible
-solutions, as snapshots**: which positions are thin, and who could fill them.
+The **extended offseason roster**: the squad you carry into training camp, laid
+out exactly like the Roster. It shows needs and possible solutions as snapshots
+— which positions are thin, and who could fill them. Not a signings tracker and
+not a budget tool.
 
-It looks like the Roster — the same depth-chart shape — but the slots hold
-candidates under consideration rather than players on the team. It starts from
-last season's closing roster, because that roster is what free agency acts on.
-Candidates come from a free-agent list or are entered by hand, the same way a
-player is signed in the Roster view.
+It starts from last season's closing roster, because that roster is what free
+agency acts on. Players come from a free-agent list or are entered by hand, the
+same way a player is signed in the Roster view.
 
-Zones are roster, reserve, IR and cuts. No practice squad.
+It answers two questions at once: **who do we want in camp**, and **who do we
+see making the 53**. The second is a projection marked on the extended roster,
+not a separate list beside it.
+
+Zones are the roster and cuts, plus a single reserve pool. There is **no
+reserve-versus-practice-squad distinction** here and **no IR** — both of those
+belong to the Roster, which is the real thing. See §12.4.
 
 ### Scouting
 
