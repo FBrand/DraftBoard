@@ -186,6 +186,11 @@ creates it; everyone after him joins the one already there. He gets a fresh,
 empty board on arrival, because a new draft class is new people. The roster
 carries forward; free agency starts from it.
 
+**The first rollover into a season also creates the consensus board.** It has no
+author, so nobody's arrival would otherwise produce it, and a season without one
+has nowhere to put a shared ranking. Whoever rolls over first creates it
+alongside his own; everyone after him finds it already there.
+
 Two things therefore answer "which season", and they are different questions:
 
 - **The season the show is in** — what the live draft runs in, and what the
@@ -244,7 +249,8 @@ A board is one of three things:
   from him.
 - **Orphaned** — it has an author but nobody holds it. Every expert can see it;
   nobody can write it. Any expert may claim it.
-- **Shared** — it has no author, like consensus. Any expert may write it.
+- **Shared** — it has no author, like consensus. Writing it is a role any expert
+  can claim; whoever holds the role writes it.
 
 Deactivating an expert releases what he held. Reactivating him takes back
 whatever is still unclaimed, but not anything somebody else has claimed since.
@@ -261,8 +267,9 @@ and the app exists to show that, so "what I would do" is the normal case rather
 than a mode.
 
 Alongside them there is **one official version** of free agency and of the
-roster: what the show says, as opposed to what any one analyst would do. Any
-expert can set it, from his own version, with a button and a confirmation —
+roster: what the show says, as opposed to what any one analyst would do. Setting
+it is a role any expert can claim; whoever holds the role sets it, from his own
+version, with a button and a confirmation —
 it is a deliberate publication, never a side effect of editing. It records who
 set it and when, because it overwrites what somebody else may have published.
 
@@ -440,8 +447,6 @@ Deferred rather than made:
   disagree about it. §12.1 makes the base what identity is judged against, so
   which source wins is now load-bearing rather than cosmetic.
   -> Base is set at player creation. First one wins and stays. Remove and recreate to chenge.
-- **What creates the consensus board in a new season.** §5 gives a board to an
-  expert when he enters; consensus has no author (§6), so nothing produces it.
 - **What rolling back means now that seasons are per-expert.** §5 keeps it;
   whose season it scraps, and what happens to another expert still working in
   it, is unstated.
@@ -487,6 +492,10 @@ Each expert controls his own working season. First expert to start working on a
 new season creates it globally. Others keep working where they currently are.
 Once another expert switches to the global current season a new board is created
 for him attached to it.
+
+**The consensus board is created by the first rollover into a season**, as a
+direct act of rolling over rather than on anybody's arrival — an owner-triggered
+creation cannot produce an ownerless board. Settled 22 December.
 
 ### 12.4 Free Agency is the extended offseason roster
 
