@@ -127,7 +127,7 @@ concern, and both position tables exist and are editable.
 
 | Clause | Status | Evidence |
 |---|---|---|
-| **Two tables, both global and editable** | **Met** | `positionTaxonomy.js` — `getCompatible`/`setCompatible`, `getGroups`/`setGroups`. I expected one missing; I was wrong, and the Reviewer's audit calls the module absent when it is not |
+| **Two tables, both global and editable** | Partial | Both exist and are editable (`positionTaxonomy.js`), but stored per browser (`localStorage`), so not global. Plan Q3 |
 | Compatibility governs placement | Met | — |
 | **Compatibility governs merge candidacy** | Partial | Exists: `prospects.js:159` returns `kind:'similar'` from `findCompatibleIndex`; `AddProspectsModal.jsx:151,245,332` blocks submit until a person resolves it; `playerRegistry.js:517` `merge(keepId, mergeId)`. **Gap: `merge()` has no UI caller** — reachable only from a console |
 | A merge is a proposal an expert confirms; never automatic | Met | `prospects.js:158-166`; its comment names the seven real duplicate pairs it was built for |
