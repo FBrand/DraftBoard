@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import ScoutingControls from './ScoutingControls';
 import * as scoutingState from '../utils/scoutingState';
+import { openBoardEntries } from '../data/boardEntries';
 import { buildNameIndex, findMatchingIndex } from '../utils/nameMatcher';
 import { rankBoard } from '../utils/boardRanking';
 import useBoardRankings from '../hooks/useBoardRankings';
@@ -51,6 +52,14 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     // Bumped when a remark is written, so the list re-reads. Remarks live in
     // their own collection, not in this component's state.
     const [remarkTick, setRemarkTick] = useState(0);
+
+    // Nothing may be saved over a board that was never read.
+    useEffect(() => {
+        if (!player) return;
+        openBoardEntries(boardList.map(b => b.id)).then(() => setBoards(
+            Object.fromEntries(boardList.map(b => [b.id, scoutingState.loadState(b.id)])),
+        ));
+    }, [player, boardList]);
 
 
     // Memoised: a fresh `?? []` each render would invalidate everything below
@@ -314,6 +323,8 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
             onPrevBoard={() => cycleBoard(-1)}
             onNextBoard={() => cycleBoard(1)}
             onEntryChange={editsOpinions ? saveEntry : undefined}
+            // Position is the board's opinion wherever the card was opened.
+            onBoardPosition={position => saveEntry({ position })}
             remarks={remarks}
             seasons={listSeasons()}
             onAddRemark={playerId ? handleAddRemark : undefined}

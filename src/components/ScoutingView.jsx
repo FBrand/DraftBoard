@@ -357,6 +357,8 @@ export default function ScoutingView({ players }) {
         // personalRank is derived, never stored — strip it before persisting
         // so a stale copy can't start competing with the derivation.
         const { personalRank: _drop, ...persisted } = updated;
+        // Keep the entry tied to the player, whichever card saved it.
+        if (!persisted.playerId && current?.id) persisted.playerId = current.id;
         // Placing him again undoes a clear — otherwise the flag would keep
         // him unranked no matter where he was put.
         if (persisted.round != null) persisted.cleared = false;

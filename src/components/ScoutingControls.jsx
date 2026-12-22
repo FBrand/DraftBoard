@@ -205,7 +205,7 @@ function RemarkList({ label, symbol, cls, kind, remarks, seasons, onAdd, onRemov
 // changes — the caller renders this with `key={player.name}` so React
 // remounts it on selection change rather than syncing state via an effect
 // (see https://react.dev/learn/you-might-not-need-an-effect).
-export default function ScoutingControls({ player, entry, onChange, onClose, boardLabel, onPrevBoard, onNextBoard, variant = 'panel', readOnly = false, allVoiceNotes, onPlayerSave, onPlayerDelete, onEntryChange, remarks = [], seasons = [], onAddRemark, onRemoveRemark }) {
+export default function ScoutingControls({ player, entry, onChange, onClose, boardLabel, onPrevBoard, onNextBoard, variant = 'panel', readOnly = false, allVoiceNotes, onPlayerSave, onPlayerDelete, onEntryChange, onBoardPosition, remarks = [], seasons = [], onAddRemark, onRemoveRemark }) {
     // Total Rank, Position Rank and Round.Group are the board's own
     // parameters, so they show the player's current values rather than blank
     // boxes — you're adjusting the real thing, not a field that merely sits
@@ -267,7 +267,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // that is the depth-chart row rather than the player's own. The record
     // fills in what the caller couldn't say.
     const record = playerId ? byId(playerId) : null;
-    const shownPosition = player?.position || record?.position || '';
+    const shownPosition = entry?.position || player?.position || record?.position || '';
     const shownSchool = player?.school || record?.school || '';
 
     const commitFact = (key, raw) => {
@@ -405,8 +405,10 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
             // Outside Scouting there is no board to migrate: entries are keyed
             // by the registry id, which a rename does not change, so they
             // follow on their own.
-            savePlayerEdit(player, patch);
-            if (playerId) renamePlayer(playerId, patch);
+            const { position, ...facts } = patch;
+            savePlayerEdit(player, facts);
+            if (playerId) renamePlayer(playerId, facts);
+            if (position && position !== shownPosition) onBoardPosition?.(position);
         }
         setBaseError('');
         setEditingBase(false);

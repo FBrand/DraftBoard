@@ -49,8 +49,8 @@ concern, and both position tables exist and are editable.
 | Clause | Status | Evidence |
 |---|---|---|
 | Facts global; not measurements, not contracts | Met | — |
-| **Position: global base + per-board override** | Partial | Works in Scouting only. The Draft move (`useDraftState.js:906`) and the card outside Scouting (`ScoutingControls.jsx:408`) rename the global record; the Draft shows the record position; the seeder drops per-board positions |
-| Board holds tier, within-tier, tag, and its position reading | Partial | Held (`fieldNames.js:114`); not shown by the Draft |
+| **Position: global base + per-board override** | Met | Every surface writes the board's entry and shows it (plan B); `tests/fast/boardPlacements.spec.js` |
+| Board holds tier, within-tier, tag, and its position reading | Met | The Draft shows them since 22 Dec (plan C) |
 | Remarks per person, attached to the season written in | Met | `evaluations/{playerId}/remarks/{authorId}`, doc shaped `{seasonId: {s,w,n}}` |
 | Two players may share a name if position or school differs | Met | `nameMatcher` |
 | Unranked shown `???`, not worst | Met | `rankBoard` returns null |
@@ -131,7 +131,7 @@ concern, and both position tables exist and are editable.
 | Compatibility governs placement | Met | — |
 | **Compatibility governs merge candidacy** | Partial | Proposal flow and a merge control on the card (plan A). The base-position qualification is plan B |
 | A merge is a proposal an expert confirms; never automatic | Met | `prospects.js:158-166`; its comment names the seven real duplicate pairs it was built for |
-| Judged against the **base** position, never a board override | Unchecked | Plan phase B |
+| Judged against the **base** position, never a board override | Met | Draft picks and signings go by player id first (plan B) |
 | A field neither side declares is not a difference | Met | `nameMatcher`, documented |
 
 ## §9 Everywhere
@@ -151,7 +151,7 @@ concern, and both position tables exist and are editable.
 | Clause | Status |
 |---|---|
 | 12.0 Backend swappable, one option none | Partial — `isLive()` exists; authority is Firestore-only |
-| 12.1 Base position + per-board override | Partial — Scouting only, see §3 |
+| 12.1 Base position + per-board override | Met — see §3 |
 | 12.2 Accounts unless local | Met |
 | 12.3 Rollover creates a board per author | **Absent** |
 | 12.4 FA is the extended offseason roster | Partial — no IR present after all; the projected 53 is absent |

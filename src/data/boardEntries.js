@@ -27,7 +27,7 @@ const BOARDS = 'boards';
 // stored document, which is already in short form, so the renamer is not in
 // the path here.
 const ENTRIES_STAMP = 'u';
-import { byId, canonicalId } from '../utils/playerRegistry';
+import { byId, canonicalId, resolve as resolvePlayer } from '../utils/playerRegistry';
 import { entryFields } from './fieldNames';
 
 /**
@@ -101,7 +101,11 @@ export function openBoardEntries(boardIds) {
  * the same thing nameMatcher uses to decide two entries are the same man.
  */
 export function entryDocId(boardId, entry) {
-    return entry.playerId || identityKey(entry.name, entry.position);
+    if (entry.playerId) return entry.playerId;
+    const found = entry.name
+        ? resolvePlayer({ name: entry.name, position: entry.position }, { create: false })
+        : null;
+    return found || identityKey(entry.name, entry.position);
 }
 
 /**
@@ -144,10 +148,22 @@ export function readEntries(boardId) {
         const entry = entryFields.fat(doc);
         delete entry.boardId;
         delete entry.order;
-        const playerId = canonicalId(id);
+        // An entry filed under "name|POS" predates the player's record.
+        let playerId = canonicalId(id);
+        let record = byId(playerId);
+        if (!record && playerId.includes('|')) {
+            const [name, position] = playerId.split('|');
+            const found = resolvePlayer({ name, position }, { create: false });
+            if (found) {
+                playerId = found;
+                record = byId(found);
+            } else {
+                entry.name = entry.name || name;
+                entry.position = entry.position || position;
+            }
+        }
         if (playerId) {
             entry.playerId = playerId;
-            const record = byId(playerId);
             if (record) {
                 entry.name = record.name;
                 if (record.school) entry.school = record.school;
@@ -158,7 +174,7 @@ export function readEntries(boardId) {
 
     const key = (e) => [
         e.round ?? Number.MAX_SAFE_INTEGER,
-        e.tier ?? 0,
+        e.tier ?? Number.MAX_SAFE_INTEGER,
         e.withinGroup ?? Number.MAX_SAFE_INTEGER,
     ];
     return entries.sort((a, b) => {

@@ -1714,6 +1714,10 @@ Four browser tests fail against it. Three are accounted for; one is not. To be
 verified and fixed **after** the seeding extraction finishes, because three of
 the four are about code that is being deleted.
 
+**Fixed 22 December (item 1):** `localAdapter.commitMany` ignored `merge`, so a
+placement save replaced the board record with its timestamp and another board
+took its place after the reload. The ranking itself was never wrong.
+
 1. **`core.spec.js` — "scouting: reordering the ranking survives a reload".
    UNEXPLAINED, and the one to take seriously.** A drag lands correctly and the
    order after a reload differs: two players leave the top five. The stored data

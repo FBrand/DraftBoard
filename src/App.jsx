@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import useDraftState from './hooks/useDraftState';
+import useBoardPlayers from './hooks/useBoardPlayers';
 import DraftView from './components/DraftView';
 import UdfaView from './components/UdfaView';
 import ScoutingView from './components/ScoutingView';
@@ -50,8 +51,7 @@ function App() {
     undoAction,
     signUndrafted,
     columnOrder,
-    importDraftState,
-    placePlayer
+    importDraftState
   } = useDraftState();
 
   // The active stage lives in the URL so a view can be linked to. localStorage
@@ -78,6 +78,9 @@ function App() {
     TABS.map(t => t.id),
   );
   const setView = (id) => setViewParam(id);
+
+  // Draft and UDFA show the selected board's placements (SPEC §3).
+  const [boardPlayers, placePlayer] = useBoardPlayers(players, view);
 
   // Cross-cutting info card (right-click / long-press on a card) outside
   // Scouting — Scouting has its own always-visible info panel, opened via
@@ -280,7 +283,7 @@ function App() {
           ? <div className="loading">Loading Chiefs Draft Board...</div>
           : (
             <DraftView
-              players={players}
+              players={boardPlayers}
               ourPicksLeft={ourPicksLeft}
               draftedPlayers={draftedPlayers}
               yourPicks={yourPicks}
@@ -307,7 +310,7 @@ function App() {
           ? <div className="loading">Loading Chiefs Draft Board...</div>
           : (
             <UdfaView
-              players={players}
+              players={boardPlayers}
               draftedPlayers={draftedPlayers}
               columnOrder={columnOrder}
               signUndrafted={signUndrafted}
@@ -329,7 +332,7 @@ function App() {
         // card edits opinions there. Roster and Free Agency look at one player
         // out of context and edit facts only.
         editsOpinions={view === 'draft' || view === 'udfa'}
-        players={players}
+        players={view === 'draft' || view === 'udfa' ? boardPlayers : players}
         onClose={() => setInfoPlayer(null)}
       />
 

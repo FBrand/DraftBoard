@@ -73,11 +73,11 @@ export function tierKey(round, tier) {
 
 const UNPLACED = Number.MAX_SAFE_INTEGER;
 
-/** Round then tier, with unplaced players last. */
+/** Round then tier, with unplaced players last, and untiered ones last in their round. */
 export function compareTiers(a, b) {
     const ra = a?.round ?? UNPLACED;
     const rb = b?.round ?? UNPLACED;
-    return ra - rb || (a?.tier ?? 0) - (b?.tier ?? 0);
+    return ra - rb || (a?.tier ?? UNPLACED) - (b?.tier ?? UNPLACED);
 }
 
 /**

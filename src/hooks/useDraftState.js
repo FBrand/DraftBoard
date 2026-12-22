@@ -23,7 +23,7 @@ import { parseRankings, parsePicks } from '../utils/dataParser';
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
 import { highestDraftPick, isUndraftedSigning, roundForPick, lastDraftPick } from '../utils/draftPhase';
 import { TEAM_CONFIG } from '../constants';
-import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany, rename as renamePlayer } from '../utils/playerRegistry';
+import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 
 /**
@@ -537,7 +537,7 @@ export const useDraftState = () => {
         // record rather than only into this session's draft state. The round
         // comes from the stated boundaries (constants.DRAFT_ROUND_ENDS), not
         // from dividing the pick number, which compensatory picks break.
-        const id = resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        const id = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
         if (id) {
             // Marked when this is not the live draft — see draftStore.iAmLead.
             // A pick is a fact on a PLAYER and the players collection is shared,
@@ -592,7 +592,7 @@ export const useDraftState = () => {
         setDraftedPlayers(prev => [...prev, signed]);
 
         // Going undrafted is just as much a league-entry fact as being picked.
-        const id = resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        const id = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
         // Same reason as a drafted pick: an undrafted signing is a fact on a
         // player, and only the live draft's signings belong to everybody.
         if (id) {
@@ -874,46 +874,6 @@ export const useDraftState = () => {
      * the existing persistence effect saves — no separate store, so the board
      * you edit is the board you drafted from.
      */
-    const placePlayer = useCallback((player, target) => {
-        // CenterBoard hands over the cell's own {round, tier, position}. This
-        // used to call parseTier on it as though it were the fused "1.2"
-        // label, which parsed "[object Object]", produced no round, and
-        // returned — so the board looked editable and moved nothing.
-        const round = target?.round ?? null;
-        const tier = target?.tier ?? null;
-        if (round == null) return;
-
-        const base = player.position.split('.', 1)[0];
-        const movedColumn = target.position && target.position !== base;
-        // Keep the alignment when he stays in his own column ("WR.Z" is still
-        // a WR); a move to another column replaces it, because the alignment
-        // belonged to the old position.
-        const position = movedColumn ? target.position : player.position;
-
-        setPlayers(prev => {
-            const moved = { ...player, round, tier, position };
-            const rest = prev.filter(p => !(p.name === player.name && p.position === player.position));
-            // Within-cell order is the pool's own order — the board renders a
-            // cell's players in the order it receives them — so ordering means
-            // splicing him in ahead of the man he was dropped on.
-            if (!target.before) {
-                return prev.map(p => (
-                    p.name === player.name && p.position === player.position ? moved : p
-                ));
-            }
-            const at = rest.findIndex(p => p.name === target.before.name && p.position === target.before.position);
-            if (at === -1) return [...rest, moved];
-            return [...rest.slice(0, at), moved, ...rest.slice(at)];
-        });
-
-        // Position is base data — true on every board — so a correction has to
-        // reach the record, not just this pool.
-        if (movedColumn) {
-            const id = resolvePlayer({ name: player.name }, { create: false });
-            if (id) renamePlayer(id, { position: target.position });
-        }
-    }, []);
-
     return {
         players: players || [],
         ourPicksLeft: ourPicksLeft || [],
@@ -931,8 +891,7 @@ export const useDraftState = () => {
         undoAction,
         updateOurPicks,
         resetDraft,
-        importDraftState,
-        placePlayer
+        importDraftState
     };
 };
 

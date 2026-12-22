@@ -19,7 +19,7 @@ export function boardForCurrentRankings() {
     const fallback = boards[0]?.id ?? null;
     try {
         const url = new URLSearchParams(window.location.search).get('board') ?? '';
-        const match = boards.find(b => b.rankingsFile && url.includes(b.rankingsFile));
+        const match = boards.find(b => b.slug === url);
         return match?.id ?? fallback;
     } catch {
         return fallback;
