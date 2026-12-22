@@ -1,6 +1,22 @@
 # DraftBoard — architecture and implementation plan
 
-**Revision 2, 22 December 2026.** Written against `firebase0.2` at `73b21e6`.
+**Revision 3, 22 December 2026.** Written against `firebase0.2` at `31f634a`.
+
+Revision 3 answers a re-audit and `SPEC.md` §12, the addendum of the same date,
+which settled six contradictions between SPEC and `public/USER_GUIDE.md`. Three
+of those settlements land on this plan as scope it did not have:
+
+- **§12.0** — the backend is swappable and **one option is local only**. Local
+  and shared are deployments of one product. §3's concurrency model had no
+  column for a deployment with no backend at all.
+- **§12.1** — a player has a global **base position** and any board may
+  **override it for itself**. No field, no address, and the override must never
+  participate in matching.
+- **§12.5** — compatibility governs placement **and merge candidacy**. A merge
+  flow appears in no phase.
+
+Also corrected: three claims in revision 2 that were stale or wrong, listed in
+§12 of this document.
 
 Revision 1 (21 Dec) stated a domain model and phases for a ten-expert
 collaborative app **without a concurrency model**. That was the larger omission:
@@ -21,8 +37,8 @@ errors listed there.
   `docs/`. Treated as real and as unverifiable here.
 - **Decided** — a product decision taken in session, not derived from code.
 
-`docs/SPEC.md` is the requirements. §5 is changed by decision in §3.4 and marked;
-nothing else here revises it. `docs/REBUILD-PLAN.md` is frozen by instruction.
+`docs/SPEC.md` is the requirements and **nothing here revises them.** Revision 2
+claimed to change §5; SPEC §5 and §12.3 now state the same model. `docs/REBUILD-PLAN.md` is frozen by instruction.
 
 ### Decisions
 
@@ -93,12 +109,28 @@ always.
 **Board** — one analyst's view of one season's cast. Consensus has no author.
 Carries whether it is frozen (§3.4).
 
-**Remark**, **Chart**, **Draft** — unchanged, already correct.
+**Position** — a player has one **base position**, global, on his record, set
+at creation; **first source wins and stays**, and changing it means removing and
+recreating him (`SPEC.md` §11). Any board may **override it for itself**
+(`SPEC.md` §12.1). The override is display and placement only and **never**
+participates in matching — otherwise relabelling a player on one board forks his
+record. New field on the placement; new rule in `domain/playerIdentity.js`.
+
+**Remark** — verified correct and needs no migration: already keyed
+`evaluations/{playerId}/remarks/{ownerId}` with the document shaped
+`{ "{seasonId}": { s, w, n } }`, so it is season-keyed today.
+
+**Chart** — correct for the Roster. **Not** for Free Agency: `SPEC.md` §12.4
+makes FA the extended offseason roster — the camp squad, **no reserve/practice-
+squad distinction and no IR**, plus a **projected 53 marked as a projection over
+it**, and the cuts panel. The projection has no storage address today.
+
+**Draft** — unchanged, already correct.
 
 ### 2.3 The derivation
 
 ```
-cast(seasonId)      = players where inPools ∋ seasonId   (hidden dropped, overrides applied)
+cast(seasonId)      = players where inPools ∋ seasonId   (hidden dropped, CORRECTIONS applied)
 placements(boardId) = boards/{boardId}/entries
 boardView(board)    = cast(board.seasonId) ⟕ placements(board.id)
 ```
@@ -106,8 +138,14 @@ boardView(board)    = cast(board.seasonId) ⟕ placements(board.id)
 Unplaced is **unranked** — null rank, not the worst rank.
 
 `cast()` must do what `applyProspects` does today: **drop hidden players and
-apply overrides**. A cast from `inPools` alone does neither, so hidden players
+apply corrections**. A cast from `inPools` alone does neither, so hidden players
 reappear the moment this lands.
+
+**Two different things were called "override" in revision 2.** A **correction**
+is `prospect_edits` — a fix to a file player's base data, global, applied to the
+cast. A **position override** is per board, applies to a placement, and never
+participates in matching (§2.2). They share no field and no address; the word is
+reserved for the second.
 
 ### 2.4 `inPools` serves one purpose that looks like two
 
@@ -158,8 +196,9 @@ built and tested.
 | **Seasons** | **none** | Generated ids, so no natural collision → **convergence by year key** |
 
 Two absences underneath: **nobody is told anything** (seasons, authors, invites,
-most charts, prospects and remarks are not followed — only boards, players, draft
-state, FA rows and the active board's entries are), and **no document carries a
+prospects and remarks are not followed — boards, players, draft state, the
+active board's entries and, via `rosterState.js:86-87`, chart rows **and** bands
+are), and **no document carries a
 revision**, so a lost update is undetectable rather than merely unprevented.
 
 ### 3.3 One maintainer primitive
@@ -208,17 +247,50 @@ Consequences, all calls rather than facts:
 - **A season becomes history as a consequence** — nobody active in it, all boards
   frozen — rather than by an act. It may not need a stored state at all.
 
-**This changes `SPEC.md` §5**, which has `startSeason()` archive the outgoing
-season and give each author a fresh empty board. Under this model there is no
-global rollover: no season is archived out from under anyone, and a board is
-created when its owner enters a season. SPEC's per-author rule would also never
-create the author-less consensus board.
+**`SPEC.md` agrees.** §5 and §12.3 now state this model — the first expert into
+a new season creates it globally, others keep working where they are, and a board
+is created for an expert when he switches to it. Revision 2 said "this changes
+SPEC §5"; that was true when written and is now stale in the opposite direction.
+Nothing here revises the requirements.
+
+**Still open in `SPEC.md` §11, and both block work below:** what creates the
+author-less consensus board in a new season, and what rolling back means now that
+seasons are per-expert — whose season it scraps, and what happens to another
+expert still working in it. `scrapSeason` exists (`boardRegistry.js:374`) and no
+phase touches it.
 
 **What this deletes.** Revision 1 proposed a three-state season
 (current/closing/archived) to protect work in flight when a season was frozen
 under its owner. That cannot happen here, so the state is not built. The
 presence question — *which experts are present at rollover* — never arises.
 The concurrent-rollover race becomes unrepresentable.
+
+### 3.6 Backends, and the deployment with none
+
+**`SPEC.md` §12.0.** The backend is swappable — Firebase, a custom SQL backend,
+static CSV ingestion — and **one option is local only**. Local and shared are
+deployments of one product, not branches of it. §6 of SPEC "applies where there
+is a backend and is silent otherwise."
+
+So the concurrency model needs a column revision 2 omitted:
+
+| Strategy | Shared backend | Local only |
+|---|---|---|
+| Exclusion (maintainer, ownership) | enforced by rules | **nothing to exclude** — one person |
+| Partition (by author, by scope) | real | collapses to one partition |
+| Convergence (identity keys, merges) | real | still correct, still cheap |
+
+**What this means in practice:** every maintainer claim, every rules check and
+every follow is inert on a local deployment and must degrade to a no-op rather
+than to a refusal. `repository.isLive()` already distinguishes them and is the
+seam. A maintainer control shown to a single local user is noise, which is why
+`LeadControl` already hides itself when `isLive()` is false — that pattern
+generalises to the other two.
+
+**And it reframes the branch decision.** Superseding `master` is not "the shared
+build replaces the local one" — both are deployments of `firebase0.2` with a
+different backend chosen at build time. The local build is a supported target,
+not a predecessor.
 
 ### 3.5 Awareness
 
@@ -303,7 +375,12 @@ settings/show                           NEW      global current season, with who
 
 ## 7. Plan
 
-Ordered so nothing depends on a later phase or another branch.
+Ordered so nothing depends on another branch. **One intra-plan dependency
+remains and is deliberate:** Phase D wants `data/seasonStore`, which F1 extracts.
+D creates it directly and F1 then has one less thing to pull out of
+`boardRegistry` — the alternative is running F before the season model, which
+delays everything the reports are about. Revision 2 claimed no phase depended on
+a later one; that was false.
 
 ### Phase A — confirmed defects (1 day)
 
@@ -342,7 +419,7 @@ stale by 270. *1 h.*
 *Gate:* suites green at their true counts; a corrupt key produces a visible
 error; an UnrankedModal pick is recorded or refused, never dropped.
 
-### Phase B — the player model and the scoped read (3 days)
+### Phase B — the player model and the scoped read (3.5 days)
 
 **B1.** `addProspect` resolves-or-creates a `players/{id}` and adds the season to
 `inPools`; the prospect document becomes provenance keyed by that id. *4 h.*
@@ -381,9 +458,13 @@ placements.
 ones use the year; or a one-off rewrite. *4 h.*
 **D2.** `authors/{uid}.activeSeason`, replacing per-client `viewedSeason` — his
 state, not his browser's, so he resumes on any machine. *4 h.*
-**D3.** Enter-a-season: creates it if absent, creates his board if absent.
-Replaces rollover entirely. *4 h.*
-**D4.** Freeze on switch-away and on deactivation; `isFrozen()` reads the board,
+**D3.** Enter-a-season: creates it if absent, creates his board if absent. This
+**is** rollover, per-expert — revision 2 said it "replaces rollover entirely",
+which was the same stale error as the SPEC claim. **Blocked on `SPEC.md` §11:**
+nothing creates the author-less consensus board. *4 h.*
+**D4.** Freeze on switch-away and on deactivation; **claiming a frozen board
+unfreezes it**, since a new owner is actively working it (§3.4's own consequence,
+omitted from revision 2's D4). `isFrozen()` reads the board,
 not the season. Rules enforce a frozen board, which is **narrower and cheaper
 than archived-season immutability** — a board document the rule already reads,
 rather than a `get()` on the season per write. *6 h.*
@@ -412,9 +493,12 @@ concurrently, both survive.
 
 ### Phase F — layering (3 days)
 
-D1 `boardRegistry` → `data/seasonStore` + `domain/seasons` + `app/seasonNavigation`.
-D2 orchestration out of `App.jsx`. D3 reconciliation out of `ScoutingView`.
-D4 `RosterView`'s direct repository access. D5 domain tests without React.
+**F1** `boardRegistry` → `data/seasonStore` + `domain/seasons` +
+`app/seasonNavigation` *(1 day)*. **F2** orchestration out of `App.jsx` *(4 h)*.
+**F3** reconciliation out of `ScoutingView` *(4 h)*. **F4** `RosterView`'s direct
+repository access — 712 lines *(6 h)*. **F5** domain tests without React *(4 h)*.
+
+Labels were D1–D5 in revision 2, colliding with Phase D's.
 
 *Gate:* no module in `data/` imports from `components/`; no component imports
 `data/` or calls `resolveAll`/`readEntries`/`byId`. Five components violate this
@@ -427,6 +511,35 @@ viewers poll it. **Zero Firestore reads for the audience.** The expert read leve
 is B7, already in B.
 
 ---
+
+### Phase H — what `SPEC.md` §12 added (3 days)
+
+Three settlements from the 22 December addendum that appear in no earlier phase.
+
+**H1. Per-board position override.** `SPEC.md` §12.1. A field on the placement,
+read by `boardView` for display and grouping, and **excluded from matching** —
+`domain/playerIdentity.js` judges on the base only. The base itself is set at
+creation, first source wins, changed only by remove-and-recreate (§11). *6 h.*
+
+**H2. Compatibility governs merge candidacy.** `SPEC.md` §12.5. Same name, same
+school and **compatible** positions makes two entries *likely* one player —
+likely, not certain, so an expert confirms and §8's "it never happens on its own"
+stands. The compatibility table is the existing editable one; there is no third
+table. This is a flow the app does not have: candidate detection, a confirmation
+surface, and a merge that reassigns placements and remarks from one id to the
+other. *1.5 days.*
+
+**H3. Free Agency is the extended offseason roster.** `SPEC.md` §12.4. Drop the
+reserve/practice-squad distinction and IR from FA; keep cuts; add the **projected
+53 as a projection over the camp squad**, which needs an address — a second
+placement set on the same chart, not a second chart. **Blocked:** §2 and §12.4
+read differently on whether the projection is a zone or an overlay, and the choice
+decides the address. *1 day.*
+
+*Gate:* a board shows a player as EDGE where the base says DL, and a search for
+him by position still finds him by his base. Two file rows for one man are
+offered as a merge and nothing merges unconfirmed. FA shows a camp squad and a
+projected 53 with no IR anywhere.
 
 ## 8. Verification
 
@@ -452,13 +565,18 @@ ever displayed.
 | Phase | | Effort |
 |---|---|---|
 | A | five defects + hygiene | 1 day |
-| B | player model + scoped read | 3 days |
+| B | player model + scoped read | 3.5 days |
 | C | port `a29b6e9` | 1.5 days |
 | D | season model | 2.5 days |
 | E | maintainers + registry convergence | 2.5 days |
 | F | layering | 3 days |
 | G | published snapshot | 1 day |
-| **Total** | | **14.5 days** |
+| H | `SPEC.md` §12 — position override, merges, FA | 3 days |
+| **Total** | | **18 days** |
+
+Revision 2 said 14.5 and billed Phase B at 3 days against line items summing to
+28 h; B is 3.5 and H is the addendum costed. Phase F was unestimated and is
+itemised above.
 
 Revision 1 said 11.5 and had no concurrency model; D and E are its absence
 costed. **A + B + C = 5.5 days is the supersession gate** — after that
@@ -481,8 +599,44 @@ for replacing it.
 | `AUDIT-PLAN-2026-12-21.md` | Audit of revision 0 |
 | `WITHDRAWN-ARCHITECTURE-2026-12-21.md` | Revision 0, with its errors listed |
 
-## 11. Out of scope
+## 11. Blocked on a decision
+
+Three, and none is mine to take:
+
+1. **What creates the consensus board in a new season** (`SPEC.md` §11). A board
+   is created when its owner enters a season; consensus has no owner, so nothing
+   produces it. **Blocks D3.**
+2. **What rolling back means now that seasons are per-expert** (`SPEC.md` §11).
+   Whose season does it scrap, and what happens to an expert still working in it?
+   `scrapSeason` exists (`boardRegistry.js:374`) and no phase touches it. SPEC §5
+   keeps rollback; this plan deleted the global rollover and never replaced it.
+3. **Is the projected 53 a zone or an overlay** (`SPEC.md` §2 vs §12.4). Decides
+   H3's address.
+
+## 12. Corrected in revision 3
+
+- "This changes `SPEC.md` §5" — stale in the opposite direction; SPEC §5 and
+  §12.3 now state this model. Struck here and in §10.
+- "Replaces rollover entirely" (D3) — it **is** rollover, per-expert.
+- The awareness inventory said charts were unfollowed; `rosterState.js:86-87`
+  follows rows **and** bands.
+- "Claiming unfreezes" was a stated consequence of §3.4 and missing from D4.
+- Phase F's items were labelled D1–D5.
+- "Nothing depends on a later phase" was false: D wants F1's `seasonStore`.
+- "Remark — already correct" is verified correct, and the storage is already
+  season-keyed, so no migration. It had been queried; it holds.
+
+## 13. Out of scope
 
 IndexedDB (reported, 12 Oct); virtualisation; permission topology beyond D4 and
 E; the 54-file question in C beyond reading it; presence (no signal exists, and
-the season model removes the need).
+the season model removes the need); **undo** beyond what §6 and `SPEC.md` §12.6
+already state — lead-only, most-recent-only, swap-at-pick, reset-with-a-count,
+and not global, with clearing and scrapping warning first rather than undoing.
+
+**A note on the supersession gate.** A+B+C makes the *expert* app work and beat
+`master`, which is the condition that was set. It ships nothing new to the
+audience — G is the audience, and it is ~10 days out. That is not a regression:
+what `gh-pages` serves today is the local-only build, so following an expert live
+is new capability rather than restored capability. Worth stating so nobody
+expects it at the gate.

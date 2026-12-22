@@ -32,12 +32,11 @@ agency acts on. Players come from a free-agent list or are entered by hand, the
 same way a player is signed in the Roster view.
 
 It answers two questions at once: **who do we want in camp**, and **who do we
-see making the 53**. The second is a projection marked on the extended roster,
-not a separate list beside it.
+see making the 53**.
 
-Zones are the roster and cuts, plus a single reserve pool. There is **no
-reserve-versus-practice-squad distinction** here and **no IR** — both of those
-belong to the Roster, which is the real thing. See §12.4.
+Zones are the projected 53 man roster and cuts, plus a single reserve pool. 
+There is **no reserve-versus-practice-squad distinction** here and **no IR** — 
+both of those belong to the Roster, which is the real thing. See §12.4.
 
 ### Scouting
 
@@ -70,8 +69,9 @@ An expert sets how many picks each round holds; it is not calculated.
 The same board as the Draft, after the draft is finished, with the labels
 changed. It stays shut until the draft is done. Players who went undrafted are
 still available here, and you can sign someone who was never ranked.
+Players can be signed/rookie minicamp invited to any team.
 
-### Roster
+### Roster (cutdown)
 
 The 53, the practice squad, injured reserve and cuts. Players move by dragging.
 
@@ -93,13 +93,18 @@ UDFAs light gold, free-agent arrivals blue.
 
 Three different kinds of information, kept apart:
 
-**What is true about a player** is the same for everybody: his name, position
-and school, his athletic matrix scores, and — once he has entered the league —
-his draft year, round and pick, his team and his previous team. Not
-measurements. Not contracts.
+**What is true about a player** is the same for everybody: his name, his school,
+his athletic matrix scores, and — once he has entered the league — his draft
+year, round and pick, his team and his previous team. Not measurements. Not
+contracts.
+
+**His position is a fact with a base value and a per-board override.** The base
+is global, lives on his record, and is what identity is judged against. A board
+may read him at a different position for itself, which changes nothing on
+anybody else's board. See §12.1.
 
 **What a board says about him** belongs to that board: his tier, where he sits
-inside it, and his tag.
+inside it, his tag, and the position this board reads him at.
 
 **What a person writes about him** belongs to that person: strengths,
 weaknesses and notes, each attached to the season it was written in. These
@@ -108,7 +113,7 @@ follow the player from year to year, so a picture of him builds over time.
 Other rules about players:
 
 - Two players may share a name as long as position or school differs.
-- A player nobody has placed is **unranked** — shown as `???`, not as the worst
+- A player not placed yet is **unranked** — shown as `???`, not evaluated as the worst
   player on the board.
 - Every board carries every player. Someone one analyst ranked and another did
   not appears as unranked on the second board, not missing from it.
@@ -126,7 +131,7 @@ mechanism, not two.
 
 ### The player card
 
-Opens from anywhere outside Scouting with a secondary click or a long press,
+Opens from anywhere outside Scouting with a secondary click or a long press on mobile,
 and works in Free Agency and on the Roster as well as on the boards.
 
 It shows the numbers — total rank, position rank, athletic matrix total and
@@ -137,13 +142,13 @@ Remarks are grouped under the author's name as a common heading, with no
 separate heading per kind, and only where something has actually been written.
 Facts with no value stay hidden.
 
-Read-only by default outside Scouting; one pencil unlocks the card for editing.
+Read-only by default outside Scouting; one pencil button unlocks the card for editing.
 
 ---
 
 ## 4. Adding players
 
-Experts add players who are not in any ranking file.
+Experts can add players who are not yet in the player pool.
 
 Entry is a bulk form: one player per row, Tab across the fields, Enter to start
 the next row, and Enter on an empty row — or the button — to submit. A CSV
@@ -153,37 +158,57 @@ Both routes end at a **verification step**, and nothing is written until that
 step is submitted. It shows every player being added, three rows each: the base
 information, the numbers, and buttons for adding strengths, weaknesses and
 notes. Collisions with existing players are flagged and block submission, and
-always offer to open the existing player's card rather than dead-ending. This
-has to be quick enough to use while watching a player live.
+always offer to open the existing player's card rather than dead-ending. The 
+player card opens on top of the verification step, so that closing the card returns
+you to the verification with no data lost. Data added during verification gets ingested
+with the player. This has to be quick enough to use while watching a player live.
 
 Position is entered as free text alongside a dropdown of depth-chart positions.
 Only one is required and the empty one takes the other's value; if the free
 text does not match a depth-chart position, the form stays open and says so.
 
-A player added this way arrives **unranked** and is otherwise an ordinary
-player. There is an Unranked filter to find them.
+A player added this way with no ranking information arrives **unranked** and 
+is otherwise an ordinary player. There is an Unranked filter to find them.
 
 ---
 
 ## 5. Seasons
 
-An offseason is a season, and seasons stack.
+Each season has an offseason, and seasons stack.
 
 Old seasons stay available and feed the next: players, draft picks, evaluations,
-and the closing roster that free agency starts from. A past season is
-read-only while a newer one is open.
+and the closing roster that next free agency starts from.
 
-Rolling over starts a new season: each author gets a fresh, empty board,
-because a new draft class is new people. The roster carries forward; free
-agency starts from it.
+**Rolling over is entering the next season, and each expert does it himself.**
+There is no single act that moves everybody. The first expert to enter a season
+creates it; everyone after him joins the one already there. He gets a fresh,
+empty board on arrival, because a new draft class is new people. The roster
+carries forward; free agency starts from it.
+
+Two things therefore answer "which season", and they are different questions:
+
+- **The season the show is in** — what the live draft runs in, and what the
+  audience sees. Any expert can move it, deliberately, and it records who and
+  when.
+- **The season each expert is working in** — his own, and his alone. Somebody
+  else moving on does not move him, and does not make his work read-only.
+
+**Boards are artifacts, and it is a board that freezes, not a season that
+closes.** A board freezes when its owner leaves its season or is deactivated —
+leaving is itself the act of being done with it. Switching back to an old season
+is possible for viewing and does not unfreeze it. A deactivated expert's boards
+freeze where they stand and stay claimable; claiming unfreezes. A season becomes
+history as a consequence of nobody being in it, rather than by anybody closing
+it.
+
+Strengths, weaknesses and notes are keyed to the season they were written in and
+freeze with it. On a frozen board you can still write: the remark keys to the
+season you are **currently** working in, not the one you are looking at. What he
+thought then stays true, and what you have learned since keeps accumulating.
 
 Rolling back scraps the current season and returns to the previous one, which
 becomes editable again. A scrapped season is gone, and you are warned before it
 happens.
-
-Boards are artifacts. Their placements freeze when their season closes, but
-strengths, weaknesses and notes stay editable, because what you know about a
-player keeps growing after the board is finished.
 
 Switching, rolling over and rolling back all live in one Seasons screen.
 
@@ -191,9 +216,13 @@ Switching, rolling over and rolling back all live in one Seasons screen.
 
 ## 6. Multiple experts
 
+**This section describes the app with a shared backend in multi user mode** 
+The backend is swappable and one of the options is none at all (§12.0); in a local-only
+deployment nothing here applies — no sign-in, no sharing, no official version.
+
 Several analysts keep their own boards. A board has one author; the consensus
-board has none, because it is derived rather than written by a person. Analysts
-and board names change from one season to the next without stranding anything.
+board has none, because it is a consensus rather than written by a person. Analysts
+and board names can change from one season to the next without stranding anything.
 
 ### Who can do what
 
@@ -204,7 +233,7 @@ play-along draft.
 
 Access is by invitation, tied to an email address. Being invited is what lets
 somebody sign in and become an author. Withdrawing the invitation removes
-access; the person is still marked as deactivated for the record.
+access; the person is kept but marked as deactivated for the record.
 
 ### Boards and ownership
 
@@ -223,8 +252,6 @@ Each board is visible to its owner only, to experts, or to everybody — chosen
 per board, defaulting to experts for a new personal board.
 
 ### Every stage is personal, and one of them is official
-
-Boards were the only stage that belonged to a person. Every stage does.
 
 Each expert — and each viewer — has **their own version of every stage**: their
 own free agency shortlist, their own draft, their own undrafted signings, their
@@ -268,7 +295,8 @@ them happens on its own. Official changing does not touch anybody's version.
   it means you can see at a glance who you have just lost and put them back.
 - **Fill the gaps from it.** Anybody official has for a position you have left
   empty comes in; nothing you have placed is touched. Safe to run again
-  whenever official moves.
+  whenever official moves. The leftmost player for a position not on your roster
+  is picked first.
 - **See that it has moved.** Official records who set it and when, so a version
   that has fallen behind says so rather than looking current.
 
@@ -315,8 +343,8 @@ the cut panel is a decision rather than a consequence.
 
 ### What carries forward
 
-A personal roster is built from **that person's own draft**, not from the
-official one — his picks are what he would do, so they are what his roster
+A personal roster is built from **that person's own draft** unless following 
+the official one — his picks are what he would do, so they are what his roster
 starts from. Adopting the official version is how somebody chooses otherwise,
 at whichever stage he wants it.
 
@@ -335,8 +363,8 @@ player's card shows what is current, without re-fetching what has not changed.
 
 ## 7. Data in and out
 
-Everything goes in and out as CSV that opens in Excel or Google Sheets, so a
-board can be built in a spreadsheet and dropped in.
+Single-stage data goes in and out as CSV that opens in Excel or Google Sheets, 
+so a board can be built in a spreadsheet and dropped in.
 
 Remarks travel inside the player's row, introduced by `Remarks:` and marked
 with `+`, `−` and `•` for strengths, weaknesses and notes.
@@ -347,19 +375,37 @@ be exported and restored as one file.
 An import by an expert is a **proposal**: it is reviewed and confirmed before
 anything is written. A file being imported is taken as correct within itself.
 
+Complex data like the whole session is im/exported as a json enabling an expert
+to store a backup of all data on their machine.
+
 ---
 
 ## 8. Positions
 
-What a player is and where he can stand are different questions.
+What a player is and where he can stand are different questions. **Two tables**
+answer them, both stated once and globally, because each is a fact about
+football rather than about one player.
 
-EDGE also plays outside linebacker in a 3-4; defensive line also plays nose
-tackle; linebacker covers its own inside, outside, left and right variants; tight
-end and fullback interchange. Linebacker and defensive tackle do not.
+**Compatibility** — Positions that are exchangable in many cases. EDGE in a 4-3
+will be an outside linebacker in a 3-4; A CB might play CB on one team, Safety 
+on another; An OT might switch to OG once entering the NFL.
+A CB will barely ever play as QB.
 
-This governs placement only. When it suggests that two entries are the same
-player, an expert confirms that through the normal flow — it never happens on
-its own.
+**Group labels** — `OL = OT + IOL`. A file that says *OL* has not said tackle or
+guard, so he goes wherever there is most room rather than the app deciding which
+he is.
+
+Compatibility governs **two** things. The first is where a player can be placed.
+The second is **which two entries might be the same man**: same name, same
+school and compatible positions makes them *likely* one player. Likely, not
+certain — it is a proposal, and an expert confirms it through the normal flow.
+It never happens on its own.
+
+Two qualifications on that match. It is judged against the **base** position and
+never a board's override, or relabelling a player on one board would silently
+fork his record. And a field **neither side has declared** is not evidence of a
+difference — a ranking files might carry no school, and a blank is not a
+mismatch.
 
 ---
 
@@ -370,22 +416,106 @@ its own.
 - Work survives closing the browser and restarting the machine.
 - A failed save is visible, never silent, and the work is not lost.
 - A Help button explains what the app can do.
-- Undo is global.
+- Undo covers the work: it is in every stage and steps back through what you did
+  there. A few actions sit outside it deliberately and say so before they run —
+  clearing everything, and scrapping a season. See §12.6.
 
 ---
 
 ## 10. Not part of it
 
 No contracts. No measurements. No mock-draft simulation. No live feed from a
-third party in public use. No consensus-versus-personal comparison view.
+third party in public use for now. No consensus-versus-personal comparison view.
 
 ---
 
 ## 11. Left open
 
-Two decisions were deferred rather than made:
+Deferred rather than made:
 
 - What happens when an expert changes a board a viewer has already altered in
   his own copy.
-- Whether written evaluations should attach to the author rather than the
-  board — stated as the intended direction, not yet settled as built.
+- What sets a player's **base position** when the sources introducing him
+  disagree about it. §12.1 makes the base what identity is judged against, so
+  which source wins is now load-bearing rather than cosmetic.
+  -> Base is set at player creation. First one wins and stays. Remove and recreate to chenge.
+- **What creates the consensus board in a new season.** §5 gives a board to an
+  expert when he enters; consensus has no author (§6), so nothing produces it.
+- **What rolling back means now that seasons are per-expert.** §5 keeps it;
+  whose season it scraps, and what happens to another expert still working in
+  it, is unstated.
+
+---
+
+## 12. Addendum, 22 December 2026
+
+Six places where this document and `public/USER_GUIDE.md` contradicted each
+other, settled, plus one addition. Each item names which document was wrong,
+because both remain in use and the losing wording has to be corrected wherever
+it survives.
+
+### 12.0 The backend is swappable
+
+The app runs against a swappable backend, and **one of the options is local only**. 
+Local-only and shared are deployments of one product, not two branches of
+it. §6 applies where there is a backend and is silent otherwise.
+Backends might be: Firebase, custom SQL based backend, static file (CSV) ingestion.
+
+### 12.1 Position: global base, per-board override
+
+Neither document was right. A player has one **base position** — global, on his
+record — and **any board may override it for itself**. A board reading him as
+EDGE where the base says DL changes nothing on anybody else's board.
+
+The base is what identity is judged against. An override is display and placement
+only and never participates in matching; otherwise relabelling a player on one
+board would silently fork his record.
+
+*Was:* §3 listed position among the flat facts. The user guide's Edit Board
+description had the override right but never said what it overrides.
+
+### 12.2 Accounts: yes, unless it is the local version
+
+§6 is right. Invitation-based expert sign-in is required wherever there is a
+backend. The user guide's "no login and no server" is correct about a local-only
+deployment and wrong as a statement about the app.
+
+### 12.3 Rolling over creates a board per author
+
+Each expert controls his own working season. First expert to start working on a
+new season creates it globally. Others keep working where they currently are.
+Once another expert switches to the global current season a new board is created
+for him attached to it.
+
+### 12.4 Free Agency is the extended offseason roster
+
+The same general layout as the Roster, holding the squad carried into training camp.
+**No reserve-versus-practice-squad distinction, and no IR** — both of those
+belong to the Roster, which is the real thing. It answers two questions: who do
+we want in camp, and who do we see making the 53, the second marked as a
+projection over the first. Cuts panel stays as well.
+
+*Was:* §2 said "roster, reserve, IR and cuts. No practice squad." The user guide
+said FA and Roster both carry the 53, the practice squad, IR and cuts. Both
+wrong.
+
+### 12.5 Two position tables, and compatibility defines merges
+
+There is no third table. The read-only "where each position lines up" table the
+user guide describes as separate **is** the compatibility table, which is
+editable.
+
+Compatibility governs placement **and** merge candidacy: same name, same school
+and compatible positions makes two entries likely one player. Likely, not
+certain — an expert confirms, and §8's "it never happens on its own" stands.
+This settles the position-interchangeability question `ROADMAP.md` left open
+against its three duplicate registry records; the answer is a config *and* a
+confirmation, not one or the other.
+
+*Was:* §8 claimed the relation "governs placement only", which its own next
+sentence contradicted. The user guide invented a third table.
+
+### 12.6 Undo is not global
+
+The user guide is right. Clearing everything cannot be undone, and scrapping a
+season destroys it; both warn first. §9 overstated it.
