@@ -120,3 +120,14 @@ describe('the shared write path, against the rules', () => {
         expect(await stored('players', 'p1')).toEqual({ n: 'Both', s: 'Miami', p: 'OT' });
     });
 });
+
+describe('app-wide settings', () => {
+    it('are written by an expert and read by anybody', async () => {
+        const dan = await client('dan');
+        await dan.commit('settings', [{ id: 'app', doc: { position_value_v1: '["QB"]' }, merge: true }]);
+        expect(await stored('settings', 'app')).toEqual({ position_value_v1: '["QB"]' });
+        const anon = env.unauthenticatedContext().firestore();
+        expect((await getDoc(doc(anon, 'settings', 'app'))).exists()).toBe(true);
+        await expect(setDoc(doc(anon, 'settings', 'app'), {})).rejects.toThrow();
+    });
+});

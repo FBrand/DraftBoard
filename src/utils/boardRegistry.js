@@ -55,7 +55,7 @@ const write = (collection, fields, record) => {
 };
 import { prefixedId } from './ids';
 import { seasonFields, boardFields, authorFields } from '../data/fieldNames';
-import { DRAFT_YEAR } from '../constants';
+import { setSeasonSource } from './appSettings';
 import { boardStateKey } from './appStorage';
 import { removeSeasonStages } from '../data/stageStore';
 import { removeAllProspects } from '../data/prospectStore';
@@ -137,6 +137,13 @@ export function currentSeason() {
 }
 
 const VIEWED_KEY = 'viewed_season_v1';
+
+setSeasonSource({
+    get: () => viewedSeason(),
+    setRoundSizes: (sizes) => repository.commit(SEASONS, [{
+        id: viewedSeason().id, doc: seasonFields.lean({ roundSizes: sizes }), merge: true,
+    }]),
+});
 
 /**
  * Which season you are LOOKING at, which is not the same as which season is

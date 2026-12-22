@@ -1,3 +1,4 @@
+import { readSetting, writeSetting, onSettingsChange } from './sharedSettings';
 /**
  * What a man plays, versus where he lines up.
  *
@@ -144,6 +145,7 @@ const GROUPS_KEY = 'position_groups_v1';
 
 let compatibleCache = null;
 let groupsCache = null;
+onSettingsChange(() => { compatibleCache = null; groupsCache = null; });
 
 const up = (x) => String(x ?? '').trim().toUpperCase();
 
@@ -151,7 +153,7 @@ const up = (x) => String(x ?? '').trim().toUpperCase();
 export function getCompatible() {
     if (compatibleCache) return compatibleCache;
     try {
-        const stored = JSON.parse(localStorage.getItem(COMPATIBLE_KEY) || 'null');
+        const stored = JSON.parse(readSetting(COMPATIBLE_KEY) || 'null');
         if (Array.isArray(stored) && stored.length) {
             compatibleCache = stored
                 .map(pair => (Array.isArray(pair) ? pair.map(up) : []))
@@ -168,8 +170,8 @@ export function setCompatible(value) {
         .map(pair => pair.map(up)).filter(pair => pair.length === 2 && pair[0] && pair[1]);
     compatibleCache = null;
     try {
-        if (!pairs.length) localStorage.removeItem(COMPATIBLE_KEY);
-        else localStorage.setItem(COMPATIBLE_KEY, JSON.stringify(pairs));
+        if (!pairs.length) writeSetting(COMPATIBLE_KEY, null);
+        else writeSetting(COMPATIBLE_KEY, JSON.stringify(pairs));
     } catch { /* ignore */ }
     return getCompatible();
 }
@@ -178,7 +180,7 @@ export function setCompatible(value) {
 export function getGroups() {
     if (groupsCache) return groupsCache;
     try {
-        const stored = JSON.parse(localStorage.getItem(GROUPS_KEY) || 'null');
+        const stored = JSON.parse(readSetting(GROUPS_KEY) || 'null');
         if (stored && typeof stored === 'object' && Object.keys(stored).length) {
             groupsCache = Object.fromEntries(Object.entries(stored)
                 .map(([k, v]) => [up(k), (Array.isArray(v) ? v : []).map(up).filter(Boolean)])
@@ -197,8 +199,8 @@ export function setGroups(value) {
         .filter(([k, v]) => k && v.length));
     groupsCache = null;
     try {
-        if (!Object.keys(clean).length) localStorage.removeItem(GROUPS_KEY);
-        else localStorage.setItem(GROUPS_KEY, JSON.stringify(clean));
+        if (!Object.keys(clean).length) writeSetting(GROUPS_KEY, null);
+        else writeSetting(GROUPS_KEY, JSON.stringify(clean));
     } catch { /* ignore */ }
     return getGroups();
 }

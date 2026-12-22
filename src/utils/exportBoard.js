@@ -1,3 +1,4 @@
+import { draftYear } from './appSettings';
 // html2canvas is the single biggest thing in the bundle and is needed only
 // when someone actually exports a board image — a button that lives in Focus
 // mode. Importing it lazily keeps it out of the initial download, which
@@ -33,7 +34,7 @@ export const exportBoardToImage = async (elementId = 'center-board-container') =
 
         // Trigger download
         const link = document.createElement('a');
-        link.download = 'Chiefs_Draft_Board_2026.jpg';
+        link.download = `Chiefs_Draft_Board_${draftYear()}.jpg`;
         link.href = imgData;
         link.click();
 

@@ -127,7 +127,7 @@ concern, and both position tables exist and are editable.
 
 | Clause | Status | Evidence |
 |---|---|---|
-| **Two tables, both global and editable** | Partial | Both exist and are editable (`positionTaxonomy.js`), but stored per browser (`localStorage`), so not global. Plan Q3 |
+| **Two tables, both global and editable** | Met once the rule is deployed | Stored in `settings/app` since 22 Dec (plan Q); the live project needs the `settings` rule |
 | Compatibility governs placement | Met | — |
 | **Compatibility governs merge candidacy** | Partial | Exists: `prospects.js:159` returns `kind:'similar'` from `findCompatibleIndex`; `AddProspectsModal.jsx:151,245,332` blocks submit until a person resolves it; `playerRegistry.js:517` `merge(keepId, mergeId)`. **Gap: `merge()` has no UI caller** — reachable only from a console |
 | A merge is a proposal an expert confirms; never automatic | Met | `prospects.js:158-166`; its comment names the seven real duplicate pairs it was built for |
@@ -192,7 +192,7 @@ unreliable one; `Met` rows needed positive evidence to earn the mark.
 | §5 a scrapped season is hidden and can be started again | **Absent** | `scrapSeason` deletes. Plan phase D |
 | §6 private boards hidden | Partial | Entries follow visibility; the board document is `allow read: if true`. Plan phase J |
 | §9 a failed save is visible (shared build) | Met | Fixed 22 Dec (plan P); `tests/rules/writePath.test.js` |
-| §5 a new season works as its own year | **Contradicted** | `DRAFT_YEAR = 2026` is stamped on picks and imports. Plan phase Q |
+| §5 a new season works as its own year | Met | Fixed 22 Dec (plan Q); `tests/fast/seasonYear.spec.js` |
 
 ## Defects that map to no SPEC clause
 

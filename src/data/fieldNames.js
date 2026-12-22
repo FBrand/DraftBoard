@@ -154,6 +154,7 @@ export const seasonFields = renamer({
     status: 't',
     seeded: 'd',
     createdAt: 'c',
+    roundSizes: 'r',
 }, 'season');
 
 /** A board record — the placements live under it. `id` is the key. */

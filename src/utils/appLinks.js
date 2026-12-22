@@ -1,3 +1,4 @@
+import { readSetting } from './sharedSettings';
 /**
  * Outbound links that a deployment might want to point somewhere else —
  * currently just the Athletic Matrix store page credited on scouting cards.
@@ -44,7 +45,7 @@ export function getAthleticMatrixUrl() {
     }
 
     try {
-        const stored = safeHttpUrl(localStorage.getItem(ATHLETIC_MATRIX_URL_KEY));
+        const stored = safeHttpUrl(readSetting(ATHLETIC_MATRIX_URL_KEY));
         if (stored) return stored;
     } catch { /* ignore */ }
 

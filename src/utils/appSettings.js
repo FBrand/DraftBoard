@@ -15,6 +15,7 @@
  */
 import { safeHttpUrl, ATHLETIC_MATRIX_URL_KEY } from './appLinks';
 import { TEAM_CONFIG, DEFAULT_ROUND_SIZES } from '../constants';
+import { readSetting, writeSetting, onSettingsChange } from './sharedSettings';
 
 const POSITION_VALUE_KEY = 'position_value_v1';
 const TEAM_KEY = 'session_team_v1';
@@ -28,6 +29,17 @@ export const DEFAULT_POSITION_VALUE = [
 // Read on every ranking pass, so it is cached rather than re-parsed per call.
 // Invalidated on write, which is the only thing that can change it.
 let cached = null;
+onSettingsChange(() => { cached = null; });
+
+// The season being worked in, supplied by boardRegistry: importing it from
+// here would close a cycle.
+let season = { get: () => null, setRoundSizes: () => {} };
+export function setSeasonSource(source) { season = source; }
+
+/** The year of the season being worked in — the class its picks belong to. */
+export function draftYear() {
+    return season.get()?.year ?? new Date().getFullYear();
+}
 
 function parseList(raw) {
     return String(raw ?? '')
@@ -39,7 +51,7 @@ function parseList(raw) {
 export function getPositionValue() {
     if (cached) return cached;
     try {
-        const stored = JSON.parse(localStorage.getItem(POSITION_VALUE_KEY) || 'null');
+        const stored = JSON.parse(readSetting(POSITION_VALUE_KEY) || 'null');
         if (Array.isArray(stored) && stored.length) {
             cached = stored.map(p => String(p).toUpperCase());
             return cached;
@@ -58,8 +70,8 @@ export function setPositionValue(value) {
     const list = Array.isArray(value) ? value.map(p => String(p).toUpperCase()) : parseList(value);
     cached = null;
     try {
-        if (!list.length) localStorage.removeItem(POSITION_VALUE_KEY);
-        else localStorage.setItem(POSITION_VALUE_KEY, JSON.stringify(list));
+        if (!list.length) writeSetting(POSITION_VALUE_KEY, null);
+        else writeSetting(POSITION_VALUE_KEY, JSON.stringify(list));
     } catch { /* ignore */ }
     return getPositionValue();
 }
@@ -77,6 +89,9 @@ export function isPositionValueCustom() {
  * ends, whether a signing is undrafted — is read off it.
  */
 export function getRoundSizes() {
+    const own = season.get()?.roundSizes;
+    if (own?.length) return own;
+    // Set before rounds belonged to a season.
     try {
         const stored = JSON.parse(localStorage.getItem(ROUND_SIZES_KEY) || 'null');
         if (Array.isArray(stored) && stored.length && stored.every(n => Number.isFinite(n) && n > 0)) {
@@ -91,9 +106,10 @@ export function setRoundSizes(value) {
     const list = (Array.isArray(value) ? value : String(value ?? '').split(/[\s,]+/))
         .map(n => parseInt(n, 10))
         .filter(n => Number.isFinite(n) && n > 0);
+    if (season.get()) season.setRoundSizes(list.length ? list : null);
     try {
         if (!list.length) localStorage.removeItem(ROUND_SIZES_KEY);
-        else localStorage.setItem(ROUND_SIZES_KEY, JSON.stringify(list));
+        else if (!season.get()) localStorage.setItem(ROUND_SIZES_KEY, JSON.stringify(list));
     } catch { /* ignore */ }
     return getRoundSizes();
 }
@@ -145,8 +161,8 @@ export function setSessionTeam(value) {
 export function setAthleticMatrixUrl(value) {
     const url = safeHttpUrl(value);
     try {
-        if (!value || !String(value).trim()) localStorage.removeItem(ATHLETIC_MATRIX_URL_KEY);
-        else if (url) localStorage.setItem(ATHLETIC_MATRIX_URL_KEY, url);
+        if (!value || !String(value).trim()) writeSetting(ATHLETIC_MATRIX_URL_KEY, null);
+        else if (url) writeSetting(ATHLETIC_MATRIX_URL_KEY, url);
     } catch { /* ignore */ }
     // Reports back what was rejected, so the caller can say so rather than
     // silently keeping the old value.

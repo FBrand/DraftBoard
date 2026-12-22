@@ -423,6 +423,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // App-wide settings: position tables, positional value, the matrix link.
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isExpert();
+    }
+
     match /seasons/{seasonId} {
       allow read: if true;
       allow write: if isExpert();

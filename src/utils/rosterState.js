@@ -13,8 +13,7 @@ import { canEdit } from './permissions';
 // previous answer would write one season's work into another's key.
 const seasonId = () => viewedSeason()?.id ?? null;
 import { parseAcquisition } from './draftPhase';
-import { getSessionTeam } from './appSettings';
-import { DRAFT_YEAR } from '../constants';
+import { getSessionTeam, draftYear } from './appSettings';
 import { resolve as resolvePlayer, resolveAll, setFactsMany, beginBatch, endBatch } from './playerRegistry';
 import { rowsFor } from './positionTaxonomy';
 import { createOfficialVersion } from './officialVersion';
@@ -126,7 +125,7 @@ export function makeSlot(name, zone = '53', arrival = null, playerId = null) {
 let pendingFacts = null;
 
 function slotFromImport(raw, zone, _position = '', dryRun = false) {
-    const { name, facts } = parseAcquisition(raw, DRAFT_YEAR);
+    const { name, facts } = parseAcquisition(raw, draftYear());
     if (!name) return null;
     const arrival = String(raw ?? '').trim().slice(name.length + 1).trim() || null;
 

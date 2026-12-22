@@ -16,7 +16,8 @@
 import { prefixedId } from '../../src/utils/ids.js';
 import { repository } from '../../src/data/repository.js';
 import { seasonFields, boardFields, authorFields } from '../../src/data/fieldNames.js';
-import { DRAFT_YEAR } from '../../src/constants.js';
+/** The season the shipped files describe. */
+const DRAFT_YEAR = 2026;
 import {
     SEASONS, AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR,
 } from '../../src/utils/boardRegistry.js';

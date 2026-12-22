@@ -13,6 +13,7 @@ import { backendName } from './data/backend'
 // from everywhere already, so importing them here adds no edge to the graph.
 import { hydrateIfEmpty } from './data/hydrate'
 import { repository } from './data/repository'
+import { bindSharedSettings } from './data/settingsBinding'
 
 // Ask before the app writes anything: every board and every evaluation lives
 // in localStorage, which a browser is otherwise free to evict under disk
@@ -77,6 +78,11 @@ async function boot() {
   } catch (err) {
     console.warn('Could not load the shipped data; starting empty.', err?.message ?? err)
   }
+
+  // Waited for only on a local store: a shared one answers when it answers,
+  // and the views converge when it does.
+  const settings = bindSharedSettings().catch(err => console.warn('Could not read the settings.', err?.message ?? err))
+  if (backendName() !== 'firebase') await settings
 
   createRoot(document.getElementById('root')).render(
     <StrictMode>

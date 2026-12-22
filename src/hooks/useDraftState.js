@@ -22,9 +22,9 @@ const seasonId = () => viewedSeason()?.id ?? null;
 import { parseRankings, parsePicks } from '../utils/dataParser';
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
 import { highestDraftPick, isUndraftedSigning, roundForPick, lastDraftPick } from '../utils/draftPhase';
-import { TEAM_CONFIG, DRAFT_YEAR } from '../constants';
+import { TEAM_CONFIG } from '../constants';
 import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany, rename as renamePlayer } from '../utils/playerRegistry';
-import { getSessionTeam as sessionTeam } from '../utils/appSettings';
+import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 
 /**
  * Whose pick this is, asked of the club that made it.
@@ -88,7 +88,7 @@ function recordDraftFacts(drafted) {
         if (!id) return;
 
         if (isUndraftedSigning(p)) {
-            updates.push({ id, patch: { isUdfa: true, draftYear: DRAFT_YEAR, team: p.team || null } });
+            updates.push({ id, patch: { isUdfa: true, draftYear: draftYear(), team: p.team || null } });
             return;
         }
 
@@ -98,7 +98,7 @@ function recordDraftFacts(drafted) {
             id,
             patch: {
                 isUdfa: false,
-                draftYear: DRAFT_YEAR,
+                draftYear: draftYear(),
                 draftPick: pick,
                 draftRound: roundForPick(pick),
                 team: p.team || null,
@@ -545,7 +545,7 @@ export const useDraftState = () => {
             // expert should publish, and only the caller knows which this is.
             setFacts(id, {
                 isUdfa: false,
-                draftYear: DRAFT_YEAR,
+                draftYear: draftYear(),
                 draftPick: pickNumber,
                 draftRound: roundForPick(pickNumber),
                 team,
@@ -595,7 +595,7 @@ export const useDraftState = () => {
         // player, and only the live draft's signings belong to everybody.
         if (id) {
             setFacts(id, {
-                isUdfa: true, draftYear: DRAFT_YEAR, draftPick: null, draftRound: null, team: club,
+                isUdfa: true, draftYear: draftYear(), draftPick: null, draftRound: null, team: club,
             }, privatePick());
         }
     }, [draftedPlayers, players, saveHistory, privatePick]);
