@@ -464,6 +464,8 @@ async function build() {
     // See seed/stampPools.js for why that is the shape and not "read by id".
     const { stampPools } = await import(`${ROOT}/scripts/seed/stampPools.js`);
     const marked = stampPools(season.id, boards.map(b => b.id));
+    // Charts and the draft mark their own players as they are written.
+    repository.commit('seasons', [{ id: season.id, doc: { m: true }, merge: true }]);
     console.log(`Pool: ${marked} players marked as in season ${season.id}.`);
 
     // ---- the other stages -------------------------------------------------

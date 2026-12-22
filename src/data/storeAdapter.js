@@ -110,6 +110,12 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
             read.delete(path);
         },
 
+        /** Narrows or widens a collection; the next load reads it afresh. */
+        scope(path, field, value) {
+            backend.scope?.(path, field, value);
+            read.delete(path);
+        },
+
         identity: () => store.identity(),
         isExpert: () => (canWrite ? canWrite() : false),
         newAuthorId: taken => backend.newIdentity?.(taken) ?? null,

@@ -27,6 +27,8 @@ import {
     PLAYERS, byId, loadRegistry, setFactsMany, factsFor, resolveAll,
 } from '../utils/playerRegistry';
 import { roundForPick } from '../utils/draftPhase';
+import { markSeason } from '../utils/seasonPlayers';
+import { openRegistry } from '../utils/playerRegistry';
 
 export const DRAFT_STATE = 'draft_state';
 
@@ -53,7 +55,8 @@ export function openDraft() {
     // PLAYERS and DRAFT_STATE are both followed by useDraftState, so both
     // load through their watcher rather than being read and then watched —
     // see openRegistry for why that halves what the registry costs.
-    return Promise.all([repository.readyVia(DRAFT_STATE), repository.readyVia(PLAYERS), repository.ready('seasons')]);
+    // Players through the registry, which decides how much of it to load.
+    return Promise.all([repository.readyVia(DRAFT_STATE), openRegistry()]);
 }
 
 /**
@@ -260,6 +263,7 @@ export function writeDraft(seasonId, state) {
             const id = p?.playerId ?? idFor.get(p) ?? null;
             if (id) wanted.set(id, pickFacts(p, year));
         });
+        markSeason([...wanted.keys()], seasonId);
 
         const updates = [];
         // Anyone the registry has in this year who is no longer in the list

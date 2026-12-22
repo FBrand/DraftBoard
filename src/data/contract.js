@@ -241,6 +241,7 @@ export function fromLegacyAdapter(adapter) {
             onError,
         );
     }
+    if (adapter.scope) backend.scope = (...args) => adapter.scope(...args);
     if (adapter.identity) backend.identity = () => adapter.identity();
     if (adapter.newAuthorId) backend.newIdentity = taken => adapter.newAuthorId(taken);
 

@@ -131,3 +131,37 @@ describe('app-wide settings', () => {
         await expect(setDoc(doc(anon, 'settings', 'app'), {})).rejects.toThrow();
     });
 });
+
+describe('a season loads only the players it uses', () => {
+    beforeEach(async () => {
+        await seed({
+            'players/in': { n: 'In Pool', z: ['s27'] },
+            'players/out': { n: 'Old Veteran', z: ['s26'] },
+            'players/none': { n: 'Unmarked' },
+        });
+    });
+
+    it('holds the season\'s players, and the rest once somebody needs them', async () => {
+        const dan = await client('dan');
+        dan.scope('players', 'z', 's27');
+        await dan.ready('players');
+        expect(Object.keys(dan.docs('players'))).toEqual(['in']);
+
+        await dan.unscope('players');
+        expect(Object.keys(dan.docs('players')).sort()).toEqual(['in', 'none', 'out']);
+    });
+
+    it('widens a followed collection too, and stays widened', async () => {
+        const dan = await client('dan');
+        dan.scope('players', 'z', 's27');
+        const stop = dan.follow('players', () => {});
+        await dan.readyVia('players');
+        expect(Object.keys(dan.docs('players'))).toEqual(['in']);
+
+        await dan.unscope('players');
+        await seed({ 'players/later': { n: 'Added Elsewhere' } });
+        await vi.waitFor(() => expect(Object.keys(dan.docs('players'))).toContain('later'), { timeout: 10_000 });
+        expect(Object.keys(dan.docs('players'))).toContain('out');
+        stop();
+    });
+});

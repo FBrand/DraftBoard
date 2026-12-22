@@ -36,6 +36,11 @@ onSettingsChange(() => { cached = null; });
 let season = { get: () => null, setRoundSizes: () => {} };
 export function setSeasonSource(source) { season = source; }
 
+/** The season being worked in, or null before one is known. */
+export function activeSeason() {
+    return season.get();
+}
+
 /** The year of the season being worked in — the class its picks belong to. */
 export function draftYear() {
     return season.get()?.year ?? new Date().getFullYear();

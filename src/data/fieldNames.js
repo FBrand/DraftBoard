@@ -85,6 +85,7 @@ export const playerFields = renamer({
     createdAt: 'c',
     updatedAt: 'e',
     mergedInto: 'g',
+    usedIn: 'z',
     /**
      * Which seasons' pools this player is in.
      *
@@ -156,6 +157,8 @@ export const seasonFields = renamer({
     seeded: 'd',
     createdAt: 'c',
     roundSizes: 'r',
+    // Its players carry their season markers, so a client may load only those.
+    marked: 'm',
 }, 'season');
 
 /** A board record — the placements live under it. `id` is the key. */

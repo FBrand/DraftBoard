@@ -29,6 +29,7 @@ const BOARDS = 'boards';
 const ENTRIES_STAMP = 'u';
 import { byId, canonicalId, resolve as resolvePlayer } from '../utils/playerRegistry';
 import { entryFields } from './fieldNames';
+import { markSeason } from '../utils/seasonPlayers';
 
 /**
  * One board's entries, at a path of their own.
@@ -240,6 +241,9 @@ export function writeEntries(boardId, entries) {
     //
     // Only when something really changed — the early return above means an
     // idle save does not stamp, so it does not wake anybody up.
+    // Whoever a board holds is in its season's pool.
+    markSeason(changes.filter(c => c.doc).map(c => c.id), repository.get('boards', boardId)?.s, { cast: true });
+
     const items = changes.map(c => ({ collection: path, id: c.id, doc: c.doc }));
 
     // ONE FIELD, not the whole document.

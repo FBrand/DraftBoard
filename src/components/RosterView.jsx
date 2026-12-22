@@ -1,3 +1,4 @@
+import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import { CSV_TEMPLATE } from '../utils/rosterState';
@@ -395,6 +396,7 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
         const file = e.target.files[0];
         if (!file) return;
         const text = await file.text();
+        await ensureAllPlayers();
         const preview = parseCSV(text, { dryRun: true });
         const slots = Object.values(preview.depthChart ?? {}).flat().filter(x => x?.name);
         setPendingImport({

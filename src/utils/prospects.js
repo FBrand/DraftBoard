@@ -12,7 +12,8 @@
  * that he exists is a fact, where he belongs is an opinion.
  */
 import { buildNameIndex, findMatchingIndex, findCompatibleIndex } from './nameMatcher';
-import { register } from './playerRegistry';
+import { register, resolve } from './playerRegistry';
+import { markSeason, leaveSeason } from './seasonPlayers';
 import { readStage } from '../data/stageStore';
 import {
     aboutKey, readEdits, readHidden, readProspects,
@@ -189,7 +190,9 @@ export function addProspect({ name, position, school, addedBy = null }) {
     // rather than two — and so two experts adding two DIFFERENT players write
     // two documents instead of overwriting each other's list.
     writeProspect(seasonId(), aboutKey(identityOf(player)), player);
-    return register(player);
+    const id = register(player);
+    markSeason([id], seasonId(), { cast: true });
+    return id;
 }
 
 /**
@@ -243,6 +246,7 @@ export function savePlayerEdit(previous, patch) {
  * file on the next load otherwise.
  */
 export function deletePlayer(player) {
+    leaveSeason(player.id, seasonId());
     const state = read();
     const own = findMatchingIndex(player.name, buildNameIndex(state.players), player);
     if (own !== -1) {
@@ -260,6 +264,7 @@ export function deletePlayer(player) {
 
 /** Undoes a hide. Nothing else can bring a rankings-file player back. */
 export function restorePlayer(identity) {
+    markSeason([resolve(identity, { create: false })], seasonId(), { cast: true });
     const state = read();
     const at = findMatchingIndex(identity.name, buildNameIndex(state.hidden), identity);
     if (at === -1) return false;

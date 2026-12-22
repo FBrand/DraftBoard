@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { ensureAllPlayers } from '../utils/seasonPlayers';
+import React, { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { resolve as resolvePlayer, byId, searchPlayers } from '../utils/playerRegistry';
 
@@ -18,6 +19,8 @@ import { resolve as resolvePlayer, byId, searchPlayers } from '../utils/playerRe
 //               differs from 'roster': FA records who you are considering, it
 //               does not sign anybody.
 const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer = null, rosterRows = [] }) => {
+    // Somebody outside this season's pool must be found, not added twice.
+    useEffect(() => { if (isOpen) ensureAllPlayers(); }, [isOpen]);
     const [name, setName] = useState(() => initialPlayer?.name || '');
     const [position, setPosition] = useState(() => initialPlayer?.position || '');
     // School is part of the identity — two players sharing a name are told

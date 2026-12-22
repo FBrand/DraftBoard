@@ -10,6 +10,7 @@ import { loadState as loadBoardState, saveState } from './scoutingState';
 import { buildNameIndex, findMatchingIndex } from './nameMatcher';
 import { rankBoard } from './boardRanking';
 import { byId } from './playerRegistry';
+import { seasonCast } from './seasonPlayers';
 
 const unplaced = p => ({ ...p, round: null, tier: null, overallRank: null, positionRank: null });
 
@@ -17,10 +18,14 @@ export function resolveBoardPlayers(players, boardSlug, {
     getBoard = boardBySlug,
     loadState = loadBoardState,
     getRecord = byId,
+    getCast = seasonCast,
 } = {}) {
     const board = getBoard(boardSlug);
     if (!board) return players;
     const { entries } = loadState(board.id);
+    const ids = new Set(players.map(p => p.id));
+    const cast = getCast(board.seasonId).filter(p => !ids.has(p.id));
+    if (cast.length) players = [...players, ...cast.map(p => ({ ...p, drafted: false }))];
     // Nothing read yet, or nothing on it: a board with no entries of its own
     // still shows everybody, unplaced.
     if (!entries?.length) return board.rankingsFile ? players : players.map(unplaced);
@@ -40,6 +45,7 @@ export function resolveBoardPlayers(players, boardSlug, {
     };
 
     // Matched first, so the entries nobody in the pool claims are known.
+    // (Cast members with no entry come out unplaced.)
     players.forEach(p => entryFor(p.name, p));
     const added = entries.filter(e => !used.has(e) && e.name).map(e => ({
         id: e.playerId ?? null,

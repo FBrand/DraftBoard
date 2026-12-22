@@ -65,6 +65,13 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
     // Imported once, on the first call, and reused. The SDK is a large
     // dependency and a build that never talks to Firebase should never pay
     // for it.
+    // Collections read through an `array-contains` filter: path -> [field, value].
+    const scopes = new Map();
+    const source = (fs, path) => {
+        const all = fs.collection(fs.db, path);
+        const scope = scopes.get(path);
+        return scope ? fs.query(all, fs.where(scope[0], 'array-contains', scope[1])) : all;
+    };
     let sdk = null;
     async function api() {
         if (sdk) return sdk;
@@ -105,10 +112,17 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
             return isExpert ? isExpert() : false;
         },
 
+        /** Narrows later reads of a collection, or with no field widens them again. */
+        scope(path, field, value) {
+            if (field) scopes.set(path, [field, value]);
+            else scopes.delete(path);
+        },
+
         async load(path) {
             assertCollection(path);
-            const { db, collection, getDocs } = await api();
-            const snap = await getDocs(collection(db, path));
+            const fsApi = await api();
+            const { getDocs } = fsApi;
+            const snap = await getDocs(source(fsApi, path));
             const docs = {};
             snap.forEach(d => { docs[d.id] = d.data(); });
             return docs;
@@ -138,10 +152,11 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
             let cancelled = false;
             (async () => {
                 try {
-                    const { db, collection, onSnapshot } = await api();
+                    const fsApi = await api();
+                    const { onSnapshot } = fsApi;
                     if (cancelled) return;
                     stop = onSnapshot(
-                        collection(db, path),
+                        source(fsApi, path),
                         (snap) => {
                             const docs = {};
                             snap.forEach(d => { docs[d.id] = d.data(); });

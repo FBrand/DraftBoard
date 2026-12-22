@@ -1059,6 +1059,27 @@ export function createRepository(adapter = localAdapter) {
             .finally(() => { cancelPersist(); settled.forEach(done => done()); rejected.forEach(revert); persistQueue(); inFlight = Math.max(0, inFlight - 1); announce(); });
     }
 
+    const scoped = new Set();
+
+    /** Loads only the documents whose `field` array holds `value`. Before first load. */
+    function scope(collection, field, value) {
+        if (!adapter.scope || loaded.has(collection) || loading.has(collection)) return;
+        scoped.add(collection);
+        adapter.scope(collection, field, value);
+    }
+
+    /** Loads the rest, once. Resolves at once when nothing was narrowed. */
+    async function unscope(collection) {
+        if (!scoped.delete(collection)) return;
+        await loading.get(collection);
+        adapter.scope(collection, null);
+        loaded.delete(collection);
+        const followed = watchers.has(collection);
+        stopWatching(collection);
+        await ready(collection);
+        if (followed) startWatching(collection);
+    }
+
     function clear(collection) {
         cache.delete(collection);
         loaded.delete(collection);
@@ -1088,7 +1109,7 @@ export function createRepository(adapter = localAdapter) {
 
     return {
         ready, readyVia, ensureLoaded, docs, storedDocs, isLoaded, collections, loadFailed, isLive, follow, get, all, query,
-        refusedWrites, discardRefused, writeFailed, sendStranded, discardStranded,
+        refusedWrites, discardRefused, writeFailed, scope, unscope, sendStranded, discardStranded,
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, discardPending, adapter,
         identity, newAuthorId, isExpert,

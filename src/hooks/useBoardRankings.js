@@ -14,6 +14,7 @@ import { openSetup } from '../utils/seasonInit';
 import { applyProspects } from '../utils/prospects';
 import { identityKey, nameKey } from '../utils/nameMatcher';
 import { resolveAll, openRegistry, byId } from '../utils/playerRegistry';
+import { seasonCast } from '../utils/seasonPlayers';
 import { storedIdentities, storedIdFor } from '../utils/storedIdentity';
 
 
@@ -137,6 +138,11 @@ function loadPools({ allBoards = false } = {}) {
 
         const keyOf = joinKeyFor(files);
         const union = applyProspects(unionOfFiles(files, keyOf));
+        // The season's cast, so a board with nothing placed still lists it.
+        const named = new Set(union.map(p => p.name.toLowerCase()));
+        seasonCast(viewedSeason()?.id).forEach((p) => {
+            if (!named.has(p.name.toLowerCase())) union.push(p);
+        });
 
         // Identity from what is already written down, not from matching names
         // again.

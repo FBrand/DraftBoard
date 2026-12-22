@@ -25,6 +25,7 @@ import { highestDraftPick, isUndraftedSigning, roundForPick, lastDraftPick } fro
 import { TEAM_CONFIG } from '../constants';
 import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
+import { ensureAllPlayers } from '../utils/seasonPlayers';
 
 /**
  * Whose pick this is, asked of the club that made it.
@@ -627,7 +628,8 @@ export const useDraftState = () => {
         window.location.reload();
     }, []);
 
-    const importDraftState = useCallback((importedState) => {
+    const importDraftState = useCallback(async (importedState) => {
+        await ensureAllPlayers();
         saveHistory();
         const { draftedPlayers: importedDrafted, ourPicksLeft: importedKCLeft } = importedState;
 

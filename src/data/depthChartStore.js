@@ -20,6 +20,7 @@
 import { createDocSet } from './docSet';
 import { repository } from './repository';
 import { canonicalId } from '../utils/playerRegistry';
+import { markSeason } from '../utils/seasonPlayers';
 import { rowFields, slotFields } from './fieldNames';
 
 /**
@@ -304,6 +305,8 @@ export function writeChart(stage, seasonId, state, scopeId = myScope()) {
     const rows = rowsPath(stage, seasonId, scopeId);
     const bands = bandsPath(stage, seasonId, scopeId);
     const { positionConfig = { offense: [], defense: [] }, depthChart = {} } = state;
+    markSeason([...Object.values(depthChart).flat(), ...(state.reserve ?? []), ...(state.cuts ?? [])]
+        .map(slot => slot?.playerId), seasonId);
 
     // Rows in display order, offense then defense, each carrying its slots.
     // The specialists have no phase — they are their own row with one slot and

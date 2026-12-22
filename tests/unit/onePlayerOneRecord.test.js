@@ -54,3 +54,20 @@ describe('a merge', () => {
         expect(remarksFor('dan', keep)).toEqual([]);
     });
 });
+
+describe('the season\'s pool', () => {
+    it('drops a removed player and takes him back on restore', async () => {
+        const { addProspect, deletePlayer, restorePlayer } = await import('../../src/utils/prospects');
+        const { seasonCast } = await import('../../src/utils/seasonPlayers');
+        const { currentSeason } = await import('../../src/utils/boardRegistry');
+        const season = currentSeason().id;
+        const id = addProspect({ name: 'Pool Member', position: 'QB', school: 'Test' });
+        expect(seasonCast(season).map(p => p.id)).toContain(id);
+
+        deletePlayer({ id, name: 'Pool Member', position: 'QB', school: 'Test' });
+        expect(seasonCast(season).map(p => p.id)).not.toContain(id);
+
+        restorePlayer({ name: 'Pool Member', position: 'QB', school: 'Test' });
+        expect(seasonCast(season).map(p => p.id)).toContain(id);
+    });
+});

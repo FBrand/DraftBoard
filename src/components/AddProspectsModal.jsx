@@ -1,4 +1,5 @@
-import React, { useState, useRef, useMemo } from 'react';
+import { ensureAllPlayers } from '../utils/seasonPlayers';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { classify, parseProspectCSV, CSV_TEMPLATE } from '../utils/prospects';
 import { PLAYER_TAGS } from '../utils/playerTags';
@@ -56,6 +57,8 @@ const seedTag = (raw) => {
 };
 
 export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [], onSubmit, onOpenPlayer, initialRows = null }) {
+    // Somebody outside this season's pool must be found, not added twice.
+    useEffect(() => { if (isOpen) ensureAllPlayers(); }, [isOpen]);
     const [step, setStep] = useState('entry');
     // Pre-filled when somebody else collected the names — an import hands over
     // the rows its file named that no board knows, rather than dropping them.

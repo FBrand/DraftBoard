@@ -22,6 +22,7 @@ import { samePosition } from './positionTaxonomy';
 import { repository } from '../data/repository';
 import { prefixedId } from './ids';
 import { playerFields } from '../data/fieldNames';
+import { activeSeason } from './appSettings';
 
 /** One document per player. See data/repository.js. */
 export const PLAYERS = 'players';
@@ -46,6 +47,10 @@ export async function openRegistry() {
     // readyVia falls back to an ordinary read if no snapshot arrives, so the
     // promise still settles on a store that cannot push — which is what stops
     // a silent watcher hanging the app instead of showing it a stale board.
+    // A marked season loads only the players it uses.
+    await repository.ready('seasons');
+    const season = activeSeason();
+    if (season?.marked) repository.scope(PLAYERS, playerFields.map.usedIn, season.id);
     await repository.readyVia(PLAYERS);
 }
 
