@@ -27,7 +27,7 @@ const BOARDS = 'boards';
 // stored document, which is already in short form, so the renamer is not in
 // the path here.
 const ENTRIES_STAMP = 'u';
-import { byId } from '../utils/playerRegistry';
+import { byId, canonicalId } from '../utils/playerRegistry';
 import { entryFields } from './fieldNames';
 
 /**
@@ -134,13 +134,17 @@ function onBoard(boardId) {
  * goes; players nobody has placed sort last, which is what `???` means.
  */
 export function readEntries(boardId) {
-    const entries = onBoard(boardId).map(([id, doc]) => {
+    const held = onBoard(boardId);
+    const own = new Set(held.map(([id]) => id));
+    // Where a board holds both halves of a merged pair, the kept one's shows.
+    const shown = held.filter(([id]) => canonicalId(id) === id || !own.has(canonicalId(id)));
+    const entries = shown.map(([id, doc]) => {
         // Long names in the app, short ones in the store — field names were
         // 40% of this collection. See fieldNames.js.
         const entry = entryFields.fat(doc);
         delete entry.boardId;
         delete entry.order;
-        const playerId = id;
+        const playerId = canonicalId(id);
         if (playerId) {
             entry.playerId = playerId;
             const record = byId(playerId);

@@ -23,6 +23,7 @@
 // alone: a collection served by both stores would have two caches over one
 // backend, and they would drift. See data/appStore.js.
 import { store } from '../data/appStore';
+import { mergedIds } from './playerRegistry';
 
 export const EVALUATIONS = 'evaluations';
 
@@ -215,11 +216,27 @@ function locate(doc, handle) {
  * instead of the expert.
  */
 export async function openEvaluations(playerIds) {
-    const ids = playerIds == null ? [] : [].concat(playerIds).filter(Boolean);
+    const ids = (playerIds == null ? [] : [].concat(playerIds).filter(Boolean))
+        .flatMap(id => [id, ...mergedIds(id)]);
     await Promise.all(ids.map(id => store.ready(remarksPath(id))));
 }
 
-const docFor = (playerId, ownerId) => store.view(remarksPath(playerId))[ownerId] ?? {};
+/** One owner's remarks, including any written under a record since merged in. */
+function docFor(playerId, ownerId) {
+    const out = {};
+    [playerId, ...mergedIds(playerId)].forEach((id) => {
+        Object.entries(store.view(remarksPath(id))[ownerId] ?? {}).forEach(([sKey, kinds]) => {
+            const season = out[sKey] ?? (out[sKey] = {});
+            Object.entries(kinds ?? {}).forEach(([char, list]) => {
+                season[char] = [...(season[char] ?? []), ...list];
+            });
+        });
+    });
+    return out;
+}
+
+const ownersFor = playerId => [...new Set([playerId, ...mergedIds(playerId)]
+    .flatMap(id => Object.keys(store.view(remarksPath(id)))))];
 
 function expand(ownerId, doc) {
     const out = [];
@@ -267,9 +284,8 @@ export function remarksFor(ownerId, playerId) {
  */
 export function allRemarksFor(playerId) {
     if (!playerId) return [];
-    const docs = store.view(remarksPath(playerId));
     const out = [];
-    Object.entries(docs).forEach(([ownerId, doc]) => out.push(...expand(ownerId, doc)));
+    ownersFor(playerId).forEach(ownerId => out.push(...expand(ownerId, docFor(playerId, ownerId))));
     return out;
 }
 
@@ -294,7 +310,11 @@ function write(playerId, ownerId, doc) {
     // One write, and its fate is reported per change. A refusal no longer
     // becomes a document the next read hands back as though it were stored.
     const path = remarksPath(playerId);
-    store.write([{ collection: path, id: ownerId, doc: Object.keys(doc).length ? doc : null }]);
+    // What was read included the merged records', so theirs move here.
+    const moved = mergedIds(playerId)
+        .filter(id => store.view(remarksPath(id))[ownerId])
+        .map(id => ({ collection: remarksPath(id), id: ownerId, doc: null }));
+    store.write([{ collection: path, id: ownerId, doc: Object.keys(doc).length ? doc : null }, ...moved]);
 }
 
 /**

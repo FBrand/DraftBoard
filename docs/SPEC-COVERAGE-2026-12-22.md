@@ -73,7 +73,7 @@ concern, and both position tables exist and are editable.
 | Verification step; nothing written until submitted | Met | — |
 | Collisions block submit, offer the existing card | Met | — |
 | Position free text + dropdown, one required | Unchecked | — |
-| **An added player is an ordinary player** | **Contradicted** | `addProspect` mints no `players/{id}`; he is a prospect record keyed by name. Plan §1 |
+| **An added player is an ordinary player** | Met | `addProspect` mints a record since 22 Dec (plan A) |
 
 ## §5 Seasons / §12.3
 
@@ -129,7 +129,7 @@ concern, and both position tables exist and are editable.
 |---|---|---|
 | **Two tables, both global and editable** | Met once the rule is deployed | Stored in `settings/app` since 22 Dec (plan Q); the live project needs the `settings` rule |
 | Compatibility governs placement | Met | — |
-| **Compatibility governs merge candidacy** | Partial | Exists: `prospects.js:159` returns `kind:'similar'` from `findCompatibleIndex`; `AddProspectsModal.jsx:151,245,332` blocks submit until a person resolves it; `playerRegistry.js:517` `merge(keepId, mergeId)`. **Gap: `merge()` has no UI caller** — reachable only from a console |
+| **Compatibility governs merge candidacy** | Partial | Proposal flow and a merge control on the card (plan A). The base-position qualification is plan B |
 | A merge is a proposal an expert confirms; never automatic | Met | `prospects.js:158-166`; its comment names the seven real duplicate pairs it was built for |
 | Judged against the **base** position, never a board override | Unchecked | Plan phase B |
 | A field neither side declares is not a difference | Met | `nameMatcher`, documented |

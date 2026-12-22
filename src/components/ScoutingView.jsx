@@ -443,7 +443,7 @@ export default function ScoutingView({ players }) {
         // A row marked as an update is about somebody already on the board;
         // adding him again would mint a second record for one man.
         rows.forEach(r => {
-            if (!r.updateExisting) addProspect({ name: r.name, position: r.position, school: r.school });
+            const id = r.updateExisting ? null : addProspect({ name: r.name, position: r.position, school: r.school });
         });
 
         let entries = [...boards[activeBoard].entries];
@@ -459,7 +459,7 @@ export default function ScoutingView({ players }) {
             };
             const idx = findMatchingIndex(r.name, index, r);
             if (idx !== -1) entries[idx] = { ...entries[idx], ...patch };
-            else entries.push({ ...scoutingState.makeEntry(r.name, r.position, r.school), ...patch });
+            else entries.push({ ...scoutingState.makeEntry(r.name, r.position, r.school, id), ...patch });
 
             if (r.matrixTotal !== '') athleticMatrix.setScore(r.name, 'total', r.matrixTotal);
             if (r.matrixPosition !== '') athleticMatrix.setScore(r.name, 'position', r.matrixPosition, r);

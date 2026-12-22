@@ -1,0 +1,34 @@
+import { test, expect } from '@playwright/test';
+import { openWarm } from './helpers';
+
+const records = page => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('db_players')))
+    .map(([id, p]) => ({ id, ...p })));
+
+test('loading picks keeps a name nobody has seen', async ({ page }) => {
+    await openWarm(page, 'draft');
+    const csv = 'overall,player,position,team\n1,Zebulon Quarrie,QB,LV\n';
+    await page.locator('input[type="file"][accept=".csv"]')
+        .setInputFiles({ name: 'picks.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+
+    await expect.poll(async () => (await records(page)).find(p => p.n === 'Zebulon Quarrie')?.k,
+        { timeout: 20_000 }).toBe(1);
+});
+
+test('folding a duplicate shows one player and keeps the record that points at him', async ({ page }) => {
+    await openWarm(page, 'roster');
+    await page.waitForSelector('.rv-slot-name', { timeout: 30_000 });
+    const [kept, other] = await page.locator('.rv-slot-name').allInnerTexts();
+
+    await page.locator('.rv-slot-name').first().click();
+    const card = page.locator('.scouting-modal-box');
+    await card.getByRole('button', { name: 'Edit name, position and school' }).click();
+    await card.getByLabel('Fold a duplicate into this player').fill(other);
+    await card.getByRole('button', { name: new RegExp(`^${other}`) }).first().click();
+    await page.getByRole('button', { name: 'Merge', exact: true }).click();
+    await page.waitForLoadState('load');
+    await page.waitForSelector('.rv-slot-name', { timeout: 45_000 });
+
+    const all = await records(page);
+    const keptRecord = all.find(p => p.n === kept);
+    expect(all.find(p => p.n === other).g).toBe(keptRecord.id);
+});

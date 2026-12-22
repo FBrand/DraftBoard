@@ -12,6 +12,7 @@
  * that he exists is a fact, where he belongs is an opinion.
  */
 import { buildNameIndex, findMatchingIndex, findCompatibleIndex } from './nameMatcher';
+import { register } from './playerRegistry';
 import { readStage } from '../data/stageStore';
 import {
     aboutKey, readEdits, readHidden, readProspects,
@@ -171,7 +172,10 @@ export function classify(name, existingPlayers, position = null) {
     return { kind: same ? 'exact' : 'similar', match };
 }
 
-/** Adds one prospect. Callers resolve collisions first; this does not check. */
+/**
+ * Adds one prospect, with a player record like anybody else's, and returns its
+ * id. Callers resolve collisions first; this does not check.
+ */
 export function addProspect({ name, position, school, addedBy = null }) {
     if (!seasonId()) return;
     const player = {
@@ -185,6 +189,7 @@ export function addProspect({ name, position, school, addedBy = null }) {
     // rather than two — and so two experts adding two DIFFERENT players write
     // two documents instead of overwriting each other's list.
     writeProspect(seasonId(), aboutKey(identityOf(player)), player);
+    return register(player);
 }
 
 /**

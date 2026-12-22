@@ -7,6 +7,7 @@ import * as athleticMatrix from '../utils/athleticMatrix';
 import { whoHasWorkedOn } from '../utils/playerWork';
 import { factsFor, setFacts, resolve as resolvePlayer, rename as renamePlayer, byId } from '../utils/playerRegistry';
 import { savePlayerEdit } from '../utils/prospects';
+import MergeDuplicate from './MergeDuplicate';
 import { REMARK_KINDS, myVoice } from '../utils/evaluations';
 
 // Shared with the board markers so a tag looks the same wherever it appears.
@@ -496,6 +497,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
                 </div>
             </div>
             {baseError && <div className="scouting-base-error">{baseError}</div>}
+            {editingBase && playerId && <MergeDuplicate playerId={playerId} />}
 
             {boardLabel && (
                 <div className="scouting-board-pager">

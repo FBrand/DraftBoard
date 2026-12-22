@@ -19,6 +19,7 @@
  */
 import { createDocSet } from './docSet';
 import { repository } from './repository';
+import { canonicalId } from '../utils/playerRegistry';
 import { rowFields, slotFields } from './fieldNames';
 
 /**
@@ -29,7 +30,11 @@ import { rowFields, slotFields } from './fieldNames';
  * rather than being filtered out.
  */
 const leanSlots = (slots) => (slots ?? []).map(x => (x ? slotFields.lean(x) : null));
-const fatSlots = (slots) => (slots ?? []).map(x => (x ? slotFields.fat(x) : null));
+const fatSlots = (slots) => (slots ?? []).map((x) => {
+    if (!x) return null;
+    const slot = slotFields.fat(x);
+    return slot.playerId ? { ...slot, playerId: canonicalId(slot.playerId) } : slot;
+});
 
 /**
  * A chart's rows are a collection of their own.

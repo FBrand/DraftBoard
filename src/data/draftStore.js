@@ -250,7 +250,7 @@ export function writeDraft(seasonId, state) {
         // than dropped. Dropping them cost 300 players the first time.
         const unknown = state.draftedPlayers.filter(p => p && !p.playerId && p.name);
         const minted = unknown.length
-            ? resolveAll(unknown.map(p => ({ name: p.name, position: p.position, school: p.school })))
+            ? resolveAll(unknown.map(p => ({ name: p.name, position: p.position, school: p.school })), { create: false })
             : [];
         const idFor = new Map();
         unknown.forEach((p, i) => { if (minted[i]) idFor.set(p, minted[i]); });

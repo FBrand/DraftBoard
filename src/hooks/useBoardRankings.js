@@ -161,7 +161,7 @@ function loadPools({ allBoards = false } = {}) {
         fromEntries.forEach((id, i) => { if (!id) unresolved.push(i); });
         const ids = fromEntries;
         if (unresolved.length) {
-            const found = resolveAll(unresolved.map(i => union[i]));
+            const found = resolveAll(unresolved.map(i => union[i]), { create: false });
             unresolved.forEach((at, j) => { ids[at] = found[j] ?? null; });
         }
         if (globalThis.__DB_TRACE) {
@@ -200,12 +200,18 @@ function loadPools({ allBoards = false } = {}) {
             const record = byId(ids[i]);
             return {
                 ...p,
-                id: ids[i],
+                id: record?.id ?? ids[i],
                 school: p.school || record?.school || '',
                 athleticMatrixTotal: p.athleticMatrixTotal ?? record?.athleticMatrixTotal ?? null,
                 athleticMatrixPosition: p.athleticMatrixPosition ?? record?.athleticMatrixPosition ?? null,
             };
         });
+
+        // Two names that are one merged record are one player.
+        for (let i = everyone.length - 1; i >= 0; i -= 1) {
+            const { id } = everyone[i];
+            if (id && everyone.findIndex(p => p.id === id) !== i) everyone.splice(i, 1);
+        }
 
         // A player one analyst has ranked and another hasn't is not missing
         // from the second board — he is UNRANKED on it. Dropping him meant a

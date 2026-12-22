@@ -84,6 +84,7 @@ export const playerFields = renamer({
     athleticMatrixPosition: 'o',
     createdAt: 'c',
     updatedAt: 'e',
+    mergedInto: 'g',
     /**
      * Which seasons' pools this player is in.
      *

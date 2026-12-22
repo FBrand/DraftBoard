@@ -18,6 +18,7 @@
  * is what makes that move a change of adapter rather than a rewrite.
  */
 import { buildNameIndex, findMatchingIndex, nameKey } from './nameMatcher';
+import { samePosition } from './positionTaxonomy';
 import { repository } from '../data/repository';
 import { prefixedId } from './ids';
 import { playerFields } from '../data/fieldNames';
@@ -224,7 +225,8 @@ export function endBatch() {
 
 export function loadRegistry() {
     const map = repository.docs(PLAYERS) ?? {};
-    const stored = Object.entries(map).map(([id, doc]) => ({ ...playerFields.fat(doc), id }));
+    const stored = Object.entries(map).map(([id, doc]) => ({ ...playerFields.fat(doc), id }))
+        .filter(p => !p.mergedInto);
     // Uncommitted records are part of the registry as far as anybody asking
     // is concerned. They are about to be.
     return batched && batched.length ? [...stored, ...batched] : stored;
@@ -272,8 +274,41 @@ export function searchPlayers(term, limit = 6) {
 }
 
 export function byId(id) {
-    const doc = repository.get(PLAYERS, id);
-    return doc ? { ...playerFields.fat(doc), id } : null;
+    const held = canonicalId(id);
+    const doc = repository.get(PLAYERS, held);
+    return doc ? { ...playerFields.fat(doc), id: held } : null;
+}
+
+/**
+ * The record an id stands for. A merged record stays, pointing at the one kept,
+ * so boards, charts and remarks written under its id still find the man.
+ */
+export function canonicalId(id) {
+    let held = id;
+    for (let hops = 0; hops < 10; hops += 1) {
+        const next = held ? repository.get(PLAYERS, held)?.[playerFields.map.mergedInto] : null;
+        if (!next) break;
+        held = next;
+    }
+    return held;
+}
+
+/** The ids folded into this record. */
+export function mergedIds(id) {
+    return Object.entries(repository.docs(PLAYERS) ?? {})
+        .filter(([other, doc]) => doc?.[playerFields.map.mergedInto] && canonicalId(other) === id)
+        .map(([other]) => other);
+}
+
+/**
+ * The record for somebody a person has just added. Only the same name at a
+ * compatible description is him; a near-miss they chose to keep is new.
+ */
+export function register({ name, position, school }) {
+    const same = loadRegistry().find(p => nameKey(p.name) === nameKey(name)
+        && samePosition(p.position, position)
+        && (!school || !p.school || nameKey(p.school) === nameKey(school)));
+    return same ? same.id : resolveAll([{ name, position, school }], { distinct: true })[0];
 }
 
 /**
@@ -284,7 +319,7 @@ export function byId(id) {
  *
  * Returns ids positionally matching `candidates`.
  */
-export function resolveAll(candidates, { create = true } = {}) {
+export function resolveAll(candidates, { create = true, distinct = false } = {}) {
     const players = loadRegistry();
     const rows = lookupRows(players);
     const index = buildNameIndex(rows);
@@ -299,7 +334,7 @@ export function resolveAll(candidates, { create = true } = {}) {
         const name = clean(c?.name);
         if (!name) { ids.push(null); return; }
 
-        const at = findMatchingIndex(name, index, { position: c.position, school: c.school });
+        const at = distinct ? -1 : findMatchingIndex(name, index, { position: c.position, school: c.school });
         if (at !== -1) { ids.push(rows[at].id); return; }
         if (!create) { ids.push(null); return; }
 
@@ -402,7 +437,7 @@ export function setFacts(id, patch, opts) {
     const changed = changedFacts(record, patch);
     if (!changed) return false;
 
-    repository.commit(PLAYERS, [{ id, doc: patchOf(changed), merge: true }], opts);
+    repository.commit(PLAYERS, [{ id: record.id, doc: patchOf(changed), merge: true }], opts);
     return true;
 }
 
@@ -450,7 +485,7 @@ export function setFactsMany(updates, opts) {
         if (!record || !patch) return;
 
         const changed = changedFacts(record, patch);
-        if (changed) changes.push({ id, doc: patchOf(changed), merge: true });
+        if (changed) changes.push({ id: record.id, doc: patchOf(changed), merge: true });
     });
 
     if (changes.length) repository.commit(PLAYERS, changes, opts);
@@ -511,32 +546,36 @@ export function setHidden(id, hidden) {
 
 /**
  * Folds `mergeId` into `keepId` — for when two records turn out to be one
- * person. The loser's identities become aliases of the winner, so anything
- * still resolving by his old name lands on the right record.
+ * person. The loser's identities become aliases of the winner, the winner takes
+ * any fact it lacked, and the loser stays behind as a pointer: rewriting other
+ * people's boards and remarks to the new id is not something one expert may do.
  */
 export function merge(keepId, mergeId) {
-    if (keepId === mergeId) return false;
     const keep = byId(keepId);
     const loser = byId(mergeId);
-    if (!keep || !loser) return false;
+    if (!keep || !loser || keep.id === loser.id) return false;
 
-    const aliases = [...(keep.aliases ?? []), ...(loser.aliases ?? []),
-        { name: loser.name, position: loser.position, school: loser.school }];
     const seen = new Set();
-    const deduped = aliases.filter(a => {
-        const k = `${a.name}|${a.position}|${a.school}`;
-        if (seen.has(k)) return false;
-        seen.add(k);
-        return true;
-    });
+    const aliases = [...(keep.aliases ?? []), ...(loser.aliases ?? []),
+        { name: loser.name, position: loser.position, school: loser.school }]
+        .filter(a => {
+            const k = `${a.name}|${a.position}|${a.school}`;
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+        });
 
-    // One commit: the survivor gains the aliases and the loser goes, and
-    // neither half of that should ever be visible without the other.
-    repository.commit(PLAYERS, [
-        { id: keepId, doc: lean({ ...keep, aliases: deduped }) },
-        { id: mergeId, doc: null },
-    ]);
-    return true;
+    const patch = { ...changedFacts(keep, Object.fromEntries(FACT_FIELDS
+        .filter(f => (keep[f] ?? null) === null && (loser[f] ?? null) !== null)
+        .map(f => [f, loser[f]]))), aliases };
+    // Copied, not moved: the pointer may be all a scoped listener holds.
+    const pools = [...new Set([...(keep.inPools ?? []), ...(loser.inPools ?? [])])];
+    if (pools.length) patch.inPools = pools;
+
+    return repository.commit(PLAYERS, [
+        { id: keep.id, doc: playerFields.lean(patch), merge: true },
+        { id: loser.id, doc: playerFields.lean({ mergedInto: keep.id }), merge: true },
+    ]).then(() => true);
 }
 
 /** Test/reset hook — drops every record. */

@@ -73,8 +73,10 @@ function recordDraftFacts(drafted) {
     if (unknown.length) {
         const found = resolveAll(unknown.map(i => ({
             name: drafted[i].name, position: drafted[i].position, school: drafted[i].school,
-        })));
+        })), { create: false });
         unknown.forEach((at, j) => { ids[at] = found[j] ?? null; });
+        const lost = unknown.filter(i => !ids[i]).map(i => drafted[i].name);
+        if (lost.length) console.warn(`No player record for ${lost.length} pick(s): ${lost.join(', ')}`);
     }
     if (import.meta.env.DEV || globalThis.__DB_TRACE) {
         console.log(`[trace] recordDraftFacts: ${drafted.length} picks, ${unknown.length} needed resolving by name`);
@@ -636,6 +638,11 @@ export const useDraftState = () => {
         // Enrich imported player objects with ranking metadata if available.
         // draftedByUs: trust the imported flag (importedKCLeft is *remaining* picks, not historical).
         // The CSV import sets draftedByUs on each entry; fall back to checking if team === KC.
+        // Loading picks is a person adding them, so a name nobody has seen gets
+        // its record here. The saves that follow never create one.
+        resolveAll(importedDrafted.filter(p => !p.playerId && p.name)
+            .map(p => ({ name: p.name, position: p.position, school: p.school })));
+
         const playersIndex = buildNameIndex(players);
         const enrichedDrafted = importedDrafted.map(id => {
             // Imported rows never carry a registry id (sessionSerializer's
