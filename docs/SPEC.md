@@ -213,8 +213,9 @@ season you are **currently** working in, not the one you are looking at. What he
 thought then stays true, and what you have learned since keeps accumulating.
 
 Rolling back scraps the current season and returns to the previous one, which
-becomes editable again. A scrapped season is gone, and you are warned before it
-happens.
+becomes editable again. A scrapped season is hidden and its draft picks come off
+the players. Starting that year again brings it back, without the picks. You are
+warned before it happens.
 
 Switching, rolling over and rolling back all live in one Seasons screen.
 
@@ -240,6 +241,11 @@ play-along draft.
 Access is by invitation, tied to an email address. Being invited is what lets
 somebody sign in and become an author. Withdrawing the invitation removes
 access; the person is kept but marked as deactivated for the record.
+
+### Admins
+
+The first expert is an admin. Admins can make other experts admins, or remove
+that from others, but not from themselves.
 
 ### Boards and ownership
 
@@ -399,9 +405,11 @@ will be an outside linebacker in a 3-4; A CB might play CB on one team, Safety
 on another; An OT might switch to OG once entering the NFL.
 A CB will barely ever play as QB.
 
-**Group labels** — `OL = OT + IOL`. A file that says *OL* has not said tackle or
-guard, so he goes wherever there is most room rather than the app deciding which
-he is.
+**Line-up** — which depth-chart spots each name may stand in: a matrix of names
+against spots, ticked directly, one for offense and one for defense. Special
+teams have none. A group name such as *OL* is simply a name ticked for every
+line spot. A file that says *OL* has not said tackle or guard, so he goes
+wherever there is most room rather than the app deciding which he is.
 
 Compatibility governs **two** things. The first is where a player can be placed.
 The second is **which two entries might be the same man**: same name, same
@@ -511,9 +519,8 @@ wrong.
 
 ### 12.5 Two position tables, and compatibility defines merges
 
-There is no third table. The read-only "where each position lines up" table the
-user guide describes as separate **is** the compatibility table, which is
-editable.
+There are two tables, both editable: the line-up matrix and compatibility (§8).
+Group labels are part of the matrix, not a table of their own.
 
 Compatibility governs placement **and** merge candidacy: same name, same school
 and compatible positions makes two entries likely one player. Likely, not
@@ -523,12 +530,12 @@ against its three duplicate registry records; the answer is a config *and* a
 confirmation, not one or the other.
 
 *Was:* §8 claimed the relation "governs placement only", which its own next
-sentence contradicted. The user guide invented a third table.
+sentence contradicted.
 
 ### 12.6 Undo is not global
 
-The user guide is right. Clearing everything cannot be undone, and scrapping a
-season destroys it; both warn first. §9 overstated it.
+The user guide is right. Clearing everything cannot be undone, and
+scrapping a season takes its draft picks off the players (§5); both warn first. §9 overstated it.
 
 ### 12.7 Remarks group Kind → Author → Year
 
