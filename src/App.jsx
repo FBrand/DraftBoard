@@ -14,7 +14,7 @@ import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import ManageExpertsModal from './components/ManageExpertsModal';
 import { followSignedInSeason } from './utils/playerRegistry';
-import { currentSeason, setViewedSeason, createBoard, hasSharedBoard, showSeason, followShow } from './utils/boardRegistry';
+import { currentSeason, viewedSeason, setViewedSeason, createBoard, hasSharedBoard, showSeason, followShow } from './utils/boardRegistry';
 import { invalidateBoards } from './hooks/useBoardRankings';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
@@ -43,6 +43,7 @@ function App() {
     currentPick,
     remotePicks,
     loading,
+    loadedSeasonId,
     isLiveSync,
     canLiveSync,
     toggleLiveSync,
@@ -84,8 +85,17 @@ function App() {
   const [boardPlayers, placePlayer] = useBoardPlayers(players, view, draftedPlayers);
 
   React.useEffect(() => {
-    if (!loading && authUser) followSignedInSeason().catch(() => {});
-  }, [loading, authUser]);
+    if (loading || !authUser) return;
+    followSignedInSeason().then(() => {
+      // Signed in on an open page and found to work in another season than the
+      // one it loaded: stages would disagree about which season this is.
+      const mine = viewedSeason()?.id;
+      if (!mine || !loadedSeasonId || mine === loadedSeasonId) return;
+      // Kept, so the reloaded page starts there before anybody is known.
+      setViewedSeason(mine);
+      window.location.reload();
+    }).catch(() => {});
+  }, [loading, authUser, loadedSeasonId]);
 
   // Somebody else moving the show on does not move you; you are told.
   const shownRef = React.useRef(null);

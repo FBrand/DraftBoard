@@ -62,7 +62,11 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
         setError(null);
         setBusy(true);
         try {
-            const made = await startSeason(Number(wanted));
+            const made = await startSeason(Number(wanted)).catch((err) => {
+                setError(err.message);
+                return undefined;
+            });
+            if (made === undefined) return;
             if (!made) {
                 setError(seasons.some(s => s.year === Number(wanted))
                     ? `${wanted} is not ahead of the season you are in. Open it from the list to look at it.`

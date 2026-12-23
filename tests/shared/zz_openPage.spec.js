@@ -96,3 +96,26 @@ for (const email of [null, 'watching@example.com']) {
         await put('seasons/s_2033', { y: 2033, t: 'scrapped', d: false });
     });
 }
+
+test("a new season does not start with last year's picks", async ({ browser }) => {
+    await put('seasons/s_2034', { y: 2034, t: 'open', d: false });
+    await put('settings/show', { s: 's_2034' });
+    const page = await open(browser);
+    await expect(onTheClock(page)).toContainText('#1', { timeout: 60_000 });
+    await expect.soft(page.getByText('OUR PICKS LEFT').locator('..')).toContainText('none left');
+    await put('seasons/s_2034', { y: 2034, t: 'scrapped', d: false });
+});
+
+test('signing in on an open page shows the draft of the season you work in', async ({ browser }) => {
+    await put('seasons/s_2035', { y: 2035, t: 'open', d: false });
+    await open(browser, 'elsewhere@example.com');
+    const [uid, author] = Object.entries(await collection('authors')).find(([, a]) => a.e === 'elsewhere@example.com');
+    await put(`authors/${uid}`, { ...author, w: 's_2035' });
+
+    const page = await open(browser);
+    await expect(page.getByText('DRAFT COMPLETE')).toBeVisible({ timeout: 30_000 });
+    await signInAsExpert(page, 'elsewhere@example.com');
+    // 2035's, which nobody has started. The lead button is already for 2035.
+    await expect.soft(onTheClock(page)).toContainText('#1', { timeout: 20_000 });
+    await put('seasons/s_2035', { y: 2035, t: 'scrapped', d: false });
+});

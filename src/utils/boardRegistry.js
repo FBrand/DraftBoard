@@ -205,8 +205,9 @@ export function viewedSeason() {
         if (held) return held;
     }
     const season = currentSeason();
-    // An expert's own season is not known until his record has been read.
-    const known = !repository.isExpert() || !!repository.get(AUTHORS, who);
+    // Neither the pointer nor an expert's own season is known before it is read.
+    const known = repository.hasRead(SETTINGS) && repository.hasRead(SEASONS)
+        && (!repository.isExpert() || !!repository.get(AUTHORS, who));
     if (season && known) settled = { who, id: season.id };
     return season;
 }
@@ -402,6 +403,8 @@ export function renameAuthor(id, name) {
  * year's placements forward would be worse still — a draft class is entirely
  * new players, so it would assert judgements about people nobody has watched.
  */
+const UNREAD = 'Could not read what is stored, so nothing was changed. Try again.';
+
 export async function startSeason(year) {
     const n = Number(year);
     if (!Number.isInteger(n) || n < 2000 || n > 2999) return null;
@@ -413,21 +416,22 @@ export async function startSeason(year) {
     // Already working there, or an older season: that is for looking at.
     if (found && !scrapped && from && n <= from.year) return null;
 
-    // Written down before there is anything newer to mistake for it.
-    if (show && !repository.get(SETTINGS, 'show')) await moveShow(show.id);
-
     // Keyed by year, so two experts rolling over at once make one season.
     const season = found
         ? { ...found, status: 'open' }
         : { id: `s_${n}`, year: n, status: 'open', seeded: false, createdAt: new Date().toISOString() };
-    if (!found || scrapped) await write(SEASONS, seasonFields, season);
 
-    // What is carried over, and what must not be written over, is read first.
+    // What is carried over, and what must not be written over, is read before
+    // anything is written.
     await Promise.all([openDepthCharts(from?.id), openDepthCharts(season.id), openSetup(season.id)]);
     const unread = [from?.id, season.id].filter(Boolean)
         .flatMap(id => ['rosterState', 'fa_state_v1'].map(stage => rowsPath(stage, id)))
         .some(path => repository.loadFailed(path));
-    if (unread) return null;
+    if (unread) throw new Error(UNREAD);
+
+    // Written down before there is anything newer to mistake for it.
+    if (show && !repository.get(SETTINGS, 'show')) await moveShow(show.id);
+    if (!found || scrapped) await write(SEASONS, seasonFields, season);
 
     initialiseSeason(season.id, { carryRosterFrom: from?.id ?? null });
     if (!found) {
@@ -513,11 +517,12 @@ export async function scrapSeason() {
     if (stages.some(stage => repository.loadFailed(rowsPath(stage, outgoing.id)))) {
         return { ok: false, reason: 'unread' };
     }
+    // Draft facts live on players, and only resident ones can be seen. Loaded
+    // before anything is wiped, as this fails when offline.
+    if (last) await ensureAllPlayers();
     await Promise.all(stages.map(stage => removeChart(stage, outgoing.id, last ? ALL_SCOPES : myScope())));
 
     if (last) {
-        // Draft facts live on players, and only resident ones can be seen.
-        await ensureAllPlayers();
         await removeDraft(outgoing.id);
         await write(SEASONS, seasonFields, { ...outgoing, status: 'scrapped' });
         if (repository.get(SETTINGS, 'show')?.s === outgoing.id) await moveShow(previous.id);

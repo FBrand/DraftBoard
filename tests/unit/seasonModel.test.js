@@ -241,3 +241,34 @@ describe('moving the show', () => {
         expect((await pageLoad()).workingSeason().id).toBe('s_2026');
     });
 });
+
+describe('a page asked before the pointer has arrived', () => {
+    it('shows the season the pointer names once it has', async () => {
+        fake.db.seasons = { s_2026: { y: 2026, t: 'current' }, s_2027: { y: 2027, t: 'open' } };
+        fake.db.settings = { show: { s: 's_2027' } };
+        fake.who = null;
+        vi.resetModules();
+        const registry = await import('../../src/utils/boardRegistry');
+        const { repository } = await import('../../src/data/repository');
+        await repository.ready('seasons');
+        registry.viewedSeason();
+        await repository.ready('settings');
+        expect(registry.viewedSeason().id).toBe('s_2027');
+    });
+});
+
+describe('a setting written before the pointer has arrived', () => {
+    it('does not pass for the pointer having been read', async () => {
+        fake.db.seasons = { s_2026: { y: 2026, t: 'current' }, s_2027: { y: 2027, t: 'open' } };
+        fake.db.settings = { show: { s: 's_2027' } };
+        fake.who = null;
+        vi.resetModules();
+        const registry = await import('../../src/utils/boardRegistry');
+        const { repository } = await import('../../src/data/repository');
+        await repository.ready('seasons');
+        repository.commit('settings', [{ id: 'app', doc: { x: 1 }, merge: true }]);
+        registry.viewedSeason();
+        await repository.ready('settings');
+        expect(registry.viewedSeason().id).toBe('s_2027');
+    });
+});
