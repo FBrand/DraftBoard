@@ -82,6 +82,12 @@ export function highestDraftPick(players) {
     }, 0);
 }
 
+/** The selection with the highest number, which is the one undo takes back. */
+export function latestDraftPick(players) {
+    return (players ?? []).filter(isDraftPick)
+        .reduce((last, p) => (!last || pickNumberOf(p) > pickNumberOf(last) ? p : last), null);
+}
+
 /**
  * Splits the acquisition suffix off a roster name.
  *
