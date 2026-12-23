@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "npm run test:unit && npm run test:browser",
+    "test:quick": "sh scripts/quick-suite.sh",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:browser": "playwright test --config playwright.fast.config.js",

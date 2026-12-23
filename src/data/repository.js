@@ -476,6 +476,11 @@ export function createRepository(adapter = localAdapter) {
         return cache.has(collection) || !!adapter.loadSync;
     }
 
+    /** Whether the store has answered. A write made before that fills the cache too. */
+    function hasRead(collection) {
+        return loaded.has(collection) || !!adapter.loadSync;
+    }
+
     /**
      * Whether the last load of this collection failed to reach the store.
      *
@@ -1256,7 +1261,7 @@ export function createRepository(adapter = localAdapter) {
     restoreQueue();
 
     return {
-        ready, readyVia, ensureLoaded, docs, storedDocs, isLoaded, collections, loadFailed, isLive, follow, get, all, query,
+        ready, readyVia, ensureLoaded, docs, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, follow, get, all, query,
         refusedWrites, discardRefused, reread, dropPrivate, writeFailed, superseding, scope, unscope, sendStranded, discardStranded,
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, discardPending, adapter,

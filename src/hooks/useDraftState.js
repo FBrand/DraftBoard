@@ -358,7 +358,8 @@ export const useDraftState = () => {
                     })()
                     : rawPlayers;
                 poolRef.current = parsedPlayers;
-                const parsedOurPicks = parsePicks(picksText) || [];
+                // The shipped picks are the shipped season's and nobody else's.
+                const parsedOurPicks = seasonIsSeeded() ? parsePicks(picksText) || [] : [];
 
                 // Picks as documents — see data/draftStore.js. The blob is the
                 // older shape: read once, written out as picks, and dropped.
@@ -389,7 +390,7 @@ export const useDraftState = () => {
                         const parsedState = savedState ?? {};
                         // No file to fall back to: a draft comes from the store or it is empty.
                         const savedDrafted = Array.isArray(parsedState.draftedPlayers) ? parsedState.draftedPlayers : [];
-                        const savedKCLeft = Array.isArray(parsedState.ourPicksLeft) ? parsedState.ourPicksLeft : (seasonIsSeeded() ? seedKCLeft : []);
+                        const savedKCLeft = Array.isArray(parsedState.ourPicksLeft) ? parsedState.ourPicksLeft : seedKCLeft;
 
                         // Both joins, now id-first for anyone the registry
                         // already knows — see reconcileDraft()'s own comment.
@@ -916,6 +917,8 @@ export const useDraftState = () => {
         currentPick,
         remotePicks: remotePicks || [],
         loading,
+        // The season what is above belongs to.
+        loadedSeasonId: seasonId(),
         isLiveSync,
         canLiveSync,
         columnOrder,
