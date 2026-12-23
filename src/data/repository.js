@@ -171,7 +171,8 @@ export function createRepository(adapter = localAdapter) {
 
     /**
      * What of a failed write nothing newer has overtaken, or null. Sending the
-     * rest again would put an old value over a new one.
+     * rest again would put an old value over a new one. A full write trimmed
+     * to a patch can no longer remove a field; nothing here relies on that.
      */
     function stillCurrent(write) {
         const held = latest.get(keyOf(write.collection, write.id));
@@ -704,7 +705,9 @@ export function createRepository(adapter = localAdapter) {
         if (!Array.isArray(saved) || !saved.length) return;
 
         queueOnDisk = true;
-        saved.forEach(w => {
+        saved.forEach(({ seq: _counted, ...w }) => {
+            // Its number belonged to the last page's count. Unnumbered, it
+            // gives way to anything written from now on.
             if (!w?.collection || !w?.id) return;
             const key = keyOf(w.collection, w.id);
             if (w.refused) refused.set(key, { ...w });
@@ -821,7 +824,8 @@ export function createRepository(adapter = localAdapter) {
         if (!current) return { ...verdict, overtaken: true };
         if (verdict.permanent) {
             const key = keyOf(write.collection, write.id);
-            pending.delete(key);
+            // A newer write waiting for the same document stays waiting.
+            if ((pending.get(key)?.seq ?? 0) <= (write.seq ?? 0)) pending.delete(key);
             refused.set(key, { ...current, error: err, advice: verdict.advice });
             gaveUp = true;
             persistQueue();
@@ -1000,7 +1004,9 @@ export function createRepository(adapter = localAdapter) {
         // changed" is the whole reason this exists — signing in is exactly
         // what turns a permission-denied into a write that lands. They are
         // kept out of READS, not out of retries.
-        refused.forEach((w, k) => pending.set(k, { collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, attempts: 0 }));
+        refused.forEach((w, k) => pending.set(k, {
+            collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, seq: w.seq, attempts: 0,
+        }));
         refused.clear();
         pending.forEach((w, k) => pending.set(k, { ...w, attempts: 0 }));
         if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }

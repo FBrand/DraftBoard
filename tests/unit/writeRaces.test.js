@@ -136,3 +136,78 @@ describe('a followed collection, after loading the rest of it', () => {
         expect(repo.get('players', 'p1')?.k).toBe(12);
     });
 });
+
+describe('a queued write that outlives its number', () => {
+    it('does not overtake a newer one after a reload', async () => {
+        const store = database({ boards: { b1: { n: 0 } } });
+        const before = store.open();
+        await before.ready('boards');
+        // Several writes, so the one left waiting carries a high number.
+        await before.set('boards', 'b1', { n: 1 });
+        await before.set('boards', 'b1', { n: 2 });
+        store.plans.push({ fails: 'unavailable' });
+        await before.set('boards', 'b1', { n: 'older' });
+        expect(JSON.parse(localStorage.getItem('pending_writes_v1'))).toHaveLength(1);
+        vi.clearAllTimers();
+
+        const after = store.open();
+        await after.ready('boards');
+        store.plans.push({ takes: 400, fails: 'unavailable' }, {});
+        await settle(1100);
+        after.set('boards', 'b1', { n: 'newer' });
+        await settle();
+
+        expect(store.db.boards.b1).toEqual({ n: 'newer' });
+    });
+
+    it('is not dropped when "Try again" fails for a passing reason', async () => {
+        const store = database({ boards: { b1: { n: 0 } } });
+        const repo = store.open();
+        await repo.ready('boards');
+        store.plans.push({ fails: 'permission-denied' });
+        await repo.set('boards', 'b1', { n: 'mine' });
+        expect(repo.syncState()).toMatchObject({ state: 'failed', refused: 1 });
+
+        // Signed in now, but the connection drops for a moment.
+        store.plans.push({ fails: 'unavailable' });
+        await repo.retryNow();
+        expect(repo.syncState().state).toBe('retrying');
+        await settle();
+
+        expect(store.db.boards.b1).toEqual({ n: 'mine' });
+    });
+});
+
+describe('two patches to one document, answered in the wrong order', () => {
+    it('keeps the newer one waiting when the older is refused', async () => {
+        const store = database({ players: { p1: { n: 'Old' } } });
+        const repo = store.open();
+        await repo.ready('players');
+        store.plans.push({ takes: 200, fails: 'permission-denied' }, { fails: 'unavailable' });
+
+        repo.commit('players', [{ id: 'p1', doc: { k: 12 }, merge: true }]);
+        await settle(10);
+        repo.commit('players', [{ id: 'p1', doc: { n: 'New' }, merge: true }]);
+        await settle();
+        // The refusal stops the timer; a person asks again.
+        store.plans.length = 0;
+        await repo.retryNow();
+
+        expect(store.db.players.p1.n).toBe('New');
+    });
+});
+
+describe('a write made while the rest of a collection is loading', () => {
+    it('stays on screen when that load fails', async () => {
+        const store = database({ players: { p1: { z: ['s27'] } } });
+        const repo = store.open();
+        repo.scope('players', 'z', 's27');
+        await repo.readyVia('players');
+
+        store.failReads = 1;
+        const widening = repo.unscope('players').catch(() => {});
+        repo.commit('players', [{ id: 'p1', doc: { k: 12 }, merge: true }]);
+        await widening;
+        expect(repo.get('players', 'p1')?.k).toBe(12);
+    });
+});
