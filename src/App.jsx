@@ -51,6 +51,7 @@ function App() {
     updateOurPicks,
     resetDraft,
     undoAction,
+    undoDraft,
     signUndrafted,
     columnOrder,
     importDraftState
@@ -323,7 +324,7 @@ function App() {
               draftPlayer={draftPlayer}
               updateOurPicks={updateOurPicks}
               resetDraft={resetDraft}
-              undoAction={undoAction}
+              undoAction={undoDraft}
               columnOrder={columnOrder}
               importDraftState={importDraftState}
               signUndrafted={signUndrafted}

@@ -20,7 +20,7 @@ import { viewedSeason, seasonIsSeeded } from '../utils/boardRegistry';
 
 import { parseRankings, parsePicks } from '../utils/dataParser';
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
-import { highestDraftPick, isUndraftedSigning, roundForPick, lastDraftPick } from '../utils/draftPhase';
+import { highestDraftPick, latestDraftPick, pickNumberOf, isUndraftedSigning, roundForPick, lastDraftPick } from '../utils/draftPhase';
 import { TEAM_CONFIG } from '../constants';
 import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
@@ -522,7 +522,9 @@ export const useDraftState = () => {
         // A typed name has no id yet, and the pick must carry one.
         const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
         if (alreadyTaken({ id: playerId })) return;
-        saveHistory();
+        // A pick is undone by its number, so nothing older is left to restore.
+        acted.current = true;
+        setHistory(null);
 
         const pickNumber = currentPick;
         const isOurPick = ourPicksLeft.includes(pickNumber);
@@ -585,7 +587,7 @@ export const useDraftState = () => {
 
         triggerChime();
         setCurrentPick(prev => prev + 1);
-    }, [currentPick, ourPicksLeft, remotePicks, players, saveHistory, triggerChime, privatePick, alreadyTaken]);
+    }, [currentPick, ourPicksLeft, remotePicks, players, triggerChime, privatePick, alreadyTaken]);
 
     /**
      * Signs an undrafted free agent. Deliberately NOT draftPlayer: that stamps
@@ -643,6 +645,23 @@ export const useDraftState = () => {
         setYourPicks(history.yourPicks);
         setHistory(null);
     }, [history]);
+
+    /** The draft screen's undo: the last edit, else the latest pick, however often. */
+    const undoDraft = useCallback(() => {
+        if (history) { undoAction(); return; }
+        const last = latestDraftPick(draftedPlayers);
+        if (!last) return;
+        acted.current = true;
+        const pickNumber = pickNumberOf(last);
+        const at = resolvePlayerIndex(last, players);
+        setPlayers(prev => prev.map((p, idx) =>
+            idx === at ? { ...p, drafted: false, pickNumber: null, draftedByUs: false, team: null } : p
+        ));
+        setDraftedPlayers(prev => prev.filter(p => p !== last));
+        setYourPicks(prev => prev.filter(p => pickNumberOf(p) !== pickNumber));
+        if (last.draftedByUs) setOurPicksLeft(prev => [...new Set([...prev, pickNumber])].sort((a, b) => a - b));
+        setCurrentPick(pickNumber);
+    }, [history, undoAction, draftedPlayers, players]);
 
     const updateOurPicks = useCallback((newPicks) => {
         saveHistory();
@@ -926,6 +945,7 @@ export const useDraftState = () => {
         draftPlayer,
         signUndrafted,
         undoAction,
+        undoDraft,
         updateOurPicks,
         resetDraft,
         importDraftState
