@@ -57,12 +57,14 @@ board that ranked him is done.
 begins where an offseason begins: last season's roster becomes free agency's
 candidate pool, and the new roster keeps that roster's shape — its position
 rows and slot counts — and none of its players, because the 53 is what the
-offseason produces rather than what it starts from. It creates no boards; who
-is scouting this year is a decision, and last year's placements are about
-players who have left.
+offseason produces rather than what it starts from. Each expert moves on
+their own: you get an empty board, and the shared one is made if nobody has yet.
 
-**Rolling back** deletes the current season and everything on it, and asks
-first, naming the boards that go. Evaluations are kept.
+**Rolling back** takes you to the previous season and asks first. Your roster
+and free agency for the season you leave are wiped, because they build on the
+earlier roster. Players and rankings stay. When the last expert leaves, the
+official roster and free agency and the draft picks are wiped too, and the
+season is hidden.
 
 ---
 
