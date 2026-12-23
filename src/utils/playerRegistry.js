@@ -34,6 +34,18 @@ export const STATE_VERSION = 1;
  * used before players were documents. Awaited once at startup; every read
  * after that is synchronous, off the repository's in-memory copy.
  */
+let narrowedTo = null;
+
+/**
+ * Whoever signs in may turn out to work in another season than the one the
+ * players were narrowed to before anybody was known. Loads them all then.
+ */
+export function followSignedInSeason() {
+    if (!narrowedTo || activeSeason()?.id === narrowedTo) return Promise.resolve();
+    narrowedTo = null;
+    return repository.unscope(PLAYERS);
+}
+
 export async function openRegistry() {
     // Loaded by WATCHING rather than reading-then-watching.
     //
@@ -48,9 +60,12 @@ export async function openRegistry() {
     // promise still settles on a store that cannot push — which is what stops
     // a silent watcher hanging the app instead of showing it a stale board.
     // A marked season loads only the players it uses.
-    await repository.ready('seasons');
+    await Promise.all([repository.ready('seasons'), repository.ready('settings')]);
     const season = activeSeason();
-    if (season?.marked) repository.scope(PLAYERS, playerFields.map.usedIn, season.id);
+    if (season?.marked) {
+        narrowedTo = season.id;
+        repository.scope(PLAYERS, playerFields.map.usedIn, season.id);
+    }
     await repository.readyVia(PLAYERS);
 }
 

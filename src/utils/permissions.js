@@ -23,7 +23,7 @@
  * arriving with nowhere obvious to go. Two functions that can disagree about
  * whether an edit is allowed is a bug waiting for a Tuesday.
  */
-import { viewedSeason } from './boardRegistry';
+import { viewedSeason, workingSeason, showSeason } from './boardRegistry';
 
 /** The signed-in expert, or null. Auth lands here; nothing else changes. */
 let currentUser = null;
@@ -82,14 +82,20 @@ export function isExpert() {
 export function editRefusal(subject = {}) {
     const season = viewedSeason();
 
-    if (season && season.status !== 'current') {
-        // An evaluation is not a placement. Writing down what you have learned
-        // about a player is not editing the record of where he was ranked.
-        if (subject.kind === 'evaluation') return null;
-        return {
-            reason: 'archived-season',
-            message: `${season.year} is finished — its boards, roster and draft are the record of that season.`,
-        };
+    const working = workingSeason();
+    // An evaluation is not a placement. Writing down what you have learned
+    // about a player is not editing the record of where he was ranked.
+    if (season && subject.kind !== 'evaluation') {
+        if (working && season.id !== working.id) {
+            return {
+                reason: 'archived-season',
+                message: `You are working in ${working.year}. ${season.year} is here to look at.`,
+            };
+        }
+        // What has no owner closes when the show moves past it.
+        if (subject.shared && season.year < (showSeason()?.year ?? season.year)) {
+            return { reason: 'archived-season', message: `The show has moved on from ${season.year}.` };
+        }
     }
 
     if (subject.ownerId && isExpert() && subject.ownerId !== currentUser.id) {

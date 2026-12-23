@@ -1,8 +1,11 @@
+import { ConfirmDialog } from './Dialogs';
+import { repository } from '../data/repository';
+import { isExpert } from '../utils/permissions';
 import React, { useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import {
     listSeasons, currentSeason, viewedSeason, setViewedSeason,
-    startSeason, scrapSeason, listBoards,
+    startSeason, scrapSeason, listBoards, othersWorkingIn, showSeason, moveShow,
 } from '../utils/boardRegistry';
 
 /**
@@ -17,12 +20,12 @@ import {
  * Two moves, and they are not symmetrical, which is why they do not look
  * alike here. Starting a season is additive and safe: nothing is lost, the
  * outgoing season freezes and stays. Rolling back DELETES the current season
- * and everything on it, which is the only destructive action in the app that
- * is not "start clean slate" — so it asks first, and it names exactly what
- * goes.
+ * and everything on it, which is undone by starting the year again,
+ * though the picks do not come back.
  */
 export default function SeasonModal({ isOpen, onClose, onChanged }) {
     const [confirmingRollback, setConfirmingRollback] = useState(false);
+    const [moving, setMoving] = useState(null);
     const [year, setYear] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
@@ -32,9 +35,9 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
 
     const seasons = listSeasons();
     const current = currentSeason();
+    const show = showSeason();
     const viewing = viewedSeason();
-    const previous = seasons.filter(s => s.id !== current?.id && s.status === 'archived')
-        .sort((a, b) => (b.year ?? 0) - (a.year ?? 0))[0] ?? null;
+    const previous = seasons.find(s => current && s.year < current.year) ?? null;
 
     // Reload rather than re-render. A season change swaps the roster, the
     // draft, free agency, the prospect pool and every board at once, and most
@@ -49,16 +52,20 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
         done();
     };
 
-    const create = async (e) => {
+    const create = (e) => {
         e.preventDefault();
+        return enter(Number(year));
+    };
+
+    const enter = async (wanted) => {
         if (busy) return;
         setError(null);
         setBusy(true);
         try {
-            const made = await startSeason(Number(year));
+            const made = await startSeason(Number(wanted));
             if (!made) {
-                setError(seasons.some(s => s.year === Number(year))
-                    ? `There is already a ${year} season.`
+                setError(seasons.some(s => s.year === Number(wanted))
+                    ? `${wanted} is not ahead of the season you are in. Open it from the list to look at it.`
                     : 'Give a year, like 2027.');
                 return;
             }
@@ -74,9 +81,10 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
         try {
             const out = await scrapSeason();
             if (!out.ok) {
-                setError(out.reason === 'nothing-underneath'
-                    ? 'There is no earlier season to go back to.'
-                    : 'Could not roll back.');
+                setError({
+                    'nothing-underneath': 'There is no earlier season to go back to.',
+                    'lead-held': 'Somebody else holds the draft lead for this season, so it cannot be scrapped.',
+                }[out.reason] ?? 'Could not roll back.');
                 return;
             }
             done();
@@ -84,8 +92,6 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
             setBusy(false);
         }
     };
-
-    const doomedBoards = current ? listBoards(current.id, { all: true }) : [];
 
     // The confirm block names both seasons, and it outlives the thing it is
     // asking about: scrapSeason() succeeds, the season underneath becomes
@@ -118,23 +124,40 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                         className="season-open"
                                         onClick={() => view(s)}
                                         disabled={isViewing}
-                                        title={isCurrent
-                                            ? 'The season you are working in'
-                                            : 'Open this season — its boards are read-only'}
+                                        title={isCurrent ? 'The season you are working in' : 'Look at this season'}
                                     >
                                         <span className="season-year">{s.year}</span>
                                         <span className={`season-tag ${isCurrent ? 'live' : 'archived'}`}>
-                                            {isCurrent ? 'current' : 'read-only'}
+                                            {isCurrent ? 'yours' : 'read-only'}
                                         </span>
+                                        {s.id === show?.id && <span className="season-tag live">the show</span>}
                                         <span className="season-boards">
                                             {listBoards(s.id, { all: true }).length} board{listBoards(s.id, { all: true }).length === 1 ? '' : 's'}
                                         </span>
                                         {isViewing && <span className="season-viewing">open</span>}
                                     </button>
+                                    {current && s.year > current.year && (
+                                        <button type="button" className="ap-link" disabled={busy}
+                                            onClick={() => enter(s.year)}>Work in {s.year}</button>
+                                    )}
+                                    {repository.isLive() && isExpert() && s.id !== show?.id && (
+                                        <button type="button" className="ap-link" disabled={busy}
+                                            onClick={() => setMoving(s)}>Make it the show's</button>
+                                    )}
                                 </li>
                             );
                         })}
                     </ul>
+
+                    {moving && (
+                        <ConfirmDialog
+                            title={`Move the show to ${moving.year}?`}
+                            message="The live draft and what the audience sees move there. Other experts stay where they are."
+                            confirmLabel="Move the show"
+                            onCancel={() => setMoving(null)}
+                            onConfirm={async () => { await moveShow(moving.id); done(); }}
+                        />
+                    )}
 
                     <form className="season-new" onSubmit={create}>
                         <label htmlFor="season-year">Start a new season</label>
@@ -155,7 +178,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                         </div>
                         <p className="season-note">
                             {current
-                                ? `${current.year} freezes and stays. The new season starts with no boards — who is scouting this year is a decision, and last year's placements are about players who have left.`
+                                ? `You move into it, with a new board of your own. Others stay in ${current.year} until they move too.`
                                 : 'The first season.'}
                         </p>
                     </form>
@@ -171,27 +194,27 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                 >Roll back to {previous ? previous.year : 'the previous season'}</button>
                                 <p className="season-note">
                                     {previous
-                                        ? `Deletes ${current.year} and everything on it.`
+                                        ? `Takes you back to ${previous.year}.`
                                         : 'Nothing to go back to — this is the only season.'}
                                 </p>
                             </>
                         ) : (
                             <>
                                 <p className="season-warning">
-                                    This deletes the <strong>{current.year}</strong> season
-                                    {doomedBoards.length > 0
-                                        ? <> and its {doomedBoards.length} board{doomedBoards.length === 1 ? '' : 's'} — {doomedBoards.map(b => b.label).join(', ')} — with every placement on {doomedBoards.length === 1 ? 'it' : 'them'}.</>
-                                        : <>, which has no boards on it yet.</>}
-                                    {' '}{previous.year} becomes current again, exactly as you left it.
-                                    Evaluations are kept — what you learned about a player does not stop
-                                    being true because the board is gone.
-                                    <br />This cannot be undone.
+                                    You go back to <strong>{previous.year}</strong>.{' '}
+                                    {othersWorkingIn(current.id)
+                                        ? <>Others are still working in {current.year}, so it stays as it is.</>
+                                        : <>
+                                            Nobody else is in <strong>{current.year}</strong>, so it is hidden and its
+                                            draft picks come off the players. Starting {current.year} again brings it
+                                            back, without the picks.
+                                        </>}
                                 </p>
                                 <div className="season-confirm-row">
                                     <button type="button" className="action-button secondary"
-                                        onClick={() => setConfirmingRollback(false)}>Keep {current.year}</button>
+                                        onClick={() => setConfirmingRollback(false)}>Stay in {current.year}</button>
                                     <button type="button" className="action-button danger" disabled={busy}
-                                        onClick={rollBack}>Delete {current.year}</button>
+                                        onClick={rollBack}>Leave {current.year}</button>
                                 </div>
                             </>
                         )}

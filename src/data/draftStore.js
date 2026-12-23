@@ -315,6 +315,8 @@ export function writeDraft(seasonId, state) {
  * this season's year. A roster veteran drafted in 2021 has his own draftYear
  * and is not touched.
  */
+const someoneElseLeads = seasonId => !!draftLead(seasonId) && !iAmLead(seasonId);
+
 export function removeDraft(seasonId) {
     const doomed = draftedIn(seasonId);
     if (doomed.length) {
@@ -326,9 +328,9 @@ export function removeDraft(seasonId) {
         setFactsMany(doomed.map(({ playerId }) => ({
             id: playerId,
             patch: Object.fromEntries(DRAFT_FACTS.map(f => [f, null])),
-        })), { mine: !iAmLead(seasonId) });
+        })), { mine: someoneElseLeads(seasonId) });
     }
-    return repository.remove(DRAFT_STATE, draftScope(seasonId), { mine: !iAmLead(seasonId) });
+    return repository.remove(DRAFT_STATE, draftScope(seasonId), { mine: someoneElseLeads(seasonId) });
 }
 
 /** Kept so a caller can ask about one player without reading the whole draft. */

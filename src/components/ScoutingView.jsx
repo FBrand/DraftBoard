@@ -105,7 +105,9 @@ export default function ScoutingView({ players }) {
     // An archived board is a record of what somebody thought at the time. The
     // store refuses the write either way; this is what stops the controls
     // offering a change that will not happen.
-    const readOnly = !canEdit({ kind: 'placement', ownerId: boardById(activeBoard)?.ownerId });
+    const readOnly = !canEdit({
+        kind: 'placement', ownerId: boardById(activeBoard)?.ownerId, shared: !boardById(activeBoard)?.authorId,
+    });
     // How the middle column is grouped. A view preference, not board data —
     // it changes how the same players are read, never where they sit.
     const [groupBy, setGroupBy] = useState('position');

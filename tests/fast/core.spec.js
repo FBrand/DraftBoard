@@ -625,21 +625,20 @@ test.describe('seasons', () => {
             await page.waitForSelector('.switcher-btn, .scouting-empty', { timeout: 45_000 });
         };
 
-        // Rolling over starts an empty season. It creates NO boards on purpose:
-        // who is scouting this year is a decision, and last year's placements
-        // are about players who have left.
+        // Rolling over starts a season with only the shared board: last year's
+        // placements are about players who have left.
         await openSeasons();
         await page.locator('#season-year').fill('2031');
         await page.getByRole('button', { name: /Roll over/i }).click();
         await settle();
-        expect(await boards(), 'a new season arrived with boards on it').not.toContain('Consensus');
+        expect(await boards(), 'a new season arrived with last year\'s boards').not.toContain('Dan');
 
-        // Rolling back is the destructive one, so it asks first and names what
-        // goes — and then the season underneath is exactly as it was left.
+        // Rolling back asks first and says what happens — and then the season
+        // underneath is exactly as it was left.
         await openSeasons();
         await page.getByRole('button', { name: /Roll back to/i }).click();
-        await expect(page.locator('.season-warning')).toContainText('cannot be undone');
-        await page.getByRole('button', { name: /^Delete /i }).click();
+        await expect(page.locator('.season-warning')).toContainText('brings it back');
+        await page.getByRole('button', { name: /^Leave /i }).click();
         await settle();
 
         expect(await boards()).toEqual(before);

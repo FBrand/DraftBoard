@@ -138,18 +138,28 @@ describe('making a board', () => {
  * to exactly what was there rather than an approximation.
  */
 describe('rolling a season over', () => {
-    it('makes the new one current and archives the one it replaced', async () => {
+    it('moves you into it and leaves the old one as it was', async () => {
         const before = currentSeason();
         const made = await startSeason(before.year + 1);
 
-        expect(made.status).toBe('current');
         expect(currentSeason().id).toBe(made.id);
-        expect(listSeasons().find(s => s.id === before.id).status).toBe('archived');
+        expect(listSeasons().find(s => s.id === before.id).status).toBe('current');
     });
 
-    it('creates no boards — who is scouting this year is a decision', async () => {
+    it('creates the shared board, which nobody\'s arrival would otherwise make', async () => {
         const made = await startSeason(currentSeason().year + 1);
-        expect(listBoards(made.id)).toEqual([]);
+        expect(listBoards(made.id).map(b => [b.id, b.authorId])).toEqual([[`b_consensus_${made.id}`, null]]);
+    });
+
+    it('is one season per year, however many roll over to it', async () => {
+        const year = currentSeason().year + 1;
+        const made = await startSeason(year);
+        expect(made.id).toBe(`s_${year}`);
+        await scrapSeason();
+        const again = await startSeason(year);
+        expect(again.id).toBe(made.id);
+        expect(listSeasons().filter(s => s.year === year)).toHaveLength(1);
+        expect(listBoards(made.id)).toHaveLength(1);
     });
 
     it('opens on the season just started', async () => {
@@ -177,29 +187,29 @@ describe('rolling back', () => {
         expect(currentSeason()).not.toBeNull();
     });
 
-    it('drops the current season and makes the previous one current again', async () => {
+    it('hides the season and takes you back to the previous one', async () => {
         const first = currentSeason();
         await startSeason(first.year + 1);
 
         const out = await scrapSeason();
 
-        expect(out.ok).toBe(true);
+        expect(out).toMatchObject({ ok: true, scrapped: true });
         expect(currentSeason().id).toBe(first.id);
         expect(listSeasons().map(s => s.id)).not.toContain(out.dropped.id);
     });
 
-    it('takes the scrapped season’s boards and their work with it', async () => {
+    it('keeps the scrapped season\'s boards, so starting the year again brings them back', async () => {
         const first = currentSeason();
         const made = await startSeason(first.year + 1);
         const board = await createBoard({ label: 'This Year', authorName: 'Alex' });
-        localStorage.setItem(`scouting_board_v1__${board.id}`, '{"version":1,"entries":[{"name":"X"}]}');
 
-        const out = await scrapSeason();
-
-        expect(out.boardsRemoved).toBe(1);
-        expect(boardById(board.id)).toBeNull();
-        expect(localStorage.getItem(`scouting_board_v1__${board.id}`)).toBeNull();
+        await scrapSeason();
         expect(listSeasons().map(s => s.id)).not.toContain(made.id);
+        expect(boardById(board.id)).not.toBeNull();
+
+        await startSeason(first.year + 1);
+        expect(listBoards().map(b => b.id)).toContain(board.id);
+        expect(isFrozen(boardById(board.id))).toBe(false);
     });
 
     it('leaves the season underneath exactly as it was', async () => {
@@ -229,7 +239,7 @@ describe('looking at an archived season', () => {
         const made = await startSeason(first.year + 1);
         await createBoard({ label: 'New Year Board', authorName: 'Alex' });
 
-        expect(listBoards().map(b => b.label)).toEqual(['New Year Board']);
+        expect(listBoards().map(b => b.label)).toEqual(['Consensus', 'New Year Board']);
 
         setViewedSeason(first.id);
         expect(viewedSeason().id).toBe(first.id);

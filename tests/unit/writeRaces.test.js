@@ -195,6 +195,24 @@ describe('two patches to one document, answered in the wrong order', () => {
 
         expect(store.db.players.p1.n).toBe('New');
     });
+
+    it('keeps the newer one when "Try again" is pressed while it waits', async () => {
+        const store = database({ players: { p1: { n: 'Old' } } });
+        const repo = store.open();
+        await repo.ready('players');
+        store.plans.push({ takes: 200, fails: 'permission-denied' }, { fails: 'unavailable' });
+
+        repo.commit('players', [{ id: 'p1', doc: { k: 12 }, merge: true }]);
+        await settle(10);
+        repo.commit('players', [{ id: 'p1', doc: { n: 'New' }, merge: true }]);
+        // Before the retry a second later: one is refused, one is waiting.
+        await settle(300);
+        expect(repo.syncState()).toMatchObject({ refused: 1, pending: 1 });
+        await repo.retryNow();
+        await settle();
+
+        expect(store.db.players.p1).toEqual({ n: 'New', k: 12 });
+    });
 });
 
 describe('a write made while the rest of a collection is loading', () => {

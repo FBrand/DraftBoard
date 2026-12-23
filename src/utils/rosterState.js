@@ -365,7 +365,7 @@ export const loadOfficial = () => official.loadOfficial();
 export const isOwn = () => official.isOwn();
 export const officialStamp = () => official.officialStamp();
 /** Guarded like every other write: an archived season is not a workspace. */
-export const publishOfficial = (state) => (canEdit({ kind: 'stage' }) ? official.publishOfficial(state) : false);
+export const publishOfficial = (state) => (canEdit({ kind: 'stage', shared: true }) ? official.publishOfficial(state) : false);
 export const adoptOfficial = () => official.adoptOfficial();
 export const fillFromOfficial = () => official.fillFromOfficial();
 export const countDisplaced = () => official.countDisplaced();

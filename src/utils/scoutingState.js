@@ -238,7 +238,8 @@ export function saveState(boardId, state) {
     // An archived season is a record, not a workspace. Guarded HERE rather than
     // on each control, because one forgotten button is all it takes and this is
     // the single door every change goes through.
-    if (!canEdit({ kind: 'placement', ownerId: boardById(boardId)?.ownerId })) return;
+    const held = boardById(boardId);
+    if (!canEdit({ kind: 'placement', ownerId: held?.ownerId, shared: !held?.authorId })) return;
 
     // One document per player, and only the ones that moved — see
     // data/boardEntries.js. The board-level "seeded" flag is a fact about the

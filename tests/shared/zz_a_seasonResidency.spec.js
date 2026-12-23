@@ -24,6 +24,8 @@ test('after a rollover the app holds only the new season\'s players', async ({ p
     const held = () => logs.filter(l => /\[trace\] (read|snapshot) players /.test(l)).map(l => +l.split(' x')[1]);
 
     await page.locator('.view-tabbar-actions .app-menu-trigger').click();
+    // Appears once the session is known, and shifts the entries under it.
+    await expect(page.getByRole('menuitem', { name: /Manage Experts/i })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('menuitem', { name: /Seasons/i }).click();
     await page.locator('#season-year').fill('2027');
     await page.getByRole('button', { name: /Roll over/i }).click();

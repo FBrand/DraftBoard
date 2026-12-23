@@ -13,7 +13,8 @@ import SeasonModal from './components/SeasonModal';
 import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import ManageExpertsModal from './components/ManageExpertsModal';
-import { currentSeason, setViewedSeason, createBoard, hasSharedBoard } from './utils/boardRegistry';
+import { followSignedInSeason } from './utils/playerRegistry';
+import { currentSeason, setViewedSeason, createBoard, hasSharedBoard, showSeason, followShow } from './utils/boardRegistry';
 import { invalidateBoards } from './hooks/useBoardRankings';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
@@ -81,6 +82,23 @@ function App() {
 
   // Draft and UDFA show the selected board's placements (SPEC §3).
   const [boardPlayers, placePlayer] = useBoardPlayers(players, view, draftedPlayers);
+
+  React.useEffect(() => {
+    if (!loading && authUser) followSignedInSeason().catch(() => {});
+  }, [loading, authUser]);
+
+  // Somebody else moving the show on does not move you; you are told.
+  const shownRef = React.useRef(null);
+  React.useEffect(() => {
+    if (loading) return undefined;
+    shownRef.current ??= showSeason()?.id ?? null;
+    return followShow(() => {
+      const now = showSeason();
+      if (!now || now.id === shownRef.current) return;
+      shownRef.current = now.id;
+      setToast({ message: `The show moved to ${now.year}. Open Seasons to follow it.`, tone: 'info' });
+    });
+  }, [loading]);
 
   // Cross-cutting info card (right-click / long-press on a card) outside
   // Scouting — Scouting has its own always-visible info panel, opened via

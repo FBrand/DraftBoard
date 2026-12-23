@@ -28,7 +28,7 @@
  * second is what re-seeded a season somebody had deliberately cleared.
  */
 
-import { hasChart, readChart, writeChart } from '../data/depthChartStore';
+import { hasChart, hasOwnChart, readChart, writeChart } from '../data/depthChartStore';
 import { writeDraft } from '../data/draftStore';
 import { STATE_VERSION as ROSTER_VERSION } from './rosterState';
 import { store } from '../data/appStore';
@@ -138,27 +138,23 @@ function emptied(state) {
  * done this year rewrites last year's record.
  */
 export function initialiseSeason(seasonId, { carryRosterFrom = null } = {}) {
-    if (!seasonId || isInitialised(seasonId)) return false;
+    if (!seasonId) return false;
 
-    const put = (base, value) => writeChart(base, seasonId, value);
-
-    const last = carryRosterFrom ? readRoster(carryRosterFrom) : null;
-
-    if (last) {
-        // Free agency is where an offseason starts, and it starts with the
-        // players whose futures are the question: last season's roster.
-        put('fa_state_v1', last);
-        // The 53 is what the offseason PRODUCES. It keeps the shape — the
-        // position rows and how many each holds — and none of the players.
-        put('rosterState', emptied(last));
-    } else {
-        put('rosterState', EMPTY_ROSTER());
+    // Each person's charts are their own, so each carries them on arrival, and
+    // never over a chart already there.
+    if (!hasOwnChart('rosterState', seasonId)) {
+        const last = carryRosterFrom && carryRosterFrom !== seasonId ? readRoster(carryRosterFrom) : null;
+        if (last) {
+            writeChart('fa_state_v1', seasonId, last);
+            writeChart('rosterState', seasonId, emptied(last));
+        } else {
+            writeChart('rosterState', seasonId, EMPTY_ROSTER());
+        }
     }
 
+    // The draft is the show's: set up once.
+    if (isInitialised(seasonId)) return false;
     writeDraft(seasonId, EMPTY_DRAFT());
-    // The prospect pool is left ABSENT rather than written empty: it seeds
-    // itself on first use, gated on whether this is the shipped season, and an
-    // empty written state is indistinguishable from one somebody cleared.
     markInitialised(seasonId);
     return true;
 }

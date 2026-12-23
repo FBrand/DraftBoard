@@ -49,7 +49,7 @@ test('a new season starts at free agency, and rolling back restores what was the
     // approximation.
     await openSeasons(page);
     await page.getByRole('button', { name: /Roll back to/i }).click();
-    await page.getByRole('button', { name: /^Delete /i }).click();
+    await page.getByRole('button', { name: /^Leave /i }).click();
     await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
 
     expect(await countOn(page, 'roster', '.rv-slot-name')).toBe(rosterBefore);

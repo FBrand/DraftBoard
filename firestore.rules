@@ -224,6 +224,32 @@ service cloud.firestore {
     // would call boardNow() on a possibly-nonexistent document before
     // anything has asked whether it exists (see isExpert() for this exact
     // trap in a different function).
+    // Nothing stores "frozen". A personal board is open while the writer is
+    // working in its season; a shared one until the show has moved past it.
+    // The same as isFrozen() in the app.
+    function showSeasonId() {
+      return exists(/databases/$(database)/documents/settings/show)
+          ? get(/databases/$(database)/documents/settings/show).data.get('s', null)
+          : null;
+    }
+    function seasonYear(id) {
+      return exists(/databases/$(database)/documents/seasons/$(id))
+          ? get(/databases/$(database)/documents/seasons/$(id)).data.get('y', 0)
+          : 0;
+    }
+    function workingSeasonId() {
+      return exists(/databases/$(database)/documents/authors/$(request.auth.uid))
+          ? get(/databases/$(database)/documents/authors/$(request.auth.uid)).data.get('w', showSeasonId())
+          : showSeasonId();
+    }
+    function boardOpen(boardId) {
+      return boardNow(boardId).a != null
+          ? (workingSeasonId() == null || workingSeasonId() == boardNow(boardId).get('s', null))
+          : (showSeasonId() == null
+             || showSeasonId() == boardNow(boardId).get('s', null)
+             || seasonYear(boardNow(boardId).get('s', '-')) > seasonYear(showSeasonId()));
+    }
+
     function boardVisible(boardId) {
       return !boardExists(boardId)
           || boardNow(boardId).a == null   // shared/consensus: always public
@@ -639,7 +665,7 @@ service cloud.firestore {
         // boardVisible() above for why this is where the gate lives instead
         // of on the board document itself.
         allow read: if boardVisible(boardId);
-        allow write: if boardExists(boardId) && ownsBoard(boardId);
+        allow write: if boardExists(boardId) && ownsBoard(boardId) && boardOpen(boardId);
       }
     }
 

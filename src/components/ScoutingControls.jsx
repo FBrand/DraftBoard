@@ -1,3 +1,4 @@
+import { currentSeason } from '../utils/boardRegistry';
 import { activeSeason } from '../utils/appSettings';
 import React, { useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
@@ -144,6 +145,9 @@ function VoiceNotes({ voices, seasons }) {
  * written in. Adding always stamps the CURRENT season, even while an old
  * board is on screen: a note written today is a note from today.
  */
+/** A remark freezes with its season: only this season's can still be removed. */
+const open = r => !r.seasonId || r.seasonId === currentSeason()?.id;
+
 function RemarkList({ label, symbol, cls, kind, remarks, seasons, onAdd, onRemove, readOnly }) {
     const [draft, setDraft] = useState('');
     const mine = (remarks ?? []).filter(r => r.kind === kind);
@@ -168,7 +172,7 @@ function RemarkList({ label, symbol, cls, kind, remarks, seasons, onAdd, onRemov
                             <li key={r.id}>
                                 <span className="scouting-remark-symbol" aria-hidden="true">{symbol}</span>
                                 <span className="scouting-remark-text">{r.text}</span>
-                                {!readOnly && (
+                                {!readOnly && open(r) && (
                                     <button type="button" onClick={() => onRemove(r.id)}
                                         aria-label={`Remove ${label.toLowerCase()} item`}>&times;</button>
                                 )}
@@ -765,7 +769,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
                                                 commit({ round: null, tier: null, withinGroup: null, tag: null, cleared: true });
                                                 // The remarks are the other half of it — leaving them
                                                 // behind meant the player still could not be deleted.
-                                                (remarks ?? []).forEach(r => onRemoveRemark?.(r.id));
+                                                (remarks ?? []).filter(open).forEach(r => onRemoveRemark?.(r.id));
                                                 setConfirmClear(false);
                                             }}>Clear</button>
                                     </div>

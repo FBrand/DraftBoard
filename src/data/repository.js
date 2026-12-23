@@ -1004,9 +1004,9 @@ export function createRepository(adapter = localAdapter) {
         // changed" is the whole reason this exists — signing in is exactly
         // what turns a permission-denied into a write that lands. They are
         // kept out of READS, not out of retries.
-        refused.forEach((w, k) => pending.set(k, {
-            collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, seq: w.seq, attempts: 0,
-        }));
+        // Through enqueue, which puts an older refusal underneath a newer write
+        // already waiting.
+        refused.forEach(w => enqueue(w));
         refused.clear();
         pending.forEach((w, k) => pending.set(k, { ...w, attempts: 0 }));
         if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }

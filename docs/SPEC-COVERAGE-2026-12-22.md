@@ -79,13 +79,13 @@ concern, and both position tables exist and are editable.
 
 | Clause | Status | Evidence |
 |---|---|---|
-| Per-expert working season | **Absent** | `viewedSeason` is per-**client** localStorage, not per author |
-| First expert into a new season creates it globally | **Absent** | `startSeason` creates on a local check; generated ids allow duplicates |
-| Others keep working where they are | **Contradicted** | `startSeason` archives the outgoing season for everyone |
-| A board is created for an expert when he switches in | **Absent** | `startSeason` creates no boards (deliberately, per its comment) |
-| **Rollover creates the consensus board** | **Absent** | Decided 22 Dec; nothing creates it |
-| **Rollback per expert; global when the last rolls back** | **Absent** | Decided 22 Dec. `scrapSeason` (`boardRegistry.js:374`) is global and immediate |
-| Archived boards freeze placements, not evaluations | Partial | `editRefusal` allows `kind: 'evaluation'`; enforcement is client-side only — **zero rules reference a season's status** |
+| Per-expert working season | Met | `authors.w`, plan D |
+| First expert into a new season creates it globally | Met | Seasons keyed by year |
+| Others keep working where they are | Met | Nothing is archived |
+| A board is created for an expert when he switches in | Met | `enterSeason` |
+| **Rollover creates the consensus board** | Met | One per season, fixed id |
+| **Rollback per expert; global when the last rolls back** | Met | `tests/shared/zz_seasonTwoExperts.spec.js` |
+| Archived boards freeze placements, not evaluations | Met once the rules are deployed | `isFrozen`, `boardOpen()` in the rules |
 
 ## §6 Multiple experts
 
@@ -189,7 +189,7 @@ unreliable one; `Met` rows needed positive evidence to earn the mark.
 | §6 shared boards and official written only by whoever holds the role (`6300ea2`) | **Absent** | Plan phase M |
 | §8 line-up matrix (offense, defense), groups folded in | **Absent** | `COVERS` is fixed and read-only; groups are a separate field. Plan phase G |
 | §6 admins | **Absent** | Plan phase J |
-| §5 a scrapped season is hidden and can be started again | **Absent** | `scrapSeason` deletes. Plan phase D |
+| §5 a scrapped season is hidden and can be started again | Met | plan D |
 | §6 private boards hidden | Partial | Entries follow visibility; the board document is `allow read: if true`. Plan phase J |
 | §9 a failed save is visible (shared build) | Met | Fixed 22 Dec (plan P); `tests/rules/writePath.test.js` |
 | §5 a new season works as its own year | Met | Fixed 22 Dec (plan Q); `tests/fast/seasonYear.spec.js` |

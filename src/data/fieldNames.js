@@ -192,4 +192,6 @@ export const authorFields = renamer({
     email: 'e',
     deactivated: 'x',
     createdAt: 'c',
+    // The season this expert is working in (SPEC §5).
+    season: 'w',
 }, 'author');
