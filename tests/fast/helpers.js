@@ -29,7 +29,7 @@ export async function openWarm(page, tab, { full = false } = {}) {
     await page.addInitScript((data) => {
         if (sessionStorage.getItem('test_seeded')) return;
         sessionStorage.setItem('test_seeded', '1');
-        for (const [k, v] of Object.entries(data)) localStorage.setItem(k, v);
+        for (const [k, v] of Object.entries(data)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
     }, state(full ? SNAPSHOT_PATH : SMALL_PATH));
     await page.goto('/');
     await page.waitForSelector('.view-tabbar', { timeout: 45_000 });

@@ -140,7 +140,7 @@ export async function signInAsExpert(page, email) {
 
 // --- value encoding, the same shape the seeder uses -------------------------
 
-function encode(obj) {
+export function encode(obj) {
     const fields = {};
     Object.entries(obj ?? {}).forEach(([k, v]) => { fields[k] = value(v); });
     return fields;

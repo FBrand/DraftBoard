@@ -5,11 +5,25 @@ import { defineConfig } from 'vitest/config';
 // clipping, stacking contexts, modals. Everything that is a function of
 // values — ranking, identity, draft phase, storage — belongs here, where it
 // runs in milliseconds instead of a 20-second app boot.
+const ALONE = [
+    'auth', 'firebaseAdapter', 'ids', 'seasonModel', 'sharedWritePath', 'draftPhase', 'storeFollow',
+].map(name => `tests/unit/${name}.test.js`);
+
 export default defineConfig({
     test: {
-        include: ['tests/unit/**/*.test.js'],
         setupFiles: ['tests/unit/setup.js'],
         environment: 'node',
+        pool: 'threads',
+        poolOptions: { threads: { isolate: false } },
+
+        // Two groups. Loading the app's modules again for every file was most
+        // of what this suite cost, so the files share them;
+        // setupShared.js clears what they remember. A file that replaces a module, or asserts what a module
+        // does when first loaded, needs its own: list it in ALONE.
+        projects: [
+            { extends: true, test: { name: 'unit', setupFiles: ['tests/unit/setupShared.js'], include: ['tests/unit/**/*.test.js'], exclude: ALONE } },
+            { extends: true, test: { name: 'alone', include: ALONE, testTimeout: 30_000, poolOptions: { threads: { isolate: true } } } },
+        ],
 
         // The suite talks to NOTHING. Vite loads .env.local for tests the same
         // way it does for a dev server, and that file says

@@ -4,6 +4,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
+import { startFrom, oneEach } from './start.js';
 
 /**
  * What the rules actually permit, against a real Firestore.
@@ -34,16 +35,16 @@ let env;
  * by uid, so `expert('dan-uid')` is simultaneously the signed-in session and
  * the author `dan-uid`.
  */
-const expert = (uid, email = `${uid}@example.com`) =>
+const expert = oneEach((uid, email = `${uid}@example.com`) =>
     env.authenticatedContext(uid, {
         firebase: { sign_in_provider: 'google.com' },
         email,
         email_verified: true,
-    }).firestore();
+    }).firestore());
 /** A viewer: signed in anonymously, which is what every follower is. */
-const viewer = () => env.authenticatedContext('anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+const viewer = oneEach(() => env.authenticatedContext('anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore());
 /** Nobody at all. */
-const stranger = () => env.unauthenticatedContext().firestore();
+const stranger = oneEach(() => env.unauthenticatedContext().firestore());
 
 beforeAll(async () => {
     env = await initializeTestEnvironment({
@@ -58,34 +59,30 @@ beforeAll(async () => {
 
 afterAll(async () => { await env?.cleanup(); });
 
-beforeEach(async () => {
-    await env.clearFirestore();
-    // The records ownership is decided from. Written with rules off, because
-    // seeding is not what is under test.
-    await env.withSecurityRulesDisabled(async (ctx) => {
-        const db = ctx.firestore();
-        // An author IS a person, keyed by his uid — so these are the same
-        // strings the expert() contexts sign in as.
-        await setDoc(doc(db, 'authors/dan-uid'), { n: 'Dan', e: 'dan-uid@example.com' });
-        await setDoc(doc(db, 'authors/ryan-uid'), { n: 'Ryan', e: 'ryan-uid@example.com' });
-        await setDoc(doc(db, 'boards/b_dan'), { l: 'Dan', a: 'dan-uid', o: 'dan-uid', s: 's_1' });
-        await setDoc(doc(db, 'boards/b_consensus'), { l: 'Consensus', a: null, o: null, s: 's_1' });
-        // A personal board nobody has claimed — the "orphaned" state the
-        // claim/orphan tests exercise, distinct from consensus (which has no
-        // author at all, not merely an unset owner). Its author is a
-        // PLACEHOLDER with an opaque id, like the shipped Dan/Ryan seeds:
-        // nobody signs in as him, so nobody can ever be him, and his board is
-        // exactly the one a real expert is meant to be able to take over.
-        await setDoc(doc(db, 'authors/a_orphan'), { n: 'Orphan', e: 'orphan@draftboard.local' });
-        await setDoc(doc(db, 'boards/b_orphan'), { l: 'Orphan', a: 'a_orphan', o: null, s: 's_1' });
-        await setDoc(doc(db, 'seasons/s_1'), { y: 2026, t: 'current' });
-        // Both test experts need an invite for isExpert() to accept them —
-        // matches the default email expert(uid) builds, `${uid}@example.com`.
-        // Existence is the whole permission; there is nothing inside to read.
-        await setDoc(doc(db, 'email2author/dan-uid@example.com'), { invitedBy: 'system', invitedAt: '2026-01-01' });
-        await setDoc(doc(db, 'email2author/ryan-uid@example.com'), { invitedBy: 'system', invitedAt: '2026-01-01' });
-    });
-});
+// The records ownership is decided from. An author IS a person, keyed by his
+// uid, so these are the same strings the expert() contexts sign in as.
+const START = {
+    'authors/dan-uid': { n: 'Dan', e: 'dan-uid@example.com' },
+    'authors/ryan-uid': { n: 'Ryan', e: 'ryan-uid@example.com' },
+    'boards/b_dan': { l: 'Dan', a: 'dan-uid', o: 'dan-uid', s: 's_1' },
+    'boards/b_consensus': { l: 'Consensus', a: null, o: null, s: 's_1' },
+    // A personal board nobody has claimed — the "orphaned" state the
+    // claim/orphan tests exercise, distinct from consensus (which has no
+    // author at all, not merely an unset owner). Its author is a PLACEHOLDER
+    // with an opaque id, like the shipped Dan/Ryan seeds: nobody signs in as
+    // him, so his board is exactly the one a real expert is meant to be able
+    // to take over.
+    'authors/a_orphan': { n: 'Orphan', e: 'orphan@draftboard.local' },
+    'boards/b_orphan': { l: 'Orphan', a: 'a_orphan', o: null, s: 's_1' },
+    'seasons/s_1': { y: 2026, t: 'current' },
+    // Both test experts need an invite for isExpert() to accept them. It
+    // matches the default email expert(uid) builds. Existence is the whole
+    // permission; there is nothing inside to read.
+    'email2author/dan-uid@example.com': { invitedBy: 'system', invitedAt: '2026-01-01' },
+    'email2author/ryan-uid@example.com': { invitedBy: 'system', invitedAt: '2026-01-01' },
+};
+
+beforeEach(() => startFrom(PROJECT, START));
 
 describe('a viewer', () => {
     it('reads the shared record — that is the whole point of following along', async () => {

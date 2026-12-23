@@ -1,5 +1,5 @@
 #!/bin/sh
-# Everything that is not in the quick suite: the rules, the local build in a
+# Every test there is: unit, the rules, the local build in a
 # browser, and the shared build against the emulator.
 #
 #   WORKERS=4 npm run test:full
@@ -8,7 +8,7 @@
 # it takes a minute to start), so it can run beside a dev server or another
 # suite. Stops only what it started.
 cd "$(dirname "$0")/.." || exit 1
-LOGS=test-results/full; rm -rf "$LOGS"; mkdir -p "$LOGS"
+LOGS=dist-full-logs; rm -rf "$LOGS"; mkdir -p "$LOGS"
 export WORKERS="${WORKERS:-4}" EMULATOR_HOST=127.0.0.1:8081 AUTH_EMULATOR_HOST=127.0.0.1:9098
 IMAGE=mcr.microsoft.com/playwright:v1.55.0-noble
 MODULES="$(readlink -f node_modules)"; ROOT="$(dirname "$MODULES")"
@@ -41,11 +41,12 @@ browser() {
     npx playwright test --config "playwright.$1.config.js" >"$LOGS/$1.log" 2>&1
 }
 STATUS=0
+T=$(date +%s); npx vitest run >"$LOGS/unit.log" 2>&1 || STATUS=1; took unit "$T"
 T=$(date +%s); npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 || STATUS=1; took rules "$T"
 T=$(date +%s); browser fast || STATUS=1; took "local browser" "$T"
 T=$(date +%s); browser shared || STATUS=1; took "shared browser" "$T"
 
-grep -hE "^ +(Tests|[0-9]+ (passed|failed|skipped|flaky))" "$LOGS/rules.log" "$LOGS/fast.log" "$LOGS/shared.log"
-grep -hE "✘| FAIL " "$LOGS/rules.log" "$LOGS/fast.log" "$LOGS/shared.log"
+grep -hE "^ +(Tests|[0-9]+ (passed|failed|skipped|flaky))" "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/fast.log" "$LOGS/shared.log"
+grep -hE "✘| FAIL " "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/fast.log" "$LOGS/shared.log"
 took "all in" "$START"
 exit $STATUS

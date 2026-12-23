@@ -27,22 +27,11 @@ export const offline = context => context.route(
 /**
  * Signs in on the page as it stands, without a reload. Returns the uid.
  *
- * Once the app has given the visitor its anonymous session, as somebody
- * clicking the button would: it replaces a session that arrives before that.
+ * Once the page is up, as somebody clicking the button would: until then the
+ * app is still opening a visitor's session and would replace this one.
  */
 export async function signIn(page, email) {
-    await page.waitForFunction(() => new Promise((resolve) => {
-        const ask = indexedDB.open('firebaseLocalStorageDb');
-        ask.onerror = () => resolve(false);
-        ask.onsuccess = () => {
-            const db = ask.result;
-            const done = (answer) => { db.close(); resolve(answer); };
-            if (!db.objectStoreNames.contains('firebaseLocalStorage')) { done(false); return; }
-            const count = db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').count();
-            count.onsuccess = () => done(count.result > 0);
-            count.onerror = () => done(false);
-        };
-    }), null, { timeout: 60_000, polling: 250 });
+    await loaded(page);
     const { uid } = await signInAsExpert(page, email);
     await expect.poll(async () => (await collection('authors'))[uid]?.e, { timeout: 30_000 }).toBeTruthy();
     return uid;
