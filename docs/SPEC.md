@@ -62,7 +62,8 @@ a whole tier, never a single player out of one. Focus view shows everything.
 Clicking a player takes him. Undo is available everywhere and applies to the
 stage you are on.
 
-An expert sets how many picks each round holds; it is not calculated.
+An expert sets how many picks each round holds; it is not calculated. Each
+season sets its own number of picks per round.
 
 ### UDFA
 
@@ -212,13 +213,18 @@ freeze with it. On a frozen board you can still write: the remark keys to the
 season you are **currently** working in, not the one you are looking at. What he
 thought then stays true, and what you have learned since keeps accumulating.
 
-Rolling back takes you to the previous season, which becomes editable again. Free
-agency starts from that season's roster and everything later follows from it, so
-your roster and free agency for the season you leave are wiped. Players and
-rankings are independent of that and stay. When the last expert leaves, the
-official roster and free agency and the draft picks are wiped too, and the season
-is hidden. Starting that year again starts fresh from the previous season's
-roster. You are warned before it happens.
+Your own roster and free agency can be edited only while you are working in that
+season. Once viewers see a newer season, older seasons' consensus board, official
+roster and official free agency can no longer be edited.
+
+Each expert rolls back for themselves. Rolling back takes you to the previous
+season, which becomes editable again. Free agency starts from that season's
+roster and everything later follows from it, so your roster and free agency for
+the season you leave are wiped. Players and rankings are independent of that and
+stay. A season is removed for everybody only when the last expert leaves it.
+Removing a season deletes its rosters, free agency and draft picks, and the app
+warns you first. Starting that year again starts fresh from the previous
+season's roster.
 
 Switching, rolling over and rolling back all live in one Seasons screen.
 
@@ -257,7 +263,8 @@ A board is one of three things:
 - **Owned** — an author holds it. Only he writes it, and it cannot be taken
   from him.
 - **Orphaned** — it has an author but nobody holds it. Every expert can see it;
-  nobody can write it. Any expert may claim it.
+  nobody can write it. Any expert may claim it. Experts can see and claim a
+  deactivated expert's private boards.
 - **Shared** — it has no author, like consensus. Writing it is a role any expert
   can claim; whoever holds the role writes it.
 
@@ -265,7 +272,8 @@ Deactivating an expert releases what he held. Reactivating him takes back
 whatever is still unclaimed, but not anything somebody else has claimed since.
 
 Each board is visible to its owner only, to experts, or to everybody — chosen
-per board, defaulting to experts for a new personal board.
+per board, defaulting to experts for a new personal board. Boards that come
+with the seed data are visible to everybody.
 
 ### Every stage is personal, and one of them is official
 
@@ -458,9 +466,6 @@ Deferred rather than made:
   disagree about it. §12.1 makes the base what identity is judged against, so
   which source wins is now load-bearing rather than cosmetic.
   -> Base is set at player creation. First one wins and stays. Remove and recreate to chenge.
-- **What rolling back means now that seasons are per-expert.** §5 keeps it;
-  whose season it scraps, and what happens to another expert still working in
-  it, is unstated.
 
 ---
 
@@ -537,8 +542,9 @@ sentence contradicted.
 
 ### 12.6 Undo is not global
 
-The user guide is right. Clearing everything cannot be undone, and
-scrapping a season takes its draft picks off the players (§5); both warn first. §9 overstated it.
+The user guide is right. Clearing everything cannot be undone, and neither can
+removing a season, which deletes its rosters, free agency and draft picks (§5);
+both warn first. §9 overstated it.
 
 ### 12.7 Remarks group Kind → Author → Year
 
