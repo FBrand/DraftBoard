@@ -70,15 +70,22 @@ export async function collection(path) {
 }
 
 /** Writes a document, bypassing rules. For arranging a test's preconditions. */
-export async function put(path, fields) {
-    const res = await fetch(`${DOCS}:commit`, {
-        method: 'POST',
-        headers: OWNER,
-        body: JSON.stringify({
-            writes: [{ update: { name: `projects/${PROJECT}/databases/(default)/documents/${path}`, fields: encode(fields) } }],
-        }),
-    });
-    if (!res.ok) throw new Error(`Writing ${path} failed (HTTP ${res.status}): ${(await res.text()).slice(0, 200)}`);
+export const put = (path, fields) => putAll([[path, fields]]);
+
+/** Writes many at once, so an open page hears of them together. */
+export async function putAll(docs) {
+    for (let i = 0; i < docs.length; i += 400) {
+        const body = JSON.stringify({
+            writes: docs.slice(i, i + 400).map(([path, fields]) => ({
+                update: { name: `projects/${PROJECT}/databases/(default)/documents/${path}`, fields: encode(fields) },
+            })),
+        });
+        const send = () => fetch(`${DOCS}:commit`, { method: 'POST', headers: OWNER, body });
+        let res = await send();
+        // The app may be writing the same documents; the emulator then gives up on one.
+        for (let tries = 0; res.status === 409 && tries < 5; tries += 1) res = await send();
+        if (!res.ok) throw new Error(`Writing ${docs[i][0]} failed (HTTP ${res.status}): ${(await res.text()).slice(0, 200)}`);
+    }
 }
 
 /**

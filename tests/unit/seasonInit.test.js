@@ -41,11 +41,9 @@ describe('setting a season up', () => {
         expect(JSON.stringify(readStage('nfl_draft_board_state', 's1'))).toContain('Somebody');
     });
 
-    it('starts the draft empty', () => {
-        // Picks are documents now — see data/draftStore.js — so "empty" means
-        // no picks, not a blob containing an empty list.
+    it('writes no draft, so there is none to write over one', () => {
         initialiseSeason('s1');
-        expect(readDraft('s1')).toEqual({ ourPicksLeft: [], draftedPlayers: [] });
+        expect(readDraft('s1')).toBeNull();
     });
 
     it('starts the roster empty when there is nothing to carry', () => {

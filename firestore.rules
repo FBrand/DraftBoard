@@ -237,10 +237,23 @@ service cloud.firestore {
           ? get(/databases/$(database)/documents/seasons/$(id)).data.get('y', 0)
           : 0;
     }
-    function workingSeasonId() {
+    // An expert who never chose stays where the show was before it first
+    // moved; a scrapped season falls back to the show's.
+    function chosenSeasonId() {
       return exists(/databases/$(database)/documents/authors/$(request.auth.uid))
-          ? get(/databases/$(database)/documents/authors/$(request.auth.uid)).data.get('w', showSeasonId())
+          ? get(/databases/$(database)/documents/authors/$(request.auth.uid)).data.get('w',
+              exists(/databases/$(database)/documents/settings/show)
+                  ? get(/databases/$(database)/documents/settings/show).data.get('f', showSeasonId())
+                  : null)
           : showSeasonId();
+    }
+    function scrapped(id) {
+      return id != null
+          && exists(/databases/$(database)/documents/seasons/$(id))
+          && get(/databases/$(database)/documents/seasons/$(id)).data.get('t', '') == 'scrapped';
+    }
+    function workingSeasonId() {
+      return scrapped(chosenSeasonId()) ? showSeasonId() : chosenSeasonId();
     }
     function boardOpen(boardId) {
       return boardNow(boardId).a != null

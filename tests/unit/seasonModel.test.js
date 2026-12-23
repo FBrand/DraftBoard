@@ -1,0 +1,243 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+/**
+ * Seasons on the shared build: the real registry, stores and layers, with only
+ * the database a stand-in. Charts and markers here load when somebody asks,
+ * and a collection an unknown person may not read is refused, as it is live.
+ */
+const fake = vi.hoisted(() => ({ db: {}, who: null, watchers: new Set() }));
+
+vi.mock('../../src/data/backend', async () => {
+    const { createStoreAdapter } = await import('../../src/data/storeAdapter');
+    const { fromLegacyAdapter } = await import('../../src/data/contract');
+    const scopes = new Map();
+    const select = (path) => {
+        const scope = scopes.get(path);
+        return structuredClone(Object.fromEntries(Object.entries(fake.db[path] ?? {})
+            .filter(([, d]) => !scope || d[scope[0]]?.includes(scope[1]))));
+    };
+    const readable = (path) => {
+        if (path === 'authors' && !fake.who) throw Object.assign(new Error('denied'), { code: 'permission-denied' });
+    };
+    const write = async (items) => {
+        items.forEach(({ path, id, doc, merge }) => {
+            fake.db[path] = { ...fake.db[path] };
+            if (doc === null) delete fake.db[path][id];
+            else fake.db[path][id] = merge ? { ...fake.db[path][id], ...doc } : doc;
+        });
+        fake.watchers.forEach(push => push());
+    };
+    const adapter = {
+        name: 'firebase',
+        async load(path) { readable(path); return select(path); },
+        set: (path, id, doc) => write([{ path, id, doc }]),
+        remove: (path, id) => write([{ path, id, doc: null }]),
+        commit: (path, changes) => write(changes.map(c => ({ path, ...c }))),
+        commitMany: items => write(items),
+        async clear() {},
+        async collections() { return Object.keys(fake.db); },
+        scope(path, field, value) { if (field) scopes.set(path, [field, value]); else scopes.delete(path); },
+        watch(path, onDocs, onError) {
+            const push = () => { try { readable(path); onDocs(select(path)); } catch (err) { onError?.(err); } };
+            fake.watchers.add(push);
+            Promise.resolve().then(push);
+            return () => fake.watchers.delete(push);
+        },
+        identity: () => fake.who,
+        isExpert: () => !!fake.who,
+        newAuthorId: () => fake.who,
+    };
+    return {
+        BACKENDS: ['firebase'],
+        backendName: () => 'firebase',
+        createAdapter: () => createStoreAdapter(fromLegacyAdapter(adapter), { canWrite: () => !!fake.who }),
+    };
+});
+
+const rows = (stage, season, who) => `seasons/${season}/charts/${stage}/scopes/${who}/rows`;
+const names = async (stage, season, who) => Object.values(fake.db[rows(stage, season, who)] ?? {})
+    .flatMap(r => JSON.stringify(r).match(/Kelce|Rice|Worthy/g) ?? []);
+
+/** A page load: every module fresh, the database as it was left. */
+const pageLoad = async () => {
+    vi.resetModules();
+    fake.watchers.clear();
+    const registry = await import('../../src/utils/boardRegistry');
+    const charts = await import('../../src/data/depthChartStore');
+    const draft = await import('../../src/data/draftStore');
+    const init = await import('../../src/utils/seasonInit');
+    const { repository } = await import('../../src/data/repository');
+    await Promise.all([registry.openBoards(), draft.openDraft()]);
+    const season = registry.viewedSeason()?.id ?? null;
+    await Promise.all([charts.openDepthCharts(season), init.openSetup(season)]);
+    return { ...registry, ...charts, ...draft, repository };
+};
+const settle = () => new Promise(done => setTimeout(done, 30));
+const chart = name => ({
+    positionConfig: { offense: [{ id: 'te', label: 'TE', slots53: 3 }], defense: [] },
+    depthChart: { te: [{ name, playerId: 'p1' }] }, reserve: [], cuts: [],
+});
+
+beforeEach(() => {
+    globalThis.resetStorage();
+    fake.who = 'me';
+    fake.db = {
+        seasons: { s_2026: { y: 2026, t: 'open' } },
+        settings: { show: { s: 's_2026' } },
+        authors: { me: { n: 'Me' }, other: { n: 'Other' } },
+        players: { p1: { n: 'Travis Kelce', p: 'TE', z: ['s_2026'] } },
+        boards: {}, author_names: {}, draft_state: {},
+    };
+});
+
+describe('entering a season', () => {
+    it('carries the roster over, as the control', async () => {
+        const app = await pageLoad();
+        app.writeChart('rosterState', 's_2026', chart('Kelce'));
+        await settle();
+        await app.startSeason(2027);
+        await settle();
+        expect(await names('fa_state_v1', 's_2027', 'me')).toEqual(['Kelce']);
+        expect(fake.db.authors.me.w).toBe('s_2027');
+    });
+
+    it('carries it over when another season is on screen', async () => {
+        let app = await pageLoad();
+        app.writeChart('rosterState', 's_2026', chart('Kelce'));
+        await settle();
+        fake.db.seasons.s_2025 = { y: 2025, t: 'open' };
+        app = await pageLoad();
+        app.setViewedSeason('s_2025');
+        app = await pageLoad();
+        await app.startSeason(2027);
+        await settle();
+        expect(await names('fa_state_v1', 's_2027', 'me')).toEqual(['Kelce']);
+    });
+
+    it.each([['others are still there', 's_2027', false], ['nobody else is there', 's_2026', true]])(
+        'starts over after rolling back, when %s', async (_, otherIn, scrapped) => {
+            let app = await pageLoad();
+            app.writeChart('rosterState', 's_2026', chart('Kelce'));
+            await settle();
+            await app.startSeason(2027);
+            await settle();
+            app = await pageLoad();
+            app.writeChart('rosterState', 's_2027', chart('Rice'));
+            app.writeChart('fa_state_v1', 's_2027', chart('Worthy'));
+            fake.db.authors.other.w = otherIn;
+            await settle();
+
+            app = await pageLoad();
+            expect((await app.scrapSeason()).scrapped).toBe(scrapped);
+            await settle();
+            // Rolling back wipes this person's roster and free agency.
+            expect(await names('rosterState', 's_2027', 'me')).toEqual([]);
+            expect(await names('fa_state_v1', 's_2027', 'me')).toEqual([]);
+
+            app = await pageLoad();
+            await app.startSeason(2027);
+            await settle();
+            expect(await names('rosterState', 's_2027', 'me')).toEqual([]);
+            expect(await names('fa_state_v1', 's_2027', 'me')).toEqual(['Kelce']);
+        },
+    );
+
+    it.each(['me', 'other'])('leaves the picks made there alone when %s leads', async (lead) => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
+        fake.db['seasons/s_2027/setup'] = { season: { at: 1 } };
+        fake.db.draft_state.s_2027 = { o: lead, value: { currentPick: 2, ourPicksLeft: [31] } };
+        const app = await pageLoad();
+        const { playerFields } = await import('../../src/data/fieldNames');
+        fake.db.players.p2 = playerFields.lean({
+            name: 'Arch Manning', position: 'QB', draftYear: 2027, draftPick: 1, draftRound: 1, team: 'LV', isUdfa: false, usedIn: ['s_2027'],
+        });
+        fake.watchers.forEach(push => push());
+        await settle();
+        expect(app.readDraft('s_2027').draftedPlayers).toHaveLength(1);
+        await app.startSeason(2027);
+        await settle();
+        expect(fake.db.draft_state.s_2027.value).toEqual({ currentPick: 2, ourPicksLeft: [31] });
+        const again = await pageLoad();
+        expect(again.readDraft('s_2027').draftedPlayers).toHaveLength(1);
+        expect(again.readDraft('s_2027').currentPick).toBe(2);
+    });
+});
+
+describe('somebody who signs in after the page has loaded', () => {
+    const signIn = async (season) => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
+        fake.db.authors.me.w = season;
+        fake.db.authors.other.w = 's_2027';
+        fake.who = null;
+        const app = await pageLoad();
+        fake.who = 'me';
+        const { followSignedInSeason } = await import('../../src/utils/playerRegistry');
+        await followSignedInSeason();
+        await settle();
+        return app;
+    };
+
+    it('works in their own season', async () => {
+        expect((await signIn('s_2027')).workingSeason().id).toBe('s_2027');
+    });
+
+    it('is moved, with a board, by rolling over', async () => {
+        const app = await signIn('s_2026');
+        await app.startSeason(2028);
+        await settle();
+        expect(Object.values(fake.db.boards).filter(b => b.o === 'me')).toHaveLength(1);
+        expect(fake.db.authors.me.w).toBe('s_2028');
+    });
+
+    it('sees who else is working in a season', async () => {
+        expect((await signIn('s_2026')).othersWorkingIn('s_2027')).toBe(true);
+    });
+});
+
+describe('leaving a season', () => {
+    it('does not scrap it under somebody who arrived since the page loaded', async () => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
+        fake.db.authors.me.w = 's_2027';
+        fake.db.authors.other.w = 's_2026';
+        const app = await pageLoad();
+        fake.db.authors.other.w = 's_2027';
+        fake.watchers.forEach(push => push());
+        await settle();
+        await app.scrapSeason();
+        await settle();
+        expect(fake.db.seasons.s_2027.t).toBe('open');
+    });
+});
+
+describe('a season everybody has left', () => {
+    beforeEach(() => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
+        fake.db.settings.show.s = 's_2027';
+        fake.db.authors = { me: { n: 'Me', e: 'me@example.com', w: 's_2027' }, a_dan: { n: 'Dan' } };
+        fake.db.boards = { b_old: { g: 'c', l: 'Consensus', s: 's_2026', v: 'public' }, b_new: { g: 'c', l: 'Consensus', s: 's_2027', v: 'public' } };
+    });
+
+    it('is scrapped, whatever authors nobody ever signed in as are still listed', async () => {
+        const app = await pageLoad();
+        await app.scrapSeason();
+        await settle();
+        expect(fake.db.seasons.s_2027.t).toBe('scrapped');
+    });
+
+    it('has none of its boards offered on a player card', async () => {
+        fake.db.seasons.s_2027.t = 'scrapped';
+        fake.db.settings.show.s = 's_2026';
+        expect((await pageLoad()).allBoards().map(b => b.id)).toEqual(['b_old']);
+    });
+});
+
+describe('moving the show', () => {
+    it('leaves an expert who never chose a season where they are', async () => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
+        fake.who = 'other';
+        await (await pageLoad()).moveShow('s_2027');
+        await settle();
+        fake.who = 'me';
+        expect((await pageLoad()).workingSeason().id).toBe('s_2026');
+    });
+});

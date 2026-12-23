@@ -142,7 +142,7 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
                 mine: Object.fromEntries([...mine.entries()]),
                 unsent: [...unsent.values()].map(bare),
                 stranded,
-                v: 2,
+                v: 3,
             }));
         } catch { /* a full quota must not break a write */ }
     };
@@ -157,10 +157,14 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
             const raw = globalThis.localStorage?.getItem(name);
             if (!raw) return;
             const saved = JSON.parse(raw);
-            const old = backend.capabilities.shared && saved?.v !== 2;
+            const old = backend.capabilities.shared && !(saved?.v >= 2);
+            // Before version 3 a page merely open saved the draft as its own,
+            // which hid the lead's from then on. Those copies are not work.
+            const copied = backend.capabilities.shared && !(saved?.v >= 3);
             stranded.push(...(saved?.stranded ?? []));
             if (old) stranded.push(...(saved?.unsent ?? []));
             Object.entries(saved?.mine ?? {}).forEach(([collection, docs]) => {
+                if (copied && collection === 'draft_state') return;
                 if (docs && typeof docs === 'object') mine.set(collection, docs);
             });
             (old ? [] : saved?.unsent ?? []).forEach((c) => {
@@ -419,6 +423,16 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
 
         stranded() {
             return [...stranded];
+        },
+
+        /** Forgets this person's own copy of one document. */
+        dropMine(collection, id) {
+            const layer = mine.get(collection);
+            if (!layer || !(id in layer)) return;
+            const { [id]: _dropped, ...rest } = layer;
+            mine.set(collection, rest);
+            rememberOwn({ now: true });
+            announce(collection);
         },
 
         /** Hands the older build's unsent writes over, once. */

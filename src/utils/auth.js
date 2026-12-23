@@ -183,10 +183,13 @@ async function ensureAuthorRecord(user) {
     const ref = doc(db, 'authors', user.uid);
     const snap = await getDoc(ref);
     if (snap.exists()) return;
+    // A new expert starts in the season the show is in.
+    const show = (await getDoc(doc(db, 'settings', 'show'))).data()?.s;
     await setDoc(ref, {
         n: name,
         e: lower(user.email),
         c: new Date().toISOString(),
+        ...(show ? { w: show } : {}),
     });
 }
 

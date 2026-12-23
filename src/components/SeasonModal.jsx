@@ -84,6 +84,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                 setError({
                     'nothing-underneath': 'There is no earlier season to go back to.',
                     'lead-held': 'Somebody else holds the draft lead for this season, so it cannot be scrapped.',
+                    unread: 'Could not read what is stored, so nothing was changed. Try again.',
                 }[out.reason] ?? 'Could not roll back.');
                 return;
             }
@@ -201,14 +202,15 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                         ) : (
                             <>
                                 <p className="season-warning">
-                                    You go back to <strong>{previous.year}</strong>.{' '}
+                                    You go back to <strong>{previous.year}</strong>. Your roster and free agency
+                                    for <strong>{current.year}</strong> are wiped.{' '}
                                     {othersWorkingIn(current.id)
-                                        ? <>Others are still working in {current.year}, so it stays as it is.</>
+                                        ? <>Others are still working there, so the official ones and the picks stay.</>
                                         : <>
-                                            Nobody else is in <strong>{current.year}</strong>, so it is hidden and its
-                                            draft picks come off the players. Starting {current.year} again brings it
-                                            back, without the picks.
+                                            Nobody else is there, so the official ones and the draft picks are wiped
+                                            too and the season is hidden.
                                         </>}
+                                    {' '}Players and rankings stay.
                                 </p>
                                 <div className="season-confirm-row">
                                     <button type="button" className="action-button secondary"

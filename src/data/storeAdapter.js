@@ -116,6 +116,9 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
             read.delete(path);
         },
 
+        /** The next load asks the backend again. */
+        reread(path) { read.delete(path); },
+
         identity: () => store.identity(),
         isExpert: () => (canWrite ? canWrite() : false),
         newAuthorId: taken => backend.newIdentity?.(taken) ?? null,

@@ -56,12 +56,8 @@ const write = (collection, fields, record) => {
 import { prefixedId } from './ids';
 import { seasonFields, boardFields, authorFields } from '../data/fieldNames';
 import { setSeasonSource } from './appSettings';
-import { boardStateKey } from './appStorage';
-import { removeSeasonStages } from '../data/stageStore';
-import { removeAllProspects } from '../data/prospectStore';
-import { removeBoardEntries } from '../data/boardEntries';
-import { removeChart, ALL_SCOPES } from '../data/depthChartStore';
-import { initialiseSeason } from './seasonInit';
+import { initialiseSeason, openSetup } from './seasonInit';
+import { openDepthCharts, rowsPath, removeChart, myScope, ALL_SCOPES } from '../data/depthChartStore';
 import { draftLead, removeDraft } from '../data/draftStore';
 import { ensureAllPlayers } from './seasonPlayers';
 
@@ -154,8 +150,9 @@ export function showSeason() {
 
 export function moveShow(seasonId) {
     if (!seasonId) return Promise.resolve();
+    const first = repository.get(SETTINGS, 'show')?.f ?? showSeason()?.id ?? seasonId;
     return repository.commit(SETTINGS, [{
-        id: 'show', doc: { s: seasonId, by: repository.identity(), at: new Date().toISOString() },
+        id: 'show', doc: { s: seasonId, f: first, by: repository.identity(), at: new Date().toISOString() },
     }]);
 }
 
@@ -171,7 +168,9 @@ export function followShow(onChange) {
  */
 export function workingSeason() {
     const me = repository.identity();
-    const own = me ? repository.get(AUTHORS, me)?.[authorFields.map.season] : null;
+    const record = me ? repository.get(AUTHORS, me) : null;
+    const own = record?.[authorFields.map.season]
+        ?? (record ? repository.get(SETTINGS, 'show')?.f : null);
     return listSeasons().find(s => s.id === own) ?? showSeason();
 }
 
@@ -196,8 +195,23 @@ export function viewedSeason() {
     let stored = null;
     try { stored = localStorage.getItem(VIEWED_KEY); } catch { /* ignore */ }
     const found = stored ? listSeasons().find(s => s.id === stored) : null;
-    return found ?? currentSeason();
+    if (found) return found;
+
+    // Settled once per person for the life of the page: somebody moving the
+    // show must not switch the season under what is already on screen.
+    const who = repository.identity();
+    if (settled?.who === who) {
+        const held = listSeasons().find(s => s.id === settled.id);
+        if (held) return held;
+    }
+    const season = currentSeason();
+    // An expert's own season is not known until his record has been read.
+    const known = !repository.isExpert() || !!repository.get(AUTHORS, who);
+    if (season && known) settled = { who, id: season.id };
+    return season;
 }
+
+let settled = null;
 
 export function setViewedSeason(seasonId) {
     try {
@@ -242,7 +256,9 @@ export function listBoards(seasonId = null, { all = false } = {}) {
 /** Every board ever, newest season first — a player card reaches back here. */
 export function allBoards({ all = false } = {}) {
     const rank = new Map(listSeasons().map((s, i) => [s.id, i]));
-    return allOf(BOARDS_COLLECTION, 'board').filter(b => all || mayViewBoard(b)).sort((a, b) => (
+    const scrapped = new Set(listSeasons({ all: true }).filter(s => s.status === 'scrapped').map(s => s.id));
+    return allOf(BOARDS_COLLECTION, 'board')
+        .filter(b => all || (!scrapped.has(b.seasonId) && mayViewBoard(b))).sort((a, b) => (
         (rank.get(a.seasonId) ?? 99) - (rank.get(b.seasonId) ?? 99) || (a.order ?? 0) - (b.order ?? 0)
     ));
 }
@@ -406,6 +422,13 @@ export async function startSeason(year) {
         : { id: `s_${n}`, year: n, status: 'open', seeded: false, createdAt: new Date().toISOString() };
     if (!found || scrapped) await write(SEASONS, seasonFields, season);
 
+    // What is carried over, and what must not be written over, is read first.
+    await Promise.all([openDepthCharts(from?.id), openDepthCharts(season.id), openSetup(season.id)]);
+    const unread = [from?.id, season.id].filter(Boolean)
+        .flatMap(id => ['rosterState', 'fa_state_v1'].map(stage => rowsPath(stage, id)))
+        .some(path => repository.loadFailed(path));
+    if (unread) return null;
+
     initialiseSeason(season.id, { carryRosterFrom: from?.id ?? null });
     if (!found) {
         // Flagged last: from here on clients load only the players it uses, so
@@ -452,13 +475,15 @@ const setWorkingSeason = (authorId, seasonId) => repository.commit(AUTHORS, [{
     id: authorId, doc: authorFields.lean({ season: seasonId }), merge: true,
 }]);
 
-/** Who else is working in a season. Whoever never moved is where the show is. */
+/**
+ * Who else is working in a season. A record with no season of its own is
+ * nobody who has signed in since there were seasons to choose.
+ */
 function othersIn(seasonId) {
     if (!repository.isLive()) return [];
     const me = repository.identity();
-    const show = showSeason()?.id;
     return allOf(AUTHORS, 'author')
-        .filter(a => a.id !== me && !a.deactivated && (a.season ?? show) === seasonId);
+        .filter(a => a.id !== me && !a.deactivated && a.season === seasonId);
 }
 
 export const othersWorkingIn = seasonId => othersIn(seasonId).length > 0;
@@ -473,10 +498,24 @@ export async function scrapSeason() {
     const previous = listSeasons().find(s => s.year < outgoing.year);
     if (!previous) return { ok: false, reason: 'nothing-underneath' };
 
+    // Somebody may have arrived since this page was loaded.
+    await repository.reread(AUTHORS);
+    if (repository.loadFailed(AUTHORS)) return { ok: false, reason: 'unread' };
     const last = !othersIn(outgoing.id).length;
+    const lead = draftLead(outgoing.id);
+    if (last && lead && lead !== repository.identity()) return { ok: false, reason: 'lead-held' };
+
+    // Rosters and free agency build on the season before, so those made here go:
+    // this person's on every rollback, the official ones with the last out.
+    // Players and rankings stay.
+    await openDepthCharts(outgoing.id);
+    const stages = ['rosterState', 'fa_state_v1'];
+    if (stages.some(stage => repository.loadFailed(rowsPath(stage, outgoing.id)))) {
+        return { ok: false, reason: 'unread' };
+    }
+    await Promise.all(stages.map(stage => removeChart(stage, outgoing.id, last ? ALL_SCOPES : myScope())));
+
     if (last) {
-        const lead = draftLead(outgoing.id);
-        if (lead && lead !== repository.identity()) return { ok: false, reason: 'lead-held' };
         // Draft facts live on players, and only resident ones can be seen.
         await ensureAllPlayers();
         await removeDraft(outgoing.id);

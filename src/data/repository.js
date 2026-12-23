@@ -493,6 +493,14 @@ export function createRepository(adapter = localAdapter) {
         return !!adapter.watch;
     }
 
+    /** Reads a collection from the store again. */
+    async function reread(collection) {
+        await loading.get(collection);
+        adapter.reread?.(collection);
+        loaded.delete(collection);
+        await ready(collection);
+    }
+
     function loadFailed(collection) {
         return adapter.readFailed?.(collection) ?? false;
     }
@@ -856,6 +864,11 @@ export function createRepository(adapter = localAdapter) {
             cache.set(collection, next);
         }
         notify(collection);
+    }
+
+    /** Forgets this person's private copy of a document. */
+    function dropPrivate(collection, id) {
+        adapter.store?.dropMine(collection, id);
     }
 
     /** A direct store write is about to replace whatever was waiting. */
@@ -1244,7 +1257,7 @@ export function createRepository(adapter = localAdapter) {
 
     return {
         ready, readyVia, ensureLoaded, docs, storedDocs, isLoaded, collections, loadFailed, isLive, follow, get, all, query,
-        refusedWrites, discardRefused, writeFailed, superseding, scope, unscope, sendStranded, discardStranded,
+        refusedWrites, discardRefused, reread, dropPrivate, writeFailed, superseding, scope, unscope, sendStranded, discardStranded,
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, discardPending, adapter,
         identity, newAuthorId, isExpert,

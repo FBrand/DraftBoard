@@ -40,11 +40,18 @@ let narrowedTo = null;
  * Whoever signs in may turn out to work in another season than the one the
  * players were narrowed to before anybody was known. Loads them all then.
  */
-export function followSignedInSeason() {
-    if (!narrowedTo || activeSeason()?.id === narrowedTo) return Promise.resolve();
+export async function followSignedInSeason() {
+    // Who works where was refused to whoever was not yet known.
+    if (repository.isExpert()) {
+        await repository.readyVia('authors');
+        followingAuthors ??= repository.follow('authors', () => {});
+    }
+    if (!narrowedTo || activeSeason()?.id === narrowedTo) return;
     narrowedTo = null;
-    return repository.unscope(PLAYERS);
+    await repository.unscope(PLAYERS);
 }
+
+let followingAuthors = null;
 
 export async function openRegistry() {
     // Loaded by WATCHING rather than reading-then-watching.

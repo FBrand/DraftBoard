@@ -152,6 +152,9 @@ export function claimLead(seasonId) {
     const held = draftLead(seasonId);
     if (held && held !== me) return false;
 
+    // A private turn counter left from before would sit on top of the live one.
+    repository.dropPrivate(DRAFT_STATE, draftScope(seasonId));
+
     // Naming `o` and nothing else. Reassembling the document from cache would
     // carry a stale `value` back over picks made since it was read — and claiming
     // the lead is exactly the moment somebody's cache is oldest.

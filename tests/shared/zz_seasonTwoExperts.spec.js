@@ -53,7 +53,7 @@ test('two experts share a new season without moving each other', async ({ browse
     await expect.poll(async () => (await collection('authors'))[dan.uid]?.w, { timeout: 30_000 }).toBe('s_2031');
     // The show has not moved, and neither has Ryan.
     expect((await collection('settings')).show.s).not.toBe('s_2031');
-    expect((await collection('authors'))[ryan.uid].w).toBeUndefined();
+    expect((await collection('authors'))[ryan.uid].w).toBe((await collection('settings')).show.s);
 
     await ryan.page.reload();
     await reloaded(ryan.page);

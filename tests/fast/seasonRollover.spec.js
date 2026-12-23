@@ -54,4 +54,13 @@ test('a new season starts at free agency, and rolling back restores what was the
 
     expect(await countOn(page, 'roster', '.rv-slot-name')).toBe(rosterBefore);
     expect(await countOn(page, 'scouting', '.sg-row')).toBe(boardBefore);
+
+    // What was made for the season left is gone, so starting it again carries
+    // the roster in afresh.
+    await openSeasons(page);
+    await page.locator('#season-year').fill('2031');
+    await page.getByRole('button', { name: /Roll over/i }).click();
+    await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
+    expect(await countOn(page, 'fa', '.rv-slot-name')).toBe(rosterBefore);
+    expect(await countOn(page, 'roster', '.rv-slot-name')).toBe(0);
 });

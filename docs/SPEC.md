@@ -212,10 +212,13 @@ freeze with it. On a frozen board you can still write: the remark keys to the
 season you are **currently** working in, not the one you are looking at. What he
 thought then stays true, and what you have learned since keeps accumulating.
 
-Rolling back scraps the current season and returns to the previous one, which
-becomes editable again. A scrapped season is hidden and its draft picks come off
-the players. Starting that year again brings it back, without the picks. You are
-warned before it happens.
+Rolling back takes you to the previous season, which becomes editable again. Free
+agency starts from that season's roster and everything later follows from it, so
+your roster and free agency for the season you leave are wiped. Players and
+rankings are independent of that and stay. When the last expert leaves, the
+official roster and free agency and the draft picks are wiped too, and the season
+is hidden. Starting that year again starts fresh from the previous season's
+roster. You are warned before it happens.
 
 Switching, rolling over and rolling back all live in one Seasons screen.
 

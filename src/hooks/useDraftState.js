@@ -17,7 +17,6 @@ import { viewedSeason, seasonIsSeeded } from '../utils/boardRegistry';
 // Which season's copy of this stage. Read at call time, never cached: the
 // answer changes when somebody switches season, and a stage holding the
 // previous answer would write one season's work into another's key.
-const seasonId = () => viewedSeason()?.id ?? null;
 
 import { parseRankings, parsePicks } from '../utils/dataParser';
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
@@ -209,7 +208,20 @@ export const useDraftState = () => {
         checkAvailability();
     }, []);
 
+    // The season this page was loaded with. It stays that season until a
+    // reload, whatever anybody does to the show meanwhile: the picks held here
+    // are its picks.
+    const loadedSeason = useRef(null);
+    const seasonId = useCallback(() => loadedSeason.current?.id ?? null, []);
+    const seasonYear = () => loadedSeason.current?.year ?? draftYear();
+
+    // Set by this person's own actions, and only then is the draft written. A
+    // page that saved what it had loaded or been sent kept a private copy that
+    // hid everything the lead did afterwards.
+    const acted = useRef(false);
+
     const saveHistory = useCallback(() => {
+        acted.current = true;
         setHistory({ players, ourPicksLeft, currentPick, draftedPlayers, yourPicks });
     }, [players, ourPicksLeft, currentPick, draftedPlayers, yourPicks]);
 
@@ -241,7 +253,8 @@ export const useDraftState = () => {
                 // The season has to be known before anything filed UNDER it can
                 // be addressed, and openBoards is what loads the seasons.
                 await Promise.all([openBoards(), openDraft()]);
-                const season = viewedSeason()?.id ?? null;
+                loadedSeason.current = viewedSeason();
+                const season = seasonId();
                 await Promise.all([openStages(season), openProspects(season), openDepthCharts(season), openSetup(season)]);
                 const slug = params.get('board');
                 // Falls back to the first board of the season rather than to
@@ -376,7 +389,7 @@ export const useDraftState = () => {
                         const parsedState = savedState ?? {};
                         // No file to fall back to: a draft comes from the store or it is empty.
                         const savedDrafted = Array.isArray(parsedState.draftedPlayers) ? parsedState.draftedPlayers : [];
-                        const savedKCLeft = Array.isArray(parsedState.ourPicksLeft) ? parsedState.ourPicksLeft : seedKCLeft;
+                        const savedKCLeft = Array.isArray(parsedState.ourPicksLeft) ? parsedState.ourPicksLeft : (seasonIsSeeded() ? seedKCLeft : []);
 
                         // Both joins, now id-first for anyone the registry
                         // already knows — see reconcileDraft()'s own comment.
@@ -395,7 +408,11 @@ export const useDraftState = () => {
                         // to land — setting the un-identified ones first and
                         // computing ids afterwards left them exactly as they
                         // were.
-                        const draftedIds = recordDraftFacts(enrichedDrafted);
+                        // Only a local store can hold picks that are not yet on
+                        // their players; a shared one derives them from there.
+                        const draftedIds = repository.isLive()
+                            ? enrichedDrafted.map(p => p.playerId ?? null)
+                            : recordDraftFacts(enrichedDrafted);
                         const identified = enrichedDrafted.map((p, i) => (
                             p.playerId ? p : { ...p, playerId: draftedIds[i] ?? null }
                         ));
@@ -481,7 +498,8 @@ export const useDraftState = () => {
 
     // Persist State
     useEffect(() => {
-        if (!loading) {
+        if (!loading && acted.current) {
+            acted.current = false;
             const state = { players, ourPicksLeft, currentPick, draftedPlayers, yourPicks, remotePicks };
             writeDraft(seasonId(), state);
         }
@@ -557,7 +575,7 @@ export const useDraftState = () => {
             // expert should publish, and only the caller knows which this is.
             setFacts(id, {
                 isUdfa: false,
-                draftYear: draftYear(),
+                draftYear: seasonYear(),
                 draftPick: pickNumber,
                 draftRound: roundForPick(pickNumber),
                 team,
@@ -609,13 +627,14 @@ export const useDraftState = () => {
         // player, and only the live draft's signings belong to everybody.
         if (id) {
             setFacts(id, {
-                isUdfa: true, draftYear: draftYear(), draftPick: null, draftRound: null, team: club,
+                isUdfa: true, draftYear: seasonYear(), draftPick: null, draftRound: null, team: club,
             }, privatePick());
         }
     }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken]);
 
     const undoAction = useCallback(() => {
         if (!history) return;
+        acted.current = true;
         setPlayers(history.players);
         setOurPicksLeft(history.ourPicksLeft);
         setCurrentPick(history.currentPick);
@@ -736,6 +755,8 @@ export const useDraftState = () => {
             const picks = await provider.fetchDraftData();
             if (!picks || picks.length === 0) return;
 
+            // Following a feed is something this person switched on.
+            acted.current = true;
             setRemotePicks(picks);
 
             setPlayers(prevPlayers => {

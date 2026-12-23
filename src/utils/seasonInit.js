@@ -29,7 +29,6 @@
  */
 
 import { hasChart, hasOwnChart, readChart, writeChart } from '../data/depthChartStore';
-import { writeDraft } from '../data/draftStore';
 import { STATE_VERSION as ROSTER_VERSION } from './rosterState';
 import { store } from '../data/appStore';
 
@@ -120,8 +119,6 @@ const EMPTY_ROSTER = () => ({
     cuts: [],
 });
 
-const EMPTY_DRAFT = () => ({ draftedPlayers: [], ourPicksLeft: [] });
-
 /** The same depth chart with nobody standing in it. */
 function emptied(state) {
     const depthChart = {};
@@ -152,9 +149,9 @@ export function initialiseSeason(seasonId, { carryRosterFrom = null } = {}) {
         }
     }
 
-    // The draft is the show's: set up once.
+    // The draft is the show's and starts empty: it has no document until
+    // somebody picks, so there is nothing here to write over one.
     if (isInitialised(seasonId)) return false;
-    writeDraft(seasonId, EMPTY_DRAFT());
     markInitialised(seasonId);
     return true;
 }
