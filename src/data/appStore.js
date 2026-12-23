@@ -83,6 +83,7 @@ const real = () => (instance ??= repository.adapter.store
     ?? createStore(fromLegacyAdapter(repository.adapter)));
 
 async function write(changes) {
+    changes.forEach(c => repository.superseding(c));
     const results = await real().write(changes);
     results.forEach((r) => {
         if (r.outcome === 'stored') return;

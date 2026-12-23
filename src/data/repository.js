@@ -137,9 +137,25 @@ export function createRepository(adapter = localAdapter) {
      */
     const sending = new Map();
 
+    /**
+     * A newer write to a document takes over from an older one still waiting.
+     * Left queued, the retry would send the old value over the new one. A patch
+     * is laid onto the waiting write, so its other fields still go out.
+     */
+    function supersede(collection, id, doc, merge) {
+        const key = keyOf(collection, id);
+        [pending, refused].forEach((queue) => {
+            const held = queue.get(key);
+            if (!held) return;
+            if (merge && doc && held.doc) queue.set(key, { ...held, doc: { ...held.doc, ...doc } });
+            else queue.delete(key);
+        });
+    }
+
     function startSending(collection, id, doc, op, merge) {
         if (id == null) return () => {};
         const key = keyOf(collection, id);
+        supersede(collection, id, doc, merge);
         sending.set(key, { collection, id, doc, op, merge });
         return () => sending.delete(key);
     }
@@ -787,6 +803,12 @@ export function createRepository(adapter = localAdapter) {
         notify(collection);
     }
 
+    /** A direct store write is about to replace whatever was waiting. */
+    function superseding({ collection, id, doc, merge }) {
+        supersede(collection, id, doc, merge);
+        persistQueue();
+    }
+
     /** For writes made to the store directly — remarks, prospects, stages. */
     function writeFailed({ collection, id, doc, merge }, error) {
         const write = { collection, id, doc, op: doc === null ? 'remove' : 'set', merge };
@@ -797,19 +819,33 @@ export function createRepository(adapter = localAdapter) {
     }
 
     /** Tries everything parked. Called on a timer, and by hand from the UI. */
+    /**
+     * A retry goes to the shared store or nowhere. Before the session is
+     * restored a write would be filed as this person's own, reported as stored,
+     * and would hide everybody's later changes to that document from him.
+     */
+    const mayPublish = () => !adapter.watch || !adapter.isExpert || adapter.isExpert();
+    const SESSION_WAIT_MS = 2000;
+
     async function flush() {
         if (!pending.size) return;
+        if (!mayPublish()) {
+            if (!retryTimer) retryTimer = setTimeout(() => { retryTimer = null; flush(); }, SESSION_WAIT_MS);
+            announce();
+            return;
+        }
         gaveUp = false;
-        const batch = [...pending.values()];
 
-        for (const write of batch) {
-            const key = keyOf(write.collection, write.id);
+        for (const key of [...pending.keys()]) {
+            // Read as it is now: a newer write may have taken it over.
+            const write = pending.get(key);
+            if (!write) continue;
             try {
                 if (write.doc === null) await adapter.remove(write.collection, write.id);
                 else if (write.merge && adapter.commit) {
                     await adapter.commit(write.collection, [{ id: write.id, doc: write.doc, merge: true }]);
                 } else await adapter.set(write.collection, write.id, write.doc);
-                pending.delete(key);
+                if (pending.get(key) === write) pending.delete(key);
                 persistQueue();
                 lastError = null;
             } catch (err) {
@@ -848,7 +884,7 @@ export function createRepository(adapter = localAdapter) {
         if (pending.size && !gaveUp) scheduleRetry();
         if (gaveUp) {
             reportWriteError({
-                collection: batch[0]?.collection ?? null,
+                collection: [...pending.values()][0]?.collection ?? null,
                 pending: pending.size,
                 error: new Error(lastError ?? 'write refused'),
             });
@@ -1109,7 +1145,7 @@ export function createRepository(adapter = localAdapter) {
 
     return {
         ready, readyVia, ensureLoaded, docs, storedDocs, isLoaded, collections, loadFailed, isLive, follow, get, all, query,
-        refusedWrites, discardRefused, writeFailed, scope, unscope, sendStranded, discardStranded,
+        refusedWrites, discardRefused, writeFailed, superseding, scope, unscope, sendStranded, discardStranded,
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, discardPending, adapter,
         identity, newAuthorId, isExpert,
