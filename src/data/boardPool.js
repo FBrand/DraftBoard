@@ -25,6 +25,9 @@
  */
 import { readEntries } from './boardEntries';
 import { byId } from '../utils/playerRegistry';
+import { removedFrom } from '../utils/seasonPlayers';
+import { repository } from './repository';
+import { boardFields } from './fieldNames';
 
 /**
  * The registry is what says who somebody is.
@@ -34,8 +37,9 @@ import { byId } from '../utils/playerRegistry';
  * written before ids existed; an entry that can name nobody is dropped rather
  * than rendered as a blank card.
  */
-function identify(entry) {
+function identify(entry, seasonId) {
     const record = entry.playerId ? byId(entry.playerId) : null;
+    if (removedFrom(record, seasonId)) return null;
     const name = record?.name ?? entry.name;
     if (!name) return null;
     return {
@@ -46,9 +50,11 @@ function identify(entry) {
     };
 }
 
+const seasonOf = boardId => repository.get('boards', boardId)?.[boardFields.map.seasonId];
+
 /** Who this board knows about, with no opinion about where they sit. */
 export function castFromEntries(boardId) {
-    return readEntries(boardId).map(identify).filter(Boolean);
+    return readEntries(boardId).map(entry => identify(entry, seasonOf(boardId))).filter(Boolean);
 }
 
 /**
@@ -62,7 +68,7 @@ export function castFromEntries(boardId) {
  */
 export function boardFromEntries(boardId) {
     return readEntries(boardId).map((entry) => {
-        const who = identify(entry);
+        const who = identify(entry, seasonOf(boardId));
         if (!who) return null;
         return {
             ...who,

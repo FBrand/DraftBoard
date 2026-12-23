@@ -790,6 +790,16 @@ export function createRepository(adapter = localAdapter) {
         return verdict;
     }
 
+    /** What landed is what the store says now, followed or not. */
+    function landed(collection, id, doc, merge) {
+        const held = fromStore.get(collection);
+        if (!held) return;
+        const next = { ...held };
+        if (doc === null) delete next[id];
+        else next[id] = merge ? { ...next[id], ...doc } : doc;
+        fromStore.set(collection, next);
+    }
+
     /** Drops a refused value from the cache so reads show what the store says. */
     function revert(collection) {
         const held = fromStore.get(collection);
@@ -960,7 +970,7 @@ export function createRepository(adapter = localAdapter) {
         const cancelPersist = persistIfStillSending();
         announce();
         return Promise.resolve(run())
-            .then(() => { lastError = null; })
+            .then(() => { lastError = null; landed(collection, id, doc, merge); })
             .catch(err => {
                 const verdict = failed({ collection, id, doc, op, merge }, err);
                 // Reverted in the finally: until then the write is still in
@@ -1025,7 +1035,7 @@ export function createRepository(adapter = localAdapter) {
         const cancelPersist = persistIfStillSending();
         announce();
         return Promise.resolve(write)
-            .then(() => { lastError = null; })
+            .then(() => { lastError = null; changes.forEach(c => landed(collection, c.id, c.doc, c.merge)); })
             .catch(err => {
                 let verdict;
                 changes.forEach(c => {
@@ -1080,7 +1090,7 @@ export function createRepository(adapter = localAdapter) {
         const cancelPersist = persistIfStillSending();
         announce();
         return Promise.resolve(write)
-            .then(() => { lastError = null; })
+            .then(() => { lastError = null; items.forEach(c => landed(c.collection, c.id, c.doc, c.merge)); })
             .catch(err => {
                 let verdict;
                 items.forEach(c => {
@@ -1095,25 +1105,49 @@ export function createRepository(adapter = localAdapter) {
             .finally(() => { cancelPersist(); settled.forEach(done => done()); rejected.forEach(revert); persistQueue(); inFlight = Math.max(0, inFlight - 1); announce(); });
     }
 
-    const scoped = new Set();
+    const scoped = new Map();
+    const widening = new Map();
 
     /** Loads only the documents whose `field` array holds `value`. Before first load. */
     function scope(collection, field, value) {
         if (!adapter.scope || loaded.has(collection) || loading.has(collection)) return;
-        scoped.add(collection);
+        scoped.set(collection, [field, value]);
         adapter.scope(collection, field, value);
     }
 
-    /** Loads the rest, once. Resolves at once when nothing was narrowed. */
-    async function unscope(collection) {
-        if (!scoped.delete(collection)) return;
-        await loading.get(collection);
-        adapter.scope(collection, null);
-        loaded.delete(collection);
-        const followed = watchers.has(collection);
-        stopWatching(collection);
-        await ready(collection);
-        if (followed) startWatching(collection);
+    /**
+     * Loads the rest, once. Resolves at once when nothing was narrowed. Every
+     * caller waits for the same load, and rejects with it if it fails.
+     */
+    function unscope(collection) {
+        if (!scoped.has(collection)) return Promise.resolve();
+        if (widening.has(collection)) return widening.get(collection);
+
+        const load = (async () => {
+            await loading.get(collection);
+            const followed = watchers.has(collection);
+            stopWatching(collection);
+            adapter.scope(collection, null);
+            loaded.delete(collection);
+            await ready(collection);
+            const failed = adapter.readFailed?.(collection);
+            if (failed) {
+                adapter.scope(collection, ...scoped.get(collection));
+                loaded.delete(collection);
+                await ready(collection);
+            } else scoped.delete(collection);
+            if (followed) startWatching(collection);
+            if (failed) {
+                const error = new Error('Could not load every player.');
+                reportWriteError({
+                    collection, op: 'read', error, permanent: true,
+                    advice: 'Could not load every player. Try again when online.',
+                });
+                throw error;
+            }
+        })().finally(() => widening.delete(collection));
+        widening.set(collection, load);
+        return load;
     }
 
     function clear(collection) {

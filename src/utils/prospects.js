@@ -208,7 +208,9 @@ export function savePlayerEdit(previous, patch) {
     const state = read();
     const clean = {
         name: String(patch.name ?? previous.name).trim(),
-        position: String(patch.position ?? previous.position ?? '').trim().toUpperCase(),
+        // Only when the edit says so: the card outside Scouting knows a chart
+        // row or a board's reading, neither of which is the player's position.
+        ...(patch.position === undefined ? {} : { position: String(patch.position).trim().toUpperCase() }),
         school: String(patch.school ?? previous.school ?? '').trim(),
     };
 

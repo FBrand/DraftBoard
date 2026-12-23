@@ -10,7 +10,7 @@ import { loadState as loadBoardState, saveState } from './scoutingState';
 import { buildNameIndex, findMatchingIndex } from './nameMatcher';
 import { rankBoard } from './boardRanking';
 import { byId } from './playerRegistry';
-import { seasonCast } from './seasonPlayers';
+import { seasonCast, removedFrom } from './seasonPlayers';
 
 const unplaced = p => ({ ...p, round: null, tier: null, overallRank: null, positionRank: null });
 
@@ -47,7 +47,8 @@ export function resolveBoardPlayers(players, boardSlug, {
     // Matched first, so the entries nobody in the pool claims are known.
     // (Cast members with no entry come out unplaced.)
     players.forEach(p => entryFor(p.name, p));
-    const added = entries.filter(e => !used.has(e) && e.name).map(e => ({
+    const added = entries.filter(e => !used.has(e) && e.name
+        && !removedFrom(getRecord(e.playerId), board.seasonId)).map(e => ({
         id: e.playerId ?? null,
         name: e.name,
         position: e.position || getRecord(e.playerId)?.position || '',

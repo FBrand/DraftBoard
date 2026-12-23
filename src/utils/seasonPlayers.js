@@ -35,6 +35,14 @@ export function leaveSeason(id, seasonId) {
     }]);
 }
 
+/**
+ * Whether this player was taken out of the season's pool. A record that never
+ * carried a marker is not a removal.
+ */
+export function removedFrom(record, seasonId) {
+    return !!seasonId && Array.isArray(record?.inPools) && !record.inPools.includes(seasonId);
+}
+
 /** Everybody a board of this season can rank, whether or not it has placed him. */
 export function seasonCast(seasonId) {
     if (!seasonId) return [];

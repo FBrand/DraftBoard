@@ -12,6 +12,8 @@ test('submitting Add Players adds each player, with a record of his own', async 
         await modal.getByPlaceholder('Player name').nth(i).fill(name);
         await modal.getByPlaceholder('e.g. EDGE').nth(i).fill('QB');
         await modal.getByPlaceholder('e.g. EDGE').nth(i).press('Enter');
+        // Focus moves to the next row a frame later; typing before it lands there.
+        await expect(modal.getByPlaceholder('Player name').nth(i + 1)).toBeFocused();
     }
     await modal.getByRole('button', { name: /^Review/ }).click();
     await modal.getByRole('button', { name: /to board$/ }).click();

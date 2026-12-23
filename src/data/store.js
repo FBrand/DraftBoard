@@ -132,6 +132,7 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
     // Writes an older build left unsent. Held apart: sending them now would replay
     // them over whatever has been written since, so a person decides.
     let stranded = [];
+    // eslint-disable-next-line no-unused-vars
     const bare = ({ src, ...change }) => change;
 
     const writeOwn = () => {

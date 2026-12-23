@@ -1,3 +1,4 @@
+import { activeSeason } from '../utils/appSettings';
 import React, { useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 
@@ -267,7 +268,12 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // that is the depth-chart row rather than the player's own. The record
     // fills in what the caller couldn't say.
     const record = playerId ? byId(playerId) : null;
-    const shownPosition = entry?.position || player?.position || record?.position || '';
+    // A veteran on a roster is in no draft class: his position is a fact about
+    // him, not a board's reading of a prospect.
+    const prospect = !!entry || !!record?.inPools?.includes(activeSeason()?.id);
+    const shownPosition = (prospect
+        ? entry?.position || player?.position || record?.position
+        : record?.position || player?.position) || '';
     const shownSchool = player?.school || record?.school || '';
 
     const commitFact = (key, raw) => {
@@ -408,7 +414,10 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
             const { position, ...facts } = patch;
             savePlayerEdit(player, facts);
             if (playerId) renamePlayer(playerId, facts);
-            if (position && position !== shownPosition) onBoardPosition?.(position);
+            if (position && position !== shownPosition) {
+                if (prospect) onBoardPosition?.(position);
+                else if (playerId) renamePlayer(playerId, { position });
+            }
         }
         setBaseError('');
         setEditingBase(false);

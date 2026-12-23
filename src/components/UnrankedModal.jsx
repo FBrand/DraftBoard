@@ -20,7 +20,11 @@ import { resolve as resolvePlayer, byId, searchPlayers } from '../utils/playerRe
 //               does not sign anybody.
 const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer = null, rosterRows = [] }) => {
     // Somebody outside this season's pool must be found, not added twice.
-    useEffect(() => { if (isOpen) ensureAllPlayers(); }, [isOpen]);
+    // Nothing is submitted until the search covers every player.
+    const [everyone, setEveryone] = useState(false);
+    useEffect(() => {
+        if (isOpen) ensureAllPlayers().then(() => setEveryone(true), () => setEveryone(false));
+    }, [isOpen]);
     const [name, setName] = useState(() => initialPlayer?.name || '');
     const [position, setPosition] = useState(() => initialPlayer?.position || '');
     // School is part of the identity — two players sharing a name are told
@@ -70,7 +74,7 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
     const rowLabels = rosterRows.map(r => r.label);
     const matchesARow = (p) => rowLabels.some(l => l.toUpperCase() === String(p).trim().toUpperCase());
 
-    const disabled = !name || (!position && !rosterRow);
+    const disabled = !everyone || !name || (!position && !rosterRow);
 
     // Who the app already knows by that name. The form had no way of showing
     // this: nothing warned, nothing offered him, and the first feedback came
@@ -100,6 +104,7 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
     const MOVED_CLUBS = new Set(['FA', 'TR']);
 
     const submit = (suffix = '', clubOverride) => {
+        if (!everyone) return;
         if (disabled) return;
 
         // Whichever is blank takes the other. Typing "LT" in one box and

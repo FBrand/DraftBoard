@@ -6,7 +6,7 @@ import { buildNameIndex, findMatchingIndex } from '../utils/nameMatcher';
 import { rankBoard } from '../utils/boardRanking';
 import useBoardRankings from '../hooks/useBoardRankings';
 
-import { allBoards, voiceName, boardById, currentSeason, listSeasons } from '../utils/boardRegistry';
+import { allBoards, voiceName, boardById, boardBySlug, currentSeason, listSeasons } from '../utils/boardRegistry';
 import { myVoice, remarksFor, voicesFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
 import { resolve as resolvePlayer } from '../utils/playerRegistry';
 
@@ -44,7 +44,9 @@ import { resolve as resolvePlayer } from '../utils/playerRegistry';
 // tiers and ordering, or the card would keep showing the loaded rankings'
 // numbers no matter which board you were looking at.
 export default function PlayerInfoModal({ player, players = [], onClose, editsOpinions = false }) {
-    const [activeBoard, setActiveBoard] = useState(() => allBoards()[0]?.id ?? null);
+    const [activeBoard, setActiveBoard] = useState(() => (
+        boardBySlug(new URLSearchParams(window.location.search).get('board')) ?? allBoards()[0]
+    )?.id ?? null);
     // Every board ever, not just this season's: a player card reaching back
     // into past scouting is the point of keeping old boards at all.
     const [boardList] = useState(() => allBoards());

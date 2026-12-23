@@ -576,6 +576,8 @@ export function merge(keepId, mergeId) {
     // Copied, not moved: the pointer may be all a scoped listener holds.
     const pools = [...new Set([...(keep.inPools ?? []), ...(loser.inPools ?? [])])];
     if (pools.length) patch.inPools = pools;
+    const uses = [...new Set([...(keep.usedIn ?? []), ...(loser.usedIn ?? [])])];
+    if (uses.length) patch.usedIn = uses;
 
     return repository.commit(PLAYERS, [
         { id: keep.id, doc: playerFields.lean(patch), merge: true },

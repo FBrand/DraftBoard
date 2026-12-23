@@ -58,7 +58,11 @@ const seedTag = (raw) => {
 
 export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [], onSubmit, onOpenPlayer, initialRows = null }) {
     // Somebody outside this season's pool must be found, not added twice.
-    useEffect(() => { if (isOpen) ensureAllPlayers(); }, [isOpen]);
+    // Nothing is submitted until the search covers every player.
+    const [everyone, setEveryone] = useState(false);
+    useEffect(() => {
+        if (isOpen) ensureAllPlayers().then(() => setEveryone(true), () => setEveryone(false));
+    }, [isOpen]);
     const [step, setStep] = useState('entry');
     // Pre-filled when somebody else collected the names — an import hands over
     // the rows its file named that no board knows, rather than dropping them.
@@ -357,7 +361,7 @@ export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [
                                 </span>
                             )}
                             <button type="button" className="action-button primary"
-                                disabled={blockedCount > 0 || !rows.length} onClick={submit}>
+                                disabled={!everyone || blockedCount > 0 || !rows.length} onClick={submit}>
                                 Add {rows.length} to board
                             </button>
                         </div>

@@ -69,22 +69,42 @@ const read = (page, name) => page.evaluate((who) => {
     return { record: record.p, count: Object.keys(players).length, placed: [r, i, w], ...Object.fromEntries(entries) };
 }, name);
 
-test('a position edited on the card outside Scouting is the board\'s, not the player\'s', async ({ page }) => {
+const editPosition = async (card, value) => {
+    await card.getByRole('button', { name: 'Edit name, position and school' }).click();
+    await card.getByLabel('Position on this board').fill(value);
+    await card.getByRole('button', { name: 'Save' }).click();
+};
+
+test('a veteran\'s position edited on his roster card is his own, and makes him nobody\'s prospect', async ({ page }) => {
     await openWarm(page, 'roster');
     await page.waitForSelector('.rv-slot-name', { timeout: 30_000 });
     const name = await page.locator('.rv-slot-name').first().innerText();
     const before = await read(page, name);
 
     await page.locator('.rv-slot-name').first().click();
-    const card = page.locator('.scouting-modal-box');
-    await card.getByRole('button', { name: 'Edit name, position and school' }).click();
-    await card.getByLabel('Position on this board').fill('TE');
-    await card.getByRole('button', { name: 'Save' }).click();
+    await editPosition(page.locator('.scouting-modal-box'), 'TE');
 
-    await expect.poll(async () => (await read(page, name)).consensus, { timeout: 20_000 }).toBe('TE');
+    await expect.poll(async () => (await read(page, name)).record, { timeout: 20_000 }).toBe('TE');
     const after = await read(page, name);
-    expect(after.record).toBe(before.record);
-    expect(after.dan).toBe(before.dan);
+    expect(after.consensus).toBe(before.consensus);
     expect(after.count).toBe(before.count);
-    expect(after.placed).toEqual(before.placed);
+});
+
+test('a card on the Draft opens on the board being looked at and edits only that one', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('draft_board_focus', 'true'));
+    await openWarm(page, 'draft');
+    await page.goto('/?view=draft&board=dan');
+    const love = page.locator('.board-row .player-card', { hasText: 'Love' }).first();
+    await expect(love).toBeVisible({ timeout: 30_000 });
+    const before = await read(page, 'Jeremiyah Love');
+
+    await love.click({ button: 'right' });
+    const card = page.locator('.scouting-modal-box');
+    await expect(card.locator('.scouting-board-pager span')).toHaveText(/Dan's Evaluation/i);
+    await editPosition(card, 'WR');
+
+    await expect.poll(async () => (await read(page, 'Jeremiyah Love')).dan, { timeout: 20_000 }).toBe('WR');
+    const after = await read(page, 'Jeremiyah Love');
+    expect(after.record).toBe(before.record);
+    expect(after.consensus).toBe(before.consensus);
 });

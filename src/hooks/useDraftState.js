@@ -492,8 +492,14 @@ export const useDraftState = () => {
         localStorage.setItem(IS_LIVE_SYNC_KEY, isLiveSync);
     }, [isLiveSync]);
 
+    /** Whether a pick is already recorded for him, whatever the card says. */
+    const alreadyTaken = useCallback(
+        player => !!player.id && draftedPlayers.some(d => (d.playerId ?? d.id) === player.id),
+        [draftedPlayers],
+    );
+
     const draftPlayer = useCallback((player) => {
-        if (player.drafted) return;
+        if (player.drafted || alreadyTaken(player)) return;
         saveHistory();
 
         const pickNumber = currentPick;
@@ -557,7 +563,7 @@ export const useDraftState = () => {
 
         triggerChime();
         setCurrentPick(prev => prev + 1);
-    }, [currentPick, ourPicksLeft, remotePicks, players, saveHistory, triggerChime, privatePick]);
+    }, [currentPick, ourPicksLeft, remotePicks, players, saveHistory, triggerChime, privatePick, alreadyTaken]);
 
     /**
      * Signs an undrafted free agent. Deliberately NOT draftPlayer: that stamps
@@ -567,7 +573,7 @@ export const useDraftState = () => {
      * is an identifier, not a pick — and `currentPick` never moves.
      */
     const signUndrafted = useCallback((player) => {
-        if (player.drafted) return;
+        if (player.drafted || alreadyTaken(player)) return;
         saveHistory();
 
         // Signings are numbered on from the end of the draft. UDFA rows read
@@ -601,7 +607,7 @@ export const useDraftState = () => {
                 isUdfa: true, draftYear: draftYear(), draftPick: null, draftRound: null, team: club,
             }, privatePick());
         }
-    }, [draftedPlayers, players, saveHistory, privatePick]);
+    }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken]);
 
     const undoAction = useCallback(() => {
         if (!history) return;

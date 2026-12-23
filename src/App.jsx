@@ -80,7 +80,7 @@ function App() {
   const setView = (id) => setViewParam(id);
 
   // Draft and UDFA show the selected board's placements (SPEC §3).
-  const [boardPlayers, placePlayer] = useBoardPlayers(players, view);
+  const [boardPlayers, placePlayer] = useBoardPlayers(players, view, draftedPlayers);
 
   // Cross-cutting info card (right-click / long-press on a card) outside
   // Scouting — Scouting has its own always-visible info panel, opened via

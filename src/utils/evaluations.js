@@ -223,12 +223,26 @@ export async function openEvaluations(playerIds) {
 
 /** One owner's remarks, including any written under a record since merged in. */
 function docFor(playerId, ownerId) {
+    const docs = [playerId, ...mergedIds(playerId)]
+        .map(id => store.view(remarksPath(id))[ownerId] ?? {});
+    if (docs.length === 1) return docs[0];
+
+    const lines = doc => Object.values(doc).flatMap(kinds => Object.values(kinds ?? {}));
+    // Each document numbered its own remarks, so two can share a number. A
+    // handle must name one line, or deleting one takes another.
+    let top = Math.max(0, ...docs.flatMap(lines).flat().map(r => Number(r?.n) || 0));
+    const seen = new Set();
     const out = {};
-    [playerId, ...mergedIds(playerId)].forEach((id) => {
-        Object.entries(store.view(remarksPath(id))[ownerId] ?? {}).forEach(([sKey, kinds]) => {
+    docs.forEach((doc) => {
+        Object.entries(doc).forEach(([sKey, kinds]) => {
             const season = out[sKey] ?? (out[sKey] = {});
             Object.entries(kinds ?? {}).forEach(([char, list]) => {
-                season[char] = [...(season[char] ?? []), ...list];
+                season[char] = [...(season[char] ?? []), ...list.map((r) => {
+                    if (r?.n == null) return r;
+                    const next = seen.has(r.n) ? { ...r, n: (top += 1) } : r;
+                    seen.add(next.n);
+                    return next;
+                })];
             });
         });
     });

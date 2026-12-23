@@ -32,6 +32,8 @@ test('a new season lists what was added to it, placed and unplaced, in Scouting 
         await modal.getByPlaceholder('Player name').nth(i).fill(NAMES[i]);
         await modal.getByPlaceholder('e.g. EDGE').nth(i).fill('QB');
         await modal.getByPlaceholder('e.g. EDGE').nth(i).press('Enter');
+        // Focus moves to the next row a frame later; typing before it lands there.
+        await expect(modal.getByPlaceholder('Player name').nth(i + 1)).toBeFocused();
     }
     await modal.getByRole('button', { name: /^Review/ }).click();
     await modal.getByRole('button', { name: /to board$/ }).click();
