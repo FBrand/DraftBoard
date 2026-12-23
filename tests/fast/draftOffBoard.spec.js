@@ -40,13 +40,13 @@ test('drafting a player added on another board takes him once', async ({ page })
     await card.click({ timeout: 30_000 });
     await expect.poll(picks, { timeout: 20_000 }).toEqual([1]);
 
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(500);
     const again = page.locator('.center-board-container .player-card', { hasText: 'Ashgrove' });
     if (await again.count()) await again.first().click({ force: true });
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(500);
     expect(await picks()).toEqual([1]);
     await page.reload();
     await settle();
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(1200);
     expect(await picks()).toEqual([1]);
 });

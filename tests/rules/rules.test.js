@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
  * JVM and a container, and a suite that cannot run everywhere is a suite that
  * stops being run. See tests/README.md.
  */
-const PROJECT = 'demo-draftboard';
+const PROJECT = 'demo-rules';
 
 let env;
 
@@ -50,7 +50,7 @@ beforeAll(async () => {
         projectId: PROJECT,
         firestore: {
             host: '127.0.0.1',
-            port: 8080,
+            port: Number(process.env.EMULATOR_HOST?.split(':')[1] ?? 8080),
             rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'),
         },
     });

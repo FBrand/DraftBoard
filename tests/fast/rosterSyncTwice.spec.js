@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { expect, openWarm, dragTo, depthChartDragReachable } from './helpers';
+import { expect, openWarm, dragTo, depthChartDragReachable, steady } from './helpers';
 
 /**
  * "Sync from FA/Draft/UDFA", run twice with a hand edit in between.
@@ -30,8 +30,7 @@ const sync = async (page) => {
     const btn = page.locator('button').filter({ hasText: /Sync from/i }).first();
     await btn.scrollIntoViewIfNeeded();
     await btn.click();
-    await page.waitForTimeout(3_000);
-    return rosterState(page);
+    return steady(page, () => rosterState(page));
 };
 
 test('roster: syncing again fills empty slots without undoing a hand edit', async ({ page }) => {
@@ -51,9 +50,8 @@ test('roster: syncing again fills empty slots without undoing a hand edit', asyn
     const cutZone = page.locator('.roster-cuts').first();
     await cutZone.scrollIntoViewIfNeeded();
     await dragTo(page, source, cutZone);
-    await page.waitForTimeout(2_000);
 
-    const afterCut = await rosterState(page);
+    const afterCut = await steady(page, () => rosterState(page));
     expect(afterCut.onRoster).not.toContain(cutName);
     expect(afterCut.cuts).toContain(cutName);
 

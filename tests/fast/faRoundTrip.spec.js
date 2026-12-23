@@ -27,7 +27,7 @@ const snapshot = (page) => page.evaluate(() => ({
 
 const openMenu = async (page) => {
     await page.locator('.top-actions button').last().click();
-    await page.waitForTimeout(400);
+    await page.locator('[role="menuitem"], .app-menu-item').first().waitFor();
 };
 
 test('free agency: the candidate CSV comes back the way it went out', async ({ page }) => {
@@ -56,7 +56,7 @@ test('free agency: the candidate CSV comes back the way it went out', async ({ p
     const dest = page.locator('.rv-slot').nth(emptyIdx);
     await dest.scrollIntoViewIfNeeded();
     await dragTo(page, source, dest);
-    await page.waitForTimeout(2_000);
+    await expect.poll(async () => (await snapshot(page)).slots).not.toEqual(before.slots);
 
     const changed = await snapshot(page);
     expect(changed.slots).not.toEqual(before.slots);

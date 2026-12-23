@@ -12,9 +12,12 @@
  * over REST with the owner token, which bypasses rules, so it sees exactly
  * what is stored and nothing the browser believes.
  */
+import { readFileSync } from 'node:fs';
+import { smallClass } from '../support/smallClass.js';
+
 const HOST = process.env.EMULATOR_HOST ?? '127.0.0.1:8080';
-const AUTH_HOST = process.env.AUTH_EMULATOR_HOST ?? '127.0.0.1:9099';
-const PROJECT = process.env.EMULATOR_PROJECT ?? 'demo-draftboard';
+// One project per worker, matching what tests/support/serve.mjs serves it.
+const PROJECT = `demo-w${process.env.TEST_PARALLEL_INDEX ?? 0}`;
 
 const DOCS = `http://${HOST}/v1/projects/${PROJECT}/databases/(default)/documents`;
 
@@ -31,20 +34,35 @@ export async function emulatorUp() {
     }
 }
 
-/**
- * Empties both emulators.
- *
- * One call each, and the Firestore one takes subcollections with it — which
- * a document-by-document wipe does not, without listing every parent first.
- * Auth is cleared too, or a uid minted by an earlier run survives into the
- * next and `authors/{uid}` starts disagreeing with who is signed in.
- */
-export async function resetEmulator() {
+/** Empties this worker's project, subcollections included. */
+async function wipe() {
     const a = await fetch(`http://${HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
     if (!a.ok) throw new Error(`Firestore emulator wipe failed (HTTP ${a.status})`);
-    const b = await fetch(`http://${AUTH_HOST}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
-    // Auth may legitimately be absent; reads do not need it.
-    if (!b.ok && b.status !== 404) throw new Error(`Auth emulator wipe failed (HTTP ${b.status})`);
+}
+
+let shipped = null;
+let ruled = false;
+
+/**
+ * This worker's project as the seeder leaves it, with a small class.
+ *
+ * Before every test, so none of them inherits what another left, and none has
+ * to put anything back.
+ */
+export async function reseed() {
+    if (!ruled) {
+        const rules = await fetch(`http://${HOST}/emulator/v1/projects/${PROJECT}:securityRules`, {
+            method: 'PUT',
+            headers: OWNER,
+            body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content: readFileSync('firestore.rules', 'utf8') }] } }),
+        });
+        if (!rules.ok) throw new Error(`Loading the rules failed (HTTP ${rules.status}): ${await rules.text()}`);
+        ruled = true;
+    }
+    shipped ??= Object.entries(smallClass(JSON.parse(readFileSync('public/seed-snapshot.json', 'utf8')).collections))
+        .flatMap(([path, docs]) => Object.entries(docs).map(([id, fields]) => [`${path}/${id}`, fields]));
+    await wipe();
+    await putAll(shipped);
 }
 
 /** One stored document, as plain values. Null when it is not there. */
@@ -211,3 +229,6 @@ export async function orphanBoard(id) {
     if (!board) throw new Error(`No board ${id} — seed the emulator`);
     await put(`boards/${id}`, { ...board, o: null });
 }
+
+/** Changes some fields of a stored document and leaves the rest. */
+export const patch = async (path, fields) => put(path, { ...(await doc(path)), ...fields });

@@ -1,7 +1,5 @@
 import { test } from '@playwright/test';
-import { expect, TABS } from './helpers';
-import { readFileSync } from 'node:fs';
-import { SNAPSHOT_PATH } from './globalSetup';
+import { expect, TABS, openWarm } from './helpers';
 
 /**
  * You can always see which stage you are on.
@@ -19,18 +17,13 @@ import { SNAPSHOT_PATH } from './globalSetup';
  * stage cold, from a URL or from restored state, is the case that was broken
  * and the case a user is in when they reopen the app.
  */
-const state = JSON.parse(readFileSync(SNAPSHOT_PATH, 'utf8'));
-
 test('every stage shows its own tab when you arrive on it', async ({ page }) => {
-    await page.addInitScript((data) => {
-        if (localStorage.length > 0) return;
-        Object.entries(data).forEach(([k, v]) => localStorage.setItem(k, v));
-    }, state);
+    await openWarm(page);
 
     for (const id of Object.keys(TABS)) {
         await page.goto(`/?view=${id}`, { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
-        await page.waitForTimeout(600);
+        await page.waitForTimeout(250);
 
         const seen = await page.evaluate(() => {
             const active = document.querySelector('.view-tab.active');

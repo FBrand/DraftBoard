@@ -14,6 +14,6 @@ export default defineConfig({
         environment: 'node',
         testTimeout: 20_000,
         hookTimeout: 30_000,
-        fileParallelism: false,
+        // Each file has a project of its own, so they cannot see each other's data.
     },
 });

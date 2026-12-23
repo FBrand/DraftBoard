@@ -282,8 +282,7 @@ test.describe('undo', () => {
         expect(await slotNames(page)).not.toEqual(before);
 
         await page.getByRole('button', { name: /Undo/i }).first().click();
-        await page.waitForTimeout(300);
-        expect(await slotNames(page)).toEqual(before);
+        await expect.poll(() => slotNames(page)).toEqual(before);
 
         await page.reload();
         await page.waitForSelector('.roster-grid', { timeout: 45_000 });
@@ -305,23 +304,20 @@ test.describe('undo', () => {
         // Move somebody on Consensus.
         const rows = page.locator('.scouting-rank-row');
         await dragTo(page, rows.nth(0), rows.nth(3));
-        await page.waitForTimeout(400);
-        expect(await order()).not.toEqual(consensusBefore);
+        await expect.poll(order).not.toEqual(consensusBefore);
 
         // Switch analyst. His board is untouched, so there is nothing for HIM
         // to undo — and the button says so. A shared history would offer to
         // undo a move made on somebody else's board.
         await page.getByRole('button', { name: 'Dan', exact: true }).click();
-        await page.waitForTimeout(600);
         await expect(page.getByRole('button', { name: /Undo/i }).first()).toBeDisabled();
 
         // And Consensus still holds the move, waiting for its own undo.
         await page.getByRole('button', { name: 'Consensus', exact: true }).click();
-        await page.waitForTimeout(600);
-        expect(await order()).not.toEqual(consensusBefore);
+        await expect(page.getByRole('button', { name: /Undo/i }).first()).toBeEnabled();
+        await expect.poll(order).not.toEqual(consensusBefore);
         await page.getByRole('button', { name: /Undo/i }).first().click();
-        await page.waitForTimeout(400);
-        expect(await order()).toEqual(consensusBefore);
+        await expect.poll(order).toEqual(consensusBefore);
     });
 
     test('free agency undoes an added candidate', async ({ page }) => {
@@ -331,12 +327,10 @@ test.describe('undo', () => {
 
         const slots = page.locator('.rv-slot-name');
         await dragTo(page, slots.nth(0), slots.nth(2));
-        await page.waitForTimeout(300);
-        expect(await slotNames(page)).not.toEqual(before);
+        await expect.poll(() => slotNames(page)).not.toEqual(before);
 
         await page.getByRole('button', { name: /Undo/i }).first().click();
-        await page.waitForTimeout(300);
-        expect(await slotNames(page)).toEqual(before);
+        await expect.poll(() => slotNames(page)).toEqual(before);
     });
 });
 
@@ -479,7 +473,7 @@ test.describe('the board CSV', () => {
             const box = panel.locator('.scouting-list-add').nth(i);
             await box.locator('input').fill(kinds[i]);
             await box.locator('button').click();
-            await page.waitForTimeout(200);
+            await expect(panel.getByText(kinds[i])).toBeVisible();
         }
 
         // At 390px the card opened as a modal and is now in front of the menu.
@@ -504,7 +498,7 @@ test.describe('the board CSV', () => {
 
 test.describe('the draft board in normal view', () => {
     test('scrolls down its own column without taking the side panels with it', async ({ page }) => {
-        await openWarm(page, 'draft');
+        await openWarm(page, 'draft', { full: true });
         await page.waitForSelector('.center-board-container .player-card', { timeout: 45_000 });
 
         // The whole assertion is that the board scrolls WITHOUT dragging the

@@ -39,7 +39,7 @@ test('free agency: importing candidates asks first, and writes nothing until it 
     expect(await page.locator('.rv-slot-name').count()).toBe(slotsBefore);
 
     await dialog.locator('button').filter({ hasText: /Cancel/i }).first().click();
-    await page.waitForTimeout(1_000);
+    await expect(dialog).toBeHidden();
     expect(await registrySize(page), 'cancelling still wrote').toBe(before);
     expect(await page.locator('.rv-slot-name').count()).toBe(slotsBefore);
 });

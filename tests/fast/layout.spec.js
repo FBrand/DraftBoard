@@ -92,7 +92,7 @@ test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
     test('every stage is usable, not just reachable', async ({ page }) => {
-        await openWarm(page);
+        await openWarm(page, null, { full: true });
 
         // Every tab, not just the ones that fit — the bar scrolls.
         for (const key of Object.keys(TABS)) {

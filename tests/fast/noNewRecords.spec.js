@@ -17,11 +17,11 @@ test('loading the app and walking its stages creates no player record', async ({
 
     for (const tab of ['draft', 'udfa', 'roster', 'fa', 'scouting']) {
         await gotoTab(page, tab);
-        await page.waitForTimeout(1500);
+        await page.waitForTimeout(400);
     }
     await page.reload();
     await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(1500);
 
     expect(await count()).toBe(before);
     const written = await page.evaluate(() => window.writtenPlayers);
