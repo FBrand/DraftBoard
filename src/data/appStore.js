@@ -83,12 +83,12 @@ const real = () => (instance ??= repository.adapter.store
     ?? createStore(fromLegacyAdapter(repository.adapter)));
 
 async function write(changes) {
-    changes.forEach(c => repository.superseding(c));
+    const numbers = changes.map(c => repository.superseding(c));
     const results = await real().write(changes);
     results.forEach((r) => {
         if (r.outcome === 'stored') return;
         const change = changes.find(c => c.collection === r.collection && c.id === r.id);
-        repository.writeFailed(change, r.error);
+        repository.writeFailed(change, r.error, numbers[changes.indexOf(change)]);
     });
     return results;
 }

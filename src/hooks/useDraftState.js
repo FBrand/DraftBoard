@@ -499,7 +499,10 @@ export const useDraftState = () => {
     );
 
     const draftPlayer = useCallback((player) => {
-        if (player.drafted || alreadyTaken(player)) return;
+        if (player.drafted) return;
+        // A typed name has no id yet, and the pick must carry one.
+        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        if (alreadyTaken({ id: playerId })) return;
         saveHistory();
 
         const pickNumber = currentPick;
@@ -529,7 +532,7 @@ export const useDraftState = () => {
         // player was his name, and a name is not an identity.
         const draftedPlayer = {
             ...player,
-            playerId: player.id ?? null,
+            playerId,
             drafted: true, pickNumber, draftedByUs: isOurPick, team,
         };
         setDraftedPlayers(prev => [...prev, draftedPlayer]);
@@ -544,7 +547,7 @@ export const useDraftState = () => {
         // record rather than only into this session's draft state. The round
         // comes from the stated boundaries (constants.DRAFT_ROUND_ENDS), not
         // from dividing the pick number, which compensatory picks break.
-        const id = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        const id = playerId;
         if (id) {
             // Marked when this is not the live draft — see draftStore.iAmLead.
             // A pick is a fact on a PLAYER and the players collection is shared,
@@ -573,7 +576,9 @@ export const useDraftState = () => {
      * is an identifier, not a pick — and `currentPick` never moves.
      */
     const signUndrafted = useCallback((player) => {
-        if (player.drafted || alreadyTaken(player)) return;
+        if (player.drafted) return;
+        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        if (alreadyTaken({ id: playerId })) return;
         saveHistory();
 
         // Signings are numbered on from the end of the draft. UDFA rows read
@@ -589,7 +594,7 @@ export const useDraftState = () => {
         // An explicitly empty team is "signed, no club yet" and must survive;
         // only an absent key falls back to whose offseason this is.
         const club = player.team === undefined ? sessionTeam() : (player.team || null);
-        const signed = { ...player, drafted: true, pickNumber, draftedByUs: club === sessionTeam(), team: club };
+        const signed = { ...player, playerId, drafted: true, pickNumber, draftedByUs: club === sessionTeam(), team: club };
 
         // `player` came from a card already resolved to render it — id-first,
         // never bare-name matching for a normal draft/sign action. The real
@@ -599,7 +604,7 @@ export const useDraftState = () => {
         setDraftedPlayers(prev => [...prev, signed]);
 
         // Going undrafted is just as much a league-entry fact as being picked.
-        const id = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        const id = playerId;
         // Same reason as a drafted pick: an undrafted signing is a fact on a
         // player, and only the live draft's signings belong to everybody.
         if (id) {

@@ -1,0 +1,138 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { createRepository } from '../../src/data/repository';
+import { createStoreAdapter } from '../../src/data/storeAdapter';
+import { fromLegacyAdapter } from '../../src/data/contract';
+
+/**
+ * What happens when answers arrive out of order, through the shared build's own
+ * chain: repository, layered store, bridge. Only the database is a stand-in.
+ */
+const database = (docs) => {
+    const db = structuredClone(docs);
+    // One entry per write, in order: how long it takes, and whether it fails.
+    const plans = [];
+    const state = { db, plans, failReads: 0, watchers: new Set(), scope: null };
+    const select = path => Object.fromEntries(Object.entries(db[path] ?? {})
+        .filter(([, d]) => !state.scope || d[state.scope[0]]?.includes(state.scope[1])));
+    const write = async (items) => {
+        const plan = plans.shift() ?? {};
+        if (plan.takes) await new Promise(done => setTimeout(done, plan.takes));
+        if (plan.fails) throw Object.assign(new Error(plan.fails), { code: plan.fails });
+        items.forEach(({ path, id, doc, merge }) => {
+            db[path] = { ...db[path] };
+            if (doc === null) delete db[path][id];
+            else db[path][id] = merge ? { ...db[path][id], ...doc } : doc;
+        });
+    };
+    const adapter = {
+        name: 'firebase',
+        async load(path) {
+            if (state.failReads > 0) { state.failReads -= 1; throw new Error('offline'); }
+            return select(path);
+        },
+        set: (path, id, doc) => write([{ path, id, doc }]),
+        remove: (path, id) => write([{ path, id, doc: null }]),
+        commit: (path, changes) => write(changes.map(c => ({ path, ...c }))),
+        commitMany: items => write(items),
+        async clear() {},
+        async collections() { return []; },
+        scope(path, field, value) { state.scope = field ? [field, value] : null; },
+        watch(path, onDocs) {
+            const push = () => onDocs(select(path));
+            state.watchers.add(push);
+            Promise.resolve().then(push);
+            return () => state.watchers.delete(push);
+        },
+        identity: () => 'me',
+        isExpert: () => true,
+    };
+    /** Somebody else changes a document, and every open listener hears of it. */
+    state.elsewhere = (path, id, patch) => {
+        db[path] = { ...db[path], [id]: { ...db[path][id], ...patch } };
+        state.watchers.forEach(push => push());
+    };
+    state.open = () => createRepository(createStoreAdapter(fromLegacyAdapter(adapter), { canWrite: () => true }));
+    return state;
+};
+
+const settle = (ms = 60_000) => vi.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe('a write that fails after a newer one has landed', () => {
+    it('is not queued over it', async () => {
+        const store = database({ boards: { b1: { n: 0 } } });
+        const repo = store.open();
+        await repo.ready('boards');
+        store.plans.push({ takes: 200, fails: 'unavailable' }, {});
+
+        repo.set('boards', 'b1', { n: 'older' });
+        await settle(20);
+        repo.set('boards', 'b1', { n: 'newer' });
+        await settle();
+
+        expect(store.db.boards.b1).toEqual({ n: 'newer' });
+    });
+
+    it('is not queued again when it was itself a retry', async () => {
+        const store = database({ boards: { b1: { n: 0 } } });
+        const repo = store.open();
+        await repo.ready('boards');
+        // Fails at once, then its retry, a second later, hangs and fails too.
+        store.plans.push({ fails: 'unavailable' }, { takes: 400, fails: 'unavailable' }, {});
+
+        repo.set('boards', 'b1', { n: 'older' });
+        await settle(1100);
+        repo.set('boards', 'b1', { n: 'newer' });
+        await settle();
+
+        expect(store.db.boards.b1).toEqual({ n: 'newer' });
+    });
+});
+
+describe('a refused batch across two collections', () => {
+    it('leaves what was saved earlier in both on screen', async () => {
+        const store = database({ boards: { b1: { n: 1 } }, authors: { a1: { n: 1, x: 1 } } });
+        const repo = store.open();
+        await Promise.all([repo.ready('boards'), repo.ready('authors')]);
+        await repo.set('boards', 'b1', { n: 'saved' });
+        await repo.commit('authors', [{ id: 'a1', doc: { x: 'saved' }, merge: true }]);
+
+        store.plans.push({ fails: 'permission-denied' });
+        await repo.commitMany([
+            { collection: 'boards', id: 'b1', doc: { n: 'refused' } },
+            { collection: 'authors', id: 'a1', doc: { n: 'refused' }, merge: true },
+        ]);
+
+        expect(repo.get('boards', 'b1')).toEqual({ n: 'saved' });
+        expect(repo.get('authors', 'a1')).toEqual({ n: 1, x: 'saved' });
+        expect(repo.syncState()).toMatchObject({ state: 'failed', refused: 2 });
+    });
+});
+
+describe('a followed collection, after loading the rest of it', () => {
+    // The first row is the control: without it, a stand-in that never delivered
+    // anything would look like the bug.
+    it.each([
+        ['was never tried', 0, false],
+        ['worked', 0, true],
+        ['failed once', 1, true],
+        ['failed, and so did going back', 2, true],
+    ])('still hears about changes when that %s', async (_, failReads, widen) => {
+        const store = database({ players: { p1: { z: ['s27'] }, p2: { z: ['s20'] } } });
+        const repo = store.open();
+        repo.scope('players', 'z', 's27');
+        await repo.readyVia('players');
+        repo.follow('players', () => {});
+        await settle(10);
+
+        store.failReads = failReads;
+        if (widen) await repo.unscope('players').catch(() => {});
+        await settle(10);
+
+        store.elsewhere('players', 'p1', { k: 12 });
+        await settle(10);
+        expect(repo.get('players', 'p1')?.k).toBe(12);
+    });
+});

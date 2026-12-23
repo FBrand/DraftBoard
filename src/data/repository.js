@@ -144,20 +144,53 @@ export function createRepository(adapter = localAdapter) {
      */
     function supersede(collection, id, doc, merge) {
         const key = keyOf(collection, id);
+        const seq = number(key, doc, merge);
         [pending, refused].forEach((queue) => {
             const held = queue.get(key);
             if (!held) return;
             if (merge && doc && held.doc) queue.set(key, { ...held, doc: { ...held.doc, ...doc } });
             else queue.delete(key);
         });
+        return seq;
+    }
+
+    // Per document: how many writes have been issued, and which of them last
+    // replaced it or set each field. Answers can arrive in any order.
+    const latest = new Map();
+
+    function number(key, doc, merge) {
+        const held = latest.get(key) ?? { seq: 0, whole: 0, fields: new Map() };
+        held.seq += 1;
+        if (!merge || doc === null) {
+            held.whole = held.seq;
+            held.fields.clear();
+        } else Object.keys(doc).forEach(f => held.fields.set(f, held.seq));
+        latest.set(key, held);
+        return held.seq;
+    }
+
+    /**
+     * What of a failed write nothing newer has overtaken, or null. Sending the
+     * rest again would put an old value over a new one.
+     */
+    function stillCurrent(write) {
+        const held = latest.get(keyOf(write.collection, write.id));
+        const seq = write.seq ?? 0;
+        if (!held || held.seq <= seq) return write;
+        if (held.whole > seq || write.doc === null) return null;
+        const untouched = Object.entries(write.doc).filter(([f]) => !((held.fields.get(f) ?? 0) > seq));
+        return untouched.length ? { ...write, doc: Object.fromEntries(untouched), merge: true } : null;
     }
 
     function startSending(collection, id, doc, op, merge) {
-        if (id == null) return () => {};
+        if (id == null) return Object.assign(() => {}, { seq: 0 });
         const key = keyOf(collection, id);
-        supersede(collection, id, doc, merge);
-        sending.set(key, { collection, id, doc, op, merge });
-        return () => sending.delete(key);
+        const seq = supersede(collection, id, doc, merge);
+        const write = { collection, id, doc, op, merge, seq };
+        sending.set(key, write);
+        const done = () => { if (sending.get(key) === write) sending.delete(key); };
+        done.seq = seq;
+        return done;
     }
 
     /** Loads a collection into memory once. Returns a promise for the caller. */
@@ -749,14 +782,20 @@ export function createRepository(adapter = localAdapter) {
      * history nobody asked for. The attempt count follows the DOCUMENT, so a
      * document that keeps failing still runs out of patience.
      */
-    function enqueue({ collection, id, doc, op, merge }) {
+    function enqueue({ collection, id, doc, op, merge, seq = 0 }) {
         const key = keyOf(collection, id);
         const held = pending.get(key);
         const attempts = held?.attempts ?? 0;
-        // A patch on top of a parked write adds to it rather than replacing it.
-        const next = merge && held?.doc
-            ? { collection, id, doc: { ...held.doc, ...doc }, op, merge: held.merge, attempts }
-            : { collection, id, doc, op, merge, attempts };
+        let next = { collection, id, doc, op, merge, seq, attempts };
+        if (held && (held.seq ?? 0) > seq) {
+            // The one arriving is older: it goes underneath.
+            next = held.merge && held.doc && doc
+                ? { ...held, doc: { ...doc, ...held.doc }, merge }
+                : held;
+        } else if (merge && held?.doc) {
+            // A patch on top of a parked write adds to it rather than replacing it.
+            next = { ...next, doc: { ...held.doc, ...doc }, merge: held.merge };
+        }
         pending.set(key, next);
         persistQueue();
         scheduleRetry();
@@ -778,14 +817,16 @@ export function createRepository(adapter = localAdapter) {
         const verdict = classifyWriteError(err, { canRefetch: !!adapter.watch });
         lastError = err?.message ?? String(err);
         lastAdvice = verdict.advice;
+        const current = stillCurrent(write);
+        if (!current) return { ...verdict, overtaken: true };
         if (verdict.permanent) {
             const key = keyOf(write.collection, write.id);
             pending.delete(key);
-            refused.set(key, { ...write, error: err, advice: verdict.advice });
+            refused.set(key, { ...current, error: err, advice: verdict.advice });
             gaveUp = true;
             persistQueue();
         } else {
-            enqueue(write);
+            enqueue(current);
         }
         return verdict;
     }
@@ -815,13 +856,14 @@ export function createRepository(adapter = localAdapter) {
 
     /** A direct store write is about to replace whatever was waiting. */
     function superseding({ collection, id, doc, merge }) {
-        supersede(collection, id, doc, merge);
+        const seq = supersede(collection, id, doc, merge);
         persistQueue();
+        return seq;
     }
 
     /** For writes made to the store directly — remarks, prospects, stages. */
-    function writeFailed({ collection, id, doc, merge }, error) {
-        const write = { collection, id, doc, op: doc === null ? 'remove' : 'set', merge };
+    function writeFailed({ collection, id, doc, merge }, error, seq) {
+        const write = { collection, id, doc, op: doc === null ? 'remove' : 'set', merge, seq };
         const verdict = failed(write, error);
         if (verdict.permanent) revert(collection);
         announce();
@@ -863,12 +905,19 @@ export function createRepository(adapter = localAdapter) {
                 lastError = err?.message ?? String(err);
                 lastAdvice = verdict.advice;
 
+                const current = stillCurrent(write);
+                const replaced = pending.get(key) !== write;
+                if (!current) {
+                    if (!replaced) pending.delete(key);
+                    persistQueue();
+                    continue;
+                }
                 if (verdict.permanent) {
                     // Out of the queue, into `refused`. It can neither land
                     // nor leave, and leaving it in `pending` is what made
                     // withPending show it as stored for good.
-                    pending.delete(key);
-                    refused.set(key, { ...write, error: err, advice: verdict.advice });
+                    if (!replaced) pending.delete(key);
+                    refused.set(key, { ...current, error: err, advice: verdict.advice });
                     // The cache still holds the optimistic value; drop it so a
                     // read falls back to what the store actually says.
                     const held = fromStore.get(write.collection);
@@ -879,7 +928,9 @@ export function createRepository(adapter = localAdapter) {
                     continue;
                 }
                 const attempts = write.attempts + 1;
-                pending.set(key, { ...write, attempts });
+                // A newer write queued meanwhile keeps its place on top.
+                if (replaced) enqueue(current);
+                else pending.set(key, { ...current, attempts });
                 persistQueue();
 
                 // A store that has JUDGED the write and refused it will refuse
@@ -972,10 +1023,10 @@ export function createRepository(adapter = localAdapter) {
         return Promise.resolve(run())
             .then(() => { lastError = null; landed(collection, id, doc, merge); })
             .catch(err => {
-                const verdict = failed({ collection, id, doc, op, merge }, err);
+                const verdict = failed({ collection, id, doc, op, merge, seq: settled.seq }, err);
                 // Reverted in the finally: until then the write is still in
                 // `sending` and would be laid straight back on.
-                rejected = verdict.permanent;
+                rejected = verdict.permanent && !verdict.overtaken;
                 reportWriteError({ collection, id, op, error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
             .finally(() => {
@@ -1038,12 +1089,12 @@ export function createRepository(adapter = localAdapter) {
             .then(() => { lastError = null; changes.forEach(c => landed(collection, c.id, c.doc, c.merge)); })
             .catch(err => {
                 let verdict;
-                changes.forEach(c => {
+                changes.forEach((c, i) => {
                     verdict = failed({
                         collection: collection, id: c.id, doc: c.doc, merge: c.merge,
-                        op: c.doc === null ? 'remove' : 'set',
+                        op: c.doc === null ? 'remove' : 'set', seq: settled[i].seq,
                     }, err);
-                    if (verdict.permanent) rejected.add(collection);
+                    if (verdict.permanent && !verdict.overtaken) rejected.add(collection);
                 });
                 reportWriteError({ collection: collection, id: null, op: 'commit', error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
@@ -1093,12 +1144,12 @@ export function createRepository(adapter = localAdapter) {
             .then(() => { lastError = null; items.forEach(c => landed(c.collection, c.id, c.doc, c.merge)); })
             .catch(err => {
                 let verdict;
-                items.forEach(c => {
+                items.forEach((c, i) => {
                     verdict = failed({
                         collection: c.collection, id: c.id, doc: c.doc, merge: c.merge,
-                        op: c.doc === null ? 'remove' : 'set',
+                        op: c.doc === null ? 'remove' : 'set', seq: settled[i].seq,
                     }, err);
-                    if (verdict.permanent) rejected.add(c.collection);
+                    if (verdict.permanent && !verdict.overtaken) rejected.add(c.collection);
                 });
                 reportWriteError({ collection: items[0]?.collection ?? null, id: null, op: 'commitMany', error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
@@ -1126,6 +1177,9 @@ export function createRepository(adapter = localAdapter) {
         const load = (async () => {
             await loading.get(collection);
             const followed = watchers.has(collection);
+            const held = loaded.has(collection)
+                ? { shown: cache.get(collection), stored: fromStore.get(collection) }
+                : null;
             stopWatching(collection);
             adapter.scope(collection, null);
             loaded.delete(collection);
@@ -1134,7 +1188,12 @@ export function createRepository(adapter = localAdapter) {
             if (failed) {
                 adapter.scope(collection, ...scoped.get(collection));
                 loaded.delete(collection);
-                await ready(collection);
+                if (held) {
+                    fromStore.set(collection, held.stored);
+                    cache.set(collection, held.shown);
+                    loaded.add(collection);
+                    notify(collection);
+                } else await ready(collection);
             } else scoped.delete(collection);
             if (followed) startWatching(collection);
             if (failed) {
