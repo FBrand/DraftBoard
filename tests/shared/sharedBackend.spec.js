@@ -15,6 +15,11 @@ import { collection, collectionGroup, doc, orphanBoard, remove, signInAsExpert, 
  * So these assert against Firestore, read back over REST with the emulator's
  * owner token, which sees what is stored rather than what the page believes.
  */
+const setVisibility = (id, value) => fetch(
+    `http://${process.env.EMULATOR_HOST ?? '127.0.0.1:8080'}/v1/projects/demo-draftboard/databases/(default)/documents/boards/${id}?updateMask.fieldPaths=v`,
+    { method: 'PATCH', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ fields: { v: { stringValue: value } } }) },
+);
+
 test.describe('the shared backend', () => {
     // Skipped, not thrown. A suite with an external dependency that FAILS when
     // the dependency is absent makes every other suite's result unreadable —
@@ -49,11 +54,11 @@ test.describe('the shared backend', () => {
         await page.goto('/', { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
 
-        // Signed out, an orphaned board is not offered: boardVisible gives it
-        // to experts only. Consensus is author-less and therefore public.
+        // The shipped boards are public: signed out, they are there to read.
         await page.getByRole('button', { name: /Scouting/i }).click();
         await expect(page.locator('.switcher-btn', { hasText: 'Consensus' })).toBeVisible({ timeout: 30_000 });
-        await expect(page.locator('.switcher-btn', { hasText: 'Dan' })).toHaveCount(0);
+        await expect(page.locator('.switcher-btn', { hasText: 'Dan' })).toBeVisible();
+        await expect(page.getByRole('button', { name: /Claim This Board/i })).toHaveCount(0);
 
         const who = await signInAsExpert(page, 'harness@example.com');
         expect(who.uid).toBeTruthy();
@@ -191,6 +196,9 @@ test.describe('the shared backend', () => {
      * refresh.
      */
     test('an expert who signs in sees his board without reloading', async ({ page }) => {
+        // Only experts may see it, for this test: the shipped board is public.
+        const [danId] = Object.entries(await collection('boards')).find(([, b]) => b.g === 'dan');
+        await setVisibility(danId, 'expert');
         await page.goto('/', { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
         await page.getByRole('button', { name: /Scouting/i }).click();
@@ -202,5 +210,6 @@ test.describe('the shared backend', () => {
         // No reload. The app has to notice on its own.
         await expect(page.locator('.switcher-btn', { hasText: 'Dan' }))
             .toBeVisible({ timeout: 30_000 });
+        await setVisibility(danId, 'public');
     });
 });

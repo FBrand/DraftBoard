@@ -85,7 +85,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
         }
     };
 
-    const doomedBoards = current ? listBoards(current.id) : [];
+    const doomedBoards = current ? listBoards(current.id, { all: true }) : [];
 
     // The confirm block names both seasons, and it outlives the thing it is
     // asking about: scrapSeason() succeeds, the season underneath becomes
@@ -127,7 +127,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                             {isCurrent ? 'current' : 'read-only'}
                                         </span>
                                         <span className="season-boards">
-                                            {listBoards(s.id).length} board{listBoards(s.id).length === 1 ? '' : 's'}
+                                            {listBoards(s.id, { all: true }).length} board{listBoards(s.id, { all: true }).length === 1 ? '' : 's'}
                                         </span>
                                         {isViewing && <span className="season-viewing">open</span>}
                                     </button>

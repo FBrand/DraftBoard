@@ -28,7 +28,7 @@ import { identityKey, nameKey } from './nameMatcher';
  */
 export function storedIdentities() {
     const map = new Map();
-    listBoards().forEach((board) => {
+    listBoards(null, { all: true }).forEach((board) => {
         readEntries(board.id).forEach((entry) => {
             if (!entry.playerId || !entry.name) return;
             // Both keys: the qualified one wins where two men share a name,

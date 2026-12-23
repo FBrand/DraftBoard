@@ -22,7 +22,7 @@ export default function useBoardPlayers(players, view) {
         const board = (boardBySlug(slug) ?? listBoards()[0]);
         return board ? resolveBoardPlayers(players, board.slug) : players;
     // `epoch` and `view` stand for the entries, which live outside React.
-    }, [players, slug, view, epoch]);
+    }, [players, slug, view, epoch, boardId]);
 
     const placePlayer = useCallback((player, target) => {
         placeOnBoard(boardId, player, target);

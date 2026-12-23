@@ -42,7 +42,7 @@ function entryOn(board, player) {
 export function workOn(player) {
     if (!player) return [];
 
-    return allBoards().map(board => {
+    return allBoards({ all: true }).map(board => {
         const entry = entryOn(board, player);
         return { board, entry, has: placed(entry) };
     }).filter(row => row.has);

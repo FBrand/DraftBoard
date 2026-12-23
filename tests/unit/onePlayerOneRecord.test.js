@@ -71,3 +71,22 @@ describe('the season\'s pool', () => {
         expect(seasonCast(season).map(p => p.id)).toContain(id);
     });
 });
+
+describe('a season started in the app', () => {
+    it('is flagged, with whoever it carried over already marked', async () => {
+        const { startSeason, currentSeason } = await import('../../src/utils/boardRegistry');
+        const veteran = resolve({ name: 'Carried Veteran', position: 'LT', school: 'Test' });
+        writeChart('rosterState', currentSeason().id, {
+            positionConfig: { offense: [{ id: 'LT', label: 'LT', slots53: 1 }], defense: [] },
+            depthChart: { LT: [{ name: 'Carried Veteran', zone: '53', playerId: veteran }] }, reserve: [], cuts: [],
+        });
+        await startSeason(2027);
+
+        const season = currentSeason();
+        expect(season.year).toBe(2027);
+        expect(repository.get('seasons', season.id).m).toBe(true);
+        // Loaded with the season, and not a prospect in it.
+        expect(byId(veteran).usedIn).toContain(season.id);
+        expect(byId(veteran).inPools ?? []).not.toContain(season.id);
+    });
+});

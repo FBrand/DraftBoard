@@ -95,6 +95,9 @@ export async function seedInitialBoards() {
             // in — and the shipped boards are made before there is anyone to own
             // them.
             ownerId: null,
+            // Said outright: the app and the rules read a missing value
+            // differently. Everyone sees the shipped boards.
+            ...(authorId ? { visibility: 'public' } : {}),
             seasonId: season.id,
             rankingsFile: b.rankingsFile,
             order,

@@ -18,11 +18,12 @@ import { PLAYER_TAGS } from '../utils/playerTags';
 import AddProspectsModal from './AddProspectsModal';
 import SettingsModal from './SettingsModal';
 import { TextPromptDialog } from './Dialogs';
+import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { addProspect, savePlayerEdit, deletePlayer, restorePlayer, hiddenPlayers, toPoolPlayer, classify } from '../utils/prospects';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, listBoards, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, openInvites, followBoards } from '../utils/boardRegistry';
+import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, openInvites, followBoards } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
 import { entriesPath } from '../data/boardEntries';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
@@ -56,7 +57,9 @@ const TAG_FILTERS = [
 export default function ScoutingView({ players }) {
     // Which boards exist comes from the registry and is only known once it has
     // loaded, which happens alongside the pools.
-    const [boardList, setBoardList] = useState(() => listBoards());
+    const [everyBoard, setEveryBoard] = useState(() => listBoards(null, { all: true }));
+    // Filtered as it is drawn: who is asking changes when somebody signs in.
+    const boardList = everyBoard.filter(mayViewBoard);
     const [boards, setBoards] = useState({});
     // Board and selected player live in the URL: "here's what Dan says about
     // this guy" is the thing you actually want to send someone.
@@ -113,8 +116,8 @@ export default function ScoutingView({ players }) {
     // pre-seed state and saved over the seeded one.
     useEffect(() => {
         if (!pools) return;
-        const list = listBoards();
-        setBoardList(list);
+        const list = listBoards(null, { all: true });
+        setEveryBoard(list);
         setBoards(Object.fromEntries(list.map(b => [b.id, scoutingState.loadState(b.id)])));
     }, [pools]);
 
@@ -122,7 +125,7 @@ export default function ScoutingView({ players }) {
     // subscription in the app, and it covers the staleness that actually
     // bit: a board claimed, released, hidden or created on another device
     // used to read as it was at boot until somebody reloaded.
-    useEffect(() => followBoards(() => setBoardList(listBoards())), []);
+    useEffect(() => followBoards(() => setEveryBoard(listBoards(null, { all: true }))), []);
 
     // Following the board, rather than having read it once.
     //
@@ -679,6 +682,7 @@ export default function ScoutingView({ players }) {
         if (file) {
             const players = parseRankings(await file.text()).filter(p => p?.name);
             if (players.length) {
+                await ensureAllPlayers();
                 scoutingState.seedBoard(board.id, players);
 
                 // Say what the file did.
@@ -721,7 +725,7 @@ export default function ScoutingView({ players }) {
         // so a new board needs both forgotten before it can be shown as itself
         // rather than as whatever the default pool holds.
         invalidateBoards();
-        setBoardList(listBoards());
+        setEveryBoard(listBoards(null, { all: true }));
         setActiveBoard(board.id);
     };
 
@@ -731,19 +735,19 @@ export default function ScoutingView({ players }) {
      * than boardRegistry reading auth.js itself: boardRegistry is imported
      * by permissions.js, which auth.js also feeds, and closing that into a
      * cycle isn't worth it for one id. boardById/authorOf read the live
-     * repository directly, not boardList — setBoardList(listBoards()) below
+     * repository directly, not boardList — setEveryBoard(listBoards(null, { all: true })) below
      * only forces the re-render, same as renameBoard's own refresh above.
      */
     const handleClaimBoard = async () => {
         const result = await claimBoard(activeBoard, getCurrentUser()?.id ?? null);
         if (!result.ok) return;
-        setBoardList(listBoards());
+        setEveryBoard(listBoards(null, { all: true }));
     };
 
     const handleOrphanBoard = async () => {
         const result = await orphanBoard(activeBoard, getCurrentUser()?.id ?? null);
         if (!result.ok) return;
-        setBoardList(listBoards());
+        setEveryBoard(listBoards(null, { all: true }));
     };
 
     const handleExportSpreadsheet = () => {
@@ -790,33 +794,8 @@ export default function ScoutingView({ players }) {
 
                 <div style={{ width: '20px' }} />
 
-                {/* Display only, not the security boundary — the rules
-                    enforce entries visibility regardless of what shows here.
-                    This just keeps a board nobody but its owner (or no
-                    viewer at all) can actually open out of the switcher. */}
                 <BoardSwitcher
-                    boards={boardList.filter(b => {
-                        // Visibility only means something where there is an
-                        // audience to hide from. With no shared store there is
-                        // one person, every board is his, and nobody can be an
-                        // expert because there is nothing to sign in to — so
-                        // this filtered every personal board out of the
-                        // switcher and the only user of a single-user app
-                        // could not open his own analysts' boards. A mechanism
-                        // for the shared case, applied in the mode SPEC.md
-                        // calls first-class.
-                        //
-                        // isLive() is a proxy for "there is a shared store":
-                        // it asks whether the backend pushes changes, which is
-                        // true of exactly the backends that have an audience.
-                        // The contract in REBUILD-PLAN.md §3 should make this
-                        // a declared capability rather than an inference.
-                        if (!repository.isLive()) return true;
-                        const vis = b.authorId ? (b.visibility ?? 'expert') : 'public';
-                        if (vis === 'public') return true;
-                        if (vis === 'expert') return isExpert();
-                        return b.ownerId === getCurrentUser()?.id; // private
-                    })}
+                    boards={boardList}
                     activeId={activeBoard}
                     onSelect={(b) => setActiveBoard(b.id)}
                 />
@@ -865,7 +844,7 @@ export default function ScoutingView({ players }) {
                         value={boardById(activeBoard)?.visibility ?? 'expert'}
                         onChange={(e) => {
                             setBoardVisibility(activeBoard, e.target.value);
-                            setBoardList(listBoards());
+                            setEveryBoard(listBoards(null, { all: true }));
                         }}
                         className="rv-ctrl-btn"
                         style={{ width: 'auto' }}
@@ -1010,7 +989,7 @@ export default function ScoutingView({ players }) {
                     onCancel={() => setRenaming(null)}
                     onSubmit={(label) => {
                         renameBoard(renaming, label);
-                        setBoardList(listBoards());
+                        setEveryBoard(listBoards(null, { all: true }));
                         setRenaming(null);
                     }}
                 />

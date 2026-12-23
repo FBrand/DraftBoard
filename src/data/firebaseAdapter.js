@@ -123,6 +123,7 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
             const fsApi = await api();
             const { getDocs } = fsApi;
             const snap = await getDocs(source(fsApi, path));
+            if (globalThis.__DB_TRACE) console.log(`[trace] read ${path} x${snap.size}`);
             const docs = {};
             snap.forEach(d => { docs[d.id] = d.data(); });
             return docs;
@@ -158,6 +159,7 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
                     stop = onSnapshot(
                         source(fsApi, path),
                         (snap) => {
+                            if (globalThis.__DB_TRACE) console.log(`[trace] snapshot ${path} x${snap.size}`);
                             const docs = {};
                             snap.forEach(d => { docs[d.id] = d.data(); });
                             onDocs(docs);

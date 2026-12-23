@@ -174,20 +174,41 @@ export function setViewedSeason(seasonId) {
 }
 
 /** Boards of a season, in their display order. Defaults to the one being viewed. */
-export function listBoards(seasonId = null) {
+/**
+ * Whether this person may see a board. Stated once: the lists below apply it,
+ * so Scouting, the Draft, UDFA and the player card cannot disagree.
+ *
+ * With no audience there is nobody to hide from. The database enforces the
+ * same on a board's placements; this is what keeps the views from offering it.
+ */
+export function mayViewBoard(board) {
+    if (!board.authorId || !repository.isLive()) return true;
+    // An orphaned board is every expert's to see (SPEC §6).
+    if (!board.ownerId && repository.isExpert()) return true;
+    const visibility = board.visibility ?? 'expert';
+    if (visibility === 'public') return true;
+    if (visibility === 'expert') return repository.isExpert();
+    return !!board.ownerId && board.ownerId === repository.identity();
+}
+
+/**
+ * The season's boards this person may see. `all` is for bookkeeping that must
+ * count every board, never for showing one.
+ */
+export function listBoards(seasonId = null, { all = false } = {}) {
     const season = seasonId ?? viewedSeason()?.id ?? null;
     // Read and sorted here rather than by the repository: the store's fields
     // are `r` and `s`, so a query naming `order` would order by nothing and a
     // filter on `seasonId` would match nothing.
     return allOf(BOARDS_COLLECTION, 'board')
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-        .filter(b => season == null || b.seasonId === season);
+        .filter(b => (season == null || b.seasonId === season) && (all || mayViewBoard(b)));
 }
 
 /** Every board ever, newest season first — a player card reaches back here. */
-export function allBoards() {
+export function allBoards({ all = false } = {}) {
     const rank = new Map(listSeasons().map((s, i) => [s.id, i]));
-    return allOf(BOARDS_COLLECTION, 'board').sort((a, b) => (
+    return allOf(BOARDS_COLLECTION, 'board').filter(b => all || mayViewBoard(b)).sort((a, b) => (
         (rank.get(a.seasonId) ?? 99) - (rank.get(b.seasonId) ?? 99) || (a.order ?? 0) - (b.order ?? 0)
     ));
 }
@@ -342,6 +363,10 @@ export async function startSeason(year) {
     }
     // What the season starts with is seasonInit's decision, not this one's.
     initialiseSeason(season.id, { carryRosterFrom: outgoing?.id ?? null });
+    // Flagged last: from here on clients load only the players it uses, so
+    // whoever it carried over has to be marked first.
+    season.marked = true;
+    await write(SEASONS, seasonFields, season);
 
     // You are looking at the season you just started, not the one you left.
     setViewedSeason(season.id);
@@ -387,7 +412,7 @@ export async function scrapSeason() {
         .sort((a, b) => (b.year ?? 0) - (a.year ?? 0))[0];
     if (!previous) return { ok: false, reason: 'nothing-underneath' };
 
-    const doomed = listBoards(outgoing.id);
+    const doomed = listBoards(outgoing.id, { all: true });
 
     await Promise.all(doomed.map(async (b) => {
         await removeBoardEntries(b.id);
@@ -472,7 +497,7 @@ export async function createBoard({ label, authorName = '', ownerId = null, visi
         // Boards made in the app have no file behind them — they are seeded
         // from whatever is imported into them, or start empty.
         rankingsFile: null,
-        order: listBoards(season.id).length,
+        order: listBoards(season.id, { all: true }).length,
         createdAt: new Date().toISOString(),
     };
     await write(BOARDS_COLLECTION, boardFields, board);
@@ -488,7 +513,7 @@ export async function createBoard({ label, authorName = '', ownerId = null, visi
  * CreateBoardModal's own blank-author field, which stays general on purpose.
  */
 export function hasSharedBoard(seasonId = currentSeason()?.id) {
-    return listBoards(seasonId).some(b => !b.authorId);
+    return listBoards(seasonId, { all: true }).some(b => !b.authorId);
 }
 
 /** `{collection, id, doc}` for commitMany — the lean-with-short-keys shape write() uses for one document. */

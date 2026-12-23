@@ -415,6 +415,7 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
 
     const handleFetchAdapter = async () => {
         try {
+            await ensureAllPlayers();
             history.reset(await fetchAdapterRoster());
         } catch (err) {
             setToast({ message: 'Failed to fetch roster: ' + err.message, tone: 'error' });
@@ -500,7 +501,8 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
         setToast(describeSync(result));
     };
 
-    const handlePasteHtml = () => {
+    const handlePasteHtml = async () => {
+        await ensureAllPlayers();
         if (!pastedHtml.trim()) return;
         try {
             history.reset(parseHTMLToRoster(pastedHtml));

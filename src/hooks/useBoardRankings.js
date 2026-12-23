@@ -106,7 +106,7 @@ function unionOfFiles(files, keyOf) {
  * through to the matcher exactly as they did before any of this existed.
  */
 function boardsToOpen(all) {
-    const boards = listBoards();
+    const boards = listBoards(null, { all: true });
     if (all) return boards.map(b => b.id);
     const slug = (() => {
         try { return new URLSearchParams(window.location.search).get('board') ?? ''; }
@@ -122,12 +122,12 @@ function loadPools({ allBoards = false } = {}) {
         .then(() => {
         // Each board's pool, from its own entries. Every entry carries the
         // player id, so nothing here matches a name.
-        const files = Object.fromEntries(listBoards().map((b) => {
+        const files = Object.fromEntries(listBoards(null, { all: true }).map((b) => {
             const fromEntries = poolFromEntries(b.id);
             return [b.id, fromEntries.length ? fromEntries : null];
         }));
         const placements = Object.fromEntries(
-            listBoards().map(b => [b.id, boardFromEntries(b.id)])
+            listBoards(null, { all: true }).map(b => [b.id, boardFromEntries(b.id)])
         );
         // Base data edited in-app — players added, corrected, or removed — is
         // shared by every board, so it is applied before anything ranks,
@@ -288,7 +288,7 @@ export function invalidatePools() {
 /**
  * Forgets the BOARD LIST as well as the pools.
  *
- * `loadFiles` reads `listBoards()` once and caches the promise for the life of
+ * `loadFiles` reads `listBoards(null, { all: true })` once and caches the promise for the life of
  * the page, so a board created after that read is in neither `files` nor
  * `pools` — and a board missing from `pools` falls back to the default pool at
  * `pools?.[activeBoard] ?? players`. A new empty board therefore opened showing
