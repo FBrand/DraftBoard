@@ -33,7 +33,8 @@ function shrink(state) {
 }
 
 export default async function globalSetup(config) {
-    const baseURL = config.projects[0]?.use?.baseURL ?? 'http://localhost:4173';
+    const local = config.projects.find(p => p.name === 'local') ?? config.projects[0];
+    const baseURL = local?.use?.baseURL ?? 'http://localhost:4173';
     const browser = await chromium.launch();
     const context = await browser.newContext({ baseURL });
     await offline(context);

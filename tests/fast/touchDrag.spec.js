@@ -12,16 +12,13 @@ import { expect, openWarm } from './helpers';
  * exercised that half.
  *
  * Playwright's touchscreen only taps, so the gesture is dispatched over CDP:
- * press, HOLD past the activation delay, move, lift. Skipped where there is no
- * touchscreen, so this is a phone-project test that costs the desktop run
- * nothing.
+ * press, HOLD past the activation delay, move, lift.
  */
-const hasTouch = (page) => page.evaluate(() => 'ontouchstart' in window || navigator.maxTouchPoints > 0);
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 test('roster: a finger can drag a player, and a quick swipe still scrolls', async ({ page }) => {
     await openWarm(page, 'roster');
     await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-    test.skip(!(await hasTouch(page)), 'no touchscreen in this project');
 
     const cdp = await page.context().newCDPSession(page);
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
