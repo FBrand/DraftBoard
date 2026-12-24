@@ -8,7 +8,8 @@ test('a follower drafts only after going their own way, and both drafts are kept
     const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);
     await put('settings/show', { s: season });
     await putAll(Object.entries(await collection('players')).filter(([, p]) => p.y === 2026)
-        .map(([id, { y, k, t, u, d, ...rest }]) => [`players/${id}`, rest]));
+        .map(([id, p]) => [`players/${id}`,
+            Object.fromEntries(Object.entries(p).filter(([k]) => !['y', 'k', 't', 'u', 'd'].includes(k)))]));
     await put(`draft_state/${season}`, { value: { currentPick: 1, ourPicksLeft: [9, 29], remotePicks: [] } });
 
     const { page: viewer } = await open(browser);
