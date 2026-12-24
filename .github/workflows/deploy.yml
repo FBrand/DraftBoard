@@ -69,13 +69,6 @@ jobs:
             VITE_ENABLE_SYNC=true npm run build
           fi
 
-      # The shared backend is the source of truth. picks.txt looks like
-      # configuration and seeds the draft state, so it does not ship there;
-      # data gets in through scripts/seed-firestore.mjs.
-      - name: Withhold seed data from the shared-backend build
-        if: github.ref == 'refs/heads/firebase' || github.ref == 'refs/heads/firebase0.2'
-        run: rm -f dist/picks.txt dist/seed-snapshot.json
-
       - name: Deploy master to root
         if: github.ref == 'refs/heads/master'
         uses: JamesIves/github-pages-deploy-action@v4
