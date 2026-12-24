@@ -2063,6 +2063,7 @@ body.export-mode .card-glow {
 
 .roster-cuts-list .rv-slot {
   width: 100%;
+  box-sizing: border-box;
 }
 
 /* Bootstrap screen */

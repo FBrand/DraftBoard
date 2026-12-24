@@ -15,7 +15,7 @@ a measurement has been wrong more than once here.
 
 | # | What | State |
 |---|---|---|
-| F1 | At 1600px the cut panel's cards run past the right edge, which hides their tags. Probably older than the projected 53 change. | OPEN |
+| F1 | At 1600px the cut panel's cards run past the right edge, which hides their tags. Probably older than the projected 53 change. Cards were 100% wide plus padding. Measured after the fix: the panel no longer scrolls sideways. The depth grid beside it is still 38px wider than its column at 1600px. | FIXED |
 
 ## Found by auditing the new write queue, 2026-09-14
 
