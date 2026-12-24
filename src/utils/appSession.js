@@ -83,8 +83,7 @@ export function importSession(text) {
     const toWrite = [];
     Object.entries(parsed.data).forEach(([k, v]) => {
         if (!isOwnedKey(k)) return; // ignore unknown keys rather than trusting them
-        if (typeof v !== 'string') return;
-        if (damaged(k, v)) throw new Error(`The session file is damaged at "${k}". Nothing was changed.`);
+        if (typeof v !== 'string' || damaged(k, v)) throw new Error(`The session file is damaged at "${k}". Nothing was changed.`);
         toWrite.push([k, v]);
     });
     if (!toWrite.length) throw new Error('Session file contained no recognizable DraftBoard data.');
