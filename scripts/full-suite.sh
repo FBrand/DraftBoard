@@ -5,7 +5,7 @@
 #   WORKERS=4 npm run test:full
 #
 # Has its own ports and its own emulator, so it can run beside a dev server or
-# another suite. Stops only what it started.
+# another suite. Leaves only the login emulator (full-suite-auth) running.
 cd "$(dirname "$0")/.." || exit 1
 LOGS=dist-full-logs; rm -rf "$LOGS"; mkdir -p "$LOGS"
 export WORKERS="${WORKERS:-4}" EMULATOR_HOST=127.0.0.1:8081 AUTH_EMULATOR_HOST=127.0.0.1:9098
@@ -25,11 +25,17 @@ if ! docker image inspect "$EMULATOR_IMAGE" >/dev/null 2>&1; then
     && docker commit full-suite-emu-build "$EMULATOR_IMAGE" >/dev/null
   docker rm -f full-suite-emu-build >/dev/null 2>&1
 fi
-# A new one every run: it slows down the longer it lives, until tests time out.
+# The database: a new one every run, because it slows down the longer it lives,
+# until tests time out. Started without firebase-tools, which logs every request.
 docker rm -f full-suite-emu >/dev/null 2>&1
-docker run -d --rm --name full-suite-emu --network host -e EMULATOR_CONFIG=firebase.full.json \
-  -v "$PWD":/work -v "$ROOT":"$ROOT":ro -w /work "$EMULATOR_IMAGE" sh /work/scripts/firestore-emulator.sh >/dev/null
+docker run -d --rm --name full-suite-emu --network host "$EMULATOR_IMAGE" \
+  sh -c 'exec java -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
 trap 'docker rm -f full-suite-emu >/dev/null 2>&1; kill $S1 $S2 2>/dev/null' EXIT
+# Logins: left running. It takes two minutes to start and does not slow down.
+if ! docker ps --format '{{.Names}}' | grep -qx full-suite-auth; then
+  docker run -d --rm --name full-suite-auth --network host -v "$PWD":/work -v "$ROOT":"$ROOT":ro -w /work "$EMULATOR_IMAGE" \
+    ./node_modules/.bin/firebase emulators:start --config firebase.full.json --only auth --project demo-draftboard >/dev/null
+fi
 until curl -s -o /dev/null "http://$EMULATOR_HOST" && curl -s -o /dev/null "http://$AUTH_EMULATOR_HOST"; do sleep 1; done
 [ -f public/seed-snapshot.json ] || npm run seed:snapshot >"$LOGS/seed.log" 2>&1
 

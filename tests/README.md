@@ -157,7 +157,7 @@ WORKERS=4 npm run test:full # unit, rules, and both browser suites
 ```
 
 `test:full` builds both versions of the app, starts its own emulator (8081 and
-9098) and servers (4183 and 4184), and stops them afterwards. Logs are in
+9098) and servers (4183 and 4184), and stops all but the login emulator. Logs are in
 `dist-full-logs/`. The first run also makes a Docker image for the emulator.
 
 What keeps it affordable, and what to keep true when adding to it:
@@ -168,8 +168,9 @@ What keeps it affordable, and what to keep true when adding to it:
 - **A project of its own per worker.** Shared tests import `test` from
   `tests/shared/harness.js`, which seeds a fresh one before each test. They run in
   any order and put nothing back.
-- **A fresh emulator per run.** It slows down as it ages. After three hours every
-  shared test timed out against it.
+- **A fresh database emulator per run.** It slows down as it ages: after three
+  hours every shared test timed out against it. The login emulator takes two
+  minutes to start and does not, so that one (`full-suite-auth`) stays up.
 - **Unit files share their modules.** One that replaces or reloads a module goes
   in `ALONE` in `vitest.config.js`.
 - **Outside hosts are blocked by a browser flag**, not `page.route`, which turns
@@ -180,8 +181,9 @@ What keeps it affordable, and what to keep true when adding to it:
 **Ten minutes, all in, is the hard limit.** Targets: under 5 minutes for
 Playwright, under 1 minute for the unit tests.
 
-Measured 24 December with 4 workers: 12 to 14 minutes all in, down from about
-30. Unit about 60 s, rules about 70 s, browser about 10 minutes. Still over. The
+Measured 24 December with 4 workers: 13 minutes all in, down from about
+30, of which the browser is 10. Two minutes more when the login emulator has to
+start. Still over. The
 box is the limit: it swaps, and it loses up to a fifth of its CPU to its host,
 so the same run varies by minutes. Five workers were no faster than four.
 
