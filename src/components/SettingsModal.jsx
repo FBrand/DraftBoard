@@ -8,6 +8,7 @@ import useEscapeKey from '../hooks/useEscapeKey';
 import {
     DEFAULT_POSITION_VALUE, getPositionValue, setPositionValue, setAthleticMatrixUrl,
     getSessionTeam, setSessionTeam, getRoundSizes, setRoundSizes,
+    DEFAULT_COLUMN_ORDER, getColumnOrder, setColumnOrder,
 } from '../utils/appSettings';
 import { getAthleticMatrixUrl } from '../utils/appLinks';
 
@@ -27,6 +28,7 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
     const [matrixUrl, setMatrixUrl] = useState(() => getAthleticMatrixUrl());
     const [team, setTeam] = useState(() => getSessionTeam());
     const [rounds, setRounds] = useState(() => getRoundSizes().join(', '));
+    const [columns, setColumns] = useState(() => getColumnOrder().join(', '));
     const [error, setError] = useState('');
 
     useEscapeKey(onClose, isOpen);
@@ -38,6 +40,7 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
             return setError('That link needs to be a full http:// or https:// address.');
         }
         setPositionValue(positions);
+        setColumnOrder(columns);
         setCompatible(compat);
         setLineup(lineup);
         setSessionTeam(team);
@@ -152,6 +155,19 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
                             onChange={e => setPositions(e.target.value)}
                         />
                         <button type="button" className="ap-link settings-reset" onClick={resetPositions}>
+                            Reset to the shipped order
+                        </button>
+                    </label>
+
+                    <label className="settings-field">
+                        <span className="settings-label">Draft board columns</span>
+                        <span className="settings-hint">
+                            Left to right. A position not listed goes after these.
+                        </span>
+                        <input type="text" className="text-input" value={columns}
+                            onChange={e => setColumns(e.target.value)} />
+                        <button type="button" className="ap-link settings-reset"
+                            onClick={() => setColumns(DEFAULT_COLUMN_ORDER.join(', '))}>
                             Reset to the shipped order
                         </button>
                     </label>

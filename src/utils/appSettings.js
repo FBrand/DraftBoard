@@ -81,6 +81,34 @@ export function setPositionValue(value) {
     return getPositionValue();
 }
 
+const COLUMN_ORDER_KEY = 'column_order_v1';
+
+/** Left to right across the draft board, as shipped. */
+export const DEFAULT_COLUMN_ORDER = ['QB', 'RB', 'WR', 'TE', 'OT', 'IOL', 'DL', 'EDGE', 'LB', 'CB', 'S'];
+
+let columns = null;
+onSettingsChange(() => { columns = null; });
+
+export function getColumnOrder() {
+    if (columns) return columns;
+    try {
+        const stored = JSON.parse(readSetting(COLUMN_ORDER_KEY) || 'null');
+        if (Array.isArray(stored) && stored.length) { columns = stored; return columns; }
+    } catch { /* ignore */ }
+    columns = DEFAULT_COLUMN_ORDER;
+    return columns;
+}
+
+/** Anything empty resets to the shipped order. */
+export function setColumnOrder(value) {
+    const list = Array.isArray(value) ? value.map(p => String(p).toUpperCase()) : parseList(value);
+    columns = null;
+    try {
+        writeSetting(COLUMN_ORDER_KEY, list.length ? JSON.stringify(list) : null);
+    } catch { /* ignore */ }
+    return getColumnOrder();
+}
+
 export function isPositionValueCustom() {
     return getPositionValue() !== DEFAULT_POSITION_VALUE;
 }

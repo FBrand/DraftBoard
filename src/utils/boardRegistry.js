@@ -349,19 +349,6 @@ export function isFrozen(board) {
  * Evaluations are the exception and are handled separately; what you know
  * about a player keeps growing after the board that ranked him is done.
  */
-/**
- * Whether the shipped files in public/ describe the season being viewed.
- *
- * They describe exactly one: the class, the picks and the roster of the year
- * the app was built around. Every later season starts empty and is filled by
- * importing, which is the only honest thing a new season can do.
- */
-export function seasonIsSeeded() {
-    // Explicitly false only on a season started in the app. A season written
-    // before this field existed has no opinion and is the shipped one.
-    return viewedSeason()?.seeded !== false;
-}
-
 export function renameBoard(id, label) {
     const board = boardById(id);
     const next = String(label ?? '').trim();
@@ -420,7 +407,7 @@ export async function startSeason(year) {
     // Keyed by year, so two experts rolling over at once make one season.
     const season = found
         ? { ...found, status: 'open' }
-        : { id: `s_${n}`, year: n, status: 'open', seeded: false, createdAt: new Date().toISOString() };
+        : { id: `s_${n}`, year: n, status: 'open', createdAt: new Date().toISOString() };
 
     // What is carried over, and what must not be written over, is read before
     // anything is written.
@@ -454,7 +441,7 @@ async function enterSeason(season) {
 
     // A fixed id each, so arriving twice or at once makes one board.
     const board = (id, fields) => write(BOARDS_COLLECTION, boardFields, {
-        id, ownerId: null, seasonId: season.id, rankingsFile: null,
+        id, ownerId: null, seasonId: season.id,
         createdAt: new Date().toISOString(), ...fields,
     });
     if (!boards.some(b => !b.authorId)) {
@@ -591,7 +578,6 @@ export async function createBoard({ label, authorName = '', ownerId = null, visi
         seasonId: season.id,
         // Boards made in the app have no file behind them — they are seeded
         // from whatever is imported into them, or start empty.
-        rankingsFile: null,
         order: listBoards(season.id, { all: true }).length,
         createdAt: new Date().toISOString(),
     };

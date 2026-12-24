@@ -315,7 +315,7 @@ async function build() {
     const { resolveAll, openRegistry, PLAYERS } = await import(`${ROOT}/src/utils/playerRegistry.js`);
     const { seedBoard } = await import(`${ROOT}/src/utils/scoutingState.js`);
     const { entriesPath } = await import(`${ROOT}/src/data/boardEntries.js`);
-    const { seedInitialBoards } = await import(`${ROOT}/scripts/seed/initialBoards.js`);
+    const { seedInitialBoards, rankingsFileOf } = await import(`${ROOT}/scripts/seed/initialBoards.js`);
     const { seedFreeAgency } = await import(`${ROOT}/scripts/seed/freeAgency.js`);
     const { readShippedRoster } = await import(`${ROOT}/scripts/seed/roster.js`);
     const { applyPlayerFacts } = await import(`${ROOT}/scripts/seed/playerFacts.js`);
@@ -361,8 +361,9 @@ async function build() {
     // second board, not missing from it, or there is nowhere to disagree.
     const parsed = new Map();
     for (const b of boards) {
-        if (!b.rankingsFile) continue;
-        const file = `${ROOT}/seed-data/${b.rankingsFile}`;
+        const name = rankingsFileOf(b.slug);
+        if (!name) continue;
+        const file = `${ROOT}/seed-data/${name}`;
         if (!existsSync(file)) throw new Error(`Missing ${file}. The CSVs stay in the repo even though the build withholds them.`);
         parsed.set(b.id, (parseRankings(readFileSync(file, 'utf8')) || []).filter(p => p?.name));
     }

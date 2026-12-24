@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { openProspects } from '../data/prospectStore';
-import { hasEntries, openBoardEntries } from '../data/boardEntries';
+import { openBoardEntries } from '../data/boardEntries';
 // The one derivation of "who is in this class", shared with the scouting pool.
 // I wrote a second copy of this in boardEntries before noticing it existed.
 import { castFromEntries as poolFromEntries } from '../data/boardPool';
@@ -14,15 +14,15 @@ import { canEdit } from '../utils/permissions';
 import { PLAYERS } from '../utils/playerRegistry';
 import { reconcileDraft } from '../utils/draftReconcile';
 import { openSetup } from '../utils/seasonInit';
-import { viewedSeason, seasonIsSeeded } from '../utils/boardRegistry';
+import { viewedSeason } from '../utils/boardRegistry';
+import { getColumnOrder } from '../utils/appSettings';
 
 // Which season's copy of this stage. Read at call time, never cached: the
 // answer changes when somebody switches season, and a stage holding the
 // previous answer would write one season's work into another's key.
 
-import { parseRankings, parsePicks } from '../utils/dataParser';
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
-import { highestDraftPick, latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick } from '../utils/draftPhase';
+import { latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick } from '../utils/draftPhase';
 import { TEAM_CONFIG } from '../constants';
 import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
@@ -142,7 +142,6 @@ export const useDraftState = () => {
         return localStorage.getItem(IS_LIVE_SYNC_KEY) === 'true';
     });
     const [canLiveSync, setCanLiveSync] = useState(false);
-    const [columnOrder, setColumnOrder] = useState([]);
 
     /**
      * Whether a pick belongs to the live draft or only to this machine.
@@ -241,137 +240,18 @@ export const useDraftState = () => {
     useEffect(() => {
         const loadInitialData = async () => {
             try {
-                const base = import.meta.env.BASE_URL;
                 const params = new URLSearchParams(window.location.search);
-                // A ?rankings= link is the normal way to hand somebody a
-                // board, which means it is also the normal way to hand
-                // somebody a TYPO. One double-encoded link — %252F where %2F
-                // was meant — fetched a path that 404s, and because fetch does
-                // not throw on 404 the app parsed GitHub's error page as a
-                // rankings file, crashed on the first row, and rendered a
-                // white screen. Someone was told "it's fixed, try again",
-                // clicked that, and saw nothing twice.
-                const fallback = `${base}rankings_consensus.csv`;
-
-                // One switch, not two. A board used to be selectable by
-                // ?board= (its name) or ?rankings= (a file path), and only the
-                // second actually worked on this view — so the name did
-                // nothing while the path quietly did the work, and a board
-                // whose file was renamed, or one made in the app, could not be
-                // linked to at all. The path is gone; the board knows its own
-                // file.
-                // The season has to be known before its markers can be read,
-                // and openBoards is what loads the seasons.
-                // The season has to be known before anything filed UNDER it can
+                // The season has to be known before anything filed under it can
                 // be addressed, and openBoards is what loads the seasons.
                 await Promise.all([openBoards(), openDraft()]);
                 loadedSeason.current = viewedSeason();
                 const season = seasonId();
                 await Promise.all([openStages(season), openProspects(season), openDepthCharts(season), openSetup(season)]);
-                const slug = params.get('board');
-                // Falls back to the first board of the season rather than to
-                // null. With null, `seeded` below was false and the shipped
-                // rankings file was fetched and re-matched on every load that
-                // carried no ?board= — which is most of them.
-                const board = boardBySlug(slug);
-
-                // The board's own entries, BEFORE asking whether it has any.
-                // hasEntries is synchronous, so against a shared store an
-                // unloaded collection answers "no entries" in the same words an
-                // empty one uses — and the difference here decides whether this
-                // boot re-parses a CSV and matches 328 names against the shared
-                // registry or reads ids it already has.
+                const board = boardBySlug(params.get('board'));
                 await openBoardEntries(board?.id ? [board.id] : []);
-                const fromBoard = board?.rankingsFile ? `${base}${board.rankingsFile}` : null;
-                // The fallback is the shipped file, which describes the shipped
-                // season and no other. A season started in the app has no class
-                // until one is imported, and falling back handed it last year's
-                // — 885 players who have already been drafted.
-                // A SEEDED BOARD DOES NOT NEED ITS FILE, and on a shared store
-                // it must not have it.
-                //
-                // useBoardRankings.loadFiles already skips the fetch for a
-                // seeded board: its entries are a superset of the file and are
-                // being read anyway. This path never learned that, and it does
-                // more than fetch — it calls resolveAll with `create: true`, so
-                // every boot fuzzy-matched ~328 names against the registry and
-                // minted a document for each miss. For an expert those land in
-                // the SHARED players collection, unmarked: the duplicate-player
-                // bug with a live trigger still attached, on everybody's data.
-                //
-                // The board's own entries carry a playerId, so a seeded board
-                // has an answer already. The file is for a board that has none.
-                const seeded = !!board?.seeded && hasEntries(board.id);
-                const candidates = seeded
-                    ? []
-                    : [fromBoard, seasonIsSeeded() ? fallback : null].filter(Boolean);
-
-                // First candidate that actually answers. Falling back to the
-                // shipped board beats showing nothing: a wrong board is
-                // obvious and recoverable, a blank page looks broken.
-                let rankingsRes = null;
-                for (const url of candidates) {
-                    try {
-                        const res = await fetch(url);
-                        if (res.ok) { rankingsRes = res; break; }
-                    } catch { /* try the next one */ }
-                }
-
-                // picks.txt and columns.txt are configuration — which picks this
-                // team holds, and the column order. DraftBoard_Picks.csv is not:
-                // it is a completed draft, and loading it was seeding. The draft
-                // comes from the store now (draft_state plus the facts on each
-                // player), which the seeder wrote.
-                const [picksRes, columnsRes] = await Promise.all([
-                    fetch(`${base}picks.txt`),
-                    fetch(`${base}columns.txt`),
-                ]);
-                const rankingsText = rankingsRes ? await rankingsRes.text() : '';
-                const picksText = await picksRes.text();
-                const columnsText = await columnsRes.text().catch(() => "");
-                const parsedPositions = columnsText.split(',').map(p => p.trim()).filter(p => p);
-                setColumnOrder(parsedPositions);
-                const fromFile = !!rankingsText;
-                const rawPlayers = fromFile
-                    ? (parseRankings(rankingsText) || [])
-                    // From the board, which knows who is in the pool and knows
-                    // it BY ID — so nothing below has to match a name.
-                    : poolFromEntries(board?.id);
-                // Resolved ONCE, here, against the registry — a rankings CSV
-                // never carries an id of its own. Without this, every join
-                // below (and every one a live update runs later) falls
-                // through to a full fuzzy scan regardless of which side
-                // iterates, because there is no id on either side to match
-                // by. See reconcileDraft()'s own comment for the rest of why.
-                // Matched only when the pool came from a FILE, which carries
-                // names and no ids. Entries already carry the id.
-                //
-                // And it CREATES NOTHING. A boot is not an import: a name that
-                // matches no record is a player this app has not been told
-                // about, and minting one for it is how twelve duplicates
-                // appeared — on a shared backend those documents are
-                // everybody's, written unmarked by whoever happened to load a
-                // page.
-                //
-                // Gating the creation on `shouldSeed()` was the first attempt
-                // and it is the wrong shape: it adds a seeding decision to a
-                // file that has no business making one. The pool is registered
-                // by whatever populates it — an import, or the seeder — and
-                // this reads what is there. A player who resolves to nothing
-                // renders without an id, which is what the line below already
-                // allows for.
-                const parsedPlayers = fromFile
-                    ? (() => {
-                        const poolIds = resolveAll(
-                            rawPlayers.map(x => ({ name: x.name, position: x.position, school: x.school })),
-                            { create: false },
-                        );
-                        return rawPlayers.map((x, i) => (poolIds[i] ? { ...x, id: poolIds[i] } : x));
-                    })()
-                    : rawPlayers;
+                // Who is in the pool, by id, from the board's own entries.
+                const parsedPlayers = poolFromEntries(board?.id);
                 poolRef.current = parsedPlayers;
-                // The shipped picks are the shipped season's and nobody else's.
-                const parsedOurPicks = seasonIsSeeded() ? parsePicks(picksText) || [] : [];
 
                 // Picks as documents — see data/draftStore.js. The blob is the
                 // older shape: read once, written out as picks, and dropped.
@@ -388,23 +268,13 @@ export const useDraftState = () => {
                     }
                 }
 
-                // A completed draft used to be SEEDED here, from
-                // DraftBoard_Picks.csv, when the store held none. That is the
-                // seeder's now: it reads the same file, mints the ids, and writes
-                // the draft into the snapshot — which is why the stale-playerId
-                // trap that cost a whole draft (every pick skipped in silence,
-                // the counter reporting it finished) has one place to be got
-                // right instead of two.
-                const seedKCLeft = parsedOurPicks;
-
-                if (savedState || seedKCLeft !== parsedOurPicks) {
+                if (savedState) {
                     try {
                         // Already a document — the stage store parses on the
                         // way out, so there is nothing left to parse here.
-                        const parsedState = savedState ?? {};
-                        // No file to fall back to: a draft comes from the store or it is empty.
+                        const parsedState = savedState;
                         const savedDrafted = Array.isArray(parsedState.draftedPlayers) ? parsedState.draftedPlayers : [];
-                        const savedKCLeft = Array.isArray(parsedState.ourPicksLeft) ? parsedState.ourPicksLeft : seedKCLeft;
+                        const savedKCLeft = Array.isArray(parsedState.ourPicksLeft) ? parsedState.ourPicksLeft : [];
 
                         // Both joins, now id-first for anyone the registry
                         // already knows — see reconcileDraft()'s own comment.
@@ -434,32 +304,20 @@ export const useDraftState = () => {
 
                         setPlayers(reconciledPlayers);
                         setOurPicksLeft(savedKCLeft);
-                        const pickFallback = savedState ? parsedState.currentPick : undefined;
-                        setCurrentPick(typeof pickFallback === 'number' ? pickFallback : 1);
+                        setCurrentPick(typeof parsedState.currentPick === 'number' ? parsedState.currentPick : 1);
                         setDraftedPlayers(identified);
 
                         // yourPicks = all enriched entries where draftedByUs is persisted as true
                         setYourPicks(identified.filter(p => p.draftedByUs));
 
-                        setRemotePicks(savedState && Array.isArray(parsedState.remotePicks) ? parsedState.remotePicks : []);
+                        setRemotePicks(Array.isArray(parsedState.remotePicks) ? parsedState.remotePicks : []);
 
-                        // Seed the current pick from the highest recorded one.
-                        // UDFA rows carry the literal 'UDFA' rather than a
-                        // number and are skipped — one of them in a Math.max
-                        // used to turn currentPick into NaN, which read as
-                        // 'draft not started' and locked the UDFA stage on a
-                        // completed draft (see utils/draftPhase.js).
-                        if (!savedState && enrichedDrafted.length > 0) {
-                            setCurrentPick(highestDraftPick(enrichedDrafted) + 1);
-                        }
                     } catch {
                         console.warn("Corrupted localStorage, using fresh data");
                         setPlayers(parsedPlayers);
-                        setOurPicksLeft(parsedOurPicks);
                     }
                 } else {
                     setPlayers(parsedPlayers);
-                    setOurPicksLeft(parsedOurPicks);
                 }
             } catch (error) {
                 console.error("Error loading data:", error);
@@ -999,7 +857,7 @@ export const useDraftState = () => {
         setIndependent,
         isLiveSync,
         canLiveSync,
-        columnOrder,
+        columnOrder: getColumnOrder(),
         toggleLiveSync: () => setIsLiveSync(prev => !prev),
         draftPlayer,
         swapPick,

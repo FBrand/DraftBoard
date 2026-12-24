@@ -27,16 +27,6 @@ describe('resolveBoardPlayers for draft board ranking', () => {
         samplePlayer('p5', 'Abdul Carter', 'EDGE', 2, 2, 5),
     ];
 
-    it('leaves consensus players untouched when the board has a rankingsFile', () => {
-        const board = { id: 'b_consensus', slug: 'consensus', rankingsFile: 'rankings_consensus.csv' };
-        const result = resolveBoardPlayers(consensusPlayers, 'consensus', {
-            getBoard: () => board,
-            loadState: () => ({ entries: [] }),
-        });
-
-        expect(result).toBe(consensusPlayers);
-    });
-
     it('correctly ranks 3 players placed on a new board and marks all others unranked', () => {
         const newBoard = { id: 'b_custom', slug: 'my-scouting-board', rankingsFile: null };
         const entries = [

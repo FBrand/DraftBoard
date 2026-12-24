@@ -78,7 +78,7 @@ name. The player-identity mistake, one level up.
 
     seasons/{id}   { id, year, status: 'current' | 'archived' }
     authors/{id}   { id, name }
-    boards/{id}    { id, slug, label, authorId|null, seasonId, rankingsFile, order }
+    boards/{id}    { id, slug, label, authorId|null, seasonId, order }
 
 An **author** is a person and persists across seasons. A **board** belongs to
 one season and usually one author; its `label` renames freely because nothing
@@ -352,8 +352,8 @@ document per player, each carrying the player id, so nothing matches a name at
 boot. `data/boardPool.castFromEntries` is the one derivation, shared by Scouting
 and the draft.
 
-Verify a change here by booting, not by inspection: a cold load should fetch only
-`picks.txt` and `columns.txt`, and write only what hydration writes. See
+Verify a change here by booting, not by inspection: a cold load fetches no data
+files, and writes only what hydration writes. See
 `docs/REBUILD-STATUS-2026-09-30.md`.
 
 ### `withinGroup` is a float
@@ -442,10 +442,10 @@ and real-time sync on top:
 
 ### Seed data: one offseason, as it actually happened
 
-`Session → Load Current State` loads the real 2026 offseason. The files in
-`public/` are not four independent snapshots — three of them are **derived**,
-because separately maintained lists drift and then disagree about who was on
-the team:
+The files in `seed-data/` are the input of the setup script
+(`scripts/seed-firestore.mjs`); the app reads none of them. Three are
+**derived**, because separately maintained lists drift and then disagree about
+who was on the team:
 
     rankings_*.csv        the player pool: each analyst's board (consensus, dan, ryan)
     player_facts_2026.csv school + draft outcome per player      <- built, see below
@@ -540,24 +540,15 @@ Traps, all of which have cost real runs here:
   routing library, no state management library — state lives in
   `useDraftState.js` (draft) and `utils/rosterState.js` (roster), passed down
   via props.
-- **Data-driven via `public/` files**, decoupling layout from code:
-  - `rankings.csv` — `group,name,position`. `group` (e.g. `1.1`, `1.2`) creates
-    horizontal round/tier breaks; empty `group` on a row inherits the last
-    seen group.
-  - `picks.txt` — comma-separated list of pick numbers your team owns.
-  - `columns.txt` — comma-separated position column order (e.g. `QB, RB, WR, TE, ...`).
-  - These are *seed* files. Which board you are looking at is chosen with
-    `?board=<slug>` (`useDraftState.js`), resolved through `boardRegistry` to
-    that board's own `rankingsFile`. The older `?rankings=<url>` override is
-    retired and actively stripped (`TopPanel_Draft.jsx`, `UdfaView.jsx`): a
-    board now has an identity of its own, and loading a stranger's CSV over it
-    left the app showing one board's name above another board's players.
+- **The app reads no data files.** Seeding is the setup script's. Which board you
+  are looking at is chosen with `?board=<slug>`; our picks and the column order
+  are entered in the app. The older `?rankings=<url>` override is retired and
+  stripped (`TopPanel_Draft.jsx`, `UdfaView.jsx`).
 - **Live Sync is optional/modular by design:** if `src/services/` is missing,
   the Live Sync UI gracefully disables itself rather than breaking the core
   board. Activated via `?sync=true` URL param.
 - **Session persistence:** `utils/sessionSerializer.js` serializes/deserializes
-  full draft state (drafted players, pick order, undo history) to CSV. If
-  `DraftBoard_Picks.csv` exists at bootstrap it auto-seeds initial state.
+  full draft state (drafted players, pick order, undo history) to CSV.
 - **Board export:** `utils/exportBoard.js` uses html2canvas to produce a
   15.6MP JPEG snapshot of the board for sharing.
 - **CenterBoard round/tier rendering:** parses the `group` column to build

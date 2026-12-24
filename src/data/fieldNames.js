@@ -168,7 +168,6 @@ export const boardFields = renamer({
     authorId: 'a',
     ownerId: 'o',
     seasonId: 's',
-    rankingsFile: 'f',
     order: 'r',
     seeded: 'd',
     createdAt: 'c',

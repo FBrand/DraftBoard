@@ -26,6 +26,9 @@ import {
  * The boards the app shipped with. `slug` is what old links and old storage keys
  * called them, so both keep working; everything else about a board can change.
  */
+/** The seed-data file a shipped board is filled from. */
+export const rankingsFileOf = slug => INITIAL_BOARDS.find(b => b.slug === slug)?.rankingsFile ?? null;
+
 const INITIAL_BOARDS = [
     { slug: 'consensus', label: 'Consensus', author: null, rankingsFile: 'rankings_consensus.csv' },
     { slug: 'dan', label: 'Dan', author: 'Dan', rankingsFile: 'rankings_dan.csv' },
@@ -99,7 +102,6 @@ export async function seedInitialBoards() {
             // differently. Everyone sees the shipped boards.
             ...(authorId ? { visibility: 'public' } : {}),
             seasonId: season.id,
-            rankingsFile: b.rankingsFile,
             order,
             createdAt,
         });

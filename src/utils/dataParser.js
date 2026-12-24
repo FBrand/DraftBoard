@@ -82,12 +82,3 @@ export const parseRankings = (csvText) => {
     }).filter(Boolean);
 };
 
-export const parsePicks = (picksText) => {
-  return picksText
-    .split(',')
-    .map(p => parseInt(p.trim(), 10))
-    // Same rule as the session file: picks count from one, so a 0 is either
-    // a typo or an empty list that went through join(",").
-    .filter(p => Number.isFinite(p) && p > 0)
-    .sort((a, b) => a - b);
-};

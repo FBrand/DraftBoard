@@ -29,7 +29,7 @@ export function resolveBoardPlayers(players, boardSlug, {
     if (cast.length) players = [...players, ...cast.map(p => ({ ...p, drafted: false }))];
     // Nothing read yet, or nothing on it: a board with no entries of its own
     // still shows everybody, unplaced.
-    if (!entries?.length) return board.rankingsFile ? players : players.map(unplaced);
+    if (!entries?.length) return players.map(unplaced);
 
     const byPlayer = new Map(entries.filter(e => e.playerId).map(e => [e.playerId, e]));
     const index = buildNameIndex(entries);

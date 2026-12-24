@@ -54,25 +54,13 @@ they're keyed by author and span every board he's built. See
 
 ## Getting your data in
 
-The app ships with a worked 2026 class so it is usable immediately. Your own
-data goes in through `public/`:
+Through the app: import a board, roster, free agency or draft picks as CSV from
+each screen's **More** menu, or type players in with **Add Players**. Our picks
+and the draft board's column order are set in the app too.
 
-| file | what it is |
-|---|---|
-| `rankings_consensus.csv`, `rankings_dan.csv`, `rankings_ryan.csv` | one board per analyst — `group,name,position` |
-| `picks.txt` | the pick numbers your team owns, comma-separated |
-| `columns.txt` | positional column order, left to right |
-| `DraftBoard_Picks.csv` | a completed draft, if you have one |
-| `roster_2025_end.csv`, `roster_predraft.csv` | last season's roster shape, and free agency's starting pool |
-
-In a rankings file the `group` column (`1.1`, `1.2`, …) starts a new row on
-the board and is inherited by the rows beneath it, so you only set it when the
-tier changes. Save as **CSV (comma delimited)** from any spreadsheet.
-
-These files are an **import, not a source of truth**: they seed a season the
-first time it is opened, and after that the season lives in storage and is read
-from there. Adding players later goes through **Add Players**, which checks each
-new name against everyone already known before creating a record.
+A new installation is filled once by the setup script (`npm run seed:snapshot`
+for the local build, `npm run seed:firestore` for a shared one) from the files
+in `seed-data/`. The app itself reads no data files.
 
 ## Tests
 

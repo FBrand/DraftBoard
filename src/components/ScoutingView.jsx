@@ -912,7 +912,7 @@ export default function ScoutingView({ players }) {
                         title="Undo the last change on this board"
                     >Undo</button>
                     <Menu items={[
-                        { label: 'Export Board CSV…', onClick: handleExportSpreadsheet, title: 'The whole board — editable in Sheets, and readable as a seed file in public/ or ?rankings=' },
+                        { label: 'Export Board CSV…', onClick: handleExportSpreadsheet, title: 'The whole board, editable in Sheets and importable again' },
                         { label: 'New Board…', onClick: () => setNewBoardOpen(true), title: 'A board for another analyst — optionally seeded from a CSV' },
                         { label: 'Settings…', onClick: () => setSettingsOpen(true), title: 'Positional value and the Athletic Matrix link — shared by every board' },
                         ...(hidden.length ? [{
