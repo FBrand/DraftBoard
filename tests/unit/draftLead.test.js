@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { repository } from '../../src/data/repository';
 import {
     DRAFT_STATE, draftScope, draftLead, iAmLead, claimLead, releaseLead,
-    writeDraft, readDraft, openDraft,
+    writeDraft, readDraft, openDraft, leadPending,
 } from '../../src/data/draftStore';
 
 /**
@@ -134,5 +134,17 @@ describe('two writers of one draft', () => {
         expect(Object.keys(claim.doc)).toEqual(['o']);
         expect(claim.merge).toBe(true);
         spy.mockRestore();
+    });
+});
+
+describe('a claim the store has not answered yet', () => {
+    it('is pending until it does', async () => {
+        const settled = vi.fn();
+        claimLead(SEASON, settled);
+        expect(leadPending(SEASON)).toBe('claim');
+
+        await vi.waitFor(() => expect(settled).toHaveBeenCalled());
+        expect(leadPending(SEASON)).toBeNull();
+        expect(draftLead(SEASON)).toBe(me());
     });
 });

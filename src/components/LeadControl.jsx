@@ -1,5 +1,5 @@
 import React from 'react';
-import { draftLead, iAmLead, claimLead, releaseLead } from '../data/draftStore';
+import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../data/draftStore';
 import { authorById } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
 
@@ -29,7 +29,13 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     // worse than a bare id.
     const holderName = holder ? (authorById(holder)?.name ?? holder) : null;
 
-    const act = (fn) => () => { fn(seasonId); onChange?.(); };
+    const act = (fn) => () => { fn(seasonId, () => onChange?.()); onChange?.(); };
+
+    // Not shown as done until the store says so: a claim can be refused.
+    const asked = leadPending(seasonId);
+    if (asked) {
+        return <span className="lead-control">{asked === 'claim' ? 'Claiming the lead…' : 'Releasing the lead…'}</span>;
+    }
 
     if (independent) {
         return (

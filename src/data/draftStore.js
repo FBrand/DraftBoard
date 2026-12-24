@@ -139,6 +139,21 @@ export function iAmLead(seasonId) {
     return !!me && draftLead(seasonId) === me;
 }
 
+// A claim or release the store has not answered yet, by draft.
+const waiting = new Map();
+
+/** 'claim', 'release' or null: what has been asked for and not yet confirmed. */
+export function leadPending(seasonId) {
+    return waiting.get(draftScope(seasonId)) ?? null;
+}
+
+function setLead(seasonId, holder, asked, onSettled) {
+    const scope = draftScope(seasonId);
+    waiting.set(scope, asked);
+    repository.commitMany([{ collection: DRAFT_STATE, id: scope, doc: { o: holder }, merge: true }])
+        .finally(() => { waiting.delete(scope); onSettled?.(); });
+}
+
 /**
  * Takes the lead, if nobody has it.
  *
@@ -146,7 +161,7 @@ export function iAmLead(seasonId) {
  * release is his to make, and a draft that changes hands under the man running
  * it is the kind of thing that happens live on air.
  */
-export function claimLead(seasonId) {
+export function claimLead(seasonId, onSettled) {
     const me = repository.identity();
     if (!me) return false;
     const held = draftLead(seasonId);
@@ -158,20 +173,16 @@ export function claimLead(seasonId) {
     // Naming `o` and nothing else. Reassembling the document from cache would
     // carry a stale `value` back over picks made since it was read — and claiming
     // the lead is exactly the moment somebody's cache is oldest.
-    repository.commitMany([{
-        collection: DRAFT_STATE, id: draftScope(seasonId), doc: { o: me }, merge: true,
-    }]);
+    setLead(seasonId, me, 'claim', onSettled);
     return true;
 }
 
 /** Gives it up. Only the holder can, and the picks stay exactly where they are. */
-export function releaseLead(seasonId) {
+export function releaseLead(seasonId, onSettled) {
     const me = repository.identity();
     if (!me || draftLead(seasonId) !== me) return false;
 
-    repository.commitMany([{
-        collection: DRAFT_STATE, id: draftScope(seasonId), doc: { o: null }, merge: true,
-    }]);
+    setLead(seasonId, null, 'release', onSettled);
     return true;
 }
 
