@@ -161,18 +161,15 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
             if (!raw) return;
             const saved = JSON.parse(raw);
             const old = backend.capabilities.shared && !(saved?.v >= 2);
-            // Before version 3 a page merely open saved the draft as its own,
-            // which hid the lead's from then on. Those copies are not work.
-            const copied = backend.capabilities.shared && !(saved?.v >= 3);
             // Before version 4 a play-along pick was a private copy of the
-            // whole player, which hides everything said about him since.
+            // whole player and of the turn, which hide the lead's from then on.
             const picked = backend.capabilities.shared && !(saved?.v >= 4);
             const work = docs => Object.fromEntries(Object.entries(docs)
                 .filter(([, d]) => d?.k == null && d?.u == null));
             stranded.push(...(saved?.stranded ?? []));
             if (old) stranded.push(...(saved?.unsent ?? []));
             Object.entries(saved?.mine ?? {}).forEach(([collection, docs]) => {
-                if (copied && collection === 'draft_state') return;
+                if (picked && collection === 'draft_state') return;
                 if (docs && typeof docs === 'object') mine.set(collection, picked && collection === 'players' ? work(docs) : docs);
             });
             (old ? [] : saved?.unsent ?? []).forEach((c) => {
