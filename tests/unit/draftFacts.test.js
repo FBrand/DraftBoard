@@ -139,3 +139,12 @@ describe('what the season still owns', () => {
         expect(hasDraft(SEASON)).toBe(true);
     });
 });
+
+describe('an undrafted signing', () => {
+    it('is recorded as undrafted, although it carries a number past the last pick', () => {
+        const id = register('Signed Later', 'QB', 'Iowa');
+        writeDraft(SEASON, { draftedPlayers: [pick(id, 258, 'KC')] });
+
+        expect(factsFor(id)).toMatchObject({ isUdfa: true, draftPick: null, draftRound: null });
+    });
+});

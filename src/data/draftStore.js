@@ -26,7 +26,7 @@ import { seasonFields } from './fieldNames';
 import {
     PLAYERS, byId, loadRegistry, setFactsMany, factsFor, resolveAll,
 } from '../utils/playerRegistry';
-import { roundForPick } from '../utils/draftPhase';
+import { isDraftPick, roundForPick } from '../utils/draftPhase';
 import { markSeason } from '../utils/seasonPlayers';
 import { openRegistry } from '../utils/playerRegistry';
 
@@ -231,7 +231,8 @@ const CLEARED = Object.fromEntries(DRAFT_FACTS.filter(f => f !== 'draftYear').ma
 
 function pickFacts(p, year) {
     const n = Number(p?.pickNumber);
-    const numbered = Number.isFinite(n);
+    // A signing carries a number too, one past the last pick of the draft.
+    const numbered = isDraftPick(p);
     return {
         draftYear: year,
         draftPick: numbered ? n : null,
