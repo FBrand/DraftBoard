@@ -15,11 +15,15 @@ test('a page that started without a connection fills in, or says so, once it is 
     await page.waitForTimeout(14_000);
     await page.unroute(/127\.0\.0\.1:8081/);
 
+    // Long enough for a message that only passes through to be gone again:
+    // somebody who looked away must not find an empty app that says nothing.
+    await page.waitForTimeout(25_000);
     const filled = async () => await page.locator('.rv-slot-name').count() > 0;
     const told = async () => await page.getByText(/could not (read|load|reach)|no connection|offline/i).count() > 0;
     await expect.poll(async () => await filled() || await told(), {
-        timeout: 40_000, message: 'an empty roster, and nothing to say it was never read',
+        timeout: 10_000, message: 'an empty roster, and nothing to say it was never read',
     }).toBe(true);
+    await expect(page.getByText(/The show moved/), 'nobody moved it, it had not been read').toHaveCount(0);
 });
 
 for (const email of [null, 'calm@example.com']) {
