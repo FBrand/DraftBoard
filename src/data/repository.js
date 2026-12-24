@@ -223,6 +223,7 @@ export function createRepository(adapter = localAdapter) {
             // never retried.
             if (!adapter.readFailed?.(collection)) { loaded.add(collection); unread.delete(collection); }
             else if (reportReadFailure(collection)) unread.add(collection);
+            else unread.delete(collection);   // refused: nothing is missing
             announce();
             // Anything still queued is NEWER than anything the store can
             // return — that is what "not saved yet" means — so it goes on top.
@@ -377,6 +378,7 @@ export function createRepository(adapter = localAdapter) {
                 // was allowed to see on screen forever.
                 if (classifyWriteError(err, { canRefetch: !!adapter.watch }).reason === 'permission-denied') {
                     invalidate(collection);
+                    announce();
                     notify(collection);
                     return;
                 }

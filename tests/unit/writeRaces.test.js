@@ -295,3 +295,19 @@ describe('a refused write that "Try again" gets through', () => {
         expect(repo.get('players', 'p1').n).toBe('New');
     });
 });
+
+describe('a read that failed offline and is then refused', () => {
+    it('is not counted as missing any longer', async () => {
+        const store = database({ authors: {} });
+        store.failReads = 1;
+        store.failCode = 'unavailable';
+        const repo = store.open();
+        await repo.ready('authors');
+        expect(repo.hasUnread()).toBe(true);
+
+        store.failReads = 1;
+        store.failCode = 'permission-denied';
+        await repo.ready('authors');
+        expect(repo.hasUnread()).toBe(false);
+    });
+});
