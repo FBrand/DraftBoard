@@ -13,7 +13,7 @@ test('an undrafted signing imported into 2027 is recorded as 2027', async ({ pag
     await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
 
     await gotoTab(page, 'roster');
-    const csv = 'Phase,pos,slots53,slot1\nO,WR.Z,1,Gate Rookie:UDFA\n';
+    const csv = 'name,spot,arrival\nGate Rookie,WR.Z,UDFA\n';
     await page.locator('.app-menu-trigger', { hasText: 'More' }).first().click();
     await page.locator('input[type="file"][accept=".csv"]').first()
         .setInputFiles({ name: 'roster.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });

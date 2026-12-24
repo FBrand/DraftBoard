@@ -1,10 +1,13 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useCallback, useEffect } from 'react';
-import { ConfirmDialog } from './Dialogs';
 import useIsMobile from '../hooks/useIsMobile';
 import * as faState from '../utils/faState';
 import * as rosterState from '../utils/rosterState';
-import { CSV_TEMPLATE } from '../utils/rosterState';
+import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
+import { applyRosterRows } from '../utils/rosterImport';
+import RosterImportModal from './RosterImportModal';
+import { getSessionTeam } from '../utils/appSettings';
+import { SPECIALIST_IDS } from '../utils/rosterState';
 import { makeSlot, resolvePosition } from '../utils/rosterState';
 import DepthChartGrid from './DepthChartGrid';
 import { TextPromptDialog } from './Dialogs';
@@ -15,7 +18,7 @@ import { canEdit } from '../utils/permissions';
 import { canPublish } from '../utils/officialVersion';
 import useUndoableState from '../hooks/useUndoableState';
 import UnrankedModal from './UnrankedModal';
-import { setFacts } from '../utils/playerRegistry';
+import { setFacts, byId } from '../utils/playerRegistry';
 
 // Needs + candidates snapshot — not a signing tracker (see faState.js).
 // Renders the same DepthChartGrid Roster uses, against FA's own candidate
@@ -229,7 +232,7 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
     };
 
     const handleExport = () => {
-        const csv = faState.exportCSV(state);
+        const csv = formatRosterList(state, byId);
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -238,7 +241,7 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
         a.click();
     };
     const downloadTemplate = () => {
-        const url = URL.createObjectURL(new Blob([CSV_TEMPLATE], { type: 'text/csv' }));
+        const url = URL.createObjectURL(new Blob([`${ROSTER_COLUMNS.join(',')}\n`], { type: 'text/csv' }));
         const a = document.createElement('a');
         a.href = url;
         a.download = 'fa_candidates_template.csv';
@@ -246,32 +249,24 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
     };
 
 
-    // An import is a proposal, not a bulk write.
-    //
-    // Parsing USED to be the write: resolving each name with creation minted a
-    // registry record for every stranger in the file before anybody saw what
-    // the file would do. The dry run resolves without creating, so this can say
-    // what will happen and wait to be told to do it.
+    // An import is a proposal: every row is reviewed before anything is stored.
     const handleImport = async (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (!file) return;
-        const text = await file.text();
+        const rows = parseRosterList(await file.text());
+        if (!rows.length) {
+            setOfficialNote('No players found in that file. It needs a name column.');
+            return;
+        }
         await ensureAllPlayers();
-        const preview = faState.parseCSV(text, { dryRun: true });
-        const slots = Object.values(preview.depthChart ?? {}).flat().filter(x => x?.name);
-        setPendingImport({
-            text,
-            total: slots.length,
-            known: slots.filter(x => x.playerId).length,
-            unknown: slots.filter(x => !x.playerId).length,
-        });
+        setPendingImport(rows);
     };
 
-    const applyImport = () => {
-        if (!pendingImport) return;
+    const applyImport = (reviewed) => {
         // reset, not setState: undoing back into the file you just replaced
-        // would be surprising rather than useful.
-        history.reset(faState.parseCSV(pendingImport.text));
+        // would be surprising rather than useful. No club: these are candidates.
+        history.reset(applyRosterRows(reviewed, state.positionConfig, null));
         setPendingImport(null);
     };
 
@@ -339,16 +334,11 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
             </div>
 
             {pendingImport && (
-                <ConfirmDialog
+                <RosterImportModal
                     title="Import these candidates?"
-                    message={
-                        `${pendingImport.total} player${pendingImport.total === 1 ? '' : 's'} in this file, replacing the current candidates. `
-                        + `${pendingImport.known} already known`
-                        + (pendingImport.unknown
-                            ? `, and ${pendingImport.unknown} the app has never seen — importing adds them as new players.`
-                            : '.')
-                    }
-                    confirmLabel="Import"
+                    rows={pendingImport}
+                    team={getSessionTeam()}
+                    spots={[...state.positionConfig.offense, ...state.positionConfig.defense].map(r => r.label).concat(SPECIALIST_IDS)}
                     onConfirm={applyImport}
                     onCancel={() => setPendingImport(null)}
                 />

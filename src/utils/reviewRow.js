@@ -4,6 +4,8 @@
  */
 import { match } from './matchPlayer';
 import { byId } from './playerRegistry';
+import { nameKey } from './nameMatcher';
+import { canonicalPosition } from './positionTaxonomy';
 
 export const NEW = 'new';
 
@@ -98,3 +100,20 @@ export function statusOf(row) {
     if (row.choice === NEW) return 'new';
     return row.choice ? 'chosen' : 'open';
 }
+
+/** For each row of one import, the earlier row that is the same player, or -1. */
+export function repeats(reviews) {
+    const first = new Map();
+    return reviews.map((row, i) => {
+        if (!row) return -1;
+        const f = row.fields;
+        const key = isPlayer(row) ? row.choice
+            : `${nameKey(f.name ?? '')}|${canonicalPosition(f.position)}|${String(f.school ?? '').trim().toLowerCase()}|${f.draftYear ?? ''}`;
+        if (first.has(key)) return first.get(key);
+        first.set(key, i);
+        return -1;
+    });
+}
+
+/** Whether a row still holds its import back. */
+export const unresolved = (row, repeatOf) => !String(row.fields.name ?? '').trim() || statusOf(row) === 'open' || repeatOf >= 0;

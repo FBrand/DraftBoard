@@ -3,11 +3,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { parseProspectCSV, CSV_TEMPLATE } from '../utils/prospects';
 import { PLAYER_TAGS } from '../utils/playerTags';
-import { createRow, refresh, isPlayer, statusOf } from '../utils/reviewRow';
-import { nameKey } from '../utils/nameMatcher';
-import { canonicalPosition } from '../utils/positionTaxonomy';
+import { createRow, refresh, isPlayer, statusOf, repeats, unresolved } from '../utils/reviewRow';
 import { draftYear as classYear } from '../utils/appSettings';
-import PlayerReview from './PlayerReview';
+import ImportReview from './ImportReview';
 
 /**
  * Adding prospects, in two steps.
@@ -57,8 +55,6 @@ const seedTag = (raw) => {
     return PLAYER_TAGS.some(t => t.id === v) ? v : null;
 };
 
-const STATUS = { perfect: 'already known', chosen: 'picked', new: 'new', open: 'choose who' };
-
 const withReview = (row, review) => ({
     ...row, review,
     name: review.fields.name ?? '', position: review.fields.position ?? '', school: review.fields.school ?? '',
@@ -66,10 +62,6 @@ const withReview = (row, review) => ({
 
 const reviewed = row => withReview(row, createRow('scouting',
     { id: row.id, name: row.name, position: row.position, school: row.school }, { draftYear: classYear() }));
-
-/** The same player twice in one batch. */
-const sameAs = r => (isPlayer(r.review) ? r.review.choice
-    : `${nameKey(r.name)}|${canonicalPosition(r.position)}|${r.school.trim().toLowerCase()}`);
 
 export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPlayer, initialRows = null }) {
     // Somebody outside this season's pool must be found, not added twice.
@@ -164,16 +156,11 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPla
 
     // ---- step 2: verification ----------------------------------------------
 
-    const first = new Map();
-    const earlier = rows.map((r, i) => {
-        if (!r.review) return -1;
-        const key = sameAs(r);
-        if (first.has(key)) return first.get(key);
-        first.set(key, i);
-        return -1;
-    });
-    const blocked = rows.map((r, i) => !!r.review && (!r.name.trim() || statusOf(r.review) === 'open' || earlier[i] >= 0));
-    const blockedCount = blocked.filter(Boolean).length;
+    const reviews = rows.map(r => r.review);
+    const repeatOf = repeats(reviews.filter(Boolean));
+    const blockedCount = step === 'verify'
+        ? reviews.filter((r, i) => r && unresolved(r, repeatOf[i])).length
+        : 0;
 
     const removeRow = (i) => {
         setRows(prev => prev.filter((_, j) => j !== i));
@@ -267,26 +254,10 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPla
                     </>
                 ) : (
                     <>
-                        <ul className="ap-verify-list">
-                            {rows.map((r, i) => (
-                                <li key={i}>
-                                    <button type="button" aria-current={i === selected}
-                                        className={`ap-item ${i === selected ? 'selected' : ''} ${blocked[i] ? 'blocked' : ''}`}
-                                        onClick={() => setSelected(i)}>
-                                        <span className="up-match-name">{r.name || '(no name)'}</span>
-                                        <span className="up-match-meta">{[r.position, r.school].filter(Boolean).join(' · ')}</span>
-                                        <span className="ap-status">
-                                            {earlier[i] >= 0 ? `same as row ${earlier[i] + 1}` : STATUS[statusOf(r.review)]}
-                                        </span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-
-                        {current?.review && (
-                            <div className="ap-detail" key={selected}>
-                                <PlayerReview row={current.review} onOpenPlayer={openExisting}
-                                    onChange={next => setRows(prev => prev.map((r, j) => (j === selected ? withReview(r, next) : r)))}>
+                        <ImportReview reviews={reviews} selected={selected} onSelect={setSelected} onOpenPlayer={openExisting}
+                            onReview={(i, next) => setRows(prev => prev.map((r, j) => (j === i ? withReview(r, next) : r)))}>
+                            {current && (
+                                <>
                                     <div className="ap-row">
                                         <div className="ap-tags">
                                             {PLAYER_TAGS.map(t => (
@@ -336,9 +307,9 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPla
                                             )))}
                                         </div>
                                     )}
-                                </PlayerReview>
-                            </div>
-                        )}
+                                </>
+                            )}
+                        </ImportReview>
 
                         <div className="modal-actions ap-actions">
                             <button type="button" className="action-button secondary" onClick={toEntry}>

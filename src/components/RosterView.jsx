@@ -1,12 +1,14 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
-import { CSV_TEMPLATE } from '../utils/rosterState';
+import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
+import { applyRosterRows } from '../utils/rosterImport';
+import RosterImportModal from './RosterImportModal';
 import {
     loadState, saveState, defaultState, followState, followPath,
     loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
     canPublish,
-    parseCSV, exportCSV, makeSlot, resolvePosition, deletePositionRow, clearInjuryArrival,
+    makeSlot, resolvePosition, deletePositionRow, clearInjuryArrival,
     SPECIALIST_IDS, hasRosterSourceAdapter, fetchAdapterRoster, parseHTMLToRoster
 } from '../utils/rosterState';
 import * as faState from '../utils/faState';
@@ -22,6 +24,7 @@ import { repository } from '../data/repository';
 import { viewedSeason, openBoards } from '../utils/boardRegistry';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
 import { setFacts, byId } from '../utils/playerRegistry';
+import { getSessionTeam } from '../utils/appSettings';
 import { authorById } from '../utils/boardRegistry';
 import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
@@ -371,28 +374,22 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
         });
     }, [setState]);
 
-    // An import is a proposal, not a bulk write — see FreeAgencyView, same
-    // shape. The dry run resolves every name WITHOUT creating a record, so
-    // this can say how many strangers the file carries before anybody agrees
-    // to register them.
+    // An import is a proposal: every row is reviewed before anything is stored.
     const handleBootstrap = async (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (!file) return;
-        const text = await file.text();
+        const rows = parseRosterList(await file.text());
+        if (!rows.length) {
+            setToast({ message: 'No players found in that file. It needs a name column.', tone: 'error' });
+            return;
+        }
         await ensureAllPlayers();
-        const preview = parseCSV(text, { dryRun: true });
-        const slots = Object.values(preview.depthChart ?? {}).flat().filter(x => x?.name);
-        setPendingImport({
-            text,
-            total: slots.length,
-            known: slots.filter(x => x.playerId).length,
-            unknown: slots.filter(x => !x.playerId).length,
-        });
+        setPendingImport(rows);
     };
 
-    const applyImport = () => {
-        if (!pendingImport) return;
-        history.reset(parseCSV(pendingImport.text));
+    const applyImport = (reviewed) => {
+        history.reset(applyRosterRows(reviewed, state.positionConfig, getSessionTeam()));
         setPendingImport(null);
     };
 
@@ -407,7 +404,7 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
 
 
     const downloadTemplate = () => {
-        const url = URL.createObjectURL(new Blob([CSV_TEMPLATE], { type: 'text/csv' }));
+        const url = URL.createObjectURL(new Blob([`${ROSTER_COLUMNS.join(',')}\n`], { type: 'text/csv' }));
         const a = document.createElement('a');
         a.href = url;
         a.download = 'roster_template.csv';
@@ -416,7 +413,7 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
 
 
     const handleExport = () => {
-        const csv = exportCSV(state);
+        const csv = formatRosterList(state, byId);
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -614,16 +611,11 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
             </div>
 
             {pendingImport && (
-                <ConfirmDialog
+                <RosterImportModal
                     title="Import this roster?"
-                    message={
-                        `${pendingImport.total} player${pendingImport.total === 1 ? '' : 's'} in this file, replacing the current depth chart. `
-                        + `${pendingImport.known} already known`
-                        + (pendingImport.unknown
-                            ? `, and ${pendingImport.unknown} the app has never seen — importing adds them as new players.`
-                            : '.')
-                    }
-                    confirmLabel="Import"
+                    rows={pendingImport}
+                    team={getSessionTeam()}
+                    spots={[...state.positionConfig.offense, ...state.positionConfig.defense].map(r => r.label).concat(SPECIALIST_IDS)}
                     onConfirm={applyImport}
                     onCancel={() => setPendingImport(null)}
                 />

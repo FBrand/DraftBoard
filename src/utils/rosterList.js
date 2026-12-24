@@ -25,6 +25,8 @@ export function parseRosterList(text) {
         .filter(r => r.trim() && !r.trim().startsWith('#'));
     const header = records.length ? parseCsvLine(records[0]).map(h => h.trim().toLowerCase()) : [];
     const named = header.includes('name');
+    // The old one-row-per-position layout, which would read as nonsense.
+    if (!named && header.includes('phase')) return [];
     // Without a header somebody typed it, and nobody types ids.
     const columns = named
         ? header.map(h => ROSTER_COLUMNS.find(c => c.toLowerCase() === h) ?? h)

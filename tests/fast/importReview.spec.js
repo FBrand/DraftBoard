@@ -17,7 +17,7 @@ import { expect, openWarm } from './helpers';
 const registrySize = (page) => page.evaluate(() =>
     Object.keys(JSON.parse(localStorage.getItem('db_players') || '{}')).length);
 
-const csv = ['Phase,pos,slots53,slot1', 'O,QB,2,Totally New Person', 'O,RB,2,Second New Person'].join('\n');
+const csv = ['name,spot', 'Totally New Person,QB', 'Second New Person,RB'].join('\n');
 
 test('free agency: importing candidates asks first, and writes nothing until it is told', async ({ page }) => {
     await openWarm(page, 'fa');

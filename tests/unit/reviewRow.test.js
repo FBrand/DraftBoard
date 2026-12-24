@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createRow, choose, edit, statusOf, NEW } from '../../src/utils/reviewRow';
+import { createRow, choose, edit, repeats, statusOf, NEW } from '../../src/utils/reviewRow';
 import { repository } from '../../src/data/repository';
 import { playerFields } from '../../src/data/fieldNames';
 import { PLAYERS } from '../../src/utils/playerRegistry';
@@ -52,6 +52,11 @@ describe('a row under review', () => {
     it('keeps the choice made while the name is still being typed out', () => {
         const typed = edit(prospect({ name: 'Jeremia' }), 'name', 'Jeremiah Love');
         expect(statusOf(typed)).toBe('open');
+    });
+
+    it('counts two draft years as two players in one import', () => {
+        const row = year => createRow('roster', { name: 'Mike Smith', position: 'QB', draftYear: year }, { team: 'KC' });
+        expect(repeats([row(2019), row(2024), row(2019)])).toEqual([-1, -1, 0]);
     });
 
     it('never changes what the screen fixes', () => {

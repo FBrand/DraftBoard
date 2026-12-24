@@ -65,7 +65,10 @@ function yearFactor(a, b) {
 }
 
 function scoreOf(incoming, player) {
-    const fields = Math.max(...namesOf(player).map(name => nameScore(incoming.name, name)))
+    const name = Math.max(...namesOf(player).map(other => nameScore(incoming.name, other)));
+    // A completely different name is never a candidate, whatever else agrees.
+    if (!name) return 0;
+    const fields = name
         + schoolScore(incoming.school, player.school)
         + positionScore(incoming.position, player.position)
         + teamScore(incoming, player);

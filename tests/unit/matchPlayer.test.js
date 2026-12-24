@@ -45,6 +45,10 @@ describe('the matcher', () => {
         expect(match({ ...row, name: 'Stefon Diggs' }).matches).toEqual([]);
     });
 
+    it('never offers a different name, even with school, position and team agreeing', () => {
+        expect(match({ ...row, name: 'Stefon Diggs', team: 'BUF', previousTeam: 'CHI' }).matches).toEqual([]);
+    });
+
     it('allows one typo per three letters', () => {
         put({ id: 'p_bo', name: 'Bo Nix', position: 'QB', school: 'Oregon' });
         expect(match({ name: 'Bo Nyxx', position: 'QB', school: 'Oregon' }).matches).toEqual([]);
