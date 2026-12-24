@@ -144,22 +144,20 @@ one identity across boards and seasons.
 
 If your file names players the app has never heard of, it says so — "*3 not on
 any board — check them and add*" — and opens **Add Players** with those rows
-already filled in. They are a proposal, not a silent import: nothing is written
-until you look at each one, because a name that is nearly somebody already on
-the board is how one player quietly becomes two.
+already filled in. Nothing is written until you have been through them.
 
 ### Importing a roster or a candidate list
 
 **More → Import Roster CSV…** on the Roster, and **Import Candidates CSV…** in
-Free Agency, both **ask before they do anything**. The file is read, and you are
-told how many players it holds, how many the app already knows, and how many it
-has never seen — because importing those adds them as new players. Nothing is
-written until you say Import; Cancel leaves both the chart and the player list
-exactly as they were.
+Free Agency, list every line of the file before anything happens. Each line says
+whether the player is already known, new, or needs you to say who is meant (see
+*Who is this?* below). **Leave this line out** drops one. Nothing is written
+until you press **Import**; Cancel leaves both the chart and the player list as
+they were.
 
-That is the same rule Add Players follows: a file is a proposal, not a bulk
-write. It matters most when the file is wrong, which is the moment you would
-otherwise find out by seeing a hundred strangers appear.
+Importing **replaces who is on the chart**. The chart's rows and their number of
+spots stay as you set them up, so set those up first: a line whose spot the chart
+does not have goes to **Cuts**, and the import tells you how many will.
 
 ### Unranked players
 
@@ -207,16 +205,25 @@ An added player arrives **unranked** and is not marked as special in any way.
 From that point he is just a player: edit him, tag him, rank him, draft him
 like any other.
 
-Two players may share a name as long as the position or the school differs —
-that really happens in a draft class, and the app will not merge them.
+### Who is this?
 
-**While you type, players the app already knows appear underneath**, searched by
-name, position and school: name matches first, then whoever matches more. Each
-shows position, school, NFL team and draft year. **Pick him** to mean that
-player, and the form fills itself from his record. **Pick nobody** and you get a
-new player, even if the name exists. The one exception: with the same name,
-position and school there would be no telling the two apart, so the form asks
-you to pick him or give the school that differs.
+Everywhere a player comes in — Add Players, the add, sign and swap forms, and
+the roster, free agency and UDFA imports — the app shows who you might mean,
+best match first, with position, school, NFL team, draft year and how good the
+match is. **New player** is at the top.
+
+- The same name, position, school and draft year is a **perfect match**. It is
+  already selected, and only changing name, position or school releases it.
+- With any other candidate **you choose** before you can go on. With none, he is
+  new.
+- Choosing a player fills in the fields from his record. Changing his name,
+  position or school then makes him a new player; filling in something his
+  record lacks does not.
+- A completely different name is never offered, and neither is somebody whose
+  draft year is more than a year from the one you are adding.
+
+Two players may share a name as long as the position, school or draft year
+differs, or one of them has no draft year.
 
 ### Settings
 
@@ -357,16 +364,20 @@ Both import and export CSV, so a roster can be bulk-edited in a spreadsheet.
 
 Every stage moves data as CSV, and the formats are meant to be typed in Google
 Sheets by hand — if a file only has to reach the app, that is all you need to
-write. Free Agency, Roster and UDFA each offer a **Download CSV Template** next
-to their import, so you never have to guess the columns.
+write. Free Agency and Roster offer a **Download CSV Template** next to their
+import, so you never have to guess the columns.
+
+Every file begins `id, name, position, school`. The `id` is what the app knows
+a player by: an exported file carries it, so importing it again finds the same
+players without asking. A file you type yourself needs no `id` column.
 
 Scouting has one way in and two ways out. **+ Add Players** is the way in: type
 players by hand, or import a CSV — the **Download template** button inside that
 modal gives you the exact columns. Whichever you use, you land on the same
 verification step, and **nothing is written until you submit it**.
 
-The columns are `name, position, school, tag, round, tier, rank, matrixTotal,
-matrixPosition, evaluation`. Only the name is required. The evaluation cell
+The columns are `id, name, position, school, tag, round, tier, rank,
+matrixTotal, matrixPosition, evaluation`. Only the name is required. The evaluation cell
 holds remarks, one per line, marked by the symbol:
 
 ```
@@ -381,11 +392,9 @@ with `+` or `-` is treated as a formula by Sheets and Excel and the contents
 are mangled. Lines with no symbol are kept as notes, and any of the dashes a
 word processor might produce counts as a weakness.
 
-An import **adds to** the board rather than replacing it. Players the app has
-never seen are created; anyone already on the board arrives marked **"Updating
-— his tier, tag and remarks come from this row"**, which is the normal case for
-a file of evaluations. You can undo that on any row, open the existing player's
-card, or drop the row. Players you leave out of the file are left alone.
+An import **adds to** the board rather than replacing it. Each row is checked
+as under *Who is this?*; a player already on the board gets his tier, tag and
+remarks from the row. Players you leave out of the file are left alone.
 
 A worked example is already loaded. The seven Chiefs picks from the 2026 draft
 carry ten to fourteen remarks each on the Consensus board, taken from Bleacher
@@ -394,27 +403,23 @@ player looks like. The file behind it is `evaluations_kc_2026.csv`, which is
 also a plain example of the import format.
 
 **Export Board CSV** writes the same columns back out, so a board round-trips.
-It is also a seed file: drop it into `public/` and the app reads it. (There
-used to be a `?rankings=` link that loaded a CSV straight off a URL; it is
-gone. Boards have names now, and `?board=ryan` opens one.) There is only one board format — the old three-column
-`group,name,position` files still load, because their columns are a subset of
-this one.
+Boards have names, and `?board=ryan` opens one. **New Board…** also reads the
+short `group,name,position` form.
 
-**Roster and Free Agency** rows are `Phase, position, slots53, then the players
-in order`. Importing one **replaces the whole depth chart** — it is a bootstrap,
-not a way to add one player; use **+ Sign Player** or **+ Add Candidate** for
-that.
-`R:` in front of a name means a reserve/practice-squad slot. A suffix after a
-name records how he arrived — `:24/1` drafted 2024 round 1, `:5` drafted in
-this year's fifth round, `:UDFA`, `:FA` free agent, `:TR` trade. The app
-splits those off on import and rejoins them on export, so a round trip through
-the file loses nothing.
+**Roster and Free Agency** have one line per player:
+`id, name, position, school, spot, zone, arrival, previousTeam, draftYear,
+draftRound, matrixTotal, matrixPosition`. `spot` is the row of the chart, such
+as `WR.X`; `zone` is `53`, `PS`, `reserve`, `IR` or `cut`, and empty means
+`53`. The order of the lines is the depth order. `arrival` records how he got
+there — `24/1` drafted 2024 round 1, `5` drafted in this year's fifth round,
+`UDFA`, `FA` free agent, `TR` trade.
 
-**UDFA** exports and imports your signings as `name, position, school, team`.
-An imported row is signed exactly as the button would sign it, so it records
-the same facts.
+**UDFA** signings are `id, name, position, school, team`. An empty `team` means
+signed with no club yet. An imported row records the same facts as a signing
+made with the button.
 
-**The draft's picks** are their own file, under Draft → More → Save Picks.
+**The draft's picks** are their own file, under Draft → More → Save Picks:
+`id, name, position, school, overall, team`.
 
 ---
 
