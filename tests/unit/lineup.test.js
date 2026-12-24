@@ -18,6 +18,11 @@ describe('the line-up matrix', () => {
         expect(samePosition('RDE', 'EDGE')).toBe(true);
     });
 
+    it('cannot take a special teams spot away', () => {
+        setLineup({ ...getLineup(), K: [] });
+        expect(rowsFor('K')).toEqual(['K']);
+    });
+
     it('takes a name of your own', () => {
         setLineup({ ...getLineup(), STAR: ['CB.N', 'S.S'] });
         expect(rowsFor('star').sort()).toEqual(['CB.N', 'S.S']);

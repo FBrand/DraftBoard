@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-    OFFENSE_SPOTS, DEFENSE_SPOTS, defaultLineup, DEFAULT_GROUPS, canonicalPosition,
+    OFFENSE_SPOTS, DEFENSE_SPOTS, defaultLineup, DEFAULT_GROUPS, canonicalPosition, SPECIAL,
 } from '../utils/positionTaxonomy';
 
 /** Names against depth-chart spots, one table for each side of the ball. */
@@ -34,6 +34,10 @@ function Side({ title, spots, other, table, onChange }) {
         // Placement looks a name up under what it is filed as, so ticks on an
         // alias would be read by nothing.
         const filed = canonicalPosition(name);
+        if (SPECIAL.has(filed)) {
+            setRefused(`${name} is special teams, which have no table.`);
+            return;
+        }
         if (filed !== name) {
             setRefused(filed ? `${name} is filed under ${filed}.` : `${name} is not a position.`);
             return;

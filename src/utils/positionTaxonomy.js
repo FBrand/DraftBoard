@@ -202,7 +202,7 @@ export function getGroups() {
 
 export const OFFENSE_SPOTS = ['QB', 'RB', 'WR.X', 'WR.Z', 'WR.S', 'TE', 'LT', 'LG', 'C', 'RG', 'RT'];
 export const DEFENSE_SPOTS = ['LDE', 'DT.1T', 'DT.3T', 'RDE', 'LB.W', 'LB.M', 'LB.S', 'CB.L', 'CB.R', 'CB.N', 'S.S', 'S.F'];
-const SPECIAL = new Set(['P', 'K', 'LS']);
+export const SPECIAL = new Set(['P', 'K', 'LS']);
 
 /** What is ticked before anybody ticks anything: a group is a name for all its members' spots. */
 export function defaultLineup(groups = getGroups()) {
@@ -341,7 +341,7 @@ export function rowsFor(label) {
     if (!position) return [];
 
     const lineup = getLineup();
-    const ticked = name => lineup[name] ?? COVERS[name] ?? [];
+    const ticked = name => (SPECIAL.has(name) ? COVERS[name] : lineup[name] ?? COVERS[name] ?? []);
     const out = new Set(ticked(position));
 
     // A sub-type inherits its family's pairs: LB.O is a linebacker, so an OLB
