@@ -95,9 +95,9 @@ UDFAs light gold, free-agent arrivals blue.
 Three different kinds of information, kept apart:
 
 **What is true about a player** is the same for everybody: his name, his school,
-his athletic matrix scores, and — once he has entered the league — his draft
-year, round and pick, his team and his previous team. Not measurements. Not
-contracts.
+his athletic matrix scores and his draft year, which for a prospect is his
+class. His round, pick, team and previous team come once he has entered the
+league. Not measurements. Not contracts.
 
 **His position is a fact with a base value and a per-board override.** The base
 is global, lives on his record, and is what identity is judged against. A board
