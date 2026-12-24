@@ -776,6 +776,10 @@ export default function ScoutingView({ players }) {
 
     return (
         <div className="roster-view">
+            {/* Until they arrive everybody looks unplaced, which reads as an
+                empty board. A line, not a screen: a load that fails must not
+                take the view with it. */}
+            {!pools && <div className="boards-loading" role="status">Loading the boards…</div>}
             {importSummary && (
                 <div className="import-summary" role="status">
                     <span>

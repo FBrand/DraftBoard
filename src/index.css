@@ -4484,3 +4484,5 @@ body.export-mode .card-glow {
   .rv-ctrl-btn { min-width: 28px; min-height: 28px; }
   .switcher-btn { min-height: 28px; }
 }
+
+.boards-loading { padding: 6px 16px; color: var(--chiefs-gold); font-size: 0.85rem; }
