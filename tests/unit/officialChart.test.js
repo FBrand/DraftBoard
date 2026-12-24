@@ -117,7 +117,17 @@ describe('filling the gaps from official', () => {
         expect(fillFromOfficial().filled).toBe(1);
 
         const mine = loadState();
-        expect(namesIn(mine, 'QB')).toEqual(['Wentz', 'Fields']);
+        expect(namesIn(mine, 'QB')).toEqual(['Wentz', 'Mahomes']);
+    });
+
+    it('brings in the leftmost player I do not have, never one twice', () => {
+        saveState(chartOf(['Mahomes', 'Fields', 'Wentz']));
+        publishOfficial();
+        // Mahomes is mine already, further down, and RB is where Fields went.
+        saveState({ ...chartOf(['a', 'b', 'c'], ['Fields']), depthChart: { QB: [null, 'Mahomes', null].map(n => n && named(n)), RB: [named('Fields')] } });
+
+        expect(fillFromOfficial().filled).toBe(1);
+        expect(namesIn(loadState(), 'QB')).toEqual(['Wentz', 'Mahomes', null]);
     });
 
     it('takes nobody away, so running it twice changes nothing the second time', () => {

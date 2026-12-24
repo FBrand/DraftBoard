@@ -201,10 +201,10 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
     }
 
     /**
-     * Fills my empty slots from official, touching nothing I have placed.
+     * Fills my empty spots from official, touching nothing I have placed.
      *
-     * The additive half, and the rule the roster's stage sync has always
-     * followed: safe to run again whenever official moves.
+     * Position by position, whoever official has furthest left and I have
+     * nowhere comes in first (SPEC §6). Safe to run again whenever official moves.
      */
     function fillFromOfficial() {
         const published = loadOfficial();
@@ -212,16 +212,23 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
         if (!published || !mine) return null;
         const official = around(published, mine);
 
+        const held = new Set(everySlot(mine).map(slotKey));
+        const rows = [...(mine.positionConfig?.offense ?? []), ...(mine.positionConfig?.defense ?? [])];
         const next = { ...mine, depthChart: { ...mine.depthChart } };
         let filled = 0;
         Object.entries(official.depthChart ?? {}).forEach(([rowId, slots]) => {
             const row = [...(next.depthChart[rowId] ?? [])];
-            (slots ?? []).forEach((slot, i) => {
-                if (!slot || row[i]) return;   // never over something I placed
-                row[i] = slot;
+            const on53 = rows.find(r => r.id === rowId)?.slots53 ?? 1;
+            const waiting = (slots ?? []).filter(slot => slot && !held.has(slotKey(slot)));
+            for (let i = 0; waiting.length && i < Math.max(on53, slots.length); i += 1) {
+                if (row[i] || (i >= on53 && !slots[i])) continue;
+                const slot = waiting.shift();
+                const zone = i < on53 ? '53' : i < on53 + 3 ? 'ps' : 'r';
+                row[i] = typeof slot === 'string' ? slot : { ...slot, zone };
+                held.add(slotKey(slot));
                 filled += 1;
-            });
-            next.depthChart[rowId] = row;
+            }
+            next.depthChart[rowId] = Array.from(row, slot => slot ?? null);
         });
 
         if (filled) saveState(next);
