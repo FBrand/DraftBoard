@@ -150,8 +150,15 @@ export function leadPending(seasonId) {
 function setLead(seasonId, holder, asked, onSettled) {
     const scope = draftScope(seasonId);
     waiting.set(scope, asked);
+    const done = () => { waiting.delete(scope); onSettled?.(); };
     repository.commitMany([{ collection: DRAFT_STATE, id: scope, doc: { o: holder }, merge: true }])
-        .finally(() => { waiting.delete(scope); onSettled?.(); });
+        .finally(() => {
+            if (!repository.isQueued(DRAFT_STATE, scope)) { done(); return; }
+            // Not reached yet, so still only asked for until the retry lands.
+            const stop = repository.onSyncChange(() => {
+                if (!repository.isQueued(DRAFT_STATE, scope)) { stop(); done(); }
+            });
+        });
 }
 
 /**

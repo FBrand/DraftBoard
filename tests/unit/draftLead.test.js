@@ -148,3 +148,20 @@ describe('a claim the store has not answered yet', () => {
         expect(draftLead(SEASON)).toBe(me());
     });
 });
+
+describe('a claim the store could not be reached for', () => {
+    it('stays pending while it waits to be sent again', async () => {
+        const queued = vi.spyOn(repository, 'isQueued').mockReturnValue(true);
+        const settled = vi.fn();
+        claimLead(SEASON, settled);
+        await new Promise(done => setTimeout(done, 20));
+        expect(leadPending(SEASON)).toBe('claim');
+        expect(settled).not.toHaveBeenCalled();
+
+        queued.mockReturnValue(false);
+        await repository.commit(DRAFT_STATE, [{ id: 'x', doc: { a: 1 } }]);
+        await vi.waitFor(() => expect(settled).toHaveBeenCalled());
+        expect(leadPending(SEASON)).toBeNull();
+        queued.mockRestore();
+    });
+});

@@ -767,6 +767,11 @@ export function createRepository(adapter = localAdapter) {
         return { state: 'saved', pending: 0, refused: 0, error: null, advice: null };
     }
 
+    /** Whether a write to this document is still waiting to be sent again. */
+    function isQueued(collection, id) {
+        return pending.has(keyOf(collection, id));
+    }
+
     function announce() {
         const snapshot = syncState();
         syncListeners.forEach(fn => {
@@ -1268,7 +1273,7 @@ export function createRepository(adapter = localAdapter) {
         refusedWrites, discardRefused, reread, dropPrivate, writeFailed, superseding, scope, unscope, sendStranded, discardStranded,
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, discardPending, adapter,
-        identity, newAuthorId, isExpert,
+        identity, newAuthorId, isExpert, isQueued,
     };
 }
 
