@@ -26,7 +26,8 @@ import {
 export default function SeasonModal({ isOpen, onClose, onChanged }) {
     const [confirmingRollback, setConfirmingRollback] = useState(false);
     const [moving, setMoving] = useState(null);
-    const [year, setYear] = useState('');
+    // Null until typed in: the next year is what rolling over almost always means.
+    const [typed, setYear] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
 
@@ -35,6 +36,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
 
     const seasons = listSeasons();
     const current = currentSeason();
+    const year = typed ?? (current ? String(current.year + 1) : '');
     const show = showSeason();
     const viewing = viewedSeason();
     const previous = seasons.find(s => current && s.year < current.year) ?? null;
@@ -173,7 +175,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                 min="2000"
                                 max="2999"
                                 className="text-input"
-                                placeholder={current ? String(current.year + 1) : '2027'}
+                                placeholder="2027"
                                 value={year}
                                 onChange={e => setYear(e.target.value)}
                             />

@@ -716,6 +716,7 @@ greyed placeholder. So the screen reads "ROLL OVER, 2027" with the button
 dead, and it is not obvious the number has to be retyped. Defaulting the field
 to `current.year + 1` would cost nothing; left alone because the confirmation
 text below it is doing deliberate work and this is the user's call, not mine.
+**Changed 2026-12-24** (plan phase G): the field now holds the next year.
 
 **The count is now five.** Free agency added two more probe faults to the
 three already recorded: clicking `.last()` button matching /Add/ hits "ADD AS
