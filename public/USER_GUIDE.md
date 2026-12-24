@@ -226,20 +226,21 @@ and the card on screen went on showing the original, so nothing looked wrong.
 disagree about what a position is worth, that belongs in where they place
 players, not hidden in a default that quietly makes their boards differ.
 
-It also holds two tables about positions, which is how the app knows that a
-file saying **EDGE** and a depth chart saying **LDE** mean the same man:
+It also holds two tables about positions:
 
 - **Who can fill whose slot** — pairs like `OT/IOL`. A tackle who can play
   guard is a fact about football rather than about one player, so it is stated
-  once. Used when placing somebody on a depth chart.
-- **Group labels** — `OL = OT + IOL`. A file that says *OL* has not said
-  tackle or guard, so he goes wherever there is most room instead of the app
-  deciding which he is.
+  once. Used when placing somebody on a depth chart, and when asking whether
+  two entries might be the same man.
+- **Where each name lines up** — names against depth-chart spots, ticked, one
+  table for offense and one for defense. A group such as *OL* is a name ticked
+  for every line spot: a file that says *OL* has not said tackle or guard, so he
+  goes wherever there is most room. You can add a name of your own. Special
+  teams have no table.
 
-A third table, **where each position lines up**, is shown but cannot be edited.
-That one decides whether two labels mean the same player, and an edit that
-stopped EDGE matching LDE would not misplace anybody — it would quietly create
-a second record for him.
+Neither table changes **who** a player is. That **EDGE** and **LDE** are the
+same man is built in: a tick that stopped it would quietly create a second
+record for him.
 
 ---
 

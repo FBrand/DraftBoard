@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
-    getCompatible, setCompatible, getGroups, setGroups,
-    formatPairs, formatGroups, DEFAULT_COMPATIBLE, DEFAULT_GROUPS, COVERS,
+    getCompatible, setCompatible, formatPairs, DEFAULT_COMPATIBLE,
+    getLineup, setLineup, defaultLineup, DEFAULT_GROUPS,
 } from '../utils/positionTaxonomy';
+import LineupMatrix from './LineupMatrix';
 import useEscapeKey from '../hooks/useEscapeKey';
 import {
     DEFAULT_POSITION_VALUE, getPositionValue, setPositionValue, setAthleticMatrixUrl,
@@ -22,7 +23,7 @@ import { getAthleticMatrixUrl } from '../utils/appLinks';
 export default function SettingsModal({ isOpen, onClose, onChanged }) {
     const [positions, setPositions] = useState(() => getPositionValue().join(', '));
     const [compat, setCompat] = useState(() => formatPairs(getCompatible()));
-    const [groupText, setGroupText] = useState(() => formatGroups(getGroups()));
+    const [lineup, setTable] = useState(() => getLineup());
     const [matrixUrl, setMatrixUrl] = useState(() => getAthleticMatrixUrl());
     const [team, setTeam] = useState(() => getSessionTeam());
     const [rounds, setRounds] = useState(() => getRoundSizes().join(', '));
@@ -38,7 +39,7 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
         }
         setPositionValue(positions);
         setCompatible(compat);
-        setGroups(groupText);
+        setLineup(lineup);
         setSessionTeam(team);
         setRoundSizes(rounds);
         setError('');
@@ -48,7 +49,6 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
 
     const resetPositions = () => setPositions(DEFAULT_POSITION_VALUE.join(', '));
     const resetCompatible = () => setCompat(formatPairs(DEFAULT_COMPATIBLE));
-    const resetGroups = () => setGroupText(formatGroups(DEFAULT_GROUPS));
 
     return (
         <div className="modal-overlay" onClick={onClose}>
@@ -124,42 +124,19 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
                         </button>
                     </label>
 
-                    <label className="settings-field">
-                        <span className="settings-label">Group labels</span>
+                    <div className="settings-field">
+                        <span className="settings-label">Where each name lines up</span>
                         <span className="settings-hint">
-                            Labels that name a group rather than a position, as
-                            <code> OL = OT + IOL</code>. A file that says OL has not said
-                            tackle or guard, so he is placed wherever there is most room
-                            rather than the app deciding which he is.
+                            Tick the depth-chart spots a player filed under each name may
+                            stand in. A group such as <code>OL</code> is a name ticked for
+                            every line spot. This only decides placement, never who a
+                            player is.
                         </span>
-                        <input
-                            type="text"
-                            className="text-input"
-                            value={groupText}
-                            placeholder="OL = OT + IOL, DB = CB + S"
-                            onChange={e => setGroupText(e.target.value)}
-                        />
-                        <button type="button" className="ap-link settings-reset" onClick={resetGroups}>
-                            Reset to the shipped groups
+                        <LineupMatrix table={lineup} onChange={setTable} />
+                        <button type="button" className="ap-link settings-reset" onClick={() => setTable(defaultLineup(DEFAULT_GROUPS))}>
+                            Reset to the shipped table
                         </button>
-                    </label>
-
-                    <label className="settings-field">
-                        <span className="settings-label">Where each position lines up</span>
-                        <span className="settings-hint">
-                            Read-only on purpose. This is what the app compares through to
-                            decide whether two labels mean the same man — an edit that stops
-                            EDGE matching LDE does not misplace somebody, it quietly creates
-                            a second record for him. It lives in
-                            <code> src/utils/positionTaxonomy.js</code>.
-                        </span>
-                        <textarea
-                            className="text-input settings-textarea"
-                            rows={4}
-                            readOnly
-                            value={Object.entries(COVERS).map(([k, v]) => `${k} = ${v.join(' + ')}`).join(', ')}
-                        />
-                    </label>
+                    </div>
 
                     <label className="settings-field">
                         <span className="settings-label">Positional value</span>

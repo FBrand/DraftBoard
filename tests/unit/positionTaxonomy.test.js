@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
     canonicalPosition, samePosition, compatiblePositions, rowsFor, COVERS,
-    getCompatible, setCompatible, setGroups, parsePairs, parseGroups,
+    getCompatible, setCompatible, parsePairs,
 } from '../../src/utils/positionTaxonomy';
 
 /**
@@ -163,13 +163,7 @@ describe('labels that name a group', () => {
 });
 
 describe('the editable tables', () => {
-    beforeEach(() => { globalThis.resetStorage(); setCompatible([]); setGroups({}); });
-
-    it('reads pairs and groups the way a settings field writes them', () => {
-        expect(parsePairs('OT/IOL, EDGE/DL')).toEqual([['OT', 'IOL'], ['EDGE', 'DL']]);
-        expect(parseGroups('OL = OT + IOL, DB = CB + S'))
-            .toEqual({ OL: ['OT', 'IOL'], DB: ['CB', 'S'] });
-    });
+    beforeEach(() => { globalThis.resetStorage(); setCompatible([]); });
 
     it('takes an edit and lets it change where somebody can be placed', () => {
         // Nothing ties a tight end to the tackle rows by default.
@@ -187,16 +181,6 @@ describe('the editable tables', () => {
     it('ignores nonsense rather than storing it', () => {
         setCompatible('OT, EDGE/, /IOL, OT/IOL');
         expect(getCompatible()).toEqual([['OT', 'IOL']]);
-    });
-
-    it('lets a group be redefined', () => {
-        // Deliberately a group with nothing in common with the shipped one:
-        // redefining OL to OT would still reach guard rows, because a tackle
-        // is compatible with IOL — which is the other table doing its job, not
-        // this one failing.
-        setGroups('OL = TE');
-        expect(rowsFor('OL')).toContain('TE');
-        expect(rowsFor('OL')).not.toContain('LT');
     });
 
     it('leaves containment alone — it is not editable, on purpose', () => {

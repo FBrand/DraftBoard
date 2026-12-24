@@ -140,12 +140,14 @@ export const DEFAULT_GROUPS = {
 // slot you would rather have left empty, which is visible and reversible.
 // ---------------------------------------------------------------------------
 
+const LINEUP_KEY = 'position_lineup_v1';
 const COMPATIBLE_KEY = 'position_compatible_v1';
 const GROUPS_KEY = 'position_groups_v1';
 
 let compatibleCache = null;
 let groupsCache = null;
-onSettingsChange(() => { compatibleCache = null; groupsCache = null; });
+let lineupCache = null;
+onSettingsChange(() => { compatibleCache = null; groupsCache = null; lineupCache = null; });
 
 const up = (x) => String(x ?? '').trim().toUpperCase();
 
@@ -176,7 +178,7 @@ export function setCompatible(value) {
     return getCompatible();
 }
 
-/** `OL = OT + IOL, DB = CB + S`. */
+/** Groups as edited before the matrix replaced their field; the matrix starts from them. */
 export function getGroups() {
     if (groupsCache) return groupsCache;
     try {
@@ -192,17 +194,48 @@ export function getGroups() {
     return groupsCache;
 }
 
-export function setGroups(value) {
-    const table = (value && typeof value === 'object' && !Array.isArray(value)) ? value : parseGroups(value);
-    const clean = Object.fromEntries(Object.entries(table)
-        .map(([k, v]) => [up(k), (Array.isArray(v) ? v : []).map(up).filter(Boolean)])
-        .filter(([k, v]) => k && v.length));
-    groupsCache = null;
+// ---------------------------------------------------------------------------
+// Line-up: which spots each name may stand in (SPEC §8). Placement only. Who a
+// player is stays with COVERS and ALIASES, or one tick could change what a name
+// means and mint a duplicate. Special teams have no matrix.
+// ---------------------------------------------------------------------------
+
+export const OFFENSE_SPOTS = ['QB', 'RB', 'WR.X', 'WR.Z', 'WR.S', 'TE', 'LT', 'LG', 'C', 'RG', 'RT'];
+export const DEFENSE_SPOTS = ['LDE', 'DT.1T', 'DT.3T', 'RDE', 'LB.W', 'LB.M', 'LB.S', 'CB.L', 'CB.R', 'CB.N', 'S.S', 'S.F'];
+const SPECIAL = new Set(['P', 'K', 'LS']);
+
+/** What is ticked before anybody ticks anything: a group is a name for all its members' spots. */
+export function defaultLineup(groups = getGroups()) {
+    const table = Object.fromEntries(Object.entries(COVERS)
+        .filter(([name]) => !SPECIAL.has(name))
+        .map(([name, spots]) => [name, [...spots]]));
+    Object.entries(groups).forEach(([name, members]) => {
+        table[name] = [...new Set(members.flatMap(member => COVERS[member] ?? []))];
+    });
+    return table;
+}
+
+export function getLineup() {
+    if (lineupCache) return lineupCache;
     try {
-        if (!Object.keys(clean).length) writeSetting(GROUPS_KEY, null);
-        else writeSetting(GROUPS_KEY, JSON.stringify(clean));
+        const stored = JSON.parse(readSetting(LINEUP_KEY) || 'null');
+        if (stored && typeof stored === 'object' && Object.keys(stored).length) {
+            lineupCache = stored;
+            return lineupCache;
+        }
     } catch { /* ignore */ }
-    return getGroups();
+    lineupCache = defaultLineup();
+    return lineupCache;
+}
+
+export function setLineup(table) {
+    const same = (a, b) => JSON.stringify(Object.keys(a).sort().map(k => [k, [...a[k]].sort()]))
+        === JSON.stringify(Object.keys(b).sort().map(k => [k, [...b[k]].sort()]));
+    lineupCache = null;
+    try {
+        writeSetting(LINEUP_KEY, same(table, defaultLineup()) ? null : JSON.stringify(table));
+    } catch { /* ignore */ }
+    return getLineup();
 }
 
 /** `OT/IOL, EDGE/DL` -> [['OT','IOL'], ['EDGE','DL']] */
@@ -212,22 +245,8 @@ export function parsePairs(text) {
         .filter(pair => pair.length === 2);
 }
 
-/** `OL = OT + IOL, DB = CB + S` -> { OL: ['OT','IOL'], DB: ['CB','S'] } */
-export function parseGroups(text) {
-    const out = {};
-    String(text ?? '').split(/[,\n]/).forEach((line) => {
-        const [name, members] = line.split('=');
-        if (!name || !members) return;
-        const list = members.split('+').map(x => x.trim()).filter(Boolean);
-        if (list.length) out[name.trim()] = list;
-    });
-    return out;
-}
-
 /** For the settings field, and for showing what is in force. */
 export const formatPairs = (pairs) => pairs.map(p => p.join('/')).join(', ');
-export const formatGroups = (groups) => Object.entries(groups)
-    .map(([k, v]) => `${k} = ${v.join(' + ')}`).join(', ');
 
 const ROW_TO_POSITION = (() => {
     const m = new Map();
@@ -316,29 +335,23 @@ export function compatiblePositions(a, b) {
         (reaches(l, x) && reaches(r, y)) || (reaches(l, y) && reaches(r, x)));
 }
 
-/** Every row `label` may fill: its own, plus those of compatible positions. */
+/** Every row `label` may fill: those ticked for it, plus those of compatible positions. */
 export function rowsFor(label) {
     const position = canonicalPosition(label);
     if (!position) return [];
 
-    // A group reaches every member's rows. The caller picks among them by
-    // space, which is the whole point of not forcing a choice here.
-    const group = getGroups()[position];
-    if (group) {
-        const rows = new Set();
-        group.forEach(member => rowsFor(member).forEach(r => rows.add(r)));
-        return [...rows];
-    }
-    const out = new Set(COVERS[position] ?? []);
+    const lineup = getLineup();
+    const ticked = name => lineup[name] ?? COVERS[name] ?? [];
+    const out = new Set(ticked(position));
 
     // A sub-type inherits its family's pairs: LB.O is a linebacker, so an OLB
     // reaches the edge rows the EDGE <-> LB pair opens up. Matching only the
     // exact string left "OLB" with nothing but LB.W and LB.S.
     const major = position.split('.', 1)[0];
-    const isMine = (label) => label === position || label === major;
+    const isMine = (name) => name === position || name === major;
     getCompatible().forEach(([a, b]) => {
-        if (isMine(a)) (COVERS[b] ?? []).forEach(r => out.add(r));
-        if (isMine(b)) (COVERS[a] ?? []).forEach(r => out.add(r));
+        if (isMine(a)) ticked(b).forEach(r => out.add(r));
+        if (isMine(b)) ticked(a).forEach(r => out.add(r));
     });
     return [...out];
 }

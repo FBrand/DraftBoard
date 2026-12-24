@@ -4468,3 +4468,11 @@ body.export-mode .card-glow {
 }
 .lead-control strong { color: var(--text-color, #e8eaf2); }
 .lead-mine strong { color: var(--accent, #6ea8fe); }
+
+.lineup-scroll { overflow-x: auto; }
+.lineup-table { border-collapse: collapse; font-size: 0.75rem; }
+.lineup-table th, .lineup-table td { padding: 0 2px; text-align: center; white-space: nowrap; }
+.lineup-table th[scope="row"] { text-align: left; padding-right: 8px; }
+.lineup-table input { width: 20px; height: 20px; margin: 2px; }
+.lineup-add { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.lineup-warning { color: var(--chiefs-gold); }
