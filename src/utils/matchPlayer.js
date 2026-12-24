@@ -1,7 +1,7 @@
 /**
  * The one matcher: who an incoming row might be. Used at ingestion only.
  */
-import { basePos, getLevenshteinDistance, nameKey, normalizeString } from './nameMatcher';
+import { basePos, getLevenshteinDistance, nameKey as toKey, normalizeString as normalize } from './nameMatcher';
 import { compatiblePositions } from './positionTaxonomy';
 import { byId, loadRegistry } from './playerRegistry';
 
@@ -9,6 +9,17 @@ import { byId, loadRegistry } from './playerRegistry';
 export const MAX_SCORE = 175;
 /** What school and position alone score. */
 export const DEFAULT_CUTOFF = 60;
+
+// A whole draft compares 600 rows with every player, so each name is read once.
+const once = fn => {
+    const seen = new Map();
+    return v => {
+        if (!seen.has(v)) seen.set(v, fn(v));
+        return seen.get(v);
+    };
+};
+const normalizeString = once(normalize);
+const nameKey = once(toKey);
 
 const clean = v => String(v ?? '').trim();
 const letters = name => normalizeString(name).replace(/ /g, '').length;
@@ -65,6 +76,8 @@ function yearFactor(a, b) {
 }
 
 function scoreOf(incoming, player) {
+    const factor = yearFactor(incoming.draftYear, player.draftYear);
+    if (!factor) return 0;
     const name = Math.max(...namesOf(player).map(other => nameScore(incoming.name, other)));
     // A completely different name is never a candidate, whatever else agrees.
     if (!name) return 0;
@@ -72,7 +85,7 @@ function scoreOf(incoming, player) {
         + schoolScore(incoming.school, player.school)
         + positionScore(incoming.position, player.position)
         + teamScore(incoming, player);
-    return fields * yearFactor(incoming.draftYear, player.draftYear);
+    return fields * factor;
 }
 
 function isPerfect(incoming, player) {
@@ -88,15 +101,16 @@ function isPerfect(incoming, player) {
  * @param {object} [options]
  * @param {string} [options.season] only that season's players
  * @param {number} [options.cutoff] score out of MAX_SCORE a candidate has to beat
+ * @param {object[]} [options.players] the registry, read once by whoever matches many rows
  * @returns {{exactMatch: object|null, matches: Array<{player: object, percent: number}>}}
  */
-export function match(incoming, { season = null, cutoff = DEFAULT_CUTOFF } = {}) {
+export function match(incoming, { season = null, cutoff = DEFAULT_CUTOFF, players = null } = {}) {
     const known = incoming?.id ? byId(incoming.id) : null;
     const scored = [];
     const perfect = [];
 
     if (clean(incoming?.name)) {
-        loadRegistry().forEach(player => {
+        (players ?? loadRegistry()).forEach(player => {
             if (player.hidden || player.id === known?.id) return;
             if (season && !player.usedIn?.includes(season) && !player.inPools?.includes(season)) return;
             if (isPerfect(incoming, player)) perfect.push(player);

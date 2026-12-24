@@ -1,8 +1,8 @@
 /** The signed-UDFA file, and its confirmed rows made into signings. */
 import { csvField } from './csvUtils';
 import { parseNamedRows } from './boardCsv';
-import { createRow, isPlayer } from './reviewRow';
-import { beginBatch, createPlayer, endBatch, fillBlanks } from './playerRegistry';
+import { createRow, settleIds } from './reviewRow';
+import { loadRegistry } from './playerRegistry';
 import { draftYear as classYear, getSessionTeam } from './appSettings';
 
 export const UDFA_COLUMNS = ['id', 'name', 'position', 'school', 'team'];
@@ -15,30 +15,27 @@ export function formatUdfaList(signed) {
 
 export const parseUdfaList = text => parseNamedRows(text, UDFA_COLUMNS);
 
-export const reviewUdfaRows = rows => rows.map(row => ({
-    ...row,
-    review: createRow('udfa', {
-        id: row.id || null, name: row.name, position: (row.position ?? '').toUpperCase(), school: row.school ?? '',
-        // An empty team means no club yet; a file without the column means ours.
-        team: row.team ?? getSessionTeam(),
-    }, { draftYear: classYear() }),
-}));
+export function reviewUdfaRows(rows) {
+    const players = loadRegistry();
+    return rows.map(row => ({
+        ...row,
+        review: createRow('udfa', {
+            id: row.id || null, name: row.name, position: (row.position ?? '').toUpperCase(), school: row.school ?? '',
+            // An empty team means no club yet; a file without the column means ours.
+            team: row.team ?? getSessionTeam(),
+        }, { draftYear: classYear() }, players),
+    }));
+}
 
 /** Creates the new players and returns what `signUndrafted` takes. */
 export function signingsFrom(reviewed) {
-    beginBatch();
-    const signings = reviewed.map(({ review }) => {
+    const ids = settleIds(reviewed.map(r => r.review));
+    return reviewed.map(({ review }, i) => {
         const f = review.fields;
-        const id = isPlayer(review) ? review.choice : createPlayer({
-            name: f.name, position: f.position, school: f.school, draftYear: f.draftYear,
-        });
-        if (isPlayer(review)) fillBlanks(id, f);
         return {
-            id, name: f.name, position: f.position ?? '', school: f.school ?? '',
+            id: ids[i], name: f.name, position: f.position ?? '', school: f.school ?? '',
             team: String(f.team ?? '').trim().toUpperCase(),
             arrival: 'UDFA', overallRank: 999, round: null, tier: null, isUnranked: true,
         };
     });
-    endBatch();
-    return signings;
 }

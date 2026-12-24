@@ -344,6 +344,11 @@ export function findIdentical({ name, position, school }) {
         && (!school || !p.school || nameKey(p.school) === nameKey(school))) ?? null;
 }
 
+/** New records for every one of these, in one write. */
+export function createPlayers(list) {
+    return list.length ? resolveAll(list, { distinct: true }) : [];
+}
+
 /** A new record, whoever else has the name. */
 export function createPlayer({ name, position, school, draftYear }) {
     return resolveAll([{ name, position, school, draftYear }], { distinct: true })[0];
@@ -491,20 +496,27 @@ export function rename(id, patch) {
 }
 
 /**
- * Stores what somebody entered for a known player whose record leaves his
- * position or school blank. Never overwrites.
+ * Stores what somebody entered for known players whose records leave position
+ * or school blank. Never overwrites.
+ *
+ * @param {Array<{id: string, position?: string, school?: string}>} entered
  */
-export function fillBlanks(id, { position, school }) {
-    const record = byId(id);
-    if (!record) return false;
-    const patch = {};
-    if (!clean(record.position) && clean(position)) patch.position = clean(position).toUpperCase();
-    if (!clean(record.school) && clean(school)) patch.school = clean(school);
-    if (!Object.keys(patch).length) return false;
-    const doc = patchOf({ ...patch, updatedAt: new Date().toISOString() });
-    repository.commit(PLAYERS, [{ id: record.id, doc, merge: true }]);
-    return true;
+export function fillBlanksMany(entered) {
+    const changes = [];
+    entered.forEach(({ id, position, school }) => {
+        const record = byId(id);
+        if (!record) return;
+        const patch = {};
+        if (!clean(record.position) && clean(position)) patch.position = clean(position).toUpperCase();
+        if (!clean(record.school) && clean(school)) patch.school = clean(school);
+        if (!Object.keys(patch).length) return;
+        const doc = patchOf({ ...patch, updatedAt: new Date().toISOString() });
+        changes.push({ id: record.id, doc, merge: true });
+    });
+    if (changes.length) repository.commit(PLAYERS, changes);
 }
+
+export const fillBlanks = (id, fields) => fillBlanksMany([{ ...fields, id }]);
 
 /** The facts recorded for a player, with nulls for the ones nobody has. */
 export function factsFor(id) {

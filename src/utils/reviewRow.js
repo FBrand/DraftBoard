@@ -3,7 +3,7 @@
  * who it is taken to be. The review element draws this; nothing here is stored.
  */
 import { match } from './matchPlayer';
-import { byId } from './playerRegistry';
+import { byId, createPlayers, fillBlanksMany } from './playerRegistry';
 import { nameKey } from './nameMatcher';
 import { canonicalPosition } from './positionTaxonomy';
 
@@ -28,7 +28,7 @@ const FROM_RECORD = {
 
 export const isPlayer = row => !!row.choice && row.choice !== NEW;
 
-function matching(row) {
+function matching(row, players) {
     const f = row.fields;
     const signing = row.preset === 'roster';
     return match({
@@ -39,7 +39,7 @@ function matching(row) {
         draftYear: f.draftYear,
         ...(signing && f.previousTeam ? { from: f.previousTeam } : {}),
         ...(signing ? { team: f.team } : {}),
-    });
+    }, { players });
 }
 
 /** Selecting a player fills the fields a person could have typed. */
@@ -54,9 +54,12 @@ function filled(row, player) {
     return fields;
 }
 
-/** Recomputes the candidates, and the choice where nobody has made one. */
-export function refresh(row) {
-    const { exactMatch, matches } = matching(row);
+/**
+ * Recomputes the candidates, and the choice where nobody has made one. Whoever
+ * does this for many rows reads the registry once and passes it in.
+ */
+export function refresh(row, players = null) {
+    const { exactMatch, matches } = matching(row, players);
     if (exactMatch) {
         const kept = { ...row, matches, locked: true, choice: exactMatch.id };
         return row.choice === exactMatch.id && row.locked ? { ...row, matches } : { ...kept, fields: filled(row, exactMatch) };
@@ -71,9 +74,9 @@ export function refresh(row) {
  * @param {object} entered what was typed or imported; `id` if the source has one
  * @param {object} [fixed] what the screen determines, whatever was entered
  */
-export function createRow(preset, { id = null, ...entered } = {}, fixed = {}) {
+export function createRow(preset, { id = null, ...entered } = {}, fixed = {}, players = null) {
     const fields = { ...entered, ...fixed };
-    return refresh({ preset, id, entered: fields, fields, choice: null, decided: false, locked: false, matches: [] });
+    return refresh({ preset, id, entered: fields, fields, choice: null, decided: false, locked: false, matches: [] }, players);
 }
 
 /** A candidate's id, or NEW. A perfect match cannot be unselected. */
@@ -99,6 +102,22 @@ export function statusOf(row) {
     if (row.locked) return 'perfect';
     if (row.choice === NEW) return 'new';
     return row.choice ? 'chosen' : 'open';
+}
+
+/**
+ * The id of every confirmed row: the chosen player's, his blanks filled, or a
+ * new record's. One write for each, however many rows.
+ */
+export function settleIds(reviews) {
+    fillBlanksMany(reviews.filter(isPlayer).map(r => ({
+        id: r.choice, position: r.fields.position, school: r.fields.school,
+    })));
+    const fresh = reviews.filter(r => !isPlayer(r));
+    const made = createPlayers(fresh.map(({ fields: f }) => ({
+        name: f.name, position: f.position, school: f.school, draftYear: f.draftYear,
+    })));
+    const idOf = new Map(fresh.map((r, i) => [r, made[i]]));
+    return reviews.map(r => (isPlayer(r) ? r.choice : idOf.get(r)));
 }
 
 /** For each row of one import, the earlier row that is the same player, or -1. */

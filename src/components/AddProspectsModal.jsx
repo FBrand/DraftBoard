@@ -6,6 +6,7 @@ import { PLAYER_TAGS } from '../utils/playerTags';
 import { createRow, refresh, isPlayer, statusOf, repeats, unresolved } from '../utils/reviewRow';
 import { draftYear as classYear } from '../utils/appSettings';
 import ImportReview from './ImportReview';
+import { loadRegistry } from '../utils/playerRegistry';
 
 /**
  * Adding prospects, in two steps.
@@ -60,8 +61,8 @@ const withReview = (row, review) => ({
     name: review.fields.name ?? '', position: review.fields.position ?? '', school: review.fields.school ?? '',
 });
 
-const reviewed = row => withReview(row, createRow('scouting',
-    { id: row.id, name: row.name, position: row.position, school: row.school }, { draftYear: classYear() }));
+const reviewed = (row, players) => withReview(row, createRow('scouting',
+    { id: row.id, name: row.name, position: row.position, school: row.school }, { draftYear: classYear() }, players));
 
 export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPlayer, initialRows = null }) {
     // Somebody outside this season's pool must be found, not added twice.
@@ -82,7 +83,8 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPla
         if (!isOpen) return;
         ensureAllPlayers().then(() => {
             setEveryone(true);
-            setRows(prev => prev.map(r => (r.review ? withReview(r, refresh(r.review)) : r)));
+            const players = loadRegistry();
+            setRows(prev => prev.map(r => (r.review ? withReview(r, refresh(r.review, players)) : r)));
         }, () => setEveryone(false));
     }, [isOpen]);
     useEscapeKey(onClose, isOpen);
@@ -119,7 +121,8 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPla
     };
 
     const verify = (list) => {
-        const next = list.map(reviewed);
+        const players = loadRegistry();
+        const next = list.map(row => reviewed(row, players));
         setRows(next);
         setSelected(Math.max(0, next.findIndex(r => statusOf(r.review) === 'open')));
         setStep('verify');

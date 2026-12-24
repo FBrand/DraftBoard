@@ -636,7 +636,7 @@ export const useDraftState = () => {
         if (out.length) setRefusal({ message: `Left out, already in the league: ${out.slice(0, 5).join(', ')}${more}.` });
 
         const enrichedDrafted = allowed.map(row => {
-            const at = indexOfPlayer({ id: row.playerId, name: row.name, position: row.position, school: row.school }, players);
+            const at = players.findIndex(p => p.id === row.playerId);
             const draftedByUs = row.draftedByUs === true || row.team === TEAM_CONFIG.abbreviation;
             if (at === -1) return { ...row, draftedByUs };
             return {

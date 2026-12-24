@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { refresh, repeats, statusOf, unresolved } from '../utils/reviewRow';
+import { loadRegistry } from '../utils/playerRegistry';
 import ImportReview from './ImportReview';
 
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -19,7 +20,8 @@ export default function ImportModal({ title, rows, review, note, spots, onConfir
     useEffect(() => {
         ensureAllPlayers().then(() => {
             setEveryone(true);
-            setReviewed(prev => prev.map(r => ({ ...r, review: refresh(r.review) })));
+            const players = loadRegistry();
+            setReviewed(prev => prev.map(r => ({ ...r, review: refresh(r.review, players) })));
         }, () => setEveryone(false));
     }, []);
     useEscapeKey(onCancel, true);

@@ -2,8 +2,8 @@
  * The confirmed rows of a roster or free agency file, made into a chart. This
  * is where their players are created; nothing before it writes.
  */
-import { createRow, isPlayer } from './reviewRow';
-import { beginBatch, byId, createPlayer, endBatch, fillBlanks, setFactsMany } from './playerRegistry';
+import { createRow, settleIds } from './reviewRow';
+import { byId, loadRegistry, setFactsMany } from './playerRegistry';
 import { placeRoster } from './rosterList';
 import { makeSlot } from './rosterState';
 import { parseAcquisition } from './draftPhase';
@@ -17,15 +17,18 @@ const FACTS = {
 /** What the arrival says about how he entered the league: "24/1", "UDFA". */
 const implied = arrival => (arrival ? parseAcquisition(`x:${arrival}`, classYear()).facts ?? {} : {});
 
-export const reviewRosterRows = (rows, team) => rows.map(row => ({
-    ...row,
-    review: createRow('roster', {
-        id: row.id, name: row.name, position: row.position, school: row.school, spot: row.spot,
-        previousTeam: row.previousTeam,
-        draftYear: row.draftYear || implied(row.arrival).draftYear || '',
-        draftRound: row.draftRound || implied(row.arrival).draftRound || '',
-    }, { team }),
-}));
+export function reviewRosterRows(rows, team) {
+    const players = loadRegistry();
+    return rows.map(row => ({
+        ...row,
+        review: createRow('roster', {
+            id: row.id, name: row.name, position: row.position, school: row.school, spot: row.spot,
+            previousTeam: row.previousTeam,
+            draftYear: row.draftYear || implied(row.arrival).draftYear || '',
+            draftRound: row.draftRound || implied(row.arrival).draftRound || '',
+        }, { team }, players),
+    }));
+}
 
 /** A line without a spot stands where his position is called. */
 const spotOf = row => row.review.fields.spot || row.review.fields.position;
@@ -44,13 +47,10 @@ export function rosterNote(reviewed, layout) {
  */
 export function applyRosterRows(rows, layout, team) {
     const facts = [];
-    beginBatch();
-    const players = rows.map(row => {
+    const ids = settleIds(rows.map(r => r.review));
+    const players = rows.map((row, i) => {
         const f = row.review.fields;
-        const id = isPlayer(row.review) ? row.review.choice : createPlayer({
-            name: f.name, position: f.position, school: f.school, draftYear: f.draftYear,
-        });
-        if (isPlayer(row.review)) fillBlanks(id, f);
+        const id = ids[i];
         const patch = { ...implied(row.arrival), ...(team ? { team } : {}) };
         Object.entries(FACTS).forEach(([field, fact]) => {
             const value = f[field] ?? row[field];
@@ -61,7 +61,6 @@ export function applyRosterRows(rows, layout, team) {
         facts.push({ id, patch });
         return { spot: spotOf(row), slot: makeSlot(f.name, row.zone, row.arrival || null, id) };
     });
-    endBatch();
     setFactsMany(facts);
     return placeRoster(layout, players);
 }
