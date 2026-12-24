@@ -4,7 +4,7 @@ import Toast from './Toast';
 import Menu from './Menu';
 import { getSessionTeam } from '../utils/appSettings';
 
-const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen }) => {
+const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
     const scrollRef = useRef(null);
     const currentPickRef = useRef(null);
     const [toast, setToast] = useState(null);
@@ -39,7 +39,7 @@ const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen }) =>
         }
 
         return (
-            <div key={p.overall} ref={isCurrent ? currentPickRef : null}>
+            <div key={p.overall} className="tracker-pick" ref={isCurrent ? currentPickRef : null}>
                 <PlayerCard
                     player={player}
                     team={p.team}
@@ -55,6 +55,15 @@ const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen }) =>
                     onInfoOpen={player.name ? onInfoOpen : undefined}
                     alwaysClickable
                 />
+                {onSwap && draftedPlayers.some(dp => dp.pickNumber === p.overall) && (
+                    <button
+                        type="button"
+                        className="pick-swap"
+                        aria-label={`Swap the player at pick ${p.overall}`}
+                        title="Swap the player at this pick"
+                        onClick={() => onSwap(p.overall)}
+                    >⇄</button>
+                )}
             </div>
         );
     };

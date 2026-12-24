@@ -18,7 +18,7 @@ import { resolve as resolvePlayer, byId, searchPlayers } from '../utils/playerRe
 //               — a free agent costs money and a trade costs picks. The verb
 //               differs from 'roster': FA records who you are considering, it
 //               does not sign anybody.
-const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer = null, rosterRows = [] }) => {
+const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer = null, rosterRows = [], pick = null, takenIds = null }) => {
     // Somebody outside this season's pool must be found, not added twice.
     // Nothing is submitted until the search covers every player.
     const [everyone, setEveryone] = useState(false);
@@ -74,7 +74,11 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
     const rowLabels = rosterRows.map(r => r.label);
     const matchesARow = (p) => rowLabels.some(l => l.toUpperCase() === String(p).trim().toUpperCase());
 
-    const disabled = !everyone || !name || (!position && !rosterRow);
+    // A swap cannot bring in somebody who already holds a pick.
+    const chosenId = linkedId ?? (mode === 'swap' && name && position
+        ? resolvePlayer({ name, position, school }, { create: false }) : null);
+    const taken = !!chosenId && !!takenIds?.has(chosenId);
+    const disabled = !everyone || !name || (!position && !rosterRow) || taken;
 
     // Who the app already knows by that name. The form had no way of showing
     // this: nothing warned, nothing offered him, and the first feedback came
@@ -152,7 +156,7 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
         onClose();
     };
 
-    const titles = { draft: 'Draft Unranked Player', roster: 'Add Player', postdraft: 'Sign Player', candidate: 'Add Candidate' };
+    const titles = { swap: `Swap Pick #${pick}`, draft: 'Draft Unranked Player', roster: 'Add Player', postdraft: 'Sign Player', candidate: 'Add Candidate' };
 
     return (
         <div className="modal-overlay" onClick={onClose}>
@@ -285,7 +289,14 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
                             </div>
                         </>
                     )}
+                    {taken && <div className="ap-error">He already has a pick.</div>}
                     <div className="modal-actions" style={{ marginTop: 20 }}>
+                        {mode === 'swap' && (
+                            <div style={{ display: 'flex', gap: 10 }}>
+                                <button type="button" className="action-button secondary" style={{ flex: 1 }} onClick={onClose}>Cancel</button>
+                                <button type="submit" className="action-button primary" style={{ flex: 1 }} disabled={disabled}>Swap</button>
+                            </div>
+                        )}
                         {mode === 'draft' && (
                             <div style={{ display: 'flex', gap: 10 }}>
                                 <button type="button" className="action-button secondary" style={{ flex: 1 }} onClick={onClose}>Cancel</button>

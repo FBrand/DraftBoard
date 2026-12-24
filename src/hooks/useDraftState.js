@@ -594,6 +594,27 @@ export const useDraftState = () => {
         setCurrentPick(prev => prev + 1);
     }, [currentPick, ourPicksLeft, remotePicks, players, triggerChime, privatePick, alreadyTaken, editable]);
 
+    /** The same pick, a different player. The number, club and whose pick it was stay. */
+    const swapPick = useCallback((pickNumber, player) => {
+        const old = draftedPlayers.find(p => isDraftPick(p) && pickNumberOf(p) === pickNumber);
+        if (!old || !editable()) return;
+        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        if (alreadyTaken({ id: playerId })) return;
+        saveHistory();
+
+        const taken = { drafted: true, pickNumber, draftedByUs: old.draftedByUs, team: old.team };
+        const out = resolvePlayerIndex(old, players);
+        const at = resolvePlayerIndex(player, players);
+        setPlayers(prev => prev.map((p, idx) => {
+            if (idx === at) return { ...p, ...taken };
+            return idx === out ? { ...p, drafted: false, pickNumber: null, draftedByUs: false, team: null } : p;
+        }));
+        const next = { ...(players[at] ?? player), ...taken, playerId };
+        const replace = list => list.map(p => (p === old || (isDraftPick(p) && pickNumberOf(p) === pickNumber) ? next : p));
+        setDraftedPlayers(replace);
+        setYourPicks(replace);
+    }, [draftedPlayers, players, saveHistory, alreadyTaken, editable]);
+
     /**
      * Signs an undrafted free agent. Deliberately NOT draftPlayer: that stamps
      * the current pick number on the player and advances the draft, so signing
@@ -758,7 +779,7 @@ export const useDraftState = () => {
         // Update current pick
         const lastPick = enrichedDrafted.reduce((max, p) => Math.max(max, p.pickNumber), 0);
         setCurrentPick(lastPick + 1);
-    }, [saveHistory, players]); // Added players to dependency
+    }, [saveHistory, players, editable]);
 
     // Live Sync Polling
     useEffect(() => {
@@ -931,7 +952,7 @@ export const useDraftState = () => {
         poll();
         const interval = setInterval(poll, 30000);
         return () => clearInterval(interval);
-    }, [isLiveSync, loading, draftedPlayers, yourPicks, ourPicksLeft, currentPick, triggerChime]);
+    }, [isLiveSync, loading, draftedPlayers, yourPicks, ourPicksLeft, currentPick, triggerChime, editable]);
 
     /**
      * Moves a player into a tier on the draft board.
@@ -958,6 +979,7 @@ export const useDraftState = () => {
         columnOrder,
         toggleLiveSync: () => setIsLiveSync(prev => !prev),
         draftPlayer,
+        swapPick,
         signUndrafted,
         undoAction,
         undoDraft,

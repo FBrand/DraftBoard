@@ -19,7 +19,7 @@ import usePlayerTags from '../hooks/usePlayerTags';
 export default function DraftView({
     players, ourPicksLeft, draftedPlayers, yourPicks, currentPick, remotePicks,
     isLiveSync, canLiveSync, toggleLiveSync, draftPlayer, updateOurPicks,
-    resetDraft, undoAction, draftEditable, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer,
+    resetDraft, undoAction, swapPick, draftEditable, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const tagFor = usePlayerTags();
@@ -29,6 +29,7 @@ export default function DraftView({
     // are on the clock. Off by default — mid-draft, a stray drag is expensive.
     const [boardEditable, setBoardEditable] = useState(false);
     const [confirmReset, setConfirmReset] = useState(false);
+    const [swapAt, setSwapAt] = useState(null);
     const picksFileRef = useRef(null);
 
     const handleSavePicks = () => {
@@ -156,6 +157,7 @@ export default function DraftView({
                             draftedPlayers={draftedPlayers}
                             currentPick={currentPick}
                             onInfoOpen={onInfoOpen}
+                            onSwap={draftEditable ? setSwapAt : undefined}
                         />
                     )}
                 </div>
@@ -171,6 +173,16 @@ export default function DraftView({
                 onClose={() => setIsModalOpen(false)}
                 initialPicks={ourPicksLeft}
                 onSave={updateOurPicks}
+            />
+
+            <UnrankedModal
+                key={`swap-${swapAt}`}
+                isOpen={swapAt != null}
+                onClose={() => setSwapAt(null)}
+                onDraft={player => swapPick(swapAt, player)}
+                mode="swap"
+                pick={swapAt}
+                takenIds={new Set(draftedPlayers.map(p => p.playerId ?? p.id))}
             />
 
             {confirmReset && (

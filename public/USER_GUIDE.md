@@ -250,7 +250,9 @@ instead.
 - **Normal view** hides drafted players and collapses emptied rows, so what's
   left is what you see.
 - **⛶ Full Board** shows everyone, dimming the players already gone.
-- **Undo** steps back through picks if a pick was entered wrong.
+- **Undo** takes back the latest pick, as often as you press it.
+- **⇄** on a pick in the list swaps the player taken there, keeping the number.
+- **Reset Draft** (under More) clears every pick, after telling you how many.
 - **+ Draft Unranked Player** takes somebody who isn't on the board at all.
 - Your own picks run along the bottom — scroll them with the wheel. UDFA
   signings are not among them; those belong to the UDFA tab.

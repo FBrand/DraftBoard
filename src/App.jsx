@@ -49,6 +49,7 @@ function App() {
     canLiveSync,
     toggleLiveSync,
     draftPlayer,
+    swapPick,
     updateOurPicks,
     resetDraft,
     undoAction,
@@ -326,6 +327,7 @@ function App() {
               updateOurPicks={updateOurPicks}
               resetDraft={resetDraft}
               undoAction={undoDraft}
+              swapPick={swapPick}
               draftEditable={draftEditable}
               columnOrder={columnOrder}
               importDraftState={importDraftState}
