@@ -169,7 +169,7 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
                 (snap.positionConfig[phase] ?? []).forEach(p => {
                     const exists = next.positionConfig[phase].some(x => x.label === p.label);
                     if (!exists) {
-                        // Matches parseCSV's own `${phase}-${label}-0` id convention (see
+                        // Matches the seed reader's `${phase}-${label}-0` id convention (see
                         // rosterState.js) — a random-suffixed id round-trips fine in-app
                         // but gets renamed to this on the next CSV export/re-import,
                         // which is harmless (ids are never displayed) but avoidable.

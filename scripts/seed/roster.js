@@ -11,13 +11,13 @@
  * player arrived in the suffix on his name. See scripts/build-roster-snapshots.mjs,
  * which derives the two earlier states from it.
  */
-import { parseCSV } from '../../src/utils/rosterState.js';
+import { parseRosterLayout } from './rosterLayout.js';
 
 /** The roster the day before cutdown: 91 players, as hand-edited. */
 export async function readShippedRoster() {
     const res = await fetch('roster.csv');
     if (!res.ok) throw new Error(`Could not read roster.csv (HTTP ${res.status})`);
-    return parseCSV(await res.text());
+    return parseRosterLayout(await res.text());
 }
 
 /**
@@ -31,7 +31,7 @@ export async function readShippedRoster() {
 export async function readSeasonStartStructure() {
     const res = await fetch('roster_2025_end.csv');
     if (!res.ok) throw new Error(`Could not read roster_2025_end.csv (HTTP ${res.status})`);
-    const parsed = parseCSV(await res.text());
+    const parsed = parseRosterLayout(await res.text());
     const depthChart = {};
     Object.keys(parsed.depthChart).forEach(id => { depthChart[id] = []; });
     return { ...parsed, depthChart, reserve: [], cuts: [] };

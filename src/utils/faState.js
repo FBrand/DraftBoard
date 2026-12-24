@@ -3,14 +3,14 @@
  * rosterState.js ({positionConfig, depthChart, reserve, cuts}) — slots here
  * hold candidates being considered for a need, not signed players — so it
  * can render through the identical DepthChartGrid with zero shape
- * translation, and reuses rosterState's parseCSV/exportCSV/defaultState/
- * makeSlot directly rather than duplicating them.
+ * translation, and reuses rosterState's defaultState/makeSlot directly
+ * rather than duplicating them.
  *
  * This is a needs-and-candidates snapshot tool, not a signing tracker: no
  * timestamps, no deal terms, no event log. See
  * /home/dev/.claude/plans/structured-growing-cat.md section 3 for why.
  */
-import { defaultState, parseCSV, exportCSV, stampPlayerIds } from './rosterState';
+import { defaultState, stampPlayerIds } from './rosterState';
 import { readChart, writeChart, hasChart, chartVersion, rowsPath, bandsPath } from '../data/depthChartStore';
 import { repository } from '../data/repository';
 import { viewedSeason } from './boardRegistry';
@@ -24,8 +24,6 @@ const seasonId = () => viewedSeason()?.id ?? null;
 
 
 const STORAGE_KEY = 'fa_state_v1';
-
-export { parseCSV, exportCSV };
 
 /**
  * Notifies `onChange` whenever another device's write to this season's

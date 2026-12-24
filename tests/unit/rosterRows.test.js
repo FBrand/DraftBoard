@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { deletePositionRow, parseCSV, exportCSV, makeSlot } from '../../src/utils/rosterState';
+import { deletePositionRow, makeSlot } from '../../src/utils/rosterState';
+import { formatRosterList, parseRosterList, placeRoster } from '../../src/utils/rosterList';
+
+/** Out to the app's roster file and back onto the same rows. */
+const roundTrip = from => placeRoster(from.positionConfig, parseRosterList(formatRosterList(from, () => null))
+    .map(r => ({ spot: r.spot, slot: makeSlot(r.name, r.zone, r.arrival || null) })));
 
 /**
  * Position rows, and the holes players leave in them.
@@ -79,14 +84,13 @@ describe('a hole in a depth chart', () => {
     // cell that could mean either "a gap here" or "nothing more in this row"
     // is a blank cell the reader cannot interpret.
     it('is not written to the file', () => {
-        const csv = exportCSV(state());
-        const wrz = csv.split('\n').find(r => r.startsWith('O,WR.Z'));
-        expect(wrz).toBe('O,WR.Z,3,Rashee Rice,Xavier Worthy:FA');
+        const rows = parseRosterList(formatRosterList(state(), () => null)).filter(r => r.spot === 'WR.Z');
+        expect(rows.map(r => [r.name, r.arrival])).toEqual([['Rashee Rice', ''], ['Xavier Worthy', 'FA']]);
     });
 
     it('closes up on the way out, keeping the order and the arrivals', () => {
-        const back = parseCSV(exportCSV(state()));
-        const wrz = back.depthChart[Object.keys(back.depthChart).find(k => k.includes('WR.Z'))];
+        const back = roundTrip(state());
+        const { wrz } = back.depthChart;
 
         expect(wrz.filter(Boolean).map(s => s.name)).toEqual(['Rashee Rice', 'Xavier Worthy']);
         expect(wrz.find(s => s?.name === 'Xavier Worthy').arrival).toBe('FA');
@@ -107,8 +111,8 @@ describe('a hole in a depth chart', () => {
                 ],
             },
         };
-        const back = parseCSV(exportCSV(withBands));
-        const wrz = back.depthChart[Object.keys(back.depthChart).find(k => k.includes('WR.Z'))];
+        const back = roundTrip(withBands);
+        const { wrz } = back.depthChart;
         const zoneOf = (name) => wrz.find(s => s?.name === name)?.zone;
 
         expect(zoneOf('Rashee Rice')).toBe('53');

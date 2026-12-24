@@ -13,7 +13,8 @@
  * draft, which is why that file is the one it starts from.
  */
 import { readFileSync } from 'node:fs';
-import { parseCSV, saveState } from '../../src/utils/faState.js';
+import { saveState } from '../../src/utils/faState.js';
+import { parseRosterLayout } from './rosterLayout.js';
 import { openDepthCharts } from '../../src/data/depthChartStore.js';
 import { viewedSeason } from '../../src/utils/boardRegistry.js';
 
@@ -22,7 +23,7 @@ export async function seedFreeAgency() {
     // band is a change: an unloaded collection makes an empty reserve look like
     // nothing rather than like an empty reserve, and the document is skipped.
     await openDepthCharts(viewedSeason()?.id ?? null);
-    const seeded = parseCSV(readFileSync(new URL('../../seed-data/roster_predraft.csv', import.meta.url), 'utf8'));
+    const seeded = parseRosterLayout(readFileSync(new URL('../../seed-data/roster_predraft.csv', import.meta.url), 'utf8'));
     saveState(seeded);
     return seeded;
 }

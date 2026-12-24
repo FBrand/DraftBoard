@@ -3,7 +3,7 @@ import { seedApp } from './seedForTests';
 import { repository } from '../../src/data/repository';
 
 import { resolveAll, loadRegistry } from '../../src/utils/playerRegistry';
-import { parseCSV } from '../../src/utils/rosterState';
+import { parseRosterLayout } from '../../scripts/seed/rosterLayout';
 import { buildNameIndex, findMatchingIndex } from '../../src/utils/nameMatcher';
 
 /**
@@ -39,7 +39,7 @@ describe('a roster row for a player the board already knows', () => {
 
         // The roster calls the same man a DT — a different vocabulary, not a
         // different player.
-        parseCSV(roster(['D,DT,1,Peter Woods']));
+        parseRosterLayout(roster(['D,DT,1,Peter Woods']));
 
         expect(loadRegistry().length).toBe(before);
         expect(loadRegistry().filter(p => p.name === 'Peter Woods')).toHaveLength(1);
@@ -50,7 +50,7 @@ describe('a roster row for a player the board already knows', () => {
         resolveAll([{ name: 'R Mason Thomas', position: 'EDGE', school: 'Oklahoma' }]);
         const before = loadRegistry().length;
 
-        parseCSV(roster(['D,LDE,1,R Mason Thomas']));
+        parseRosterLayout(roster(['D,LDE,1,R Mason Thomas']));
 
         expect(loadRegistry().length).toBe(before);
         expect(loadRegistry().filter(p => p.name === 'R Mason Thomas')).toHaveLength(1);
@@ -59,14 +59,14 @@ describe('a roster row for a player the board already knows', () => {
     it('keeps the school the rankings file gave him', () => {
         // The point of not splitting him: one record carries everything.
         resolveAll([{ name: 'Peter Woods', position: 'DL', school: 'Clemson' }]);
-        parseCSV(roster(['D,DT,1,Peter Woods']));
+        parseRosterLayout(roster(['D,DT,1,Peter Woods']));
 
         expect(loadRegistry().find(p => p.name === 'Peter Woods').school).toBe('Clemson');
     });
 
     it('still registers a roster player nobody has heard of', () => {
         const before = loadRegistry().length;
-        parseCSV(roster(['O,QB,1,Somebody Entirely New']));
+        parseRosterLayout(roster(['O,QB,1,Somebody Entirely New']));
 
         expect(loadRegistry().length).toBe(before + 1);
     });

@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { parseCSV, exportCSV, makeSlot } from '../../src/utils/rosterState';
+import { makeSlot } from '../../src/utils/rosterState';
+import { formatRosterList, parseRosterList, placeRoster } from '../../src/utils/rosterList';
+import { parseRosterLayout } from '../../scripts/seed/rosterLayout';
+
+/** Out to the app's roster file and back onto the same rows. */
+const roundTrip = from => placeRoster(from.positionConfig, parseRosterList(formatRosterList(from, () => null))
+    .map(r => ({ spot: r.spot, slot: makeSlot(r.name, r.zone, r.arrival || null) })));
 
 /**
  * How a player arrived has to survive being moved.
@@ -21,8 +27,7 @@ const FILE = [
 
 describe('a slot carries how the player arrived', () => {
     it('keeps arrival through a file round trip, including cuts and IR', () => {
-        const state = parseCSV(FILE);
-        const back = parseCSV(exportCSV(state));
+        const back = roundTrip(parseRosterLayout(FILE));
 
         const wr = back.depthChart[Object.keys(back.depthChart).find(k => k.includes('WR.Z'))];
         expect(wr.find(s => s?.name === 'Andrew Armstrong').arrival).toBe('FA');
