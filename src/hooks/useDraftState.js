@@ -9,6 +9,7 @@ import { joinIndex, findJoin } from '../utils/pickJoin';
 import { openDepthCharts } from '../data/depthChartStore';
 import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE } from '../data/draftStore';
 import { repository } from '../data/repository';
+import { readOwnDraft, writeOwnDraft } from '../data/ownDraft';
 import { canEdit } from '../utils/permissions';
 import { PLAYERS } from '../utils/playerRegistry';
 import { reconcileDraft } from '../utils/draftReconcile';
@@ -221,9 +222,15 @@ export const useDraftState = () => {
     // hid everything the lead did afterwards.
     const acted = useRef(false);
 
+    // Working on your own draft rather than following the lead's (SPEC §6).
+    // Settled at load: switching reloads the page.
+    const alone = useRef(false);
+
     // A season you are only looking at is a record. The lead's draft is shared,
-    // so it also closes when the season viewers see has moved past it.
-    const editable = useCallback(() => canEdit({ kind: 'stage', shared: iAmLead(seasonId()) }), [seasonId]);
+    // so it also closes when the season viewers see has moved past it. Somebody
+    // following has nothing of his own to change.
+    const editable = useCallback(() => canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
+        && (!repository.isLive() || iAmLead(seasonId()) || alone.current), [seasonId]);
 
     const saveHistory = useCallback(() => {
         acted.current = true;
@@ -369,7 +376,9 @@ export const useDraftState = () => {
                 // Picks as documents — see data/draftStore.js. The blob is the
                 // older shape: read once, written out as picks, and dropped.
                 const sid = seasonId();
-                let savedState = hasDraft(sid) ? readDraft(sid) : null;
+                const own = repository.isLive() && !iAmLead(sid) ? readOwnDraft(sid) : null;
+                alone.current = !!own?.on;
+                let savedState = alone.current ? own : (hasDraft(sid) ? readDraft(sid) : null);
                 if (!savedState) {
                     const blob = readStage(DRAFT_STORAGE_KEY, sid);
                     if (blob) {
@@ -475,7 +484,7 @@ export const useDraftState = () => {
     // left to resolve — recordDraftFacts exists for a draft loaded from a
     // file that never passed through a real pick, which this is not.
     useEffect(() => {
-        if (loading || !repository.isLive()) return undefined;
+        if (loading || !repository.isLive() || alone.current) return undefined;
         const sid = seasonId();
 
         const adopt = () => {
@@ -507,7 +516,8 @@ export const useDraftState = () => {
         if (!loading && acted.current) {
             acted.current = false;
             const state = { players, ourPicksLeft, currentPick, draftedPlayers, yourPicks, remotePicks };
-            writeDraft(seasonId(), state);
+            if (alone.current) writeOwnDraft(seasonId(), { ...state, on: true });
+            else writeDraft(seasonId(), state);
         }
     }, [players, ourPicksLeft, currentPick, draftedPlayers, yourPicks, remotePicks, loading]);
 
@@ -574,7 +584,7 @@ export const useDraftState = () => {
         // comes from the stated boundaries (constants.DRAFT_ROUND_ENDS), not
         // from dividing the pick number, which compensatory picks break.
         const id = playerId;
-        if (id) {
+        if (id && !alone.current) {
             // Marked when this is not the live draft — see draftStore.iAmLead.
             // A pick is a fact on a PLAYER and the players collection is shared,
             // so without this every expert running a what-if writes his picks
@@ -654,7 +664,7 @@ export const useDraftState = () => {
         const id = playerId;
         // Same reason as a drafted pick: an undrafted signing is a fact on a
         // player, and only the live draft's signings belong to everybody.
-        if (id) {
+        if (id && !alone.current) {
             setFacts(id, {
                 isUdfa: true, draftYear: seasonYear(), draftPick: null, draftRound: null, team: club,
             }, privatePick());
@@ -701,7 +711,7 @@ export const useDraftState = () => {
         if (!editable()) return;
         acted.current = true;
         setHistory(null);
-        removeStage(DRAFT_STORAGE_KEY, seasonId());
+        if (!alone.current) removeStage(DRAFT_STORAGE_KEY, seasonId());
         const ours = draftedPlayers.filter(p => p.draftedByUs && isDraftPick(p)).map(pickNumberOf);
         setOurPicksLeft(prev => [...new Set([...prev, ...ours])].sort((x, y) => x - y));
         setPlayers(prev => prev.map(p =>
@@ -711,6 +721,14 @@ export const useDraftState = () => {
         setYourPicks([]);
         setCurrentPick(1);
     }, [draftedPlayers, seasonId, editable]);
+
+    /** Switches between your own draft and the lead's. Yours starts from what is on screen. */
+    const setIndependent = useCallback((on) => {
+        const sid = seasonId();
+        const own = readOwnDraft(sid) ?? { draftedPlayers, ourPicksLeft, currentPick, remotePicks };
+        writeOwnDraft(sid, { ...own, on });
+        window.location.reload();
+    }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, seasonId]);
 
     const importDraftState = useCallback(async (importedState) => {
         if (!editable()) return;
@@ -974,6 +992,8 @@ export const useDraftState = () => {
         // The season what is above belongs to.
         loadedSeasonId: seasonId(),
         draftEditable: !loading && editable(),
+        independent: alone.current,
+        setIndependent,
         isLiveSync,
         canLiveSync,
         columnOrder,

@@ -10,13 +10,13 @@ import { repository } from '../data/repository';
  * would overwrite each other mid-round, so exactly one holds the LEAD and his
  * picks are the ones that reach the database. Everybody else follows him — which
  * is the default, because a draft in progress is what the show is about — or
- * works on a draft of his own that never leaves his machine.
+ * chooses to work on a draft of his own that never leaves his machine.
  *
  * Only shown where there is a shared database to lead on. A local-only build has
  * one person and nothing to coordinate, and a control that says "claim the lead"
  * to somebody who is alone is noise.
  */
-export default function LeadControl({ seasonId, onChange }) {
+export default function LeadControl({ seasonId, onChange, independent = false, onIndependent }) {
     if (!repository.isLive() || !seasonId) return null;
 
     const holder = draftLead(seasonId);
@@ -31,12 +31,32 @@ export default function LeadControl({ seasonId, onChange }) {
 
     const act = (fn) => () => { fn(seasonId); onChange?.(); };
 
+    if (independent) {
+        return (
+            <span className="lead-control">
+                Your own draft
+                <button type="button" className="action-pill" onClick={() => onIndependent(false)}
+                    title="Show the live draft. Yours is kept as it is.">
+                    Follow the live draft
+                </button>
+            </span>
+        );
+    }
+
+    const goAlone = (
+        <button type="button" className="action-pill" onClick={() => onIndependent(true)}
+            title="Make your own picks from here. They stay on this machine.">
+            Draft on your own
+        </button>
+    );
+
     if (!canLead) {
         // A viewer. He follows by construction: he cannot write the shared draft
         // whatever this says, so the only useful thing is who he is watching.
         return (
             <span className="lead-control lead-following" title="The live draft you are following">
                 {holder ? `Following ${holderName}` : 'No live draft yet'}
+                {goAlone}
             </span>
         );
     }
@@ -58,8 +78,9 @@ export default function LeadControl({ seasonId, onChange }) {
         // changing hands under the man running it is precisely what should not
         // happen live on air.
         return (
-            <span className="lead-control lead-following" title="His picks are the live draft. Yours stay on this machine.">
+            <span className="lead-control lead-following" title="His picks are the live draft.">
                 Following <strong>{holderName}</strong>
+                {goAlone}
             </span>
         );
     }
@@ -70,6 +91,7 @@ export default function LeadControl({ seasonId, onChange }) {
                 title="Run the live draft. Your picks reach everybody; nobody else's do.">
                 Claim the lead
             </button>
+            {goAlone}
         </span>
     );
 }

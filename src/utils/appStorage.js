@@ -33,7 +33,7 @@ const EXACT = [
  */
 // Everything the repository writes. One prefix, because every collection is a
 // path under it — see data/localAdapter.js.
-const PREFIXES = ['db_'];
+const PREFIXES = ['db_', 'own_draft_'];
 
 /**
  * Where one board's work is stored. Here rather than in scoutingState because

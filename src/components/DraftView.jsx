@@ -19,7 +19,7 @@ import usePlayerTags from '../hooks/usePlayerTags';
 export default function DraftView({
     players, ourPicksLeft, draftedPlayers, yourPicks, currentPick, remotePicks,
     isLiveSync, canLiveSync, toggleLiveSync, draftPlayer, updateOurPicks,
-    resetDraft, undoAction, swapPick, draftEditable, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer,
+    resetDraft, undoAction, swapPick, draftEditable, independent, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const tagFor = usePlayerTags();
@@ -89,6 +89,8 @@ export default function DraftView({
                 onLoadPicks={handleLoadPicks}
                 boardEditable={boardEditable}
                 draftEditable={draftEditable}
+                independent={independent}
+                onIndependent={setIndependent}
                 onToggleBoardEdit={() => setBoardEditable(v => !v)}
                 isLiveSync={isLiveSync}
                 canLiveSync={canLiveSync}

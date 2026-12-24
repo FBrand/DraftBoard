@@ -45,6 +45,8 @@ function App() {
     loading,
     loadedSeasonId,
     draftEditable,
+    independent,
+    setIndependent,
     isLiveSync,
     canLiveSync,
     toggleLiveSync,
@@ -328,6 +330,8 @@ function App() {
               resetDraft={resetDraft}
               undoAction={undoDraft}
               swapPick={swapPick}
+              independent={independent}
+              setIndependent={setIndependent}
               draftEditable={draftEditable}
               columnOrder={columnOrder}
               importDraftState={importDraftState}

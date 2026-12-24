@@ -25,7 +25,7 @@ const PickHeadline = ({ currentPick, currentPickStatus, draftComplete }) => (
     </div>
 );
 
-const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isLiveSync, canLiveSync, toggleLiveSync, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit, draftEditable = true }) => {
+const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isLiveSync, canLiveSync, toggleLiveSync, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit, draftEditable = true, independent, onIndependent }) => {
     const [isExporting, setIsExporting] = useState(false);
     const [toast, setToast] = useState(null);
     // Claiming or releasing the lead changes a document this panel reads
@@ -154,7 +154,8 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                 {/* Out here with Undo rather than in the menu: who is running
                     the draft is something you need to see at a glance while it
                     is happening, not something you go looking for. */}
-                <LeadControl key={leadTick} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)} />
+                <LeadControl key={leadTick} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)}
+                    independent={independent} onIndependent={onIndependent} />
                 <Menu items={[
                     draftEditable && { label: boardEditable ? '✓ Editing board — click to stop' : '✎ Edit Board', onClick: onToggleBoardEdit, title: 'Drag cards between tiers, and into other position columns' },
                     draftEditable && { label: 'Update Our Picks…', onClick: onUpdatePicks },

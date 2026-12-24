@@ -59,6 +59,7 @@ import { setSeasonSource } from './appSettings';
 import { initialiseSeason, openSetup } from './seasonInit';
 import { openDepthCharts, rowsPath, removeChart, myScope, ALL_SCOPES } from '../data/depthChartStore';
 import { draftLead, removeDraft } from '../data/draftStore';
+import { removeOwnDraft } from '../data/ownDraft';
 import { ensureAllPlayers } from './seasonPlayers';
 
 export const SEASONS = 'seasons';
@@ -524,6 +525,7 @@ export async function scrapSeason() {
 
     if (last) {
         await removeDraft(outgoing.id);
+        removeOwnDraft(outgoing.id);
         await write(SEASONS, seasonFields, { ...outgoing, status: 'scrapped' });
         if (repository.get(SETTINGS, 'show')?.s === outgoing.id) await moveShow(previous.id);
     }
