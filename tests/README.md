@@ -149,28 +149,45 @@ Two things keep the browser suite fast:
   dominates the cost and assertions are nearly free. A test named for three
   things is deliberate.
 
+## Running everything
+
+```bash
+npm run test:quick          # the related unit tests and a build
+WORKERS=4 npm run test:full # unit, rules, and both browser suites
+```
+
+`test:full` builds both versions of the app, starts its own emulator (8081 and
+9098) and servers (4183 and 4184), and stops them afterwards. Logs are in
+`dist-full-logs/`. The first run also makes a Docker image for the emulator.
+
+What keeps it affordable, and what to keep true when adding to it:
+
+- **A small class by default.** `openWarm` loads 159 players, not 720, because
+  a page load costs what the board on it costs. Pass `{ full: true }` for a test
+  about size: scrolling, layout, a whole draft.
+- **A project of its own per worker.** Shared tests import `test` from
+  `tests/shared/harness.js`, which seeds a fresh one before each test. They run in
+  any order and put nothing back.
+- **A fresh emulator per run.** It slows down as it ages. After three hours every
+  shared test timed out against it.
+- **Unit files share their modules.** One that replaces or reloads a module goes
+  in `ALONE` in `vitest.config.js`.
+- **Outside hosts are blocked by a browser flag**, not `page.route`, which turns
+  the browser cache off.
+
 ## The budget
 
-**Ten minutes, all in, is the hard limit.** A suite slower than that stops
-being run, and a suite that is not run is not a suite. Targets: under 5
-minutes for Playwright, under 1 minute for the unit tests.
+**Ten minutes, all in, is the hard limit.** Targets: under 5 minutes for
+Playwright, under 1 minute for the unit tests.
 
-Measured 2026-09-14: unit 52s, Playwright 8.0 min, **8.9 min all in**. Inside
-the hard limit, over the Playwright target.
+Measured 24 December with 4 workers: 12 to 14 minutes all in, down from about
+30. Unit about 60 s, rules about 70 s, browser about 10 minutes. Still over. The
+box is the limit: it swaps, and it loses up to a fifth of its CPU to its host,
+so the same run varies by minutes. Five workers were no faster than four.
 
 If the browser suite creeps up, the first question is whether the new test
-needed a browser at all — not whether to raise the limit. Four tests were
-added in the audit that found the rollover bug, at about two minutes:
-`seasonRollover`, `writeRefused`, `draftComplete` and `fileIssues`. Each was
-asked that question and each answered yes, because each proves a wiring
-claim — that the rollover reaches the store the roster reads, that a refused
-write reaches the widget, that `draftComplete` reaches the header, that
-`duplicatesIn` reaches the screen. The logic underneath all four is unit
-tested; it was the wiring that was broken.
-
-Getting back under 5 minutes therefore means making the EXISTING tests
-denser, not dropping these — several of the older ones pay a full boot to
-assert one thing. That is its own piece of work and has not been done.
+needed a browser at all, not whether to raise the limit. The second is whether
+it can be a step of a test that already opens that screen.
 
 ## Writing a browser test
 

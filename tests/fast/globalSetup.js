@@ -14,16 +14,11 @@
 import { chromium } from '@playwright/test';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { offline } from '../support/offline.js';
 import { smallClass } from '../support/smallClass.js';
 
 export const SNAPSHOT_PATH = 'test-results/.state-snapshot.json';
 export const SMALL_PATH = 'test-results/.state-small.json';
-
-/** The project's own store and nothing else: a font server is not under test. */
-export const offline = context => context.route(
-    url => !/(^|\.)localhost$|^127\.0\.0\.1$/.test(url.hostname),
-    route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
-);
 
 /** Storage holds one collection per `db_` key. */
 function shrink(state) {
@@ -35,9 +30,8 @@ function shrink(state) {
 export default async function globalSetup(config) {
     const local = config.projects.find(p => p.name === 'local') ?? config.projects[0];
     const baseURL = local?.use?.baseURL ?? 'http://localhost:4173';
-    const browser = await chromium.launch();
+    const browser = await chromium.launch(offline);
     const context = await browser.newContext({ baseURL });
-    await offline(context);
     const page = await context.newPage();
 
     await page.goto(baseURL, { waitUntil: 'domcontentloaded' });

@@ -1,4 +1,4 @@
-import { beforeAll } from 'vitest';
+import { beforeAll, vi } from 'vitest';
 import { bindSettings } from '../../src/utils/sharedSettings';
 import { setCurrentUser } from '../../src/utils/permissions';
 import { repository } from '../../src/data/repository';
@@ -8,6 +8,8 @@ import { repository } from '../../src/data/repository';
  * otherwise reach the next file, in whatever order they happen to run.
  */
 beforeAll(() => {
+    // Left on by the file before, they stop every timer in this one.
+    vi.useRealTimers();
     globalThis.resetStorage();
     repository.invalidate();
     bindSettings(null);

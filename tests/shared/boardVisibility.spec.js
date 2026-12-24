@@ -1,9 +1,8 @@
 import { collection, patch } from './emulator.mjs';
-import { test, expect, offline } from './harness';
+import { test, expect } from './harness';
 
 /** Scouting, Draft, UDFA and the player card are views of the same boards. */
 test('a viewer is offered a private board nowhere', async ({ page }) => {
-    await offline(page.context());
     const [ryan] = Object.entries(await collection('boards')).find(([, b]) => b.g === 'ryan');
     await patch(`boards/${ryan}`, { v: 'private' });
     for (const view of ['scouting', 'draft', 'udfa']) {

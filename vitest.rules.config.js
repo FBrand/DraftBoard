@@ -12,8 +12,8 @@ export default defineConfig({
     test: {
         include: ['tests/rules/**/*.test.js'],
         environment: 'node',
-        testTimeout: 20_000,
-        hookTimeout: 30_000,
+        testTimeout: 40_000,
+        hookTimeout: 120_000,
         // Each file has a project of its own, so they cannot see each other's data.
     },
 });

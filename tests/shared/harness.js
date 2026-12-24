@@ -18,12 +18,6 @@ export async function loaded(page, email) {
     if (email) await expect(page.locator('.session-user-name')).toHaveText(email, { timeout: 60_000 });
 }
 
-/** The project's own servers and nothing else, whatever the build was pointed at. */
-export const offline = context => context.route(
-    url => !/(^|\.)localhost$|^127\.0\.0\.1$/.test(url.hostname),
-    route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
-);
-
 /**
  * Signs in on the page as it stands, without a reload. Returns the uid.
  *
@@ -43,7 +37,6 @@ export async function signIn(page, email) {
  */
 export async function open(browser, { view = 'draft', email = null } = {}) {
     const context = await browser.newContext();
-    await offline(context);
     const page = await context.newPage();
     const traces = [];
     page.on('console', m => traces.push(m.text()));

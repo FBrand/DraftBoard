@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { offline } from './tests/support/offline.js';
 
 /**
  * The shared-backend suite, against the emulator.
@@ -25,6 +26,7 @@ export default defineConfig({
     outputDir: 'test-results/shared',
     use: {
         baseURL: `http://w${process.env.TEST_PARALLEL_INDEX ?? 0}.localhost:${PORT}`,
+        launchOptions: offline,
         trace: 'off',
         screenshot: 'only-on-failure',
         actionTimeout: 20_000,

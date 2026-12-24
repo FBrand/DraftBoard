@@ -7,7 +7,6 @@ import { defineConfig } from 'vitest/config';
 // runs in milliseconds instead of a 20-second app boot.
 const ALONE = [
     'auth', 'firebaseAdapter', 'ids', 'seasonModel', 'sharedWritePath', 'draftPhase', 'storeFollow',
-    'storeAdapter',
 ].map(name => `tests/unit/${name}.test.js`);
 
 export default defineConfig({
@@ -19,8 +18,8 @@ export default defineConfig({
 
         // Two groups. Loading the app's modules again for every file was most
         // of what this suite cost, so the files share them, and setupShared.js
-        // clears what they remember. A file that replaces a module, reloads
-        // one, or waits on its timers needs its own: list it in ALONE.
+        // clears what they remember. A file that replaces a module, or reloads
+        // one, needs its own: list it in ALONE.
         projects: [
             { extends: true, test: { name: 'unit', setupFiles: ['tests/unit/setupShared.js'], include: ['tests/unit/**/*.test.js'], exclude: ALONE } },
             { extends: true, test: { name: 'alone', include: ALONE, testTimeout: 30_000, poolOptions: { threads: { isolate: true } } } },

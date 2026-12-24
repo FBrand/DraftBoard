@@ -23,8 +23,11 @@ function body(file, worker) {
     const key = `${worker}:${file}`;
     if (!held.has(key)) {
         const raw = readFileSync(file);
-        held.set(key, worker && extname(file) === '.js'
-            ? raw.toString('utf8').replaceAll('demo-draftboard', `demo-${worker}`) : raw);
+        const type = extname(file);
+        if (type === '.js' && worker) held.set(key, raw.toString('utf8').replaceAll('demo-draftboard', `demo-${worker}`));
+        // The web font is somebody else's server, which the tests cannot reach.
+        else if (type === '.css') held.set(key, raw.toString('utf8').replace(/@import\s*(?:url\()?(["'])https:.*?\1\)?[^;]*;/g, ''));
+        else held.set(key, raw);
     }
     return held.get(key);
 }

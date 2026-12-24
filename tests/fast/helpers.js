@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
-import { SNAPSHOT_PATH, SMALL_PATH, offline } from './globalSetup';
+import { SNAPSHOT_PATH, SMALL_PATH } from './globalSetup';
 
 export const TABS = {
     fa: '💰 Free Agency',
@@ -25,7 +25,6 @@ const state = path => (read[path] ??= JSON.parse(readFileSync(path, 'utf8')));
  * costs. `full` is for a test about size: scrolling, layout, a whole draft.
  */
 export async function openWarm(page, tab, { full = false } = {}) {
-    await offline(page.context());
     await page.addInitScript((data) => {
         if (sessionStorage.getItem('test_seeded')) return;
         sessionStorage.setItem('test_seeded', '1');
@@ -38,7 +37,6 @@ export async function openWarm(page, tab, { full = false } = {}) {
 
 /** Opens the app with nothing in storage — the cold path. */
 export async function openCold(page, tab) {
-    await offline(page.context());
     await page.goto('/');
     await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
     if (tab) await gotoTab(page, tab);

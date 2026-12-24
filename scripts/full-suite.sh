@@ -4,9 +4,8 @@
 #
 #   WORKERS=4 npm run test:full
 #
-# Has its own ports and its own emulator (full-suite-emu, left running because
-# it takes a minute to start), so it can run beside a dev server or another
-# suite. Stops only what it started.
+# Has its own ports and its own emulator, so it can run beside a dev server or
+# another suite. Stops only what it started.
 cd "$(dirname "$0")/.." || exit 1
 LOGS=dist-full-logs; rm -rf "$LOGS"; mkdir -p "$LOGS"
 export WORKERS="${WORKERS:-4}" EMULATOR_HOST=127.0.0.1:8081 AUTH_EMULATOR_HOST=127.0.0.1:9098
@@ -17,11 +16,20 @@ docker run --rm -v "$PWD":/w --entrypoint rm "$IMAGE" -rf /w/test-results
 START=$(date +%s)
 took() { echo "$1: $(($(date +%s) - $2))s"; }
 
-if ! docker ps --format '{{.Names}}' | grep -qx full-suite-emu; then
-  docker run -d --rm --name full-suite-emu --network host -e EMULATOR_CONFIG=firebase.full.json \
-    -v "$PWD":/work -v "$ROOT":"$ROOT":ro -w /work node:20-alpine sh /work/scripts/firestore-emulator.sh >/dev/null
+# Java and the emulator, kept in an image: fetching them took over a minute.
+EMULATOR_IMAGE=draftboard-emulator
+if ! docker image inspect "$EMULATOR_IMAGE" >/dev/null 2>&1; then
+  docker rm -f full-suite-emu-build >/dev/null 2>&1
+  docker run --name full-suite-emu-build -v "$PWD":/work -v "$ROOT":"$ROOT":ro -w /work node:20-alpine \
+    sh -c "apk add -q openjdk21-jre-headless && ./node_modules/.bin/firebase setup:emulators:firestore" >"$LOGS/image.log" 2>&1 \
+    && docker commit full-suite-emu-build "$EMULATOR_IMAGE" >/dev/null
+  docker rm -f full-suite-emu-build >/dev/null 2>&1
 fi
-
+# A new one every run: it slows down the longer it lives, until tests time out.
+docker rm -f full-suite-emu >/dev/null 2>&1
+docker run -d --rm --name full-suite-emu --network host -e EMULATOR_CONFIG=firebase.full.json \
+  -v "$PWD":/work -v "$ROOT":"$ROOT":ro -w /work "$EMULATOR_IMAGE" sh /work/scripts/firestore-emulator.sh >/dev/null
+trap 'docker rm -f full-suite-emu >/dev/null 2>&1; kill $S1 $S2 2>/dev/null' EXIT
 until curl -s -o /dev/null "http://$EMULATOR_HOST" && curl -s -o /dev/null "http://$AUTH_EMULATOR_HOST"; do sleep 1; done
 [ -f public/seed-snapshot.json ] || npm run seed:snapshot >"$LOGS/seed.log" 2>&1
 
@@ -41,7 +49,6 @@ took "builds, unit and rules" "$T"
 
 node tests/support/serve.mjs dist-full 4183 >"$LOGS/serve-local.log" 2>&1 & S1=$!
 node tests/support/serve.mjs dist-full-fb 4184 >"$LOGS/serve-shared.log" 2>&1 & S2=$!
-trap 'kill $S1 $S2 2>/dev/null' EXIT
 
 T=$(date +%s)
 docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e NO_UPDATE_NOTIFIER=1 --name full-suite-pw \

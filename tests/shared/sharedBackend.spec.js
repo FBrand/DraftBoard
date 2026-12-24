@@ -1,5 +1,5 @@
 import { collection, collectionGroup, doc, patch } from './emulator.mjs';
-import { test, expect, offline, signIn } from './harness';
+import { test, expect, signIn } from './harness';
 
 /**
  * The thing this suite has never been able to prove: that a write reached the
@@ -16,8 +16,6 @@ import { test, expect, offline, signIn } from './harness';
  * owner token, which sees what is stored rather than what the page believes.
  */
 test.describe('the shared backend', () => {
-    test.beforeEach(async ({ page }) => offline(page.context()));
-
     test('an expert claiming a board writes the ownership to Firestore', async ({ page }) => {
         const boards = await collection('boards');
         const [danId, dan] = Object.entries(boards).find(([, b]) => b.g === 'dan') ?? [];
