@@ -153,7 +153,8 @@ Two things keep the browser suite fast:
 
 ```bash
 npm run test:quick          # the related unit tests and a build
-WORKERS=4 npm run test:full # unit, rules, and both browser suites
+npm run test:full            # unit, rules, and both browser suites; before a push
+npm run test:full -- loadPicks udfaImport   # only these browser tests; while working
 ```
 
 `test:full` builds both versions of the app, starts its own emulator (8081 and

@@ -2,13 +2,16 @@
 # Every test there is: unit, the rules, the local build in a
 # browser, and the shared build against the emulator.
 #
-#   WORKERS=4 npm run test:full
+#   npm run test:full
+#   npm run test:full -- loadPicks udfaImport    only these browser tests
 #
+# Everything here runs at the lowest priority, so other work keeps its speed.
 # Has its own ports and its own emulator, so it can run beside a dev server or
 # another suite. Leaves only the login emulator (full-suite-auth) running.
 cd "$(dirname "$0")/.." || exit 1
+renice -n 19 $$ >/dev/null
 LOGS=dist-full-logs; rm -rf "$LOGS"; mkdir -p "$LOGS"
-export WORKERS="${WORKERS:-4}" EMULATOR_HOST=127.0.0.1:8081 AUTH_EMULATOR_HOST=127.0.0.1:9098
+export WORKERS="${WORKERS:-3}" EMULATOR_HOST=127.0.0.1:8081 AUTH_EMULATOR_HOST=127.0.0.1:9098
 IMAGE=mcr.microsoft.com/playwright:v1.55.0-noble
 MODULES="$(readlink -f node_modules)"; ROOT="$(dirname "$MODULES")"
 # A run by hand as root leaves files this one cannot replace.
@@ -29,7 +32,7 @@ fi
 # until tests time out. Started without firebase-tools, which logs every request.
 docker rm -f full-suite-emu >/dev/null 2>&1
 docker run -d --rm --name full-suite-emu --network host "$EMULATOR_IMAGE" \
-  sh -c 'exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
+  nice -n 19 sh -c 'exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
 trap 'docker rm -f full-suite-emu >/dev/null 2>&1; kill $S1 $S2 2>/dev/null' EXIT
 # Logins: left running. It takes two minutes to start and does not slow down.
 if ! docker ps --format '{{.Names}}' | grep -qx full-suite-auth; then
@@ -46,10 +49,13 @@ env VITE_ENABLE_SYNC=true VITE_BACKEND=local VITE_FIREBASE_EMULATOR= VITE_FIREBA
   VITE_FIREBASE_AUTH_DOMAIN= VITE_FIREBASE_APP_ID= VITE_FIREBASE_STORAGE_BUCKET= \
   VITE_FIREBASE_MESSAGING_SENDER_ID= npx vite build --outDir dist-full >"$LOGS/build-local.log" 2>&1 & A=$!
 sh scripts/build-firebase.sh dist-full-fb >"$LOGS/build-shared.log" 2>&1 & B=$!
-npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 & C=$!
-npx vitest run >"$LOGS/unit.log" 2>&1 & D=$!
+C=; D=
+if [ $# -eq 0 ]; then
+  npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 & C=$!
+  npx vitest run >"$LOGS/unit.log" 2>&1 & D=$!
+fi
 STATUS=0
-wait $D || STATUS=1
+[ -z "$D" ] || wait $D || STATUS=1
 wait $A || { echo "local build FAILED"; tail -20 "$LOGS/build-local.log"; exit 1; }
 wait $B || { echo "shared build FAILED"; tail -20 "$LOGS/build-shared.log"; exit 1; }
 # The rules mostly wait on the database, so they finish beside the browser tests.
@@ -62,11 +68,11 @@ T=$(date +%s)
 docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e NO_UPDATE_NOTIFIER=1 --name full-suite-pw \
   -v "$PWD":"$PWD" $([ "$ROOT" = "$PWD" ] || echo "-v $ROOT:$ROOT:ro") -w "$PWD" \
   -e NO_WEBSERVER=1 -e PORT=4183 -e SHARED_PORT=4184 -e WORKERS -e EMULATOR_HOST "$IMAGE" \
-  node node_modules/playwright/cli.js test --config playwright.full.config.js "$@" >"$LOGS/browser.log" 2>&1 || STATUS=1
+  nice -n 19 node node_modules/playwright/cli.js test --config playwright.full.config.js "$@" >"$LOGS/browser.log" 2>&1 || STATUS=1
 took "browser" "$T"
-wait $C || STATUS=1
+[ -z "$C" ] || wait $C || STATUS=1
 
-grep -hE "^ +(Tests|[0-9]+ (passed|failed|skipped|flaky))" "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/browser.log"
-grep -hE "✘| FAIL " "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/browser.log"
+grep -shE "^ +(Tests|[0-9]+ (passed|failed|skipped|flaky))" "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/browser.log"
+grep -shE "✘| FAIL " "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/browser.log"
 took "all in" "$START"
 exit $STATUS
