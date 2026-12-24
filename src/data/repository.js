@@ -26,6 +26,7 @@
 // Both read storage when first loaded, so the prefix has to be in place before
 // them, however the bundler splits the chunks.
 import './storagePrefix';
+import { readStored } from '../utils/readStored';
 import { localAdapter } from './localAdapter';
 import { createAdapter } from './backend';
 import { classifyWriteError } from './writeErrors';
@@ -733,7 +734,7 @@ export function createRepository(adapter = localAdapter) {
         if (pending.size) scheduleRetry();
 
         let saved = null;
-        try { saved = JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null'); } catch { saved = null; }
+        try { saved = readStored(QUEUE_KEY); } catch { saved = null; }
         if (!Array.isArray(saved) || !saved.length) return;
 
         queueOnDisk = true;
