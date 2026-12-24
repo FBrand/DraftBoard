@@ -39,6 +39,8 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
     const year = typed ?? (current ? String(current.year + 1) : '');
     const show = showSeason();
     const viewing = viewedSeason();
+    // A viewer looks at seasons. Starting or leaving one is an expert's act.
+    const mayChange = !repository.isLive() || isExpert();
     const previous = seasons.find(s => current && s.year < current.year) ?? null;
 
     // Reload rather than re-render. A season change swaps the roster, the
@@ -143,7 +145,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                         </span>
                                         {isViewing && <span className="season-viewing">open</span>}
                                     </button>
-                                    {current && s.year > current.year && (
+                                    {mayChange && current && s.year > current.year && (
                                         <button type="button" className="ap-link" disabled={busy}
                                             onClick={() => enter(s.year)}>Work in {s.year}</button>
                                     )}
@@ -166,6 +168,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                         />
                     )}
 
+                    {mayChange && (<>
                     <form className="season-new" onSubmit={create}>
                         <label htmlFor="season-year">Start a new season</label>
                         <div className="season-new-row">
@@ -227,6 +230,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                             </>
                         )}
                     </div>
+                    </>)}
                 </div>
             </div>
         </div>

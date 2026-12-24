@@ -92,3 +92,22 @@ describe('what the stores actually ask', () => {
         expect(canEdit({ kind: 'placement', ownerId: consensus.ownerId })).toBe(true);
     });
 });
+
+describe('an expert', () => {
+    it('cannot write a board nobody holds until claiming it', () => {
+        setCurrentUser({ id: 'me', isAllowed: true });
+        expect(editRefusal({ kind: 'placement', ownerId: null, shared: false }).reason).toBe('unclaimed');
+        expect(canEdit({ kind: 'placement', ownerId: 'me', shared: false })).toBe(true);
+    });
+
+    it('cannot write anything while access is unchecked', () => {
+        setCurrentUser({ id: 'me', isAllowed: false, unconfirmed: true });
+        expect(editRefusal({ kind: 'evaluation' }).reason).toBe('unconfirmed');
+    });
+});
+
+describe('somebody without an account', () => {
+    it('keeps editing a board nobody holds, as their own copy', () => {
+        expect(canEdit({ kind: 'placement', ownerId: null, shared: false })).toBe(true);
+    });
+});

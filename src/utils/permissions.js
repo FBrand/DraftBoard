@@ -80,6 +80,11 @@ export function isExpert() {
  * @returns {{reason: string, message: string}|null}
  */
 export function editRefusal(subject = {}) {
+    // Signed in, but access not yet checked: a change now would be kept in this
+    // browser only, looking for all the world as though it had been published.
+    if (currentUser?.unconfirmed) {
+        return { reason: 'unconfirmed', message: 'Your access has not been checked yet. Reconnect to edit.' };
+    }
     const season = viewedSeason();
 
     const working = workingSeason();
@@ -96,6 +101,12 @@ export function editRefusal(subject = {}) {
         if (subject.shared && season.year < (showSeason()?.year ?? season.year)) {
             return { reason: 'archived-season', message: `The show has moved on from ${season.year}.` };
         }
+    }
+
+    // A board nobody holds is every expert's to see and nobody's to write until
+    // somebody claims it (SPEC §6). Viewers keep their own copy of it.
+    if (subject.kind === 'placement' && !subject.shared && !subject.ownerId && isExpert()) {
+        return { reason: 'unclaimed', message: 'Nobody holds this board. Claim it to edit it.' };
     }
 
     if (subject.ownerId && isExpert() && subject.ownerId !== currentUser.id) {

@@ -405,7 +405,7 @@ function App() {
       {/* The banner says WHY, because a stage that silently refuses to change
           looks broken. The reason comes from the same function the stores ask,
           so the explanation cannot drift from the rule. */}
-      {editRefusal({ kind: 'stage' }) && (
+      {editRefusal({ kind: 'stage' })?.reason === 'archived-season' && (
         <div className="season-banner">
           <span>
             {editRefusal({ kind: 'stage' }).message} Evaluations can still be added.

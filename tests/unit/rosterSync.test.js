@@ -37,6 +37,16 @@ const fa = (rows) => ({
 const namesIn = (state, row) => (state.depthChart[row] ?? []).filter(Boolean).map(s => s.name);
 
 describe('syncing the roster from the earlier stages', () => {
+    it('tells two men of one name apart by who they are', () => {
+        const state = roster();
+        state.depthChart.qb = [makeSlot('Mike Williams', '53', null, 'p_a')];
+        const picks = [{ name: 'Mike Williams', position: 'QB', playerId: 'p_b', draftedByUs: true, pickNumber: 3 }];
+
+        const out = syncFromStages({ state, draftedPlayers: picks });
+        expect(out.placed).toBe(1);
+        expect(syncFromStages({ state: out.next, draftedPlayers: picks }).placed).toBe(0);
+    });
+
     it('takes a candidate from free agency, a pick, and a UDFA signing', () => {
         const out = syncFromStages({
             state: roster(),

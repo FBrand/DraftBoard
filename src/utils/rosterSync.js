@@ -49,17 +49,20 @@ export function syncFromStages({ state, fa = null, draftedPlayers = [] }) {
     // than becoming a plain veteran. A membership test written against the old
     // shape silently stopped matching, and sync would haul a player you had
     // just cut straight back onto the 53.
-    const isAlreadyOnRoster = (name) =>
-        Object.values(dc).some(slots => (slots ?? []).some(s => s?.name === name))
-        || (next.reserve ?? []).some(r => nameOf(r) === name)
-        || (next.cuts ?? []).some(c => nameOf(c) === name);
+    // By id where both have one: two men can share a name.
+    const isAlreadyOnRoster = (name, id) => {
+        const same = entry => !!entry && (id && entry.playerId ? entry.playerId === id : nameOf(entry) === name);
+        return Object.values(dc).some(slots => (slots ?? []).some(same))
+            || (next.reserve ?? []).some(same)
+            || (next.cuts ?? []).some(same);
+    };
 
     // The id travels with the man. An FA slot carries one now, and a pick
     // carries one, so the roster slot this creates is exact rather than a name
     // somebody will have to match again later.
     const placeInFirstEmpty53 = (name, declaredPos, playerId = null) => {
         if (!name || !declaredPos) return;
-        if (isAlreadyOnRoster(name)) { alreadyPresent++; return; }
+        if (isAlreadyOnRoster(name, playerId)) { alreadyPresent++; return; }
 
         // resolvePosition already tries the exact label, the major, and then
         // every row a compatible position may fill (positionTaxonomy.rowsFor)
