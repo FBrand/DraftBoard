@@ -79,6 +79,12 @@ const STORAGE_KEY = 'rosterState';
  * follow or the backend isn't a shared one — matching `repository.isLive()`'s
  * use elsewhere as the local-build/no-Firebase guard.
  */
+/** What `followState` would watch now: it changes with the season and the person. */
+export function followPath() {
+    const sid = seasonId();
+    return sid && repository.isLive() ? rowsPath(STORAGE_KEY, sid) : null;
+}
+
 export function followState(onChange) {
     const sid = seasonId();
     if (!sid || !repository.isLive()) return () => {};

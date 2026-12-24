@@ -47,11 +47,14 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
     // useUndoableState's adoptRemote for why: this must neither echo the
     // value back to storage nor land on the undo stack as something this
     // browser's own Undo could revert.
+    // `history` is a new object on every render; depending on it resubscribed forever.
+    const { adoptRemote } = history;
+    const followed = faState.followPath();
     useEffect(() => {
         return faState.followState(() => {
-            history.adoptRemote(faState.loadState());
+            adoptRemote(faState.loadState());
         });
-    }, [history]);
+    }, [followed, adoptRemote]);
 
     // Free agency opens on last season's roster rather than an empty grid —
     // that's the squad you actually carry into it, and the thing needs are
@@ -62,9 +65,9 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
         if (!seeding) return;
         let cancelled = false;
         (async () => {
-            const seeded = faState.hasSavedState();
             if (!cancelled) {
-                if (seeded) history.reset(seeded);
+                // It arrived after the first render; it is already stored.
+                if (faState.hasSavedState()) history.adoptRemote(faState.loadState());
                 setSeeding(false);
             }
         })();

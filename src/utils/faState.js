@@ -33,6 +33,11 @@ export { parseCSV, exportCSV };
  * identical shape, same reason (two collections per chart, re-read rather
  * than handed a value, no-op when there's no live season or backend).
  */
+export function followPath() {
+    const sid = seasonId();
+    return sid && repository.isLive() ? rowsPath(STORAGE_KEY, sid) : null;
+}
+
 export function followState(onChange) {
     const sid = seasonId();
     if (!sid || !repository.isLive()) return () => {};

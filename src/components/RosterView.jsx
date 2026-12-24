@@ -3,7 +3,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import { CSV_TEMPLATE } from '../utils/rosterState';
 import {
-    loadState, saveState, defaultState, followState,
+    loadState, saveState, defaultState, followState, followPath,
     loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
     canPublish,
     parseCSV, exportCSV, makeSlot, resolvePosition, deletePositionRow, clearInjuryArrival,
@@ -115,14 +115,17 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
     // second screen, or this same expert elsewhere. adoptRemote (not
     // setState) so it neither re-writes what storage already has nor lands
     // on the undo stack as something THIS browser's Undo button could revert.
+    // `history` is a new object on every render; depending on it resubscribed forever.
+    const { adoptRemote } = history;
+    const followed = followPath();
     useEffect(() => {
         return followState(() => {
             const loaded = loadState() ?? defaultState();
             if (!loaded.cuts) loaded.cuts = [];
             if (!loaded.reserve) loaded.reserve = [];
-            history.adoptRemote(normalizeState(loaded));
+            adoptRemote(normalizeState(loaded));
         });
-    }, [history, normalizeState]);
+    }, [followed, adoptRemote, normalizeState]);
 
     // One-shot: only runs when there is nothing saved and we're in seeded mode.
     // Any later edit writes state, so this never fires again and can't overwrite
