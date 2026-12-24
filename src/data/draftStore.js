@@ -226,6 +226,8 @@ const KEPT = ['currentPick', 'ourPicksLeft', 'remotePicks'];
 // rewritten 2.4 seconds after load, on the shared players collection, because
 // merely opening the app reconciled a field the seeder had not recorded.
 const DRAFT_FACTS = ['draftYear', 'draftPick', 'draftRound', 'team', 'isUdfa'];
+// Taking a pick back leaves the draft year: it is still the class he belongs to.
+const CLEARED = Object.fromEntries(DRAFT_FACTS.filter(f => f !== 'draftYear').map(f => [f, null]));
 
 function pickFacts(p, year) {
     const n = Number(p?.pickNumber);
@@ -291,7 +293,7 @@ export function writeDraft(seasonId, state) {
         // has been undrafted — undo, or a cleared draft.
         draftedIn(seasonId).forEach(({ playerId }) => {
             if (!wanted.has(playerId)) {
-                updates.push({ id: playerId, patch: Object.fromEntries(DRAFT_FACTS.map(f => [f, null])) });
+                updates.push({ id: playerId, patch: CLEARED });
             }
         });
         wanted.forEach((facts, id) => {
@@ -348,7 +350,7 @@ export function removeDraft(seasonId) {
         // named this as the same hole as the pick path, one function over.
         setFactsMany(doomed.map(({ playerId }) => ({
             id: playerId,
-            patch: Object.fromEntries(DRAFT_FACTS.map(f => [f, null])),
+            patch: CLEARED,
         })), { mine: someoneElseLeads(seasonId) });
     }
     return repository.remove(DRAFT_STATE, draftScope(seasonId), { mine: someoneElseLeads(seasonId) });

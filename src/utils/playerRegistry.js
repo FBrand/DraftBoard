@@ -345,8 +345,8 @@ export function findIdentical({ name, position, school }) {
 }
 
 /** A new record, whoever else has the name. */
-export function createPlayer({ name, position, school }) {
-    return resolveAll([{ name, position, school }], { distinct: true })[0];
+export function createPlayer({ name, position, school, draftYear }) {
+    return resolveAll([{ name, position, school, draftYear }], { distinct: true })[0];
 }
 
 export function byId(id) {
@@ -380,11 +380,31 @@ export function mergedIds(id) {
  * The record for somebody a person has just added. Only the same name at a
  * compatible description is him; a near-miss they chose to keep is new.
  */
-export function register({ name, position, school }) {
+export function register({ name, position, school, draftYear }) {
     const same = loadRegistry().find(p => nameKey(p.name) === nameKey(name)
         && samePosition(p.position, position)
         && (!school || !p.school || nameKey(p.school) === nameKey(school)));
-    return same ? same.id : resolveAll([{ name, position, school }], { distinct: true })[0];
+    return same ? same.id : createPlayer({ name, position, school, draftYear });
+}
+
+/**
+ * The only place a player record and his id are made. A prospect is given his
+ * class year as `draftYear`; anybody else, the year the source gives.
+ */
+function newRecord({ name, position, school, draftYear = null }, taken) {
+    const id = newId(taken);
+    taken.add(id);
+    return {
+        id,
+        name: clean(name),
+        position: clean(position).toUpperCase(),
+        school: clean(school),
+        aliases: [],
+        hidden: false,
+        ...BLANK_FACTS,
+        draftYear: cleanFact('draftYear', draftYear),
+        createdAt: new Date().toISOString(),
+    };
 }
 
 /**
@@ -414,22 +434,12 @@ export function resolveAll(candidates, { create = true, distinct = false } = {})
         if (at !== -1) { ids.push(rows[at].id); return; }
         if (!create) { ids.push(null); return; }
 
-        const record = {
-            id: newId(taken),
-            name,
-            position: clean(c.position).toUpperCase(),
-            school: clean(c.school),
-            aliases: [],
-            hidden: false,
-            ...BLANK_FACTS,
-            createdAt: new Date().toISOString(),
-        };
+        const record = newRecord(c, taken);
         created.push(record);
         // Extend the index in step so a later candidate matches this record
         // instead of creating a second one for the same player.
         rows.push({ id: record.id, name: record.name, position: record.position, school: record.school });
         index.push(...buildNameIndex([rows[rows.length - 1]]).map(e => ({ ...e, index: rows.length - 1 })));
-        taken.add(record.id);
         ids.push(record.id);
     });
 

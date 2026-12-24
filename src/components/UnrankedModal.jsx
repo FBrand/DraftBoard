@@ -2,6 +2,7 @@ import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { byId, findCandidates, findIdentical, createPlayer } from '../utils/playerRegistry';
+import { draftYear as classYear } from '../utils/appSettings';
 
 // mode: 'draft' | 'roster' | 'postdraft'
 // 'draft'     → draft board during the draft: Name+Pos, Draft
@@ -128,7 +129,11 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
         const club = clubOverride !== undefined ? clubOverride : team;
         onDraft({
             // The record this is about: the one picked, or a new one.
-            id: linkedId ?? createPlayer({ name: name.trim(), position: playsAs.toUpperCase(), school: school.trim() }),
+            id: linkedId ?? createPlayer({
+                name: name.trim(), position: playsAs.toUpperCase(), school: school.trim(),
+                // A roster or free agency arrival is not a prospect of this class.
+                draftYear: mode === 'roster' || mode === 'candidate' ? draftYear : classYear(),
+            }),
             name: name.trim(),
             // What he plays, which is his — it goes on his record.
             position: playsAs.toUpperCase(),

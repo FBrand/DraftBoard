@@ -99,13 +99,13 @@ describe('draftedByUs, a comparison rather than a fact', () => {
 });
 
 describe('taking it back', () => {
-    it('undoing a pick clears the facts it set', () => {
+    it('undoing a pick clears the facts it set, but not the draft year', () => {
         const id = register('Fernando Mendoza', 'QB', 'Indiana');
         writeDraft(SEASON, { draftedPlayers: [pick(id, 1, 'LV')] });
         writeDraft(SEASON, { draftedPlayers: [] });
 
         expect(factsFor(id).draftPick).toBeNull();
-        expect(factsFor(id).draftYear).toBeNull();
+        expect(factsFor(id).draftYear).toBe(2026);
         expect(readDraft(SEASON)?.draftedPlayers ?? []).toEqual([]);
     });
 

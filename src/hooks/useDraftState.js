@@ -403,7 +403,7 @@ export const useDraftState = () => {
     const draftPlayer = useCallback((player) => {
         if (player.drafted || !editable()) return;
         // A typed name has no id yet, and the pick must carry one.
-        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school, draftYear: seasonYear() });
         if (alreadyTaken({ id: playerId })) return;
         if (tooLate(playerId)) return;
         // A pick is undone by its number, so nothing older is left to restore.
@@ -477,7 +477,7 @@ export const useDraftState = () => {
     const swapPick = useCallback((pickNumber, player) => {
         const old = draftedPlayers.find(p => isDraftPick(p) && pickNumberOf(p) === pickNumber);
         if (!old || !editable()) return;
-        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school, draftYear: seasonYear() });
         if (alreadyTaken({ id: playerId })) return;
         if (tooLate(playerId)) return;
         saveHistory();
@@ -504,7 +504,7 @@ export const useDraftState = () => {
      */
     const signUndrafted = useCallback((player) => {
         if (player.drafted || !editable()) return;
-        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
+        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school, draftYear: seasonYear() });
         if (alreadyTaken({ id: playerId })) return;
         if (tooLate(playerId)) return;
         saveHistory();
@@ -617,10 +617,10 @@ export const useDraftState = () => {
         // Loading picks is a person adding them, so a name nobody has seen gets
         // its record here. The saves that follow never create one.
         const named = importedDrafted.filter(p => !p.playerId && p.name);
-        const found = resolveAll(named.map(p => ({ name: p.name, position: p.position, school: p.school })));
+        const year = loadedSeason.current?.year ?? draftYear();
+        const found = resolveAll(named.map(p => ({ name: p.name, position: p.position, school: p.school, draftYear: year })));
         const idOf = new Map(named.map((p, i) => [p, found[i]]));
         // Rows naming somebody already in the league are left out, and said so.
-        const year = loadedSeason.current?.year ?? draftYear();
         const out = [];
         const allowed = importedDrafted.filter(p => {
             const him = byId(p.playerId ?? idOf.get(p) ?? '');

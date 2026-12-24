@@ -190,7 +190,7 @@ export function addProspect({ name, position, school, addedBy = null }) {
     // rather than two — and so two experts adding two DIFFERENT players write
     // two documents instead of overwriting each other's list.
     writeProspect(seasonId(), aboutKey(identityOf(player)), player);
-    const id = register(player);
+    const id = register({ ...player, draftYear: viewedSeason()?.year });
     markSeason([id], seasonId(), { cast: true });
     return id;
 }

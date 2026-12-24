@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { match, MAX_SCORE } from '../../src/utils/matchPlayer';
 import { repository } from '../../src/data/repository';
 import { playerFields } from '../../src/data/fieldNames';
-import { PLAYERS } from '../../src/utils/playerRegistry';
+import { PLAYERS, createPlayer, byId } from '../../src/utils/playerRegistry';
 
 const put = ({ id, ...p }) => repository.set(PLAYERS, id, playerFields.lean({ aliases: [], hidden: false, ...p }));
 const pct = score => Math.round((score / MAX_SCORE) * 100);
@@ -102,5 +102,14 @@ describe('the matcher', () => {
         expect(only(row, { season: 's2018' })).toBe(pct(160));
         expect(only(row, { season: 's2030' })).toBeNull();
         expect(match(row, { cutoff: 160 })).toMatchObject({ exactMatch: { id: 'p_moore' }, matches: [] });
+    });
+});
+
+describe('a new player', () => {
+    it('keeps the draft year he is created with, and has none otherwise', () => {
+        const prospect = createPlayer({ name: 'New Prospect', position: 'QB', school: 'Iowa', draftYear: 2027 });
+        const veteran = createPlayer({ name: 'Old Hand', position: 'QB' });
+        expect(byId(prospect).draftYear).toBe(2027);
+        expect(byId(veteran).draftYear ?? null).toBeNull();
     });
 });
