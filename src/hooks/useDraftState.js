@@ -622,16 +622,12 @@ export const useDraftState = () => {
         // Enrich imported player objects with ranking metadata if available.
         // draftedByUs: trust the imported flag (importedKCLeft is *remaining* picks, not historical).
         // The CSV import sets draftedByUs on each entry; fall back to checking if team === KC.
-        // Loading picks is a person adding them, so a name nobody has seen gets
-        // its record here. The saves that follow never create one.
-        const named = importedDrafted.filter(p => !p.playerId && p.name);
+        // Every row carries the id its review settled (utils/picksImport).
         const year = loadedSeason.current?.year ?? draftYear();
-        const found = resolveAll(named.map(p => ({ name: p.name, position: p.position, school: p.school, draftYear: year })));
-        const idOf = new Map(named.map((p, i) => [p, found[i]]));
         // Rows naming somebody already in the league are left out, and said so.
         const out = [];
         const allowed = importedDrafted.filter(p => {
-            const him = byId(p.playerId ?? idOf.get(p) ?? '');
+            const him = byId(p.playerId);
             if (!enteredElsewhen(him, year)) return true;
             out.push(`${him.name} (${him.draftYear})`);
             return false;
@@ -639,27 +635,18 @@ export const useDraftState = () => {
         const more = out.length > 5 ? ` and ${out.length - 5} more` : '';
         if (out.length) setRefusal({ message: `Left out, already in the league: ${out.slice(0, 5).join(', ')}${more}.` });
 
-        const playersIndex = buildNameIndex(players);
-        const enrichedDrafted = allowed.map(id => {
-            // Imported rows never carry a registry id (sessionSerializer's
-            // columns are overall/player/position/team) so resolvePlayerIndex
-            // would always fall through to this anyway - qualify directly by
-            // position instead, and reuse the pre-built index rather than
-            // rebuilding it per row (resolvePlayerIndex builds its own each
-            // call, which for ~300 picks is the difference that mattered).
-            const matchIdx = findMatchingIndex(id.name, playersIndex, id);
-            const draftedByUs = id.draftedByUs === true || id.team === TEAM_CONFIG.abbreviation;
-            if (matchIdx !== -1) {
-                const playerFromRankings = players[matchIdx];
-                return {
-                    ...playerFromRankings,
-                    pickNumber: id.pickNumber,
-                    team: id.team,
-                    drafted: true,
-                    draftedByUs
-                };
-            }
-            return { ...id, draftedByUs };
+        const enrichedDrafted = allowed.map(row => {
+            const at = indexOfPlayer({ id: row.playerId, name: row.name, position: row.position, school: row.school }, players);
+            const draftedByUs = row.draftedByUs === true || row.team === TEAM_CONFIG.abbreviation;
+            if (at === -1) return { ...row, draftedByUs };
+            return {
+                ...players[at],
+                playerId: row.playerId,
+                pickNumber: row.pickNumber,
+                team: row.team,
+                drafted: true,
+                draftedByUs,
+            };
         });
 
         setDraftedPlayers(enrichedDrafted);

@@ -10,6 +10,10 @@ import BottomPanel from './BottomPanel';
 import PicksModal from './PicksModal';
 import UnrankedModal from './UnrankedModal';
 import { ConfirmDialog } from './Dialogs';
+import ImportModal from './ImportModal';
+import { picksFrom, reviewPickRows } from '../utils/picksImport';
+import { draftYear } from '../utils/appSettings';
+import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../utils/draftPhase';
 import usePlayerTags from '../hooks/usePlayerTags';
 
@@ -51,14 +55,23 @@ export default function DraftView({
 
     const handleLoadPicks = () => picksFileRef.current?.click();
 
+    // An import is a proposal: every pick is reviewed before anything is stored.
+    const [pendingPicks, setPendingPicks] = useState(null);
     const handlePicksFile = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         try {
             const imported = deserializeDraftState(await file.text());
-            if (imported.draftedPlayers.length || imported.ourPicksLeft.length) importDraftState(imported);
+            if (imported.draftedPlayers.length) {
+                await ensureAllPlayers();
+                setPendingPicks(imported);
+            } else if (imported.ourPicksLeft.length) importDraftState(imported);
         } catch { /* a bad file should not take the draft down mid-broadcast */ }
         e.target.value = '';
+    };
+    const applyPicks = (reviewed) => {
+        importDraftState({ ...pendingPicks, draftedPlayers: picksFrom(reviewed) });
+        setPendingPicks(null);
     };
     // Once the draft is over there are no picks left to spend, so clicking a
     // player opens the sign dialog prefilled with him instead of recording a
@@ -217,6 +230,13 @@ export default function DraftView({
                 mode="postdraft"
                 initialPlayer={signPlayer}
             />
+
+            {pendingPicks && (
+                <ImportModal title="Load these picks?" rows={pendingPicks.draftedPlayers}
+                    review={rows => reviewPickRows(rows, draftYear())}
+                    note={() => 'It replaces the picks in this draft.'}
+                    onConfirm={applyPicks} onCancel={() => setPendingPicks(null)} />
+            )}
 
             <UnrankedModal
                 key={`unranked-${isUnrankedModalOpen}`}

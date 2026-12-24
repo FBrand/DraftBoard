@@ -8,7 +8,7 @@ const FIELDS = [
     ['school', 'School', { placeholder: 'e.g. Indiana' }],
     ['draftYear', 'Draft Year', { type: 'number', min: 1936, placeholder: 'e.g. 2024' }],
     ['draftRound', 'Round', { type: 'number', min: 1, placeholder: 'e.g. 3 — blank if undrafted' }],
-    ['pickNumber', 'Pick', { type: 'number', min: 1 }],
+    ['pickNumber', 'Pick', {}],
     ['previousTeam', 'Previous Team', { placeholder: 'e.g. LV — where he came from' }],
     ['team', 'Team', { placeholder: 'blank: signed, no team yet' }],
 ];
