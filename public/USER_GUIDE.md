@@ -142,9 +142,10 @@ An author is who is writing it; leave it blank for a board nobody owns, which
 is what Consensus is. Reusing a name reuses that person, so one analyst keeps
 one identity across boards and seasons.
 
-If your file names players the app has never heard of, it says so — "*3 not on
-any board — check them and add*" — and opens **Add Players** with those rows
-already filled in. Nothing is written until you have been through them.
+A file is not written straight onto the board: its players are listed as in Add
+Players, each under *Who is this?*, with the tier, tag, remarks and scores the
+file gave. Nobody is added until you confirm; cancelling leaves the new board
+empty.
 
 ### Importing a roster or a candidate list
 

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { seedApp } from './seedForTests';
 import { entryDocId, entriesPath, BOARD_ENTRIES } from '../../src/data/boardEntries';
-import { makeEntry, loadState, saveState, seedBoard } from '../../src/utils/scoutingState';
+import { makeEntry, loadState, saveState } from '../../src/utils/scoutingState';
+import { seedBoard } from '../../scripts/seed/seedBoard';
 import { allBoards, boardById } from '../../src/utils/boardRegistry';
 import { repository } from '../../src/data/repository';
 import { entryFields, boardFields } from '../../src/data/fieldNames';

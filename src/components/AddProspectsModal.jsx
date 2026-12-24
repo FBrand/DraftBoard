@@ -68,14 +68,15 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPla
     // Somebody outside this season's pool must be found, not added twice.
     // Nothing is submitted until the search covers every player.
     const [everyone, setEveryone] = useState(false);
-    const [selected, setSelected] = useState(0);
-    const [step, setStep] = useState('entry');
-    // Pre-filled when somebody else collected the names — an import hands over
-    // the rows its file named that no board knows, rather than dropping them.
+    // An imported board file arrives as rows and goes straight to verification.
     // Mounted fresh each time it opens, so a lazy initialiser is enough.
-    const [rows, setRows] = useState(() => (
-        initialRows?.length ? initialRows.map(r => blankRow(r)) : [blankRow(), blankRow(), blankRow()]
-    ));
+    const [step, setStep] = useState(initialRows?.length ? 'verify' : 'entry');
+    const [rows, setRows] = useState(() => {
+        if (!initialRows?.length) return [blankRow(), blankRow(), blankRow()];
+        const players = loadRegistry();
+        return initialRows.map(r => reviewed(blankRow(r), players));
+    });
+    const [selected, setSelected] = useState(() => Math.max(0, rows.findIndex(r => r.review && statusOf(r.review) === 'open')));
     const [error, setError] = useState('');
     const nameRefs = useRef([]);
 

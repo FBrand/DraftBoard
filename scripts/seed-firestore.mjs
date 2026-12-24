@@ -313,7 +313,7 @@ async function build() {
     const { openBoards, listBoards, currentSeason } = await import(`${ROOT}/src/utils/boardRegistry.js`);
     const { parseRankings } = await import(`${ROOT}/src/utils/dataParser.js`);
     const { resolveAll, openRegistry, PLAYERS } = await import(`${ROOT}/src/utils/playerRegistry.js`);
-    const { seedBoard } = await import(`${ROOT}/src/utils/scoutingState.js`);
+    const { seedBoard } = await import(`${ROOT}/scripts/seed/seedBoard.js`);
     const { entriesPath } = await import(`${ROOT}/src/data/boardEntries.js`);
     const { seedInitialBoards, rankingsFileOf } = await import(`${ROOT}/scripts/seed/initialBoards.js`);
     const { seedFreeAgency } = await import(`${ROOT}/scripts/seed/freeAgency.js`);

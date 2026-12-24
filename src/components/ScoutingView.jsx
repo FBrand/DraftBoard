@@ -4,7 +4,7 @@ import { GROUPINGS } from '../utils/grouping';
 import ScoutingControls from './ScoutingControls';
 import ScoutingLeftPanel from './ScoutingLeftPanel';
 import BoardSwitcher from './BoardSwitcher';
-import { parseRankings } from '../utils/dataParser';
+import { rowsFromBoardFile } from '../utils/boardImport';
 import CreateBoardModal from './CreateBoardModal';
 import * as scoutingState from '../utils/scoutingState';
 import { buildNameIndex, findMatchingIndex, resolvePlayerIndex } from '../utils/nameMatcher';
@@ -86,9 +86,6 @@ export default function ScoutingView({ players }) {
     const [addOpen, setAddOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [newBoardOpen, setNewBoardOpen] = useState(false);
-    // An import that replaces a board should say what it did — silence here
-    // reads as "nothing happened" when the file was wrong.
-    const [importSummary, setImportSummary] = useState(null);
     // Rows an import named that no board knows. They are PROPOSED, never
     // written: they go to Add Players, which is the one path that checks a new
     // name against everybody already known before minting a record.
@@ -456,12 +453,10 @@ export default function ScoutingView({ players }) {
     // rather than one per player.
     const handleAddProspects = (rows) => {
         // Each row says who it is: a known player joins this season, anybody else is new.
-        const ids = rows.map(r => {
-            if (!r.playerId) return addProspect({ name: r.name, position: r.position, school: r.school });
-            markSeason([r.playerId], viewedSeason()?.id, { cast: true });
-            playerRegistry.fillBlanks(r.playerId, r);
-            return r.playerId;
-        });
+        const known = rows.filter(r => r.playerId);
+        markSeason(known.map(r => r.playerId), viewedSeason()?.id, { cast: true });
+        playerRegistry.fillBlanksMany(known.map(r => ({ id: r.playerId, position: r.position, school: r.school })));
+        const ids = rows.map(r => r.playerId ?? addProspect({ name: r.name, position: r.position, school: r.school }));
 
         let entries = [...boards[activeBoard].entries];
 
@@ -472,14 +467,23 @@ export default function ScoutingView({ players }) {
                 position: r.position, school: r.school, tag: r.tag, round, tier,
                 strengths: r.strengths, weaknesses: r.weaknesses, notes: r.notes,
                 updatedAt: new Date().toISOString(),
+                // A board file says the order within a tier.
+                ...(r.withinGroup != null ? { withinGroup: r.withinGroup } : {}),
             };
             const idx = entries.findIndex(e => e.playerId === ids[i]);
             if (idx !== -1) entries[idx] = { ...entries[idx], ...patch };
             else entries.push({ ...scoutingState.makeEntry(r.name, r.position, r.school, ids[i]), ...patch });
 
-            if (r.matrixTotal !== '') athleticMatrix.setScore(ids[i], 'total', r.matrixTotal);
-            if (r.matrixPosition !== '') athleticMatrix.setScore(ids[i], 'position', r.matrixPosition);
         });
+
+        // The measurements are his, not the board's: one write for all of them.
+        playerRegistry.setFactsMany(rows.map((r, i) => ({
+            id: ids[i],
+            patch: {
+                ...(r.matrixTotal !== '' ? { athleticMatrixTotal: r.matrixTotal } : {}),
+                ...(r.matrixPosition !== '' ? { athleticMatrixPosition: r.matrixPosition } : {}),
+            },
+        })));
 
         // The new players have to be in the pool before they can be ranked
         // within it, so the merged pool is rebuilt here rather than waiting
@@ -667,6 +671,10 @@ export default function ScoutingView({ players }) {
             }
         }
 
+        // Read first, so a file with nobody in it makes no board.
+        const rows = file ? rowsFromBoardFile(await file.text()) : [];
+        if (file && !rows.length) throw new Error('No players found in that file. It needs a name column.');
+
         const board = await createBoard({ label, authorName, ownerId, visibility: isPersonal ? visibility : undefined });
         // Thrown rather than returned, same as the author-record check above:
         // a bare return here made the button do nothing at all, with no
@@ -682,46 +690,11 @@ export default function ScoutingView({ players }) {
             );
         }
 
-        if (file) {
-            const players = parseRankings(await file.text()).filter(p => p?.name);
-            if (players.length) {
-                await ensureAllPlayers();
-                scoutingState.seedBoard(board.id, players);
-
-                // Say what the file did.
-                //
-                // A row naming somebody no rankings file has ever mentioned is
-                // stored as an entry and then never rendered: the pool is built
-                // from the shipped files plus in-app prospects, the uploaded
-                // file is not kept, and an entry whose player is not in the pool
-                // has nothing to attach to. That is defensible — registering
-                // strangers from a CSV would walk around the verification step
-                // Add Players insists on — but doing it in SILENCE is not, and
-                // this view already says so in a comment: "An import that
-                // replaces a board should say what it did — silence here reads
-                // as 'nothing happened' when the file was wrong."
-                //
-                // Every board carries every player, so the pool on screen is
-                // the union and is the right thing to ask.
-                const known = buildNameIndex(boardPlayers);
-                const strangers = players.filter(p => findMatchingIndex(p.name, known, p) === -1);
-                setImportSummary({ placed: players.length - strangers.length, unknown: strangers.length });
-
-                // Neither dropped nor silently registered: handed to the
-                // verification step. Registering them straight from a file
-                // would walk around the check that stops one man becoming two
-                // records, which is how the registry grew duplicates before.
-                if (strangers.length) {
-                    setPendingImport(strangers.map(p => ({
-                        name: p.name,
-                        position: p.position ?? '',
-                        school: p.school ?? '',
-                        round: p.round == null ? '' : String(p.round),
-                        tier: p.tier == null ? '' : String(p.tier),
-                    })));
-                    setAddOpen(true);
-                }
-            }
+        // Every row of the file is reviewed before anybody is created or placed.
+        if (rows.length) {
+            await ensureAllPlayers();
+            setPendingImport(rows);
+            setAddOpen(true);
         }
 
         // The pools are keyed by board AND the board list itself is read once,
@@ -776,23 +749,6 @@ export default function ScoutingView({ players }) {
                 empty board. A line, not a screen: a load that fails must not
                 take the view with it. */}
             {!pools && <div className="boards-loading" role="status">Loading the boards…</div>}
-            {importSummary && (
-                <div className="import-summary" role="status">
-                    <span>
-                        Imported <strong>{importSummary.placed}</strong> players
-                        {importSummary.created ? <> · <strong>{importSummary.created}</strong> new</> : null}
-                        {importSummary.remarks ? <> · <strong>{importSummary.remarks}</strong> remarks</> : null}
-                        {/* The half that was silent. A row naming a player no
-                            rankings file knows is kept but cannot be shown, and
-                            the analyst has no other way to find that out. */}
-                        {importSummary.unknown
-                            ? <> · <strong>{importSummary.unknown}</strong> not on any board — check them and add</>
-                            : null}
-                    </span>
-                    <button type="button" className="close-button" onClick={() => setImportSummary(null)}>&times;</button>
-                </div>
-            )}
-
             <div className="top-panel">
                 <div className="roster-brand">
                     <span className="roster-brand-name">SCOUTING</span>

@@ -2,26 +2,10 @@ import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
 
 /**
- * Starting a board from a CSV says what it did.
- *
- * A row naming somebody no rankings file has ever mentioned is stored as an
- * entry and then never rendered: the pool is built from the shipped files plus
- * in-app prospects, the uploaded file is not kept, and an entry whose player is
- * not in the pool has nothing to attach to.
- *
- * Dropping them loses the analyst's work; registering them straight from a CSV
- * would walk around the verification Add Players insists on, which is the one
- * check that stops one man becoming two registry records. So they are neither:
- * the import PROPOSES them, handing the rows it could not place to that same
- * verification step, pre-filled.
- *
- * It also used to happen in SILENCE. ScoutingView had carried the cure for this the whole time: an
- * `importSummary` state, a banner rendered for it, and the comment "An import
- * that replaces a board should say what it did — silence here reads as
- * 'nothing happened' when the file was wrong." `setImportSummary` was never
- * called with a value anywhere in the codebase, so the banner could not appear.
+ * A board started from a CSV is a proposal: every row is reviewed, and nobody is
+ * created or placed until it is confirmed.
  */
-test('scouting: creating a board from a CSV reports what it kept and what it could not show', async ({ page }) => {
+test('scouting: creating a board from a CSV reviews every row before writing', async ({ page }) => {
     await openWarm(page, 'scouting');
     await page.waitForSelector('.sg-row', { timeout: 45_000 });
 
@@ -31,6 +15,7 @@ test('scouting: creating a board from a CSV reports what it kept and what it cou
         '1.2,Arvell Reese,EDGE',
         '2.1,Completely Unknown Person,WR',
     ].join('\n');
+    const known = () => page.evaluate(() => (localStorage.getItem('db_players') || '').includes('Completely Unknown Person'));
 
     await page.locator('button').filter({ hasText: /^More/ }).first().click();
     await page.locator('[role="menuitem"], .app-menu-item').filter({ hasText: /New Board/i }).first().click();
@@ -39,25 +24,22 @@ test('scouting: creating a board from a CSV reports what it kept and what it cou
         .first().setInputFiles({ name: 'board.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await page.locator('button').filter({ hasText: /^Create Board$/ }).first().click();
 
-    const banner = page.locator('.import-summary');
-    await expect(banner).toBeVisible({ timeout: 30_000 });
-
-    // Two of the three are players the class knows.
-    await expect(banner).toContainText('2');
-    // And the third is named rather than dropped quietly.
-    await expect(banner).toContainText(/not on any board/i);
-
-    // Proposed, not dropped and not committed: the stranger is handed to Add
-    // Players, pre-filled, where a name is checked against everyone already
-    // known before any record is minted.
     const dialog = page.locator('.modal-content.add-prospects');
-    await expect(dialog).toBeVisible({ timeout: 20_000 });
-    await expect(dialog.locator('.ap-entry-grid input').first()).toHaveValue('Completely Unknown Person');
+    await expect(dialog.locator('.ap-item')).toHaveCount(3);
+    expect(await known(), 'created before anybody confirmed him').toBe(false);
 
-    // Nothing has been written yet — he is a proposal until somebody commits.
-    const registered = await page.evaluate((name) => {
-        const raw = localStorage.getItem('db_players') || '';
-        return raw.includes(name);
-    }, 'Completely Unknown Person');
-    expect(registered, 'the stranger was registered without anybody verifying him').toBe(false);
+    // The two the class knows have to be said to be who they are.
+    for (const name of ['Fernando Mendoza', 'Arvell Reese']) {
+        await dialog.locator('.ap-item', { hasText: name }).click();
+        await dialog.locator('.review-candidate .up-match', { hasText: name }).click();
+    }
+    await dialog.getByRole('button', { name: /to board$/ }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect.poll(known).toBe(true);
+    const placed = await page.evaluate(() => {
+        const [board] = Object.entries(JSON.parse(localStorage.getItem('db_boards'))).find(([, b]) => b.l === 'Summary Test');
+        return Object.keys(JSON.parse(localStorage.getItem(`db_boards/${board}/entries`))).length;
+    });
+    expect(placed).toBe(3);
 });

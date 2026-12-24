@@ -3580,17 +3580,7 @@ body.export-mode .card-glow {
 
 /* An import replaces a whole board, so it says what it did rather than
    leaving the analyst to guess whether the file was read at all. */
-.import-summary {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 14px;
-    font-size: 0.85rem;
-    background: rgba(64, 160, 96, 0.16);
-    border-bottom: 1px solid rgba(64, 160, 96, 0.35);
-}
 
-.import-summary span { flex: 1; }
 
 /* Two short fields side by side — a draft year and a round belong together. */
 .form-row-pair { display: flex; gap: 10px; }
