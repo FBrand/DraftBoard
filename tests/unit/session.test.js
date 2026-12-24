@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { exportSession, importSession, sessionFilename, SESSION_VERSION } from '../../src/utils/appSession';
 import { isOwnedKey, ownedKeys } from '../../src/utils/appStorage';
 
@@ -137,5 +137,33 @@ describe('which keys the app owns', () => {
     it('enumerates only what is actually present', () => {
         put({ db_players: '{}' });
         expect(ownedKeys()).toEqual(['db_players']);
+    });
+});
+
+describe('an import that cannot be finished', () => {
+    it('touches nothing when any record in the file is damaged', () => {
+        put(A_SESSION);
+        const bundle = JSON.parse(exportSession());
+        bundle.data.db_players = '{"p1":"not a record"}';
+
+        expect(() => importSession(JSON.stringify(bundle))).toThrow(/damaged at "db_players"/);
+        expect(localStorage.getItem('db_players')).toBe(A_SESSION.db_players);
+    });
+
+    it('puts the old session back when storing fails part-way', () => {
+        put(A_SESSION);
+        const bundle = JSON.parse(exportSession());
+        bundle.data.db_players = '{"p9":{"n":"Somebody Else"}}';
+        const real = localStorage.setItem.bind(localStorage);
+        let calls = 0;
+        const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((k, v) => {
+            calls += 1;
+            if (calls === 3) throw new Error('quota');
+            real(k, v);
+        });
+
+        expect(() => importSession(JSON.stringify(bundle))).toThrow(/Nothing was changed/);
+        spy.mockRestore();
+        Object.entries(A_SESSION).forEach(([k, v]) => expect(localStorage.getItem(k)).toBe(v));
     });
 });

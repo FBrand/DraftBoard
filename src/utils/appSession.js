@@ -34,6 +34,20 @@ export function exportSession() {
     }, null, 2);
 }
 
+const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** A collection, or a draft of one's own: JSON, and every record in it a record. */
+function damaged(key, value) {
+    const collection = key.startsWith('db_');
+    if (!collection && !key.startsWith('own_draft_')) return false;
+    try {
+        const parsed = JSON.parse(value);
+        return !isObject(parsed) || (collection && !key.startsWith('db_own_') && !Object.values(parsed).every(isObject));
+    } catch {
+        return true;
+    }
+}
+
 export function sessionFilename() {
     const d = new Date();
     const pad = n => String(n).padStart(2, '0');
@@ -64,12 +78,13 @@ export function importSession(text) {
         throw new Error('Session file has no data.');
     }
 
-    // Validate every value parses before writing anything, so a corrupt entry
-    // can't leave the app half-restored.
+    // Everything is checked before anything is touched, so a damaged file
+    // cannot leave the app half-restored.
     const toWrite = [];
     Object.entries(parsed.data).forEach(([k, v]) => {
         if (!isOwnedKey(k)) return; // ignore unknown keys rather than trusting them
         if (typeof v !== 'string') return;
+        if (damaged(k, v)) throw new Error(`The session file is damaged at "${k}". Nothing was changed.`);
         toWrite.push([k, v]);
     });
     if (!toWrite.length) throw new Error('Session file contained no recognizable DraftBoard data.');
@@ -77,8 +92,17 @@ export function importSession(text) {
     // Clear the app's own keys first so stages absent from the bundle don't
     // linger from whatever was in the browser before. Read before writing:
     // ownedKeys() enumerates what is present, and the writes below add to it.
-    ownedKeys().forEach(k => localStorage.removeItem(k));
-    toWrite.forEach(([k, v]) => localStorage.setItem(k, v));
+    const before = ownedKeys().map(k => [k, localStorage.getItem(k)]);
+    const clear = () => ownedKeys().forEach(k => localStorage.removeItem(k));
+    try {
+        clear();
+        toWrite.forEach(([k, v]) => localStorage.setItem(k, v));
+    } catch {
+        // A full browser, most likely. What was there fitted a moment ago.
+        clear();
+        before.forEach(([k, v]) => localStorage.setItem(k, v));
+        throw new Error('The session could not be stored (is the browser full?). Nothing was changed.');
+    }
 
     return { restored: toWrite.map(([k]) => k) };
 }
