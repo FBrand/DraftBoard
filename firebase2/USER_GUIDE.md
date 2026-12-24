@@ -5,8 +5,11 @@ roster gets cut to 53. It is built to be **shown**: the board is what your
 audience watches while you talk, so everything here is meant to be operated
 live without breaking your train of thought.
 
-Everything is saved in your browser as you go. There is no login and no server
-— close the tab, come back, and your work is where you left it.
+Everything is saved as you go — close the tab, come back, and your work is where
+you left it. There are two versions of the app. The **local** one keeps it all
+in your browser, with no login. The **shared** one has experts who sign in and
+publish; everybody else watches, and whatever they change stays in their own
+browser.
 
 ---
 
@@ -166,6 +169,8 @@ That is deliberate: he has to be on your board for you to disagree about him.
 
 
 **Unranked** is one of the filters in the top bar, alongside the tags.
+**Only others rated** shows players another board has placed or tagged and
+this one has not.
 
 ### Tags and remarks
 
@@ -221,20 +226,21 @@ and the card on screen went on showing the original, so nothing looked wrong.
 disagree about what a position is worth, that belongs in where they place
 players, not hidden in a default that quietly makes their boards differ.
 
-It also holds two tables about positions, which is how the app knows that a
-file saying **EDGE** and a depth chart saying **LDE** mean the same man:
+It also holds two tables about positions:
 
 - **Who can fill whose slot** — pairs like `OT/IOL`. A tackle who can play
   guard is a fact about football rather than about one player, so it is stated
-  once. Used when placing somebody on a depth chart.
-- **Group labels** — `OL = OT + IOL`. A file that says *OL* has not said
-  tackle or guard, so he goes wherever there is most room instead of the app
-  deciding which he is.
+  once. Used when placing somebody on a depth chart, and when asking whether
+  two entries might be the same man.
+- **Where each name lines up** — names against depth-chart spots, ticked, one
+  table for offense and one for defense. A group such as *OL* is a name ticked
+  for every line spot: a file that says *OL* has not said tackle or guard, so he
+  goes wherever there is most room. You can add a name of your own. Special
+  teams have no table.
 
-A third table, **where each position lines up**, is shown but cannot be edited.
-That one decides whether two labels mean the same player, and an edit that
-stopped EDGE matching LDE would not misplace anybody — it would quietly create
-a second record for him.
+Neither table changes **who** a player is. That **EDGE** and **LDE** are the
+same man is built in: a tick that stopped it would quietly create a second
+record for him.
 
 ---
 
@@ -419,11 +425,11 @@ the same facts.
 the board lives in your browser and the file is never consulted again. Editing
 the file later changes nothing until you explicitly import it.
 
-**Boards freeze at the end of a season, evaluations don't.** Starting a new
-season archives the old boards and gives everyone a fresh, empty one — a new
-draft class is entirely new players, so carrying placements forward would
-assert judgements about people nobody has watched yet. The rankings freeze;
-what you know about a player keeps growing.
+**Boards freeze, evaluations don't.** A board freezes when its owner moves on to
+the next season, where they get a fresh, empty one — a new draft class is
+entirely new players, so carrying placements forward would assert judgements
+about people nobody has watched yet. The rankings freeze; what you know about a
+player keeps growing.
 
 **Facts and opinions are different things.** Where a player was drafted, what
 team has him and what he scored on the athletic matrix are facts — they live
@@ -437,9 +443,11 @@ second and gives you a point to come back to.
 
 ## Where your work is kept
 
-Everything lives in your **browser's storage** on the machine you are using.
-There is no account and no server, so nothing is uploaded and nothing syncs.
-It survives closing the tab, quitting the browser and restarting the computer.
+In the local version, everything lives in your **browser's storage** on the
+machine you are using, and nothing is uploaded or synced. In the shared version
+that is true of what you have not published: a viewer's changes, and a draft you
+make on your own. It survives closing the tab, quitting the browser and
+restarting the computer.
 
 Two things will lose it, and they are worth knowing before a show:
 
