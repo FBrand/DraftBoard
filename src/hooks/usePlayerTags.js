@@ -7,12 +7,8 @@ import { repository } from '../data/repository';
 import { entriesPath } from '../data/boardEntries';
 
 /**
- * Which scouting board belongs to the rankings currently loaded.
- *
- * Draft and UDFA load one rankings file (via `?rankings=`), and each file has
- * a scouting board behind it. Showing tags from the wrong analyst's board
- * would be worse than showing none, so this matches on the filename rather
- * than assuming consensus.
+ * Which scouting board is on screen: the one `?board=` names. Showing tags from
+ * the wrong analyst's board would be worse than showing none.
  */
 export function boardForCurrentRankings() {
     const boards = listBoards();

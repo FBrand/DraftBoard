@@ -14,7 +14,7 @@
 import { parseCsvLine } from '../../src/utils/csvUtils';
 import { loadRegistry, fillMany } from '../../src/utils/playerRegistry';
 import { repository } from '../../src/data/repository';
-import { viewedSeason, seasonIsSeeded } from '../../src/utils/boardRegistry';
+import { viewedSeason } from '../../src/utils/boardRegistry';
 import { setupPath } from '../../src/utils/seasonInit';
 
 const FILE = 'player_facts_2026.csv';
@@ -124,7 +124,6 @@ export async function applyPlayerFacts() {
     const rows = await loadRows();
     if (!rows.length) return false;
 
-    const outcomesApply = seasonIsSeeded();
     const lookup = index(rows);
 
     // Only players we hold, and only the ones still missing something — a
@@ -132,26 +131,19 @@ export async function applyPlayerFacts() {
     // lookup, and this runs again whenever new players are registered.
     const updates = [];
     loadRegistry().forEach(record => {
-        if (outcomesApply
-            ? (record.school && record.team && (record.draftPick != null || record.isUdfa != null))
-            : !!record.school) return;
+        if (record.school && record.team && (record.draftPick != null || record.isUdfa != null)) return;
         const row = lookup.get(norm(record.name));
         if (!row) return;
         updates.push({
             id: record.id,
             base: { school: row.school },
-            // The school is true whatever season you are in. The DRAFT OUTCOME
-            // is not: it is what happened in the shipped 2026 season, and with
-            // the draft living on the player record, seeding it into a season
-            // nobody has drafted yet would show that season's board as already
-            // complete. A season started in the app drafts its own class.
-            facts: outcomesApply ? {
+            facts: {
                 draftYear: num(row.draftYear),
                 draftRound: num(row.draftRound),
                 draftPick: num(row.draftPick),
                 team: row.team || null,
                 isUdfa: num(row.draftPick) != null ? false : null,
-            } : {},
+            },
         });
     });
 

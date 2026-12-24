@@ -28,9 +28,7 @@ import { tagById, PLAYER_TAGS } from './playerTags';
 
 // THE board format — one file in, one file out. Matches prospects.CSV_COLUMNS
 // (what "+ Add Players" imports and its template hands you) and dataParser
-// reads it, so a board exported here can be dropped straight into public/ or
-// loaded with ?rankings=. There is no separate seed format any more: it was a
-// strict subset of this one carrying the same data in fewer columns.
+// reads it, so a board exported here can be imported again as it is.
 export const BOARD_CSV_COLUMNS = [
     'name', 'position', 'school', 'tag', 'round', 'tier', 'rank',
     'matrixTotal', 'matrixPosition', 'evaluation',

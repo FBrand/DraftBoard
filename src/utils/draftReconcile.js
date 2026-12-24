@@ -45,8 +45,8 @@ export function reconcileDraft(pool, savedDrafted) {
             drafted: true,
             pickNumber: match.pickNumber,
             team: match.team,
-            // Who MADE the pick, not whose list the number was on. picks.txt
-            // is what we owned going in; the draft file is what happened
+            // Who MADE the pick, not whose list the number was on. Our picks
+            // are what we owned going in; the draft is what happened
             // after trades, and they differ for five of nine picks in the
             // shipped season — so Spencer Fano, taken 9th by Cleveland,
             // painted as a Chief.

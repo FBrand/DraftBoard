@@ -84,9 +84,6 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
     // Boards come from the registry, not from three filenames spelled out
     // here — that is exactly the coupling boardRegistry.js exists to remove.
     const boards = listBoards();
-    // ?board= is the name; ?rankings= is a file. The switcher was reading only
-    // the file, so a link carrying just the board selected the right pool and
-    // then highlighted the wrong button.
     const currentSlug = new URLSearchParams(window.location.search).get('board');
     const isActive = (board) => (currentSlug ? board.slug === currentSlug : board.order === 0);
     const chooseBoard = (board) => {

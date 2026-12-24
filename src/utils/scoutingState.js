@@ -286,10 +286,7 @@ export function parseCSV(csvText) {
     return { version: 1, seeded: true, entries };
 }
 
-// Board-ready export: just group,name,position — the exact shape
-// rankings.csv/rankings_dan.csv/etc. use (see CLAUDE.md), so a board built in
-// Scouting can be dropped straight into `public/` or loaded via `?rankings=`,
-// and is what carries this board into the draft view and roster import.
+// Board-ready export: just group,name,position.
 //
 // Takes the view's *effective* players (rankings with this board's rank/group
 // overrides already applied, sorted by effective rank) rather than the
