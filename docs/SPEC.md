@@ -113,7 +113,8 @@ follow the player from year to year, so a picture of him builds over time.
 
 Other rules about players:
 
-- Two players may share a name as long as position or school differs.
+- Two players may share a name as long as position, school or draft season differ
+  or draft season for at least one is unset.
 - A player not placed yet is **unranked** — shown as `???`, not evaluated as the worst
   player on the board.
 - Every board carries every player. Someone one analyst ranked and another did
