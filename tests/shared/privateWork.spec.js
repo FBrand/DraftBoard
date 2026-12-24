@@ -6,9 +6,11 @@ import { test, expect, open, loaded } from './harness';
  */
 test('a viewer\'s own changes survive a reload', async ({ browser }) => {
     const { page } = await open(browser, { view: 'scouting' });
-    const row = page.locator('.sg-row').first();
-    await row.click();
+    // By name: the list is still filling, and its first row changes.
+    const him = page.locator('.sg-row', { hasText: 'Fernando Mendoza' });
     const panel = page.locator('.side-panel.right-panel');
+    await him.first().click({ timeout: 30_000 });
+    await expect(panel).toContainText('Fernando Mendoza');
     await panel.getByPlaceholder(/Add strength/i).fill('Seen on my own');
     await panel.getByPlaceholder(/Add strength/i).press('Enter');
     await expect(panel.getByText('Seen on my own')).toBeVisible();
@@ -16,6 +18,7 @@ test('a viewer\'s own changes survive a reload', async ({ browser }) => {
 
     await page.reload();
     await loaded(page);
-    await page.locator('.sg-row').first().click();
+    // Still selected: the address carries him.
+    await expect(panel).toContainText('Fernando Mendoza', { timeout: 30_000 });
     await expect(panel.getByText('Seen on my own')).toBeVisible();
 });

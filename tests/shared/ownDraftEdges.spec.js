@@ -19,14 +19,17 @@ test.beforeEach(async () => {
 test('picks an older version kept privately do not hide the lead\'s', async ({ browser }) => {
     const { page } = await open(browser);
     const [[id, him]] = Object.entries(await collection('players')).filter(([, p]) => p.n === 'Fernando Mendoza');
-    // How a viewer's own pick used to be stored: a private copy of the player.
-    await page.evaluate(({ id, copy }) => {
-        localStorage.setItem('db_own_firebase_v1', JSON.stringify({ mine: { players: { [id]: copy } }, unsent: [], stranded: [], v: 3 }));
-    }, { id, copy: { ...him, y: 2026, k: 40, t: 'KC', u: false } });
+    // How a viewer's own pick used to be stored: a private copy of the player,
+    // and of whose turn it is.
+    await page.evaluate(({ id, copy, season }) => {
+        const mine = { players: { [id]: copy }, draft_state: { [season]: { value: { currentPick: 41, ourPicksLeft: [], remotePicks: [] } } } };
+        localStorage.setItem('db_own_firebase_v1', JSON.stringify({ mine, unsent: [], stranded: [], v: 3 }));
+    }, { season, id, copy: { ...him, y: 2026, k: 40, t: 'KC', u: false } });
     await patch(`players/${id}`, { y: 2026, k: 1, t: 'LV', u: false });
     await put(`draft_state/${season}`, { value: { currentPick: 2, ourPicksLeft: [9, 29], remotePicks: [] } });
     await page.reload();
     await loaded(page);
+    await expect.soft(onTheClock(page)).toContainText('#2');
     const taken = page.locator('.right-panel .player-card', { hasText: 'Mendoza' });
     await expect(taken).toContainText('PK 1');
     await expect(taken).toContainText('LV');
