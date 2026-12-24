@@ -171,6 +171,10 @@ function App() {
   // It is shown whatever its permanence, because there is no retry coming to
   // make it good — the watcher is gone until something re-subscribes.
   React.useEffect(() => repository.onWriteError(({ permanent, advice, error, op }) => {
+    if (op === 'read') {
+      setToast({ message: advice, tone: 'error' });
+      return;
+    }
     if (op === 'watch') {
       setToast({
         message: `${advice ?? 'Live updates stopped.'} Reload to catch up.`,

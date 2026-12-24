@@ -27,7 +27,7 @@ const database = (docs) => {
     const adapter = {
         name: 'firebase',
         async load(path) {
-            if (state.failReads > 0) { state.failReads -= 1; throw new Error('offline'); }
+            if (state.failReads > 0) { state.failReads -= 1; throw Object.assign(new Error('offline'), { code: state.failCode }); }
             return select(path);
         },
         set: (path, id, doc) => write([{ path, id, doc }]),
@@ -245,5 +245,20 @@ describe('a collection that is followed before it has answered', () => {
         expect(repo.hasRead('settings')).toBe(false);
         await settle(1000);
         expect(seen).toBe('s_2027');
+    });
+});
+
+describe('a read the database could not answer', () => {
+    it('is reported, unless it was simply refused', async () => {
+        const heard = [];
+        for (const code of ['unavailable', 'permission-denied']) {
+            const store = database({ players: { p1: { n: 'A' } } });
+            store.failReads = 1;
+            store.failCode = code;
+            const repo = store.open();
+            repo.onWriteError(d => heard.push([d.op, d.error.code]));
+            await repo.ready('players');
+        }
+        expect(heard).toEqual([['read', 'unavailable']]);
     });
 });
