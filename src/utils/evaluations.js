@@ -24,6 +24,7 @@
 // backend, and they would drift. See data/appStore.js.
 import { store } from '../data/appStore';
 import { mergedIds } from './playerRegistry';
+import { canEdit } from './permissions';
 
 export const EVALUATIONS = 'evaluations';
 
@@ -312,6 +313,8 @@ function lineFor(doc, seasonId, kind) {
 }
 
 function write(playerId, ownerId, doc) {
+    // With access unchecked it would be kept in this browser only.
+    if (!canEdit({ kind: 'evaluation' })) return;
     // A season with no remarks left in it is not a season with three empty
     // lists; it is a season nobody has written about.
     Object.keys(doc).forEach(sKey => {
