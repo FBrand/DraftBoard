@@ -8,6 +8,7 @@ import RightPanel from './RightPanel';
 import BottomPanel from './BottomPanel';
 import PicksModal from './PicksModal';
 import UnrankedModal from './UnrankedModal';
+import { ConfirmDialog } from './Dialogs';
 import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../utils/draftPhase';
 import usePlayerTags from '../hooks/usePlayerTags';
 
@@ -27,6 +28,7 @@ export default function DraftView({
     // a player rises on Friday night and the board has to say so before you
     // are on the clock. Off by default — mid-draft, a stray drag is expensive.
     const [boardEditable, setBoardEditable] = useState(false);
+    const [confirmReset, setConfirmReset] = useState(false);
     const picksFileRef = useRef(null);
 
     const handleSavePicks = () => {
@@ -80,7 +82,7 @@ export default function DraftView({
                 seasonId={viewedSeason()?.id ?? null}
                 onUndo={undoAction}
                 onUpdatePicks={() => setIsModalOpen(true)}
-                onReset={resetDraft}
+                onReset={() => setConfirmReset(true)}
                 onDraftUnranked={() => setIsUnrankedModalOpen(true)}
                 onSavePicks={handleSavePicks}
                 onLoadPicks={handleLoadPicks}
@@ -169,6 +171,16 @@ export default function DraftView({
                 initialPicks={ourPicksLeft}
                 onSave={updateOurPicks}
             />
+
+            {confirmReset && (
+                <ConfirmDialog
+                    title="Reset the draft?"
+                    message={`This clears the pick from ${draftedPlayers.length} ${draftedPlayers.length === 1 ? 'player' : 'players'}. It cannot be undone.`}
+                    confirmLabel="Reset draft"
+                    onConfirm={() => { resetDraft(); setConfirmReset(false); }}
+                    onCancel={() => setConfirmReset(false)}
+                />
+            )}
 
             {/* Prefilled with the clicked player, post-draft only. */}
             <input type="file" accept=".csv" ref={picksFileRef} onChange={handlePicksFile} hidden />

@@ -16,3 +16,20 @@ test('undo takes back the latest pick, again and again, across a reload', async 
     await expect(headline).toContainText('#255', { timeout: 30_000 });
     for (const pick of [254, 253]) await undo(pick);
 });
+
+test('reset says how many players it clears, and leaves the page where it is', async ({ page }) => {
+    await openWarm(page, 'draft', { full: true });
+    const headline = page.locator('.pick-info:visible').first();
+    await expect(headline).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
+    await page.evaluate(() => { window.stayed = true; });
+
+    await page.locator('button').filter({ hasText: /^More/ }).first().click();
+    await page.locator('[role="menuitem"], .app-menu-item').filter({ hasText: /Reset Draft/ }).first().click();
+    await expect(page.getByText(/clears the pick from \d{3} players/)).toBeVisible();
+    await page.getByRole('button', { name: 'Reset draft', exact: true }).click();
+
+    await expect(headline).toContainText('#1');
+    expect(await page.evaluate(() => window.stayed)).toBe(true);
+    await page.reload();
+    await expect(headline).toContainText('#1', { timeout: 30_000 });
+});

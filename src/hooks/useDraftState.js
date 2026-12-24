@@ -20,7 +20,7 @@ import { viewedSeason, seasonIsSeeded } from '../utils/boardRegistry';
 
 import { parseRankings, parsePicks } from '../utils/dataParser';
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
-import { highestDraftPick, latestDraftPick, pickNumberOf, isUndraftedSigning, roundForPick, lastDraftPick } from '../utils/draftPhase';
+import { highestDraftPick, latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick } from '../utils/draftPhase';
 import { TEAM_CONFIG } from '../constants';
 import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
@@ -668,15 +668,20 @@ export const useDraftState = () => {
         setOurPicksLeft(newPicks);
     }, [saveHistory]);
 
-    // Clears the draft only, and stops the shipped picks file re-seeding it on
-    // the way back up. (This used to write the literal string 'empty' into the
-    // state key, which worked only because it is truthy enough to skip seeding
-    // and then throws inside the JSON.parse try/catch.)
+    // Clears the draft only, in place: no reload, because this happens on air.
     const resetDraft = useCallback(() => {
+        acted.current = true;
+        setHistory(null);
         removeStage(DRAFT_STORAGE_KEY, seasonId());
-        writeDraft(seasonId(), { draftedPlayers: [], ourPicksLeft: [] });
-        window.location.reload();
-    }, []);
+        const ours = draftedPlayers.filter(p => p.draftedByUs && isDraftPick(p)).map(pickNumberOf);
+        setOurPicksLeft(prev => [...new Set([...prev, ...ours])].sort((x, y) => x - y));
+        setPlayers(prev => prev.map(p =>
+            p.drafted ? { ...p, drafted: false, pickNumber: null, draftedByUs: false, team: null } : p
+        ));
+        setDraftedPlayers([]);
+        setYourPicks([]);
+        setCurrentPick(1);
+    }, [draftedPlayers, seasonId]);
 
     const importDraftState = useCallback(async (importedState) => {
         await ensureAllPlayers();
