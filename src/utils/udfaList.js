@@ -2,7 +2,7 @@
 import { csvField } from './csvUtils';
 import { parseNamedRows } from './boardCsv';
 import { createRow, isPlayer } from './reviewRow';
-import { beginBatch, createPlayer, endBatch } from './playerRegistry';
+import { beginBatch, createPlayer, endBatch, fillBlanks } from './playerRegistry';
 import { draftYear as classYear, getSessionTeam } from './appSettings';
 
 export const UDFA_COLUMNS = ['id', 'name', 'position', 'school', 'team'];
@@ -32,6 +32,7 @@ export function signingsFrom(reviewed) {
         const id = isPlayer(review) ? review.choice : createPlayer({
             name: f.name, position: f.position, school: f.school, draftYear: f.draftYear,
         });
+        if (isPlayer(review)) fillBlanks(id, f);
         return {
             id, name: f.name, position: f.position ?? '', school: f.school ?? '',
             team: String(f.team ?? '').trim().toUpperCase(),

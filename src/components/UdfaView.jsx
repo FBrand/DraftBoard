@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { listBoards } from '../utils/boardRegistry';
 import BoardSwitcher from './BoardSwitcher';
 import CenterBoard from './CenterBoard';
@@ -11,6 +11,7 @@ import { getSessionTeam } from '../utils/appSettings';
 import { formatUdfaList, parseUdfaList, reviewUdfaRows, signingsFrom } from '../utils/udfaList';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import ImportModal from './ImportModal';
+import Toast from './Toast';
 
 // UDFA reuses the exact board-grid Draft uses (see CenterBoard.jsx) — "who's
 // left" is already what its default Normal view (isFocusMode=false) shows,
@@ -48,12 +49,17 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
 
     // An import is a proposal: every row is reviewed before anybody is signed.
     const [pendingImport, setPendingImport] = useState(null);
+    const [toast, setToast] = useState(null);
+    const dismissToast = useCallback(() => setToast(null), []);
     const importSigned = async (e) => {
         const file = e.target.files[0];
         e.target.value = '';
         if (!file || !signUndrafted) return;
-        const rows = parseUdfaList(await file.text());
-        if (!rows.length) return;
+        const rows = parseUdfaList(await file.text().catch(() => ''));
+        if (!rows.length) {
+            setToast({ message: 'No players found in that file. It needs a name column.', tone: 'error' });
+            return;
+        }
         await ensureAllPlayers();
         setPendingImport(rows);
     };
@@ -173,6 +179,8 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                 </div>
             </div>
             </div>
+
+            <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
 
             {pendingImport && (
                 <ImportModal title="Sign these players?" rows={pendingImport} review={reviewUdfaRows}

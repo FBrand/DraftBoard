@@ -3,7 +3,7 @@
  * is where their players are created; nothing before it writes.
  */
 import { createRow, isPlayer } from './reviewRow';
-import { beginBatch, createPlayer, endBatch, setFactsMany } from './playerRegistry';
+import { beginBatch, byId, createPlayer, endBatch, fillBlanks, setFactsMany } from './playerRegistry';
 import { placeRoster } from './rosterList';
 import { makeSlot } from './rosterState';
 import { parseAcquisition } from './draftPhase';
@@ -27,12 +27,13 @@ export const reviewRosterRows = (rows, team) => rows.map(row => ({
     }, { team }),
 }));
 
+/** A line without a spot stands where his position is called. */
+const spotOf = row => row.review.fields.spot || row.review.fields.position;
+
 /** What confirming will do that the rows do not say. */
 export function rosterNote(reviewed, layout) {
-    const spots = [...(layout.offense ?? []), ...(layout.defense ?? [])].map(r => r.label)
-        .concat('P', 'K', 'LS').map(s => s.toUpperCase());
-    const lost = reviewed.filter(r => r.zone !== 'ir' && r.zone !== 'cut'
-        && !spots.includes(String(r.review.fields.spot ?? '').toUpperCase())).length;
+    const placed = placeRoster(layout, reviewed.map(r => ({ spot: spotOf(r), slot: { zone: r.zone } })));
+    const lost = placed.cuts.length - reviewed.filter(r => r.zone === 'cut').length;
     return `It replaces the current depth chart.${lost ? ` ${lost} with no spot on this chart will go to Cuts.` : ''}`;
 }
 
@@ -49,13 +50,16 @@ export function applyRosterRows(rows, layout, team) {
         const id = isPlayer(row.review) ? row.review.choice : createPlayer({
             name: f.name, position: f.position, school: f.school, draftYear: f.draftYear,
         });
+        if (isPlayer(row.review)) fillBlanks(id, f);
         const patch = { ...implied(row.arrival), ...(team ? { team } : {}) };
         Object.entries(FACTS).forEach(([field, fact]) => {
             const value = f[field] ?? row[field];
             if (value != null && value !== '') patch[fact] = value;
         });
+        // A candidate has not moved: the club he is at is not one he came from.
+        if (!team && patch.previousTeam === byId(id)?.team) delete patch.previousTeam;
         facts.push({ id, patch });
-        return { spot: f.spot, slot: makeSlot(f.name, row.zone, row.arrival || null, id) };
+        return { spot: spotOf(row), slot: makeSlot(f.name, row.zone, row.arrival || null, id) };
     });
     endBatch();
     setFactsMany(facts);
