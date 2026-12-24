@@ -93,9 +93,13 @@ async function write(changes) {
     return results;
 }
 
+/** Like the repository's: a read that fails is answered with what there is, never thrown. */
+const ready = path => real().ready(path).catch(() => real().view(path));
+
 export const store = new Proxy({}, {
     get(_target, prop) {
         if (prop === 'write') return write;
+        if (prop === 'ready') return ready;
         const value = real()[prop];
         return typeof value === 'function' ? value.bind(real()) : value;
     },

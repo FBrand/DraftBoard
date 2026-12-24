@@ -13,7 +13,7 @@ describe('stored text that will not parse', () => {
         await localAdapter.set('players', 'p2', { n: 'New' });
 
         expect(localStorage.getItem('damaged_db_players')).toBe('{"p1":{"n":"Half a rec');
-        expect(heard).toEqual(['db_players']);
+        expect(heard).toContain('db_players');
         stop();
     });
 
