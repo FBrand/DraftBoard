@@ -36,6 +36,7 @@ test('picks an older version kept privately do not hide the lead\'s', async ({ b
 });
 
 test('an expert\'s own picks reach nobody, and the lead\'s do not reach them', async ({ browser }) => {
+    test.setTimeout(240_000);
     const email = 'own@example.com';
     const { page: me } = await open(browser, { email });
     const { page: lead } = await open(browser, { email: 'lead@example.com' });

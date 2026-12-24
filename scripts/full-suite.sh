@@ -37,7 +37,8 @@ if ! docker ps --format '{{.Names}}' | grep -qx full-suite-auth; then
     ./node_modules/.bin/firebase emulators:start --config firebase.full.json --only auth --project demo-draftboard >/dev/null
 fi
 until curl -s -o /dev/null "http://$EMULATOR_HOST" && curl -s -o /dev/null "http://$AUTH_EMULATOR_HOST"; do sleep 1; done
-[ -f public/seed-snapshot.json ] || npm run seed:snapshot >"$LOGS/seed.log" 2>&1
+# Always built anew: an old one lying about hid that the seeder no longer ran.
+npm run seed:snapshot >"$LOGS/seed.log" 2>&1 || { echo "seeder FAILED"; grep -v "^ *at " "$LOGS/seed.log" | tail -8; exit 1; }
 
 # None of these needs a browser, so they run side by side.
 T=$(date +%s)
