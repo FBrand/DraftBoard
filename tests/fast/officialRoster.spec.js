@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { expect, openWarm } from './helpers';
+import { expect, openWarm, dragTo } from './helpers';
 
 /**
  * Publishing and taking the official roster, driven the way a person does it.
@@ -57,4 +57,30 @@ test('roster: taking official puts everybody it replaces in the cut panel', asyn
     // quietly empty.
     await expect.poll(async () => page.locator('.roster-grid .rv-slot-name').count(), { timeout: 20_000 })
         .toBeGreaterThan(0);
+});
+
+test('roster: whoever I have on injured reserve is still there after taking official', async ({ page }) => {
+    await openWarm(page, 'roster');
+    await page.waitForSelector('.roster-grid', { timeout: 45_000 });
+    const injured = () => page.locator('.roster-ir .rv-slot-name').allInnerTexts();
+    const start = await injured();
+
+    // The last one in the chart, next to where injured reserve is.
+    await page.locator('.roster-ir').scrollIntoViewIfNeeded();
+    const at = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('.rv-slot')];
+        const seen = (el) => { const r = el.getBoundingClientRect(); return r.top > 150 && r.bottom < innerHeight && r.left > 0 && r.right < innerWidth; };
+        return all.findLastIndex(el => el.querySelector('.rv-slot-name') && !el.closest('.roster-ir') && !el.closest('.roster-cuts') && seen(el));
+    });
+    const slot = page.locator('.rv-slot').nth(at);
+    const name = (await slot.locator('.rv-slot-name').innerText()).trim();
+    await dragTo(page, slot, page.locator('.roster-ir').first());
+    await expect.poll(injured).toEqual([...start, name]);
+
+    await page.getByRole('button', { name: /Take official/i }).first().click();
+    await page.locator('.rv-inline-dialog').getByRole('button', { name: /Take official/i }).click();
+
+    await expect.poll(async () => (await injured()).includes(name)).toBe(true);
+    // Once, and not also where official has him.
+    expect((await page.locator('.rv-slot-name').allInnerTexts()).filter(n => n.trim() === name)).toHaveLength(1);
 });
