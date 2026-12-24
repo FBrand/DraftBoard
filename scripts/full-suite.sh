@@ -49,10 +49,11 @@ sh scripts/build-firebase.sh dist-full-fb >"$LOGS/build-shared.log" 2>&1 & B=$!
 npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 & C=$!
 npx vitest run >"$LOGS/unit.log" 2>&1 & D=$!
 STATUS=0
-wait $C || STATUS=1; wait $D || STATUS=1
+wait $D || STATUS=1
 wait $A || { echo "local build FAILED"; tail -20 "$LOGS/build-local.log"; exit 1; }
 wait $B || { echo "shared build FAILED"; tail -20 "$LOGS/build-shared.log"; exit 1; }
-took "builds, unit and rules" "$T"
+# The rules mostly wait on the database, so they finish beside the browser tests.
+took "builds and unit" "$T"
 
 node tests/support/serve.mjs dist-full 4183 >"$LOGS/serve-local.log" 2>&1 & S1=$!
 node tests/support/serve.mjs dist-full-fb 4184 >"$LOGS/serve-shared.log" 2>&1 & S2=$!
@@ -61,8 +62,9 @@ T=$(date +%s)
 docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e NO_UPDATE_NOTIFIER=1 --name full-suite-pw \
   -v "$PWD":"$PWD" $([ "$ROOT" = "$PWD" ] || echo "-v $ROOT:$ROOT:ro") -w "$PWD" \
   -e NO_WEBSERVER=1 -e PORT=4183 -e SHARED_PORT=4184 -e WORKERS -e EMULATOR_HOST "$IMAGE" \
-  npx playwright test --config playwright.full.config.js "$@" >"$LOGS/browser.log" 2>&1 || STATUS=1
+  node node_modules/playwright/cli.js test --config playwright.full.config.js "$@" >"$LOGS/browser.log" 2>&1 || STATUS=1
 took "browser" "$T"
+wait $C || STATUS=1
 
 grep -hE "^ +(Tests|[0-9]+ (passed|failed|skipped|flaky))" "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/browser.log"
 grep -hE "✘| FAIL " "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/browser.log"

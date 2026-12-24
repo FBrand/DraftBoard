@@ -62,7 +62,10 @@ export async function reseed() {
     shipped ??= Object.entries(smallClass(JSON.parse(readFileSync('public/seed-snapshot.json', 'utf8')).collections))
         .flatMap(([path, docs]) => Object.entries(docs).map(([id, fields]) => [`${path}/${id}`, fields]));
     await wipe();
-    await putAll(shipped);
+    // Side by side takes half as long, and no page is open yet to see them arrive apart.
+    const parts = [];
+    for (let i = 0; i < shipped.length; i += 100) parts.push(putAll(shipped.slice(i, i + 100)));
+    await Promise.all(parts);
 }
 
 /** One stored document, as plain values. Null when it is not there. */

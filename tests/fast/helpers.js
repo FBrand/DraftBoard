@@ -48,7 +48,8 @@ export async function gotoTab(page, tab) {
     // visible" when the truth is that a dialog is in front of it. Harmless on
     // a desktop, where no overlay is open.
     await closeCardModal(page);
-    await page.getByRole('button', { name: TABS[tab], exact: true }).click();
+    // Not getByRole: on a full board that takes seconds, naming every button there is.
+    await page.locator('.view-tabbar button', { hasText: TABS[tab] }).click();
     await page.waitForTimeout(250);
 }
 
