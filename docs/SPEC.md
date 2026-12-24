@@ -48,7 +48,7 @@ computer: the ranking on the left, the grouped list beside it, then players who
 could not be matched to a group, then the active player's details. On a phone:
 the grouped list alone, with unmatched players at the bottom.
 
-You can filter to players somebody else has evaluated but you have not. You can
+You can filter to players you have not yet ranked. You can
 reorder the ranking by dragging, on the board and on the list. Typing a rank
 moves the player to that position and everybody between shifts by one — two
 players never hold the same rank.
