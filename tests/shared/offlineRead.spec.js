@@ -8,6 +8,11 @@ import { test, expect, open } from './harness';
 test('a page that started without a connection fills in, or says so, once it is back', async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await (await browser.newContext()).newPage();
+    // Kept as they appear: they are gone again before anything here looks.
+    await page.addInitScript(() => {
+        window.said = new Set();
+        setInterval(() => { const said = document.querySelector('.app-toast')?.innerText; if (said) window.said.add(said); }, 200);
+    });
     await page.route(/127\.0\.0\.1:8081/, route => route.abort());
     await page.goto('/?view=roster', { waitUntil: 'commit' });
     await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
@@ -18,12 +23,13 @@ test('a page that started without a connection fills in, or says so, once it is 
     // Long enough for a message that only passes through to be gone again:
     // somebody who looked away must not find an empty app that says nothing.
     await page.waitForTimeout(25_000);
+    const said = (await page.evaluate(() => [...window.said])).join(' | ');
+    expect.soft(said, 'nobody moved the show, it had not been read').not.toContain('The show moved');
     const filled = async () => await page.locator('.rv-slot-name').count() > 0;
     const told = async () => await page.getByText(/could not (read|load|reach)|no connection|offline/i).count() > 0;
     await expect.poll(async () => await filled() || await told(), {
         timeout: 10_000, message: 'an empty roster, and nothing to say it was never read',
     }).toBe(true);
-    await expect(page.getByText(/The show moved/), 'nobody moved it, it had not been read').toHaveCount(0);
 });
 
 for (const email of [null, 'calm@example.com']) {
