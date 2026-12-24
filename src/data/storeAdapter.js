@@ -45,6 +45,10 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
 
     // Which paths have been read. See load().
     const read = new Set();
+    // The first answer of a collection that is followed: until it is in, the
+    // collection has not been read, and saying so would read as empty.
+    const first = new Map();
+    const PATIENCE = 10_000;
 
     // The store reports outcomes and never throws; the repository's retry and
     // refusal handling runs on a throw. Without this a refused write showed as
@@ -71,7 +75,10 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
          * delta applies onto what is already held.
          */
         async load(path) {
-            if (read.has(path)) return store.view(path);
+            if (read.has(path)) {
+                await first.get(path);
+                return store.view(path);
+            }
             read.add(path);
             try {
                 await store.ready(path);
@@ -137,7 +144,14 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
             // away every snapshot since. Measured — a pushed document vanished the
             // first time anything called load() after the watch was open.
             read.add(path);
-            return store.follow(path, () => onChange(store.view(path)), onError);
+            let arrived = () => {};
+            if (!store.isLoaded(path)) {
+                first.set(path, new Promise((resolve) => {
+                    arrived = () => { if (store.isLoaded(path) || store.readiness(path).failed) resolve(); };
+                    setTimeout(resolve, PATIENCE);
+                }));
+            }
+            return store.follow(path, () => { arrived(); onChange(store.view(path)); }, (err) => { arrived(); onError?.(err); });
         };
     }
 

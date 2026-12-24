@@ -246,11 +246,21 @@ function DepthRow({ posConfig, slots, idx, phase, onConfigChange, onDeletePositi
     // Reserve has no fixed cap, so its window runs to the last occupied
     // index (scanning the whole tail, not stopping at the first hole) plus
     // one trailing empty cell to drop into.
-    const rStart = s53 + PS_SLOTS;
+    //
+    // Free agency has no practice squad, so its reserve is everything after the
+    // 53: whoever is stored there is drawn, without boxes for the gaps.
+    const rStart = showPracticeSquad ? s53 + PS_SLOTS : s53;
     let rLastOccupied = -1;
     for (let i = rStart; i < slots.length; i++) { if (slots[i]) rLastOccupied = i; }
     const rCount = (rLastOccupied === -1 ? 0 : rLastOccupied - rStart + 1) + 1;
-    const rItems = Array.from({ length: rCount }, (_, i) => ({ slot: slots[rStart + i] || null, zone: 'r', idx: rStart + i }));
+    let rItems = Array.from({ length: rCount }, (_, i) => ({ slot: slots[rStart + i] || null, zone: 'r', idx: rStart + i }));
+    if (!showPracticeSquad) {
+        const free = rItems.find(item => !item.slot).idx;
+        rItems = [
+            ...rItems.filter(item => item.slot).map(item => ({ ...item, slot: { ...item.slot, zone: 'r' } })),
+            { slot: null, zone: 'r', idx: free },
+        ];
+    }
 
     return (
         <React.Fragment>

@@ -110,12 +110,12 @@ function playersNotIn(from, to) {
  * @param {(state: object) => object|null} cfg.migrate
  * @param {number} cfg.version
  * @param {(chart: object) => object} [cfg.stampIds]
- * @param {boolean} [cfg.keepsInjured]  the reserve is injured reserve
+ * @param {boolean} [cfg.isRoster]  it has a practice squad, and its reserve is injured reserve
  */
-export function createOfficialVersion({ stage, seasonId, loadState, saveState, migrate, version, stampIds = (x) => x, keepsInjured = false }) {
+export function createOfficialVersion({ stage, seasonId, loadState, saveState, migrate, version, stampIds = (x) => x, isRoster = false }) {
     /** Official, except that whoever I have injured stays injured. */
     function around(official, mine) {
-        const injured = keepsInjured ? (mine?.reserve ?? []).filter(Boolean) : [];
+        const injured = isRoster ? (mine?.reserve ?? []).filter(Boolean) : [];
         if (!injured.length) return official;
         const keys = new Set(injured.map(slotKey));
         const free = slot => (slot && keys.has(slotKey(slot)) ? null : slot);
@@ -223,7 +223,7 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
             for (let i = 0; waiting.length && i < Math.max(on53, slots.length); i += 1) {
                 if (row[i] || (i >= on53 && !slots[i])) continue;
                 const slot = waiting.shift();
-                const zone = i < on53 ? '53' : i < on53 + 3 ? 'ps' : 'r';
+                const zone = i < on53 ? '53' : isRoster && i < on53 + 3 ? 'ps' : 'r';
                 row[i] = typeof slot === 'string' ? slot : { ...slot, zone };
                 held.add(slotKey(slot));
                 filled += 1;
