@@ -1,10 +1,9 @@
 import { collection, doc, patch, put, putAll } from './emulator.mjs';
-import { test, expect, open, loaded, reloads } from './harness';
+import { test, expect, open, loaded, pick, reloads } from './harness';
 
 /** Following and drafting alone, where the two could get mixed up. */
 const PICK = ['y', 'k', 't', 'u', 'd'];
 const onTheClock = page => page.locator('.pick-info');
-const pick = page => page.locator('.left-panel .player-card').nth(1).click();
 const alone = (page, email) => reloads(page, email, () => page.getByRole('button', { name: 'Draft on your own' }).click());
 
 let season;

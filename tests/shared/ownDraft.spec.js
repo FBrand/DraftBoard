@@ -1,5 +1,5 @@
 import { collection, doc, put, putAll } from './emulator.mjs';
-import { test, expect, open, reloads } from './harness';
+import { test, expect, open, pick, reloads } from './harness';
 
 const onTheClock = page => page.locator('.pick-info');
 const takenIn2026 = async () => Object.values(await collection('players')).filter(p => p.y === 2026 && p.k != null).length;
@@ -15,7 +15,6 @@ test('a follower drafts only after going their own way, and both drafts are kept
 
     const { page: viewer } = await open(browser);
     const { page: lead } = await open(browser, { email: 'lead@example.com' });
-    const pick = page => page.locator('.left-panel .player-card').nth(1).click();
     await lead.getByRole('button', { name: 'Claim the lead' }).click();
     await pick(lead);
     await expect(onTheClock(viewer)).toContainText('#2');

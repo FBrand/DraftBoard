@@ -45,10 +45,11 @@ npm run seed:snapshot >"$LOGS/seed.log" 2>&1 || { echo "seeder FAILED"; grep -v 
 
 # None of these needs a browser, so they run side by side.
 T=$(date +%s)
-env VITE_ENABLE_SYNC=true VITE_BACKEND=local VITE_FIREBASE_EMULATOR= VITE_FIREBASE_PROJECT_ID= VITE_FIREBASE_API_KEY= \
+# The builds take turns: Vite allows one at a time per folder.
+{ env VITE_ENABLE_SYNC=true VITE_BACKEND=local VITE_FIREBASE_EMULATOR= VITE_FIREBASE_PROJECT_ID= VITE_FIREBASE_API_KEY= \
   VITE_FIREBASE_AUTH_DOMAIN= VITE_FIREBASE_APP_ID= VITE_FIREBASE_STORAGE_BUCKET= \
-  VITE_FIREBASE_MESSAGING_SENDER_ID= npx vite build --outDir dist-full >"$LOGS/build-local.log" 2>&1 & A=$!
-sh scripts/build-firebase.sh dist-full-fb >"$LOGS/build-shared.log" 2>&1 & B=$!
+  VITE_FIREBASE_MESSAGING_SENDER_ID= npx vite build --outDir dist-full >"$LOGS/build-local.log" 2>&1 || { echo "local build FAILED"; tail -20 "$LOGS/build-local.log"; exit 1; }
+sh scripts/build-firebase.sh dist-full-fb >"$LOGS/build-shared.log" 2>&1 || { echo "shared build FAILED"; tail -20 "$LOGS/build-shared.log"; exit 1; }; } & A=$!
 C=; D=
 if [ $# -eq 0 ]; then
   npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 & C=$!
@@ -56,10 +57,10 @@ if [ $# -eq 0 ]; then
 fi
 STATUS=0
 [ -z "$D" ] || wait $D || STATUS=1
-wait $A || { echo "local build FAILED"; tail -20 "$LOGS/build-local.log"; exit 1; }
-wait $B || { echo "shared build FAILED"; tail -20 "$LOGS/build-shared.log"; exit 1; }
-# The rules mostly wait on the database, so they finish beside the browser tests.
-took "builds and unit" "$T"
+wait $A || exit 1
+[ -z "$C" ] || wait $C || STATUS=1
+# The rules finish first: beside the browser tests they time out on each other's locks.
+took "builds, unit and rules" "$T"
 
 node tests/support/serve.mjs dist-full 4183 >"$LOGS/serve-local.log" 2>&1 & S1=$!
 node tests/support/serve.mjs dist-full-fb 4184 >"$LOGS/serve-shared.log" 2>&1 & S2=$!
@@ -70,7 +71,6 @@ docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e NO_UPD
   -e NO_WEBSERVER=1 -e PORT=4183 -e SHARED_PORT=4184 -e WORKERS -e EMULATOR_HOST "$IMAGE" \
   nice -n 19 node node_modules/playwright/cli.js test --config playwright.full.config.js "$@" >"$LOGS/browser.log" 2>&1 || STATUS=1
 took "browser" "$T"
-[ -z "$C" ] || wait $C || STATUS=1
 
 grep -shE "^ +(Tests|[0-9]+ (passed|failed|skipped|flaky))" "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/browser.log"
 grep -shE "✘| FAIL " "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/browser.log"

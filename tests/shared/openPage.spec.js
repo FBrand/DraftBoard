@@ -1,5 +1,5 @@
 import { collection, doc, patch, put, putAll } from './emulator.mjs';
-import { test, expect, open, signIn, heardOfPlayers } from './harness';
+import { test, expect, open, pick, signIn, heardOfPlayers } from './harness';
 
 /**
  * A page that is only being watched. Whatever arrives from the show is shown,
@@ -39,7 +39,7 @@ for (const [name, turn] of [
         await lead.getByRole('button', { name: 'Claim the lead' }).click();
 
         for (let next = 2; next <= 4; next += 1) {
-            await lead.locator('.left-panel .player-card').nth(1).click();
+            await pick(lead);
             await expect(onTheClock(lead)).toContainText(`#${next}`);
             await expect.soft(onTheClock(viewer)).toContainText(`#${next}`);
             await expect.poll(async () => (await doc(`draft_state/${season}`)).value?.currentPick).toBe(next);

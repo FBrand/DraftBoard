@@ -51,6 +51,9 @@ export async function open(browser, { view = 'draft', email = null } = {}) {
     return { page, uid, traces, close: () => context.close() };
 }
 
+/** Drafts somebody from the list. A player just taken stays in it for a moment and cannot be clicked. */
+export const pick = page => page.locator('.left-panel .player-card:not(.drafted)').nth(1).click();
+
 /** Does something that makes the app reload itself, and waits for it to be back. */
 export async function reloads(page, email, act) {
     await page.evaluate(() => { window.__sameLoad = true; });
