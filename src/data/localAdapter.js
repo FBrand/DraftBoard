@@ -31,6 +31,7 @@
  * collection that changed.
  */
 import { prefixedId } from '../utils/ids';
+import { readStored } from '../utils/readStored';
 
 const PREFIX = 'db_';
 
@@ -49,9 +50,7 @@ const keyFor = (collection) => `${PREFIX}${collection}`;
 
 function readAll(collection) {
     try {
-        const raw = localStorage.getItem(keyFor(collection));
-        if (!raw) return {};
-        const parsed = JSON.parse(raw);
+        const parsed = readStored(keyFor(collection));
         return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch {
         return {};

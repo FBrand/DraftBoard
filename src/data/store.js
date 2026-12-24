@@ -40,6 +40,7 @@
 // Both read storage when first loaded, so the prefix has to be in place before
 // them, however the bundler splits the chunks.
 import './storagePrefix';
+import { readStored } from '../utils/readStored';
 import { requireBackend } from './contract';
 
 /** @param {import('./contract').Backend} backend */
@@ -157,9 +158,8 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
 
     const recallOwn = (name = OWN_KEY) => {
         try {
-            const raw = globalThis.localStorage?.getItem(name);
-            if (!raw) return;
-            const saved = JSON.parse(raw);
+            const saved = globalThis.localStorage ? readStored(name) : null;
+            if (!saved) return;
             const old = backend.capabilities.shared && !(saved?.v >= 2);
             // Before version 4 a play-along pick was a private copy of the
             // whole player and of the turn, which hide the lead's from then on.

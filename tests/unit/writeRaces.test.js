@@ -277,3 +277,21 @@ describe('a followed collection whose first read failed', () => {
         expect(repo.hasRead('players')).toBe(true);
     });
 });
+
+describe('a refused write that "Try again" gets through', () => {
+    it('is on screen again', async () => {
+        const store = database({ players: { p1: { n: 'Old' } } });
+        const repo = store.open();
+        await repo.ready('players');
+
+        store.plans.push({ fails: 'permission-denied' });
+        repo.commit('players', [{ id: 'p1', doc: { n: 'New' }, merge: true }]);
+        await settle(20);
+        expect(repo.get('players', 'p1').n).toBe('Old');
+
+        repo.retryNow();
+        await settle(20);
+        expect(store.db.players.p1.n).toBe('New');
+        expect(repo.get('players', 'p1').n).toBe('New');
+    });
+});

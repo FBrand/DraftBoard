@@ -21,6 +21,7 @@ import { onAuthChange } from './utils/auth';
 import { backendName } from './data/backend';
 import { repository } from './data/repository';
 import Toast from './components/Toast';
+import { onDamaged } from './utils/readStored';
 import { ConfirmDialog } from './components/Dialogs';
 import { exportSession, importSession, sessionFilename } from './utils/appSession';
 import { resetTo, INIT_SEEDED, INIT_CLEAN } from './utils/appInit';
@@ -170,6 +171,11 @@ function App() {
   //
   // It is shown whatever its permanence, because there is no retry coming to
   // make it good — the watcher is gone until something re-subscribes.
+  React.useEffect(() => onDamaged((key) => setToast({
+    message: `Some saved data could not be read (${key}). A copy was kept; it has not been deleted.`,
+    tone: 'error',
+  })), []);
+
   React.useEffect(() => repository.onWriteError(({ permanent, advice, error, op }) => {
     if (op === 'read') {
       setToast({ message: advice, tone: 'error' });

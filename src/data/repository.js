@@ -26,6 +26,7 @@
 // Both read storage when first loaded, so the prefix has to be in place before
 // them, however the bundler splits the chunks.
 import './storagePrefix';
+import { readStored } from '../utils/readStored';
 import { localAdapter } from './localAdapter';
 import { createAdapter } from './backend';
 import { classifyWriteError } from './writeErrors';
@@ -733,7 +734,7 @@ export function createRepository(adapter = localAdapter) {
         if (pending.size) scheduleRetry();
 
         let saved = null;
-        try { saved = JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null'); } catch { saved = null; }
+        try { saved = readStored(QUEUE_KEY); } catch { saved = null; }
         if (!Array.isArray(saved) || !saved.length) return;
 
         queueOnDisk = true;
@@ -943,9 +944,17 @@ export function createRepository(adapter = localAdapter) {
                 else if (write.merge && adapter.commit) {
                     await adapter.commit(write.collection, [{ id: write.id, doc: write.doc, merge: true }]);
                 } else await adapter.set(write.collection, write.id, write.doc);
-                if (pending.get(key) === write) pending.delete(key);
+                const newest = pending.get(key) === write;
+                if (newest) pending.delete(key);
                 persistQueue();
                 lastError = null;
+                landed(write.collection, write.id, write.doc, write.merge);
+                // A refused write had been taken off the screen.
+                if (newest && cache.has(write.collection)) {
+                    const shown = cache.get(write.collection)?.[write.id];
+                    applyLocal(write.collection, write.id,
+                        write.doc === null || !write.merge ? write.doc : { ...shown, ...write.doc });
+                }
             } catch (err) {
                 const verdict = classifyWriteError(err, { canRefetch: !!adapter.watch });
                 lastError = err?.message ?? String(err);
