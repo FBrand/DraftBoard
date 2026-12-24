@@ -45,6 +45,7 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
 
     // Which paths have been read. See load().
     const read = new Set();
+    const errors = new Map();
     // The first answer of a collection that is followed: until it is in, the
     // collection has not been read, and saying so would read as empty.
     const first = new Map();
@@ -84,7 +85,9 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
             try {
                 await store.ready(path);
                 read.add(path);
+                errors.delete(path);
             } catch (err) {
+                errors.set(path, err);
                 // A failed read is reported and then answered from what this
                 // person has, which is the whole reason a viewer sees his own work
                 // rather than a blank page when the network is gone.
@@ -134,6 +137,7 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
 
         /** Whether the last read of this collection failed. */
         readFailed: path => store.readiness(path).failed,
+        readError: path => errors.get(path),
 
         /** The store underneath, for a caller that needs a layer by name. */
         store,

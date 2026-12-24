@@ -197,6 +197,17 @@ export function createRepository(adapter = localAdapter) {
         return done;
     }
 
+    /** An empty screen must not pass for an empty database. */
+    function reportReadFailure(collection) {
+        const error = adapter.readError?.(collection);
+        // Refused is an answer: a viewer is not let into everything.
+        if (!error || classifyWriteError(error, { canRefetch: !!adapter.watch }).reason === 'permission-denied') return;
+        reportWriteError({
+            collection, id: null, op: 'read', error, permanent: false,
+            advice: 'Could not load from the database, so what is on screen may be incomplete. Reload when online.',
+        });
+    }
+
     /** Loads a collection into memory once. Returns a promise for the caller. */
     function ready(collection) {
         if (loaded.has(collection)) return Promise.resolve(cache.get(collection));
@@ -207,6 +218,7 @@ export function createRepository(adapter = localAdapter) {
             // transient failure would be cached for the life of the page and
             // never retried.
             if (!adapter.readFailed?.(collection)) loaded.add(collection);
+            else reportReadFailure(collection);
             // Anything still queued is NEWER than anything the store can
             // return — that is what "not saved yet" means — so it goes on top.
             // Refusals do not: see `refused`.
