@@ -4,8 +4,8 @@
 
 DraftBoard is a React/Vite single-page app that renders an NFL draft board as a
 2D grid: positions as columns, draft rounds/tiers as rows. It was originally
-built for the Kansas City Chiefs but is fully data-driven via CSV/TXT files in
-`public/`, so it works for any team or custom mock.
+built for the Kansas City Chiefs; which team it is for is a setting, so it works
+for any team or custom mock.
 
 **Primary purpose: a broadcast companion, not a consumer product.** It's built
 as a content-enablement tool for **RGR Football** (Ryan Tracy + Daniel Hamrs,
