@@ -166,6 +166,8 @@ That is deliberate: he has to be on your board for you to disagree about him.
 
 
 **Unranked** is one of the filters in the top bar, alongside the tags.
+**Only others rated** shows players another board has placed or tagged and
+this one has not.
 
 ### Tags and remarks
 
