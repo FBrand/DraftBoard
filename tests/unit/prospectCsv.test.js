@@ -15,14 +15,14 @@ describe('the Add Players CSV', () => {
     it('reads remarks out of the evaluation cell, split by kind', () => {
         const csv = [
             CSV_COLUMNS.join(','),
-            '"Fernando Mendoza",QB,Indiana,like,1,1,,,,"Remarks:',
+            'p_1,"Fernando Mendoza",QB,Indiana,like,1,1,,,,"Remarks:',
             '+ Elite arm talent',
             '- Footwork under pressure',
             '• Two-year starter"',
         ].join('\n');
 
         const [row] = parseProspectCSV(csv);
-        expect(row).toMatchObject({ name: 'Fernando Mendoza', position: 'QB', school: 'Indiana' });
+        expect(row).toMatchObject({ id: 'p_1', name: 'Fernando Mendoza', position: 'QB', school: 'Indiana' });
         expect(row.strengths).toEqual(['Elite arm talent']);
         expect(row.weaknesses).toEqual(['Footwork under pressure']);
         expect(row.notes).toEqual(['Two-year starter']);
@@ -33,7 +33,7 @@ describe('the Add Players CSV', () => {
         // and "\n" turned both into gibberish.
         const csv = [
             CSV_COLUMNS.join(','),
-            '"Smith, Jr., Bob",RB,State,,2,1,,,,"Remarks:',
+            ',"Smith, Jr., Bob",RB,State,,2,1,,,,"Remarks:',
             '+ Contact balance"',
         ].join('\n');
 

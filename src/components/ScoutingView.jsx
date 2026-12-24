@@ -18,12 +18,12 @@ import { PLAYER_TAGS } from '../utils/playerTags';
 import AddProspectsModal from './AddProspectsModal';
 import SettingsModal from './SettingsModal';
 import { TextPromptDialog } from './Dialogs';
-import { ensureAllPlayers } from '../utils/seasonPlayers';
+import { ensureAllPlayers, markSeason } from '../utils/seasonPlayers';
 import { addProspect, savePlayerEdit, deletePlayer, restorePlayer, hiddenPlayers, toPoolPlayer, classify } from '../utils/prospects';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, openInvites, followBoards } from '../utils/boardRegistry';
+import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, openInvites, followBoards, viewedSeason } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
 import { playerKey } from '../utils/playerKey';
 import { entriesPath } from '../data/boardEntries';
@@ -454,14 +454,14 @@ export default function ScoutingView({ players }) {
     // produced, so a batch that ranks several players lands as one undo step
     // rather than one per player.
     const handleAddProspects = (rows) => {
-        // A row marked as an update is about somebody already on the board;
-        // adding him again would mint a second record for one man.
-        const ids = rows.map(r => (r.updateExisting
-            ? null
-            : addProspect({ name: r.name, position: r.position, school: r.school })));
+        // Each row says who it is: a known player joins this season, anybody else is new.
+        const ids = rows.map(r => {
+            if (!r.playerId) return addProspect({ name: r.name, position: r.position, school: r.school });
+            markSeason([r.playerId], viewedSeason()?.id, { cast: true });
+            return r.playerId;
+        });
 
         let entries = [...boards[activeBoard].entries];
-        const index = buildNameIndex(entries);
 
         rows.forEach((r, i) => {
             const round = r.round === '' ? null : parseInt(r.round, 10);
@@ -471,12 +471,12 @@ export default function ScoutingView({ players }) {
                 strengths: r.strengths, weaknesses: r.weaknesses, notes: r.notes,
                 updatedAt: new Date().toISOString(),
             };
-            const idx = findMatchingIndex(r.name, index, r);
+            const idx = entries.findIndex(e => e.playerId === ids[i]);
             if (idx !== -1) entries[idx] = { ...entries[idx], ...patch };
             else entries.push({ ...scoutingState.makeEntry(r.name, r.position, r.school, ids[i]), ...patch });
 
-            if (r.matrixTotal !== '') athleticMatrix.setScore(r.name, 'total', r.matrixTotal);
-            if (r.matrixPosition !== '') athleticMatrix.setScore(r.name, 'position', r.matrixPosition, r);
+            if (r.matrixTotal !== '') athleticMatrix.setScore(r.name, 'total', r.matrixTotal, { id: ids[i] });
+            if (r.matrixPosition !== '') athleticMatrix.setScore(r.name, 'position', r.matrixPosition, { id: ids[i] });
         });
 
         // The new players have to be in the pool before they can be ranked
@@ -484,8 +484,8 @@ export default function ScoutingView({ players }) {
         // for the hook's own reload.
         const pool = [...boardPlayers, ...rows
             .map((r, i) => ({ row: r, id: ids[i] }))
-            .filter(({ row, id }) => !boardPlayers.some(p => (id ? p.id === id : p.name === row.name)))
-            .map(({ row, id }) => ({ ...toPoolPlayer(row), ...(id ? { id } : {}) }))];
+            .filter(({ id }) => !boardPlayers.some(p => p.id === id))
+            .map(({ row, id }) => ({ ...toPoolPlayer(row), id }))];
 
         // rankBoard calls its resolver as entryFor(p.name, p) — the same
         // shape as this file's own `entryFor` above — so `pool`'s existing,
@@ -515,7 +515,7 @@ export default function ScoutingView({ players }) {
         let ordering = rankBoard(pool, lookup(entries));
         rows.forEach((r, i) => {
             if (r.rank === '') return;
-            const who = ordering.find(p => ids[i] && p.id === ids[i]) ?? ordering.find(p => p.name === r.name);
+            const who = ordering.find(p => p.id === ids[i]);
             const moved = who ? moveToRank(ordering, who, parseInt(r.rank, 10)) : null;
             if (!moved) return;
             entries = placeOne(entries, who, moved);
@@ -1033,7 +1033,6 @@ export default function ScoutingView({ players }) {
                 <AddProspectsModal
                     isOpen
                     onClose={() => { setAddOpen(false); setPendingImport(null); }}
-                    existingPlayers={boardPlayers}
                     onSubmit={handleAddProspects}
                     onOpenPlayer={select}
                     initialRows={pendingImport}

@@ -79,7 +79,7 @@ describe('board CSV', () => {
     });
 
     it('skips rows with no name instead of importing a blank player', () => {
-        expect(parseBoardCSV(`${BOARD_CSV_COLUMNS.join(',')}\n,QB,,,1,1`)).toHaveLength(0);
+        expect(parseBoardCSV(`${BOARD_CSV_COLUMNS.join(',')}\n,,QB,,,1,1`)).toHaveLength(0);
     });
 
     it('survives a name containing a comma', () => {

@@ -159,7 +159,7 @@ test('scouting: menus, settings, adding a player and exporting the board', async
         await expect(modal).toBeHidden();
     });
 
-    await test.step('a name already on the board is blocked, and cancelling writes nothing', async () => {
+    await test.step('a name already on the board has to be resolved, and cancelling writes nothing', async () => {
         await page.waitForSelector('.sg-row', { timeout: 30_000 });
         const existing = await page.locator('.sg-row .sg-name').first().innerText();
         const before = await page.locator('.sg-row').count();
@@ -171,10 +171,10 @@ test('scouting: menus, settings, adding a player and exporting the board', async
 
         await page.getByRole('button', { name: /^Review/ }).click();
 
-        // He is already there. Adding him again would make two of him, so the
-        // verification step says so and the submit stays shut until it is
-        // resolved — rather than the board quietly growing a duplicate.
-        await expect(modal.locator('.ap-collision')).toBeVisible();
+        // He may already be there. The verification step offers him and the
+        // submit stays shut until somebody says which — rather than the board
+        // quietly growing a duplicate.
+        await expect(modal.locator('.ap-item.blocked')).toBeVisible();
         await expect(modal.getByRole('button', { name: / to board$/ })).toBeDisabled();
 
         // Backing out leaves the board exactly as it was.

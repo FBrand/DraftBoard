@@ -1,31 +1,23 @@
 import { pickNumberOf } from './draftPhase';
+import { csvField, parseCsvLine } from './csvUtils';
+
+const COLUMNS = ['id', 'name', 'position', 'school', 'overall', 'team'];
+// Picks files written before the columns were renamed; the seed file is one.
+const RENAMED = { player: 'name', playerid: 'id' };
 
 /**
  * Serializes the current draft state into a robust CSV format with metadata headers.
  */
 export const serializeDraftState = (draftedPlayers, ourPicksLeft) => {
     const timestamp = new Date().toISOString();
-    // playerId is the registry id, when the pick has one — resolved once at
-    // ingestion (see reconcileDraft.js) rather than re-derived by name every
-    // time this file is read back in. See pickJoin.js: a pick is joined by
-    // this field first, name only as the fallback for a pick that predates
-    // it or was never resolved.
-    const headers = ["overall", "player", "position", "team", "playerId"];
-
     let csv = `# DraftBoard Session Export\n`;
     csv += `# Exported: ${timestamp}\n`;
     csv += `# OurPicksLeft: ${ourPicksLeft.join(",")}\n`;
-    csv += headers.join(",") + "\n";
+    csv += COLUMNS.join(",") + "\n";
 
     draftedPlayers.forEach(p => {
-        const row = [
-            p.pickNumber || "",
-            `"${(p.name || "").replace(/"/g, '""')}"`,
-            `"${(p.position || "").replace(/"/g, '""')}"`,
-            `"${(p.team || "").replace(/"/g, '""')}"`,
-            `"${(p.playerId || "").replace(/"/g, '""')}"`
-        ];
-        csv += row.join(",") + "\n";
+        const row = { ...p, id: p.playerId, overall: p.pickNumber };
+        csv += COLUMNS.map(c => csvField(row[c] || "")).join(",") + "\n";
     });
 
     return csv;
@@ -39,6 +31,8 @@ export const deserializeDraftState = (csvText) => {
     const lines = csvText.trim().split("\n");
     let ourPicksLeft = [];
     const draftedPlayers = [];
+    // Without a header somebody typed it, and nobody types ids.
+    let columns = null;
 
     lines.forEach(line => {
         line = line.trim();
@@ -61,31 +55,24 @@ export const deserializeDraftState = (csvText) => {
             return;
         }
 
-        // Skip header row
-        if (line.toLowerCase().startsWith("overall,")) return;
+        const parts = parseCsvLine(line);
+        const header = parts.map(h => h.trim().toLowerCase()).map(h => RENAMED[h] ?? h);
+        if (!columns && header.includes("name") && header.includes("overall")) {
+            columns = header;
+            return;
+        }
+        const row = Object.fromEntries((columns ?? COLUMNS.slice(1)).map((c, i) => [c, parts[i] ?? ""]));
 
-        // Parse data rows
-        // Simple CSV split (handles quotes roughly)
-        const parts = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
-        if (parts.length < 1) return;
-
-        var pickNumber = parseInt(parts[0], 10);
-        if (isNaN(pickNumber)) pickNumber = parts[0];
-
-        const name = (parts[1] || "").replace(/^"|"$/g, "").replace(/""/g, '"');
-        const position = (parts[2] || "").replace(/^"|"$/g, "").replace(/""/g, '"');
-        const team = (parts[3] || "").replace(/^"|"$/g, "").replace(/""/g, '"');
-        // Absent on a file written before this column existed, or a pick
-        // that was never resolved to a registry id — either way, absence
-        // just means "join by name," the fallback pickJoin.js already has.
-        const playerId = (parts[4] || "").replace(/^"|"$/g, "").replace(/""/g, '"') || null;
+        let pickNumber = parseInt(row.overall, 10);
+        if (isNaN(pickNumber)) pickNumber = row.overall;
 
         draftedPlayers.push({
-            name: name || "Unknown Player",
-            position: position || "",
+            name: row.name || "Unknown Player",
+            position: row.position || "",
+            school: row.school || "",
             pickNumber,
-            team: team || "-",
-            playerId,
+            team: row.team || "-",
+            playerId: row.id || null,
             drafted: true,
             draftedByUs: false // Will be reconciled by the hook
         });

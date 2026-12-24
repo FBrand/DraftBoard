@@ -1,0 +1,100 @@
+/**
+ * One incoming player under review: what was entered, what the fields show, and
+ * who it is taken to be. The review element draws this; nothing here is stored.
+ */
+import { match } from './matchPlayer';
+import { byId } from './playerRegistry';
+
+export const NEW = 'new';
+
+/** `edit`, `fixed` or absent (hidden), per preset. Free agency uses `roster`. */
+export const PRESETS = {
+    scouting: { name: 'edit', position: 'edit', school: 'edit', draftYear: 'fixed' },
+    draft: { name: 'edit', position: 'edit', school: 'edit', team: 'fixed', draftYear: 'fixed', draftRound: 'fixed', pickNumber: 'fixed' },
+    udfa: { name: 'edit', position: 'edit', school: 'edit', team: 'edit', draftYear: 'fixed' },
+    roster: {
+        name: 'edit', position: 'edit', school: 'edit', spot: 'edit', team: 'fixed',
+        previousTeam: 'edit', draftYear: 'edit', draftRound: 'edit',
+    },
+};
+
+const IDENTITY = ['name', 'position', 'school'];
+const FROM_RECORD = {
+    name: 'name', position: 'position', school: 'school', team: 'team', previousTeam: 'previousTeam',
+    draftYear: 'draftYear', draftRound: 'draftRound', pickNumber: 'draftPick',
+};
+
+export const isPlayer = row => !!row.choice && row.choice !== NEW;
+
+function matching(row) {
+    const f = row.fields;
+    const signing = row.preset === 'roster';
+    return match({
+        id: row.id,
+        name: f.name,
+        position: f.position || f.spot,
+        school: f.school,
+        draftYear: f.draftYear,
+        ...(signing && f.previousTeam ? { from: f.previousTeam } : {}),
+        ...(signing ? { team: f.team } : {}),
+    });
+}
+
+/** Selecting a player fills the fields a person could have typed. */
+function filled(row, player) {
+    const fields = { ...row.entered };
+    Object.entries(FROM_RECORD).forEach(([field, key]) => {
+        const value = player?.[key];
+        if (PRESETS[row.preset][field] === 'edit' && value != null && value !== '') fields[field] = value;
+    });
+    // A signing comes from the club the record has him at.
+    if (row.preset === 'roster' && player?.team && player.team !== fields.team) fields.previousTeam = player.team;
+    return fields;
+}
+
+/** Recomputes the candidates, and the choice where nobody has made one. */
+export function refresh(row) {
+    const { exactMatch, matches } = matching(row);
+    if (exactMatch) {
+        const kept = { ...row, matches, locked: true, choice: exactMatch.id };
+        return row.choice === exactMatch.id && row.locked ? { ...row, matches } : { ...kept, fields: filled(row, exactMatch) };
+    }
+    let { choice } = row;
+    if (!row.decided) choice = matches.length ? null : NEW;
+    return { ...row, matches, locked: false, choice };
+}
+
+/**
+ * @param {keyof PRESETS} preset
+ * @param {object} entered what was typed or imported; `id` if the source has one
+ * @param {object} [fixed] what the screen determines, whatever was entered
+ */
+export function createRow(preset, { id = null, ...entered } = {}, fixed = {}) {
+    const fields = { ...entered, ...fixed };
+    return refresh({ preset, id, entered: fields, fields, choice: null, decided: false, locked: false, matches: [] });
+}
+
+/** A candidate's id, or NEW. A perfect match cannot be unselected. */
+export function choose(row, choice) {
+    if (row.locked) return row;
+    if (choice === NEW) return { ...row, choice, decided: true, fields: { ...row.entered } };
+    return { ...row, choice, decided: true, fields: filled(row, byId(choice)) };
+}
+
+export function edit(row, key, value) {
+    const entered = { ...row.entered, [key]: value };
+    // Filling in what his record leaves blank is not changing who he is.
+    if (IDENTITY.includes(key) && isPlayer(row) && byId(row.choice)?.[key]) {
+        // Another name, position or school is another player.
+        return refresh({ ...row, id: null, entered, fields: { ...entered }, choice: NEW, decided: true, locked: false });
+    }
+    const next = { ...row, entered, fields: { ...row.fields, [key]: value } };
+    return isPlayer(row) ? next : refresh(next);
+}
+
+/** 'perfect', 'chosen', 'new', or 'open' while a choice is still owed. */
+export function statusOf(row) {
+    if (row.locked) return 'perfect';
+    if (row.choice === NEW) return 'new';
+    return row.choice ? 'chosen' : 'open';
+}

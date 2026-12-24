@@ -1,8 +1,13 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
-import { classify, parseProspectCSV, CSV_TEMPLATE } from '../utils/prospects';
+import { parseProspectCSV, CSV_TEMPLATE } from '../utils/prospects';
 import { PLAYER_TAGS } from '../utils/playerTags';
+import { createRow, refresh, isPlayer, statusOf } from '../utils/reviewRow';
+import { nameKey } from '../utils/nameMatcher';
+import { canonicalPosition } from '../utils/positionTaxonomy';
+import { draftYear as classYear } from '../utils/appSettings';
+import PlayerReview from './PlayerReview';
 
 /**
  * Adding prospects, in two steps.
@@ -16,9 +21,8 @@ import { PLAYER_TAGS } from '../utils/playerTags';
  * proposal rather than a bulk write you have to clean up afterwards. A CSV
  * may carry the enrichment columns too, in which case it arrives prefilled.
  *
- * Each player gets three rows: who he is, his numbers, and what you make of
- * him. The whole batch is on screen at once, so adding one player is the same
- * screen as adding twelve, just shorter.
+ * Step 2 lists the rows with who each is taken to be; the review element edits
+ * the selected one, with his numbers and what you make of him below.
  */
 
 // The same symbols the scouting card marks remarks with (see LIST_FIELDS in
@@ -42,11 +46,8 @@ const blankRow = (seed = {}) => ({
     name: '', position: '', school: '',
     tag: null, round: '', tier: '', rank: '', matrixTotal: '', matrixPosition: '',
     strengths: [], weaknesses: [], notes: [],
-    // Set once the analyst has said a fuzzy match is a different player.
-    keepDespiteMatch: false,
-    // Set once they have said the opposite: this IS the man already on the
-    // board, and the row should update him rather than create a second him.
-    updateExisting: false,
+    // Who he is taken to be, from the verification step on.
+    review: null,
     ...seed,
 });
 
@@ -56,13 +57,25 @@ const seedTag = (raw) => {
     return PLAYER_TAGS.some(t => t.id === v) ? v : null;
 };
 
-export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [], onSubmit, onOpenPlayer, initialRows = null }) {
+const STATUS = { perfect: 'already known', chosen: 'picked', new: 'new', open: 'choose who' };
+
+const withReview = (row, review) => ({
+    ...row, review,
+    name: review.fields.name ?? '', position: review.fields.position ?? '', school: review.fields.school ?? '',
+});
+
+const reviewed = row => withReview(row, createRow('scouting',
+    { id: row.id, name: row.name, position: row.position, school: row.school }, { draftYear: classYear() }));
+
+/** The same player twice in one batch. */
+const sameAs = r => (isPlayer(r.review) ? r.review.choice
+    : `${nameKey(r.name)}|${canonicalPosition(r.position)}|${r.school.trim().toLowerCase()}`);
+
+export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPlayer, initialRows = null }) {
     // Somebody outside this season's pool must be found, not added twice.
     // Nothing is submitted until the search covers every player.
     const [everyone, setEveryone] = useState(false);
-    useEffect(() => {
-        if (isOpen) ensureAllPlayers().then(() => setEveryone(true), () => setEveryone(false));
-    }, [isOpen]);
+    const [selected, setSelected] = useState(0);
     const [step, setStep] = useState('entry');
     // Pre-filled when somebody else collected the names — an import hands over
     // the rows its file named that no board knows, rather than dropping them.
@@ -73,6 +86,13 @@ export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [
     const [error, setError] = useState('');
     const nameRefs = useRef([]);
 
+    useEffect(() => {
+        if (!isOpen) return;
+        ensureAllPlayers().then(() => {
+            setEveryone(true);
+            setRows(prev => prev.map(r => (r.review ? withReview(r, refresh(r.review)) : r)));
+        }, () => setEveryone(false));
+    }, [isOpen]);
     useEscapeKey(onClose, isOpen);
 
     const setRow = (i, patch) => setRows(prev => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -103,8 +123,22 @@ export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [
     const toVerify = () => {
         if (!filled.length) return setError('Add at least one player.');
         setError('');
-        setRows(filled);
+        verify(filled);
+    };
+
+    const verify = (list) => {
+        const next = list.map(reviewed);
+        setRows(next);
+        setSelected(Math.max(0, next.findIndex(r => statusOf(r.review) === 'open')));
         setStep('verify');
+    };
+
+    // Back to typing shows what was typed, not what a selection filled in.
+    const toEntry = () => {
+        setRows(prev => prev.map(r => (r.review
+            ? { ...r, name: r.review.entered.name ?? '', position: r.review.entered.position ?? '', school: r.review.entered.school ?? '', review: null }
+            : r)));
+        setStep('entry');
     };
 
     const handleCSV = async (e) => {
@@ -115,13 +149,8 @@ export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [
             return setError('No players found in that file. Expected name,position,school on each line.');
         }
         // Straight to verification: an import proposes, it doesn't commit.
-        // A file is usually a board's worth of players who already exist —
-        // an evaluations export, say — so exact matches arrive proposed as
-        // updates. Still a proposal: the verification step shows every one and
-        // nothing is written until it is submitted.
-        setRows(parsed.map(p => blankRow({ ...p, tag: seedTag(p.tag), updateExisting: true })));
         setError('');
-        setStep('verify');
+        verify(parsed.map(p => blankRow({ ...p, tag: seedTag(p.tag) })));
     };
 
     const downloadTemplate = () => {
@@ -135,30 +164,21 @@ export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [
 
     // ---- step 2: verification ----------------------------------------------
 
-    // Each row is checked against the board AND against the rows above it, so
-    // the same name typed twice in one batch is caught the same way as a name
-    // that is already on the board. Filling in a different position or school
-    // is itself a resolution — it says these are two different men.
-    const verdicts = useMemo(() => {
-        if (step !== 'verify') return [];
-        const seen = [];
-        return rows.map(r => {
-            const against = [...existingPlayers, ...seen];
-            // Qualified by the whole identity: a name already on the board is
-            // only the SAME player if the position and school don't say
-            // otherwise. Two men with one name do turn up in a single class.
-            const v = classify(r.name, against, r);
-            seen.push({ name: r.name.trim(), position: r.position, school: r.school });
-            return v;
-        });
-    }, [rows, existingPlayers, step]);
+    const first = new Map();
+    const earlier = rows.map((r, i) => {
+        if (!r.review) return -1;
+        const key = sameAs(r);
+        if (first.has(key)) return first.get(key);
+        first.set(key, i);
+        return -1;
+    });
+    const blocked = rows.map((r, i) => !!r.review && (!r.name.trim() || statusOf(r.review) === 'open' || earlier[i] >= 0));
+    const blockedCount = blocked.filter(Boolean).length;
 
-    const blockedCount = verdicts.filter((v, i) => (
-        (v.kind === 'exact' && !rows[i].updateExisting)
-        || (v.kind === 'similar' && !rows[i].keepDespiteMatch && !rows[i].updateExisting)
-    )).length;
-
-    const removeRow = (i) => setRows(prev => prev.filter((_, j) => j !== i));
+    const removeRow = (i) => {
+        setRows(prev => prev.filter((_, j) => j !== i));
+        setSelected(s => Math.max(0, s > i ? s - 1 : Math.min(s, rows.length - 2)));
+    };
 
     const addBullet = (i, key) => setRow(i, { [key]: [...rows[i][key], ''] });
     const setBullet = (i, key, j, value) =>
@@ -168,12 +188,12 @@ export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [
 
     const submit = () => {
         if (blockedCount) return;
-        onSubmit(rows.map(r => ({
+        onSubmit(rows.map(({ review, ...r }) => ({
             ...r,
+            playerId: isPlayer(review) ? review.choice : null,
             name: r.name.trim(),
             position: r.position.trim().toUpperCase(),
             school: r.school.trim(),
-            updateExisting: !!r.updateExisting,
             strengths: r.strengths.map(s => s.trim()).filter(Boolean),
             weaknesses: r.weaknesses.map(s => s.trim()).filter(Boolean),
             notes: r.notes.map(s => s.trim()).filter(Boolean),
@@ -181,7 +201,8 @@ export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [
         onClose();
     };
 
-    const openExisting = (name) => { onOpenPlayer?.(name); onClose(); };
+    const openExisting = ({ id, name }) => { onOpenPlayer?.({ id, name }); onClose(); };
+    const current = step === 'verify' ? rows[selected] : null;
 
     // After every hook, so the hook order never changes with visibility.
     if (!isOpen) return null;
@@ -246,118 +267,87 @@ export default function AddProspectsModal({ isOpen, onClose, existingPlayers = [
                     </>
                 ) : (
                     <>
-                        <div className="ap-verify-list">
-                            {rows.map((r, i) => {
-                                const v = verdicts[i];
-                                const blocked = v?.kind === 'exact' || (v?.kind === 'similar' && !r.keepDespiteMatch);
-                                return (
-                                    <div key={i} className={`ap-player ${blocked ? 'blocked' : ''}`}>
-                                        {/* row 1 — who he is */}
-                                        <div className="ap-row ap-row-base">
-                                            <input className="text-input ap-name" value={r.name} placeholder="Player name"
-                                                onChange={e => setRow(i, { name: e.target.value })} />
-                                            <input className="text-input ap-pos" value={r.position} placeholder="Pos"
-                                                onChange={e => setRow(i, { position: e.target.value })} />
-                                            <input className="text-input ap-school" value={r.school} placeholder="School"
-                                                onChange={e => setRow(i, { school: e.target.value })} />
-                                            <div className="ap-tags">
-                                                {PLAYER_TAGS.map(t => (
-                                                    <button
-                                                        key={t.id} type="button" title={t.title}
-                                                        className={`ap-tag-btn ${r.tag === t.id ? 'active' : ''}`}
-                                                        onClick={() => setRow(i, { tag: r.tag === t.id ? null : t.id })}
-                                                    >{t.symbol}</button>
-                                                ))}
-                                            </div>
-                                            <button type="button" className="ap-remove" title="Remove this player"
-                                                onClick={() => removeRow(i)}>&times;</button>
-                                        </div>
+                        <ul className="ap-verify-list">
+                            {rows.map((r, i) => (
+                                <li key={i}>
+                                    <button type="button" aria-current={i === selected}
+                                        className={`ap-item ${i === selected ? 'selected' : ''} ${blocked[i] ? 'blocked' : ''}`}
+                                        onClick={() => setSelected(i)}>
+                                        <span className="up-match-name">{r.name || '(no name)'}</span>
+                                        <span className="up-match-meta">{[r.position, r.school].filter(Boolean).join(' · ')}</span>
+                                        <span className="ap-status">
+                                            {earlier[i] >= 0 ? `same as row ${earlier[i] + 1}` : STATUS[statusOf(r.review)]}
+                                        </span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
 
-                                        {/* row 2 — his numbers */}
-                                        <div className="ap-row ap-row-numbers">
-                                            {NUMBERS.map(f => (
-                                                <label key={f.key} className="ap-num">
-                                                    <span>{f.label}</span>
-                                                    <input type="number" min="1" className="text-input" value={r[f.key]}
-                                                        onChange={e => setRow(i, { [f.key]: e.target.value })} />
-                                                </label>
+                        {current?.review && (
+                            <div className="ap-detail" key={selected}>
+                                <PlayerReview row={current.review} onOpenPlayer={openExisting}
+                                    onChange={next => setRows(prev => prev.map((r, j) => (j === selected ? withReview(r, next) : r)))}>
+                                    <div className="ap-row">
+                                        <div className="ap-tags">
+                                            {PLAYER_TAGS.map(t => (
+                                                <button
+                                                    key={t.id} type="button" title={t.title}
+                                                    className={`ap-tag-btn ${current.tag === t.id ? 'active' : ''}`}
+                                                    onClick={() => setRow(selected, { tag: current.tag === t.id ? null : t.id })}
+                                                >{t.symbol}</button>
                                             ))}
                                         </div>
-
-                                        {/* row 3 — what you make of him */}
-                                        <div className="ap-row ap-row-remarks">
-                                            {BULLETS.map(b => (
-                                                <button key={b.key} type="button"
-                                                    className={`ap-add-btn ${b.cls}`}
-                                                    onClick={() => addBullet(i, b.key)}>
-                                                    <span className="ap-add-symbol" aria-hidden="true">{b.symbol}</span>
-                                                    {b.label}
-                                                </button>
-                                            ))}
-                                        </div>
-
-                                        {BULLETS.some(b => r[b.key].length > 0) && (
-                                            <div className="ap-bullets">
-                                                {BULLETS.map(b => r[b.key].map((text, j) => (
-                                                    <div key={`${b.key}-${j}`} className={`ap-bullet ${b.cls}`}>
-                                                        <span className="ap-bullet-symbol" aria-label={b.label}>{b.symbol}</span>
-                                                        <input className="text-input" value={text} autoFocus
-                                                            placeholder={b.label.replace('Add ', '')}
-                                                            onChange={e => setBullet(i, b.key, j, e.target.value)} />
-                                                        <button type="button" className="ap-remove"
-                                                            onClick={() => removeBullet(i, b.key, j)}>&times;</button>
-                                                    </div>
-                                                )))}
-                                            </div>
-                                        )}
-
-                                        {v?.kind === 'exact' && (
-                                            <div className="ap-collision">
-                                                <span>
-                                                    <strong>{v.match.name}</strong>
-                                                    {v.match.position ? ' (' + v.match.position + ')' : ''} is already
-                                                    on the board. A different position or school makes him a
-                                                    different player.
-                                                </span>
-                                                <button type="button" className="ap-link"
-                                                    onClick={() => setRow(i, { updateExisting: true })}>
-                                                    Yes — update him
-                                                </button>
-                                                <button type="button" className="ap-link"
-                                                    onClick={() => openExisting(v.match.name)}>Open his card</button>
-                                                <button type="button" className="ap-link"
-                                                    onClick={() => removeRow(i)}>Drop this row</button>
-                                            </div>
-                                        )}
-                                        {v?.kind === 'exact' && r.updateExisting && (
-                                            <div className="ap-collision ap-updating">
-                                                <span>Updating <strong>{v.match.name}</strong> — his tier, tag and remarks come from this row.</span>
-                                                <button type="button" className="ap-link"
-                                                    onClick={() => setRow(i, { updateExisting: false })}>Undo</button>
-                                            </div>
-                                        )}
-                                        {v?.kind === 'similar' && !r.keepDespiteMatch && !r.updateExisting && (
-                                            <div className="ap-collision">
-                                                <span>Looks like <strong>{v.match.name}</strong>{v.match.position ? ` (${v.match.position})` : ''}.</span>
-                                                <button type="button" className="ap-link"
-                                                    onClick={() => openExisting(v.match.name)}>Same player — open his card</button>
-                                                <button type="button" className="ap-link"
-                                                    onClick={() => setRow(i, { keepDespiteMatch: true })}>Different player — keep</button>
-                                            </div>
-                                        )}
+                                        <button type="button" className="ap-remove" title="Remove this player"
+                                            onClick={() => removeRow(selected)}>&times;</button>
                                     </div>
-                                );
-                            })}
-                        </div>
+
+                                    <div className="ap-row ap-row-numbers">
+                                        {NUMBERS.map(f => (
+                                            <label key={f.key} className="ap-num">
+                                                <span>{f.label}</span>
+                                                <input type="number" min="1" className="text-input" value={current[f.key]}
+                                                    onChange={e => setRow(selected, { [f.key]: e.target.value })} />
+                                            </label>
+                                        ))}
+                                    </div>
+
+                                    <div className="ap-row ap-row-remarks">
+                                        {BULLETS.map(b => (
+                                            <button key={b.key} type="button"
+                                                className={`ap-add-btn ${b.cls}`}
+                                                onClick={() => addBullet(selected, b.key)}>
+                                                <span className="ap-add-symbol" aria-hidden="true">{b.symbol}</span>
+                                                {b.label}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {BULLETS.some(b => current[b.key].length > 0) && (
+                                        <div className="ap-bullets">
+                                            {BULLETS.map(b => current[b.key].map((text, j) => (
+                                                <div key={`${b.key}-${j}`} className={`ap-bullet ${b.cls}`}>
+                                                    <span className="ap-bullet-symbol" aria-label={b.label}>{b.symbol}</span>
+                                                    <input className="text-input" value={text} autoFocus
+                                                        placeholder={b.label.replace('Add ', '')}
+                                                        onChange={e => setBullet(selected, b.key, j, e.target.value)} />
+                                                    <button type="button" className="ap-remove"
+                                                        onClick={() => removeBullet(selected, b.key, j)}>&times;</button>
+                                                </div>
+                                            )))}
+                                        </div>
+                                    )}
+                                </PlayerReview>
+                            </div>
+                        )}
 
                         <div className="modal-actions ap-actions">
-                            <button type="button" className="action-button secondary" onClick={() => setStep('entry')}>
+                            <button type="button" className="action-button secondary" onClick={toEntry}>
                                 Back
                             </button>
                             <div style={{ flex: 1 }} />
                             {blockedCount > 0 && (
                                 <span className="ap-blocked-note">
-                                    {blockedCount} name{blockedCount === 1 ? '' : 's'} still to resolve
+                                    {blockedCount} row{blockedCount === 1 ? '' : 's'} still to resolve
                                 </span>
                             )}
                             <button type="button" className="action-button primary"

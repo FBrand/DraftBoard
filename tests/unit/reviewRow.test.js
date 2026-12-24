@@ -1,0 +1,73 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createRow, choose, edit, statusOf, NEW } from '../../src/utils/reviewRow';
+import { repository } from '../../src/data/repository';
+import { playerFields } from '../../src/data/fieldNames';
+import { PLAYERS } from '../../src/utils/playerRegistry';
+
+const put = ({ id, ...p }) => repository.set(PLAYERS, id, playerFields.lean({ aliases: [], hidden: false, ...p }));
+const love = { id: 'p_love', name: 'Jeremiyah Love', position: 'RB', school: 'Notre Dame', draftYear: 2026 };
+
+beforeEach(async () => {
+    globalThis.resetStorage();
+    repository.invalidate();
+    await repository.ready(PLAYERS);
+    put(love);
+});
+
+const prospect = entered => createRow('scouting', entered, { draftYear: 2026 });
+
+describe('a row under review', () => {
+    it('preselects a perfect match, which cannot be unselected', () => {
+        const row = prospect({ name: 'Jeremiyah Love', position: 'RB', school: 'Notre Dame' });
+        expect(statusOf(row)).toBe('perfect');
+        expect(choose(row, NEW).choice).toBe('p_love');
+    });
+
+    it('owes a choice while there are candidates, and is new without any', () => {
+        expect(statusOf(prospect({ name: 'Jeremiah Love', position: 'RB' }))).toBe('open');
+        expect(statusOf(prospect({ name: 'Somebody Else', position: 'RB' }))).toBe('new');
+    });
+
+    it('fills from a selected player and restores what was entered', () => {
+        const row = choose(prospect({ name: 'Jeremiah Love' }), 'p_love');
+        expect(row.fields).toMatchObject({ name: 'Jeremiyah Love', position: 'RB', school: 'Notre Dame' });
+        expect(choose(row, NEW).fields).toMatchObject({ name: 'Jeremiah Love' });
+        expect(choose(row, NEW).fields.school).toBeUndefined();
+    });
+
+    it('becomes a new player when name, position or school is changed', () => {
+        const picked = choose(prospect({ name: 'Jeremiah Love' }), 'p_love');
+        const changed = edit(picked, 'school', 'Iowa');
+        expect(statusOf(changed)).toBe('new');
+        expect(changed.fields).toEqual({ name: 'Jeremiah Love', school: 'Iowa', draftYear: 2026 });
+    });
+
+    it('releases a perfect match only by such a change', () => {
+        const row = prospect({ name: 'Jeremiyah Love', position: 'RB', school: 'Notre Dame' });
+        const changed = edit(row, 'position', 'WR');
+        expect(statusOf(changed)).toBe('new');
+        expect(statusOf(edit(changed, 'position', 'RB'))).toBe('perfect');
+    });
+
+    it('keeps the choice made while the name is still being typed out', () => {
+        const typed = edit(prospect({ name: 'Jeremia' }), 'name', 'Jeremiah Love');
+        expect(statusOf(typed)).toBe('open');
+    });
+
+    it('never changes what the screen fixes', () => {
+        const row = choose(createRow('draft', { name: 'Jeremiah Love' }, { draftYear: 2027, team: 'KC' }), 'p_love');
+        expect(row.fields).toMatchObject({ draftYear: 2027, team: 'KC', name: 'Jeremiyah Love' });
+    });
+
+    it('takes a signing to come from the club the record has him at', () => {
+        put({ ...love, team: 'DEN' });
+        const row = choose(createRow('roster', { name: 'Jeremiah Love' }, { team: 'KC' }), 'p_love');
+        expect(row.fields).toMatchObject({ team: 'KC', previousTeam: 'DEN', draftYear: 2026 });
+    });
+
+    it('keeps an id the source carried, under another name', () => {
+        const row = createRow('scouting', { id: 'p_love', name: 'J. Love' }, { draftYear: 2026 });
+        expect(statusOf(row)).toBe('perfect');
+        expect(row.fields.name).toBe('Jeremiyah Love');
+    });
+});

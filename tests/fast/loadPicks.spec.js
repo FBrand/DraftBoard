@@ -41,9 +41,9 @@ test('draft: a saved file with signings in it loads back at the right pick', asy
     const download = page.waitForEvent('download');
     await more(page, /Save Picks/);
     const file = readFileSync(await (await download).path(), 'utf8');
-    expect(file, 'a signing has no pick number').toMatch(/^UDFA,/m);
+    expect(file, 'a signing has no pick number').toMatch(/^(?:[^,]*,){4}UDFA,/m);
     // The small class leaves the last few picks out.
-    const next = Math.max(...[...file.matchAll(/^(\d+),/gm)].map(m => Number(m[1]))) + 1;
+    const next = Math.max(...[...file.matchAll(/^(?:[^,]*,){4}(\d+),/gm)].map(m => Number(m[1]))) + 1;
 
     await more(page, /Reset Draft/);
     await page.getByRole('button', { name: 'Reset draft', exact: true }).click();

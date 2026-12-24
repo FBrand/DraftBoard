@@ -4487,3 +4487,23 @@ body.export-mode .card-glow {
 }
 
 .boards-loading { padding: 6px 16px; color: var(--chiefs-gold); font-size: 0.85rem; }
+
+/* ── Player review ─────────────────────────────────────────────────────── */
+.review { display: flex; flex-direction: column; gap: 10px; }
+/* Five candidates tall, then it scrolls. */
+.review-candidates { max-height: 11rem; overflow-y: auto; margin: 0; flex-shrink: 0; }
+.review-candidate { display: flex; align-items: center; gap: 8px; }
+.review-percent { margin-left: auto; }
+.up-match.chosen { background: rgba(255, 184, 28, 0.22); }
+.up-match:disabled { opacity: 0.45; cursor: default; }
+.review .text-input { box-sizing: border-box; min-width: 0; }
+.review input[readonly] { opacity: 0.6; }
+
+ul.ap-verify-list { list-style: none; margin: 0 0 8px; max-height: 9rem; flex-shrink: 0; gap: 2px; }
+.ap-detail { overflow-y: auto; min-height: 0; padding: 0 24px 8px; }
+.ap-item { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 5px 8px; border: 1px solid transparent; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ap-item.selected { border-color: var(--chiefs-gold); }
+.ap-item.blocked .ap-status { color: var(--chiefs-red); font-weight: 700; }
+.ap-status { margin-left: auto; font-size: 0.78rem; }
+
+.action-button:disabled { opacity: 0.45; cursor: default; }

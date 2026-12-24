@@ -84,8 +84,9 @@ describe('a session round trip', () => {
     });
 
     it('carries a registry id through the round trip, so a live/imported pick can be joined by id rather than name', () => {
-        const csv = serializeDraftState([{ ...player(1, 'Arvell Reese', 'EDGE', 'NYG'), playerId: 'p_abc123' }], []);
-        expect(csv).toContain('playerId');
+        const csv = serializeDraftState([{ ...player(1, 'Arvell Reese', 'EDGE', 'NYG'), playerId: 'p_abc123', school: 'Ohio State' }], []);
+        expect(deserializeDraftState(csv).draftedPlayers[0].school).toBe('Ohio State');
+        expect(csv).toContain('id,name,position,school,overall,team');
         expect(deserializeDraftState(csv).draftedPlayers[0].playerId).toBe('p_abc123');
     });
 

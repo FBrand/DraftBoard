@@ -6,7 +6,7 @@
  * Putting it in the data would mean a file that silently writes somewhere you
  * didn't mean.
  *
- *   round,tier,name,position,school,tag,evaluation
+ *   id,name,position,school,tag,round,tier,rank,matrixTotal,matrixPosition,evaluation
  *
  * Remarks fold into the evaluation cell rather than living in a file of their
  * own, one per line, each carrying the marker that says what kind it is —
@@ -26,11 +26,10 @@
 import { parseCsvLine, csvField } from './csvUtils';
 import { tagById, PLAYER_TAGS } from './playerTags';
 
-// THE board format — one file in, one file out. Matches prospects.CSV_COLUMNS
-// (what "+ Add Players" imports and its template hands you) and dataParser
-// reads it, so a board exported here can be imported again as it is.
+// THE board format — one file in, one file out. "+ Add Players" imports it too,
+// and dataParser reads it, so a board exported here can be imported again as it is.
 export const BOARD_CSV_COLUMNS = [
-    'name', 'position', 'school', 'tag', 'round', 'tier', 'rank',
+    'id', 'name', 'position', 'school', 'tag', 'round', 'tier', 'rank',
     'matrixTotal', 'matrixPosition', 'evaluation',
 ];
 
@@ -113,6 +112,7 @@ export function exportBoardCSV(players, { entryFor, remarksFor, matrixFor } = {}
         // object the board renders, so the caller supplies them.
         const matrix = matrixFor?.(p) ?? {};
         rows.push([
+            p.id ?? '',
             p.name,
             p.position ?? '',
             p.school ?? '',
@@ -151,7 +151,8 @@ export function parseBoardCSV(text) {
 
     const first = parseCsvLine(records[0]).map(h => h.trim().toLowerCase());
     const hasHeader = first.includes('name');
-    const columns = hasHeader ? first : BOARD_CSV_COLUMNS;
+    // Without a header somebody typed it, and nobody types ids.
+    const columns = hasHeader ? first : BOARD_CSV_COLUMNS.filter(c => c !== 'id');
     const body = hasHeader ? records.slice(1) : records;
 
     return body.map(record => {
@@ -159,6 +160,7 @@ export function parseBoardCSV(text) {
         const row = Object.fromEntries(columns.map((c, i) => [c, cells[i] ?? '']));
         if (!String(row.name ?? '').trim()) return null;
         return {
+            id: String(row.id ?? '').trim() || null,
             round: num(row.round),
             tier: num(row.tier),
             name: String(row.name).trim(),

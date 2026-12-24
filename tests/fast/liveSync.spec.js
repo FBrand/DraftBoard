@@ -82,6 +82,6 @@ test('draft: a pick made while Live Sync is still reading is kept', async ({ pag
     const download = page.waitForEvent('download');
     await more(/Save Picks/);
     const file = readFileSync(await (await download).path(), 'utf8');
-    expect(file).toMatch(/^1,"Handpicked Harry"/m);
-    expect(file).toMatch(/^2,"Feed Rookie Two"/m);
+    expect(file).toMatch(/^[^,]*,Handpicked Harry,QB,,1,/m);
+    expect(file).toMatch(/^[^,]*,Feed Rookie Two,URA,,2,/m);
 });

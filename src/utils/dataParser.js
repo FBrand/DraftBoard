@@ -11,7 +11,7 @@ import { splitRecords, parseRemarksCell, tagFromCell } from './boardCsv';
  * a file — so this reads the full column set, and the old three-column files
  * in public/ keep working because their columns are a subset of it.
  *
- *   name, position, school, tag, round, tier, rank,
+ *   id, name, position, school, tag, round, tier, rank,
  *   matrixTotal, matrixPosition, evaluation
  *
  * Two things are read leniently because both spellings exist in the wild:
@@ -64,6 +64,7 @@ export const parseRankings = (csvText) => {
         // writes "★" and a person types "like".
         const tag = tagFromCell(row.tag);
         return {
+            ...(cell(row, 'id') ? { id: cell(row, 'id') } : {}),
             name,
             position: cell(row, 'position'),
             school: cell(row, 'school'),

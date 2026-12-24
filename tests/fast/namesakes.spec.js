@@ -14,6 +14,7 @@ test('scouting: two players of one name are two players', async ({ page }) => {
     await modal.getByPlaceholder('Player name').first().fill(NAME);
     await modal.getByPlaceholder('e.g. EDGE').first().fill('LB');
     await modal.getByRole('button', { name: /^Review/ }).click();
+    await modal.getByRole('option', { name: 'New player' }).click();
     await modal.getByRole('button', { name: /to board$/ }).click();
     await expect(modal).toBeHidden({ timeout: 20_000 });
     expect(await records(page)).toHaveLength(2);
@@ -51,7 +52,7 @@ test('scouting: two players of one name are two players', async ({ page }) => {
     expect(tags).toEqual({ QB: false, LB: true });
 });
 
-test('the player form: picked from the list he is himself, typed he is new, and a twin is refused', async ({ page }) => {
+test('the player form: a known name has to be resolved, to him or to somebody new', async ({ page }) => {
     await openWarm(page, 'fa');
     await page.waitForSelector('.roster-grid', { timeout: 45_000 });
     const [known] = await records(page);
@@ -61,12 +62,13 @@ test('the player form: picked from the list he is himself, typed he is new, and 
         await form.locator('input').first().fill(NAME);
     };
     const position = form.locator('.up-position-pair input');
+    const newPlayer = form.getByRole('option', { name: 'New player' });
     const submit = form.locator('button[type="submit"], button.primary').last();
 
-    // The same name at the same position: no telling them apart.
+    // The same name at the same position: it has to be said which is meant.
     await open();
     await position.fill('QB');
-    await expect(form.getByText(/is already known/)).toBeVisible();
+    await expect(form.getByText(/Pick the player/)).toBeVisible();
     await expect(submit).toBeDisabled();
 
     // Picked, he is the one there is.
@@ -75,9 +77,10 @@ test('the player form: picked from the list he is himself, typed he is new, and 
     await expect(form).toBeHidden();
     expect(await records(page)).toEqual([known]);
 
-    // Typed with another position, he is somebody else, and both are there.
+    // Said to be new, he is somebody else, and both are there.
     await open();
     await position.fill('LB.M');
+    await newPlayer.click();
     await submit.click();
     await expect(form).toBeHidden();
     await expect.poll(async () => (await records(page)).length).toBe(2);

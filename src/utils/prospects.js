@@ -12,7 +12,7 @@
  * that he exists is a fact, where he belongs is an opinion.
  */
 import { buildNameIndex, findMatchingIndex, findCompatibleIndex } from './nameMatcher';
-import { register, resolve } from './playerRegistry';
+import { createPlayer, resolve } from './playerRegistry';
 import { markSeason, leaveSeason } from './seasonPlayers';
 import { readStage } from '../data/stageStore';
 import {
@@ -26,7 +26,7 @@ import { viewedSeason } from './boardRegistry';
 // previous answer would write one season's work into another's key.
 const seasonId = () => viewedSeason()?.id ?? null;
 
-import { parseRemarksCell, splitRecords } from './boardCsv';
+import { parseRemarksCell, splitRecords, BOARD_CSV_COLUMNS } from './boardCsv';
 import { parseCsvLine } from './csvUtils';
 
 const STORAGE_KEY = 'prospects_v1';
@@ -190,7 +190,7 @@ export function addProspect({ name, position, school, addedBy = null }) {
     // rather than two — and so two experts adding two DIFFERENT players write
     // two documents instead of overwriting each other's list.
     writeProspect(seasonId(), aboutKey(identityOf(player)), player);
-    const id = register({ ...player, draftYear: viewedSeason()?.year });
+    const id = createPlayer({ ...player, draftYear: viewedSeason()?.year });
     markSeason([id], seasonId(), { cast: true });
     return id;
 }
@@ -316,15 +316,7 @@ export function applyProspects(filePlayers) {
  * optional and only PREFILL the verification step — an import commits nothing
  * on its own, exactly like a typed row.
  */
-export const CSV_COLUMNS = [
-    'name', 'position', 'school',
-    'tag', 'round', 'tier', 'rank', 'matrixTotal', 'matrixPosition',
-    // What the analyst actually said about him. One cell, one remark per
-    // line, marked by its symbol — see boardCsv.formatRemarksCell for why it
-    // is prefixed "Remarks:" (a cell starting with + or - is read as a formula
-    // by Sheets and Excel, and the contents are mangled before you ever save).
-    'evaluation',
-];
+export const CSV_COLUMNS = BOARD_CSV_COLUMNS;
 
 export const CSV_TEMPLATE = `${CSV_COLUMNS.join(',')}\n`;
 
@@ -333,13 +325,20 @@ export function parseProspectCSV(text) {
     // evaluation cell holds several lines inside one quoted field, and a
     // player's name may contain a comma. Splitting on "," and "\n" turned
     // both into gibberish.
-    const records = splitRecords(String(text ?? '').split(/\r?\n/))
-        .filter(l => l.trim() && !l.trim().startsWith('#'))
-        .filter(l => !/^name\s*,/i.test(l.trim()));
+    let records = splitRecords(String(text ?? '').split(/\r?\n/))
+        .filter(l => l.trim() && !l.trim().startsWith('#'));
+    // Columns go by the header. Without one, somebody typed it: no id column.
+    const header = records.length ? parseCsvLine(records[0]).map(h => h.trim().toLowerCase()) : [];
+    const named = header.includes('name');
+    const columns = named
+        ? header.map(h => CSV_COLUMNS.find(c => c.toLowerCase() === h) ?? h)
+        : CSV_COLUMNS.filter(c => c !== 'id');
+    if (named) records = records.slice(1);
 
     return records.map(record => {
         const cells = parseCsvLine(record);
-        const row = Object.fromEntries(CSV_COLUMNS.map((col, i) => [col, (cells[i] ?? '').trim()]));
+        const row = Object.fromEntries(columns.map((col, i) => [col, (cells[i] ?? '').trim()]));
+        CSV_COLUMNS.forEach(col => { row[col] ??= ''; });
 
         // Remarks arrive as one cell and are split back into the three lists
         // the verification step and the board entry already speak.
