@@ -39,3 +39,22 @@ for (const email of [null, 'calm@example.com']) {
         expect(await page.evaluate(() => window.alarms)).toEqual([]);
     });
 }
+
+test('a board first opened while the connection was down is there once it is back', async ({ browser }) => {
+    test.setTimeout(240_000);
+    // The roster needs one board; the others are first read in Scouting.
+    const { page } = await open(browser, { view: 'roster' });
+    await page.waitForSelector('.rv-slot-name', { timeout: 40_000 });
+    await page.waitForTimeout(3000);
+
+    await page.context().setOffline(true);
+    await page.getByRole('button', { name: '🔎 Scouting', exact: true }).click();
+    await page.waitForTimeout(15_000);
+    await page.context().setOffline(false);
+    await page.waitForTimeout(15_000);
+
+    await page.locator('.switcher-btn', { hasText: 'Dan' }).click();
+    const him = page.locator('.sg-row', { hasText: 'Fernando Mendoza' }).first();
+    await expect(him).toBeVisible({ timeout: 30_000 });
+    await expect(him, 'Dan ranked him, and the board says nobody did').not.toContainText('???', { timeout: 20_000 });
+});
