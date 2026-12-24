@@ -8,7 +8,9 @@ import Menu from './Menu';
 import usePlayerTags from '../hooks/usePlayerTags';
 import { isDraftComplete, isUndraftedSigning } from '../utils/draftPhase';
 import { getSessionTeam } from '../utils/appSettings';
-import { csvField, parseCsvLine } from '../utils/csvUtils';
+import { formatUdfaList, parseUdfaList, reviewUdfaRows, signingsFrom } from '../utils/udfaList';
+import { ensureAllPlayers } from '../utils/seasonPlayers';
+import ImportModal from './ImportModal';
 
 // UDFA reuses the exact board-grid Draft uses (see CenterBoard.jsx) — "who's
 // left" is already what its default Normal view (isFocusMode=false) shows,
@@ -37,42 +39,29 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
     );
 
     const exportSigned = () => {
-        const rows = [['name', 'position', 'school', 'team'].join(',')];
-        signed.forEach(p => rows.push(
-            [p.name, p.position ?? '', p.school ?? '', p.team ?? team].map(csvField).join(','),
-        ));
-        const url = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+        const url = URL.createObjectURL(new Blob([formatUdfaList(signed)], { type: 'text/csv' }));
         const a = document.createElement('a');
         a.href = url;
         a.download = `udfa_${team.toLowerCase()}.csv`;
         a.click();
     };
 
+    // An import is a proposal: every row is reviewed before anybody is signed.
+    const [pendingImport, setPendingImport] = useState(null);
     const importSigned = async (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (!file || !signUndrafted) return;
-        const lines = (await file.text()).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        const header = parseCsvLine(lines[0]).map(h => h.trim().toLowerCase());
-        const hasHeader = header.includes('name');
-        const cols = hasHeader ? header : ['name', 'position', 'school', 'team'];
+        const rows = parseUdfaList(await file.text());
+        if (!rows.length) return;
+        await ensureAllPlayers();
+        setPendingImport(rows);
+    };
 
-        (hasHeader ? lines.slice(1) : lines).forEach(line => {
-            const cells = parseCsvLine(line);
-            const row = Object.fromEntries(cols.map((c, i) => [c, (cells[i] ?? '').trim()]));
-            if (!row.name) return;
-            // Straight through signUndrafted, the same path the button uses —
-            // so an imported signing records the same facts as a typed one.
-            signUndrafted({
-                name: row.name,
-                position: (row.position ?? '').toUpperCase(),
-                school: row.school ?? '',
-                arrival: 'UDFA',
-                overallRank: 999,
-                round: null,
-                tier: null,
-                isUnranked: true,
-            });
-        });
+    const applyImport = (reviewed) => {
+        // The same path the button uses, so a signing records the same facts.
+        signUndrafted(signingsFrom(reviewed));
+        setPendingImport(null);
     };
 
     // A player is undrafted only once the draft is over, so signing is held
@@ -184,6 +173,11 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                 </div>
             </div>
             </div>
+
+            {pendingImport && (
+                <ImportModal title="Sign these players?" rows={pendingImport} review={reviewUdfaRows}
+                    onConfirm={applyImport} onCancel={() => setPendingImport(null)} />
+            )}
 
             <UnrankedModal
                 key={`udfa-sign-${signPlayer?.name ?? 'none'}`}

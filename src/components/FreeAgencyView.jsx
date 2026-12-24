@@ -4,8 +4,8 @@ import useIsMobile from '../hooks/useIsMobile';
 import * as faState from '../utils/faState';
 import * as rosterState from '../utils/rosterState';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
-import { applyRosterRows } from '../utils/rosterImport';
-import RosterImportModal from './RosterImportModal';
+import { applyRosterRows, reviewRosterRows, rosterNote } from '../utils/rosterImport';
+import ImportModal from './ImportModal';
 import { getSessionTeam } from '../utils/appSettings';
 import { SPECIALIST_IDS } from '../utils/rosterState';
 import { makeSlot, resolvePosition } from '../utils/rosterState';
@@ -334,10 +334,11 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
             </div>
 
             {pendingImport && (
-                <RosterImportModal
+                <ImportModal
                     title="Import these candidates?"
                     rows={pendingImport}
-                    team={getSessionTeam()}
+                    review={rows => reviewRosterRows(rows, getSessionTeam())}
+                    note={reviewed => rosterNote(reviewed, state.positionConfig)}
                     spots={[...state.positionConfig.offense, ...state.positionConfig.defense].map(r => r.label).concat(SPECIALIST_IDS)}
                     onConfirm={applyImport}
                     onCancel={() => setPendingImport(null)}

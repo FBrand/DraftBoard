@@ -2,8 +2,8 @@
  * The roster and free agency file: one line per player, in depth order. Which
  * rows the chart has, and how many spots, stay as set up in the app.
  */
-import { csvField, parseCsvLine } from './csvUtils';
-import { splitRecords } from './boardCsv';
+import { csvField } from './csvUtils';
+import { parseNamedRows } from './boardCsv';
 
 export const ROSTER_COLUMNS = [
     'id', 'name', 'position', 'school', 'spot', 'zone', 'arrival',
@@ -21,23 +21,15 @@ const rowsOf = layout => [...(layout.offense ?? []), ...(layout.defense ?? [])];
 
 /** @returns rows with every column as a string, `zone` as the slot's own. */
 export function parseRosterList(text) {
-    const records = splitRecords(String(text ?? '').split(/\r?\n/))
-        .filter(r => r.trim() && !r.trim().startsWith('#'));
-    const header = records.length ? parseCsvLine(records[0]).map(h => h.trim().toLowerCase()) : [];
-    const named = header.includes('name');
-    // The old one-row-per-position layout, which would read as nonsense.
-    if (!named && header.includes('phase')) return [];
-    // Without a header somebody typed it, and nobody types ids.
-    const columns = named
-        ? header.map(h => ROSTER_COLUMNS.find(c => c.toLowerCase() === h) ?? h)
-        : ROSTER_COLUMNS.filter(c => c !== 'id');
+    // The old one-row-per-position layout would read as nonsense.
+    const first = String(text ?? '').split(/\r?\n/).find(l => l.trim() && !l.trim().startsWith('#')) ?? '';
+    const header = first.toLowerCase().split(',').map(h => h.trim());
+    if (header.includes('phase') && !header.includes('name')) return [];
 
-    return records.slice(named ? 1 : 0).map(record => {
-        const cells = parseCsvLine(record);
-        const row = Object.fromEntries(columns.map((c, i) => [c, String(cells[i] ?? '').trim()]));
+    return parseNamedRows(text, ROSTER_COLUMNS).map(row => {
         ROSTER_COLUMNS.forEach(c => { row[c] ??= ''; });
         return { ...row, id: row.id || null, zone: zoneOf(row.zone) };
-    }).filter(r => r.name);
+    });
 }
 
 /** @param {(id: string) => object|null} recordOf the player behind a slot */

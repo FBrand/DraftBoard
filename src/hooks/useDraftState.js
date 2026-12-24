@@ -502,43 +502,51 @@ export const useDraftState = () => {
      * pick 10. UDFA signings sit past the end of the draft (258+) — the number
      * is an identifier, not a pick — and `currentPick` never moves.
      */
-    const signUndrafted = useCallback((player) => {
-        if (player.drafted || !editable()) return;
-        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school, draftYear: seasonYear() });
-        if (alreadyTaken({ id: playerId })) return;
-        if (tooLate(playerId)) return;
-        saveHistory();
+    // One signing from a card or the form, or all of a file at once: numbered
+    // one after another, which separate calls on the same render cannot be.
+    const signUndrafted = useCallback((input) => {
+        if (!editable()) return;
 
         // Signings are numbered on from the end of the draft. UDFA rows read
         // from the CSV carry a label instead of a number and contribute
         // nothing to the count, which is fine — the number only has to be
         // unique and after the draft.
-        const lastUdfaPick = draftedPlayers.reduce((max, p) => {
+        let pickNumber = draftedPlayers.reduce((max, p) => {
             if (!isUndraftedSigning(p)) return max;
             const n = Number(p.pickNumber);
             return Number.isFinite(n) ? Math.max(max, n) : max;
         }, lastDraftPick());
-        const pickNumber = lastUdfaPick + 1;
-        // An explicitly empty team is "signed, no club yet" and must survive;
-        // only an absent key falls back to whose offseason this is.
-        const club = player.team === undefined ? sessionTeam() : (player.team || null);
-        const signed = { ...player, playerId, drafted: true, pickNumber, draftedByUs: club === sessionTeam(), team: club };
+        const signed = [];
+        const onBoard = new Map();
+        [input].flat().forEach(player => {
+            if (player.drafted) return;
+            const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school, draftYear: seasonYear() });
+            if (alreadyTaken({ id: playerId }) || signed.some(s => s.playerId === playerId)) return;
+            if (tooLate(playerId)) return;
+            pickNumber += 1;
+            // An explicitly empty team is "signed, no club yet" and must survive;
+            // only an absent key falls back to whose offseason this is.
+            const club = player.team === undefined ? sessionTeam() : (player.team || null);
+            const signing = { ...player, playerId, drafted: true, pickNumber, draftedByUs: club === sessionTeam(), team: club };
+            signed.push(signing);
+            // `player` came from a card already resolved to render it — id-first,
+            // never bare-name matching for a normal draft/sign action.
+            const at = indexOfPlayer(player, players);
+            if (at >= 0) onBoard.set(at, signing);
+        });
+        if (!signed.length) return;
 
-        // `player` came from a card already resolved to render it — id-first,
-        // never bare-name matching for a normal draft/sign action. The real
-        // fallback case is UnrankedModal's typed-name-with-no-id path.
-        const matchIdx = indexOfPlayer(player, players);
-        setPlayers(prev => prev.map((p, idx) => (idx === matchIdx ? { ...p, ...signed } : p)));
-        setDraftedPlayers(prev => [...prev, signed]);
+        saveHistory();
+        setPlayers(prev => prev.map((p, idx) => (onBoard.has(idx) ? { ...p, ...onBoard.get(idx) } : p)));
+        setDraftedPlayers(prev => [...prev, ...signed]);
 
-        // Going undrafted is just as much a league-entry fact as being picked.
-        const id = playerId;
-        // Same reason as a drafted pick: an undrafted signing is a fact on a
-        // player, and only the live draft's signings belong to everybody.
-        if (id && !alone.current) {
-            setFacts(id, {
-                isUdfa: true, draftYear: seasonYear(), draftPick: null, draftRound: null, team: club,
-            }, privatePick());
+        // Going undrafted is just as much a league-entry fact as being picked,
+        // and only the live draft's signings belong to everybody.
+        if (!alone.current) {
+            setFactsMany(signed.filter(s => s.playerId).map(s => ({
+                id: s.playerId,
+                patch: { isUdfa: true, draftYear: seasonYear(), draftPick: null, draftRound: null, team: s.team },
+            })), privatePick());
         }
     }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken, editable, tooLate]);
 

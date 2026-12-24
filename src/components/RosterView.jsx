@@ -2,8 +2,8 @@ import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
-import { applyRosterRows } from '../utils/rosterImport';
-import RosterImportModal from './RosterImportModal';
+import { applyRosterRows, reviewRosterRows, rosterNote } from '../utils/rosterImport';
+import ImportModal from './ImportModal';
 import {
     loadState, saveState, defaultState, followState, followPath,
     loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
@@ -611,10 +611,11 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
             </div>
 
             {pendingImport && (
-                <RosterImportModal
+                <ImportModal
                     title="Import this roster?"
                     rows={pendingImport}
-                    team={getSessionTeam()}
+                    review={rows => reviewRosterRows(rows, getSessionTeam())}
+                    note={reviewed => rosterNote(reviewed, state.positionConfig)}
                     spots={[...state.positionConfig.offense, ...state.positionConfig.defense].map(r => r.label).concat(SPECIALIST_IDS)}
                     onConfirm={applyImport}
                     onCancel={() => setPendingImport(null)}

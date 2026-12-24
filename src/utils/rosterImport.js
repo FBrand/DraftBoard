@@ -27,6 +27,15 @@ export const reviewRosterRows = (rows, team) => rows.map(row => ({
     }, { team }),
 }));
 
+/** What confirming will do that the rows do not say. */
+export function rosterNote(reviewed, layout) {
+    const spots = [...(layout.offense ?? []), ...(layout.defense ?? [])].map(r => r.label)
+        .concat('P', 'K', 'LS').map(s => s.toUpperCase());
+    const lost = reviewed.filter(r => r.zone !== 'ir' && r.zone !== 'cut'
+        && !spots.includes(String(r.review.fields.spot ?? '').toUpperCase())).length;
+    return `It replaces the current depth chart.${lost ? ` ${lost} with no spot on this chart will go to Cuts.` : ''}`;
+}
+
 /**
  * @param {Array} rows from reviewRosterRows, every choice made
  * @param {object} layout positionConfig

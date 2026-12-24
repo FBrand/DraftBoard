@@ -172,6 +172,25 @@ export function parseBoardCSV(text) {
     }).filter(Boolean);
 }
 
+/**
+ * One object per line, by the header's names. Without a header somebody typed it,
+ * and nobody types ids. A column the file does not have is left undefined.
+ */
+export function parseNamedRows(text, columns) {
+    const records = splitRecords(String(text ?? '').split(/\r?\n/))
+        .filter(r => r.trim() && !r.trim().startsWith('#'));
+    const header = records.length ? parseCsvLine(records[0]).map(h => h.trim().toLowerCase()) : [];
+    const named = header.includes('name');
+    const names = named
+        ? header.map(h => columns.find(c => c.toLowerCase() === h) ?? h)
+        : columns.filter(c => c !== 'id');
+
+    return records.slice(named ? 1 : 0).map(record => {
+        const cells = parseCsvLine(record);
+        return Object.fromEntries(names.map((c, i) => [c, String(cells[i] ?? '').trim()]));
+    }).filter(r => r.name);
+}
+
 /** Rejoins lines that belong to one record, because a cell may contain them. */
 export function splitRecords(lines) {
     const records = [];
