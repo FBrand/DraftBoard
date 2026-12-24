@@ -5,18 +5,19 @@ import {
 } from '@dnd-kit/core';
 import PlayerCard from './PlayerCard';
 import { tierLabel } from '../utils/boardRanking';
+import { playerKey } from '../utils/playerKey';
 
 // One draggable+droppable row. Draggable via the handle only (keeps the
 // click-to-select target free of drag-listener interference) — same split
 // DepthChartGrid.jsx uses for its position-row reordering.
 function Row({ player, rank, group, onSelect, isSelected }) {
     const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
-        id: `sc-drag-${player.name}`,
-        data: { name: player.name },
+        id: `sc-drag-${playerKey(player)}`,
+        data: { key: playerKey(player) },
     });
     const { setNodeRef: setDropRef, isOver } = useDroppable({
-        id: `sc-drop-${player.name}`,
-        data: { name: player.name },
+        id: `sc-drop-${playerKey(player)}`,
+        data: { key: playerKey(player) },
     });
 
     return (
@@ -49,9 +50,9 @@ function Row({ player, rank, group, onSelect, isSelected }) {
 // (moving the player into the tier it was dropped among) — see
 // ScoutingView.jsx's handleReorder. Ranks themselves are derived, never
 // stored; see boardRanking.js.
-export default function ScoutingLeftPanel({ orderedPlayers, selectedName, onSelect, onReorder }) {
+export default function ScoutingLeftPanel({ orderedPlayers, selectedKey, onSelect, onReorder }) {
     const [searchTerm, setSearchTerm] = useState('');
-    const [activeName, setActiveName] = useState(null);
+    const [activeKey, setActiveKey] = useState(null);
 
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -66,28 +67,28 @@ export default function ScoutingLeftPanel({ orderedPlayers, selectedName, onSele
         : orderedPlayers;
 
     const handleDragStart = useCallback(({ active }) => {
-        setActiveName(active.data.current?.name ?? null);
+        setActiveKey(active.data.current?.key ?? null);
     }, []);
 
     const handleDragEnd = useCallback(({ active, over }) => {
-        setActiveName(null);
+        setActiveKey(null);
         if (!over) return;
-        const fromName = active.data.current?.name;
-        const toName = over.data.current?.name;
-        if (!fromName || !toName || fromName === toName) return;
+        const from = active.data.current?.key;
+        const to = over.data.current?.key;
+        if (!from || !to || from === to) return;
 
-        const names = orderedPlayers.map(p => p.name);
-        const fromIdx = names.indexOf(fromName);
-        const toIdx = names.indexOf(toName);
+        const keys = orderedPlayers.map(playerKey);
+        const fromIdx = keys.indexOf(from);
+        const toIdx = keys.indexOf(to);
         if (fromIdx === -1 || toIdx === -1) return;
 
-        const next = [...names];
+        const next = [...keys];
         const [moved] = next.splice(fromIdx, 1);
         next.splice(toIdx, 0, moved);
         onReorder(next);
     }, [orderedPlayers, onReorder]);
 
-    const activePlayer = activeName ? orderedPlayers.find(p => p.name === activeName) : null;
+    const activePlayer = activeKey ? orderedPlayers.find(p => playerKey(p) === activeKey) : null;
 
     return (
         <div className="side-panel left-panel">
@@ -116,18 +117,18 @@ export default function ScoutingLeftPanel({ orderedPlayers, selectedName, onSele
                 <span className="scouting-rank-heading-player">PLAYER</span>
             </div>
 
-            <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveName(null)}>
+            <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveKey(null)}>
                 <div className="panel-content scroll-container">
                     {visible.length > 0 ? (
                         <div className="scouting-rank-list">
                             {visible.map(player => (
                                 <Row
-                                    key={`${player.name}|${player.position}`}
+                                    key={playerKey(player)}
                                     player={player}
                                     rank={player.overallRank ?? null}
                                     group={tierLabel(player.round, player.tier)}
                                     onSelect={onSelect}
-                                    isSelected={player.name === selectedName}
+                                    isSelected={playerKey(player) === selectedKey}
                                 />
                             ))}
                         </div>

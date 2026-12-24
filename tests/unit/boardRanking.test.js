@@ -285,3 +285,17 @@ describe('whose position the board shows', () => {
         expect(ranked[0].overallRank).toBeNull();
     });
 });
+
+describe('two players of one name', () => {
+    const twins = [
+        { id: 'p_1', name: 'Mike Williams', round: 1, tier: 1, withinGroup: 1 },
+        { id: 'p_2', name: 'Somebody', round: 1, tier: 1, withinGroup: 2 },
+        { id: 'p_3', name: 'Mike Williams', round: 2, tier: 1, withinGroup: 1 },
+    ];
+
+    it('typing a rank moves the one meant and leaves the other in the order', () => {
+        expect(moveToRank(twins, twins[2], 2)).toMatchObject({ round: 1, tier: 1 });
+        expect(moveToRank(twins, twins[2], 2).withinGroup).toBeGreaterThan(1);
+        expect(moveToRank(twins, twins[2], 2).withinGroup).toBeLessThan(2);
+    });
+});

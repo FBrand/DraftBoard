@@ -1,3 +1,4 @@
+import { playerKey } from './playerKey';
 import { getPositionValue } from './appSettings';
 
 /**
@@ -197,9 +198,12 @@ export function rankBoard(players, entryFor) {
  * The player adopts the tier of whoever he lands beside, so a rank move can
  * never contradict rule 1 (tiers are authoritative).
  */
-export function moveToRank(rankedPlayers, name, targetRank) {
-    const order = rankedPlayers.filter(p => p.name !== name);
-    if (order.length === rankedPlayers.length) return null;
+export function moveToRank(rankedPlayers, who, targetRank) {
+    const at = rankedPlayers.findIndex(typeof who === 'string'
+        ? p => p.name === who
+        : p => playerKey(p) === playerKey(who));
+    if (at === -1) return null;
+    const order = rankedPlayers.filter((_, i) => i !== at);
 
     const to = Math.max(0, Math.min(order.length, targetRank - 1));
     const before = order[to - 1] ?? null;   // the player he lands behind

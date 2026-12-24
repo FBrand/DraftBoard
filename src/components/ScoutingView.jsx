@@ -25,6 +25,7 @@ import * as playerRegistry from '../utils/playerRegistry';
 
 import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, openInvites, followBoards } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
+import { playerKey } from '../utils/playerKey';
 import { entriesPath } from '../data/boardEntries';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
 import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
@@ -76,11 +77,10 @@ export default function ScoutingView({ players }) {
     // the active board alone — see boardsToOpen.
     const { pools } = useBoardRankings(players, { allBoards: true });
     const boardPlayers = pools?.[activeBoard] ?? players;
-    const [selectedNameParam, setSelectedNameParam] = useUrlParam('player', '');
-    const selectedName = selectedNameParam || null;
+    // The address holds his name, or his id where somebody else has the name.
+    const [selectedParam, setSelectedParam] = useUrlParam('player', '');
     // replace, not push: flicking between players shouldn't fill the history
     // stack, but the address bar should still point at whoever is open.
-    const setSelectedName = (name) => setSelectedNameParam(name ?? '', { replace: true });
     const [tagFilter, setTagFilter] = useState('all');
     const [addOpen, setAddOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -210,6 +210,19 @@ export default function ScoutingView({ players }) {
         [boardPlayers, entryIndex],
     );
 
+    const selectedPlayer = selectedParam
+        ? effectivePlayers.find(p => p.id === selectedParam) ?? effectivePlayers.find(p => p.name === selectedParam) ?? null
+        : null;
+    const selectedKey = playerKey(selectedPlayer);
+    const selectedId = selectedPlayer?.id ?? null;
+    /** Takes a player, a name from a link, or nothing to close the card. */
+    const select = (who) => {
+        const shared = who?.id && effectivePlayers.some(p => p.id !== who.id && p.name === who.name);
+        const ref = typeof who === 'string' ? who : who ? (shared ? who.id : who.name) : '';
+        setSelectedParam(ref, { replace: true });
+    };
+    const toggleSelected = p => select(playerKey(p) === selectedKey ? null : p);
+
     // Remarks belong to whoever wrote them, not to the board — so they survive
     // the board freezing, and one man's view of a player runs across every
     // season he watches him. See utils/evaluations.js.
@@ -225,23 +238,20 @@ export default function ScoutingView({ players }) {
     // the card shows an analyst no remarks on a player he has written about.
     // Asking, then bumping the tick, is what the tick is for.
     useEffect(() => {
-        const id = selectedName
-            ? effectivePlayers.find(p => p.name === selectedName)?.id
-            : null;
-        if (!id) return undefined;
+        if (!selectedId) return undefined;
         let cancelled = false;
-        openEvaluations([id]).then(() => { if (!cancelled) setRemarkTick(t => t + 1); });
+        openEvaluations([selectedId]).then(() => { if (!cancelled) setRemarkTick(t => t + 1); });
         return () => { cancelled = true; };
-    }, [selectedName, effectivePlayers]);
+    }, [selectedId]);
 
     const selectedRemarks = useMemo(
-        () => (ownerId && selectedName ? remarksFor(ownerId, effectivePlayers.find(p => p.name === selectedName)?.id) : []),
+        () => (ownerId && selectedId ? remarksFor(ownerId, selectedId) : []),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [ownerId, selectedName, effectivePlayers, remarkTick],
+        [ownerId, selectedId, remarkTick],
     );
 
     const handleAddRemark = (kind, text) => {
-        const id = effectivePlayers.find(p => p.name === selectedName)?.id;
+        const id = selectedId;
         if (!ownerId || !id) return;
         // Stamped with the CURRENT season, not the board's: a note written
         // today is a note from today, even while an old board is on screen.
@@ -250,7 +260,7 @@ export default function ScoutingView({ players }) {
     };
 
     const handleRemoveRemark = (remarkId) => {
-        const id = effectivePlayers.find(p => p.name === selectedName)?.id;
+        const id = selectedId;
         if (!ownerId || !id) return;
         removeRemark(ownerId, id, remarkId);
         setRemarkTick(t => t + 1);
@@ -272,8 +282,6 @@ export default function ScoutingView({ players }) {
 
     // Already ordered by effective rank above.
     const orderedPlayers = effectivePlayers;
-
-    const selectedPlayer = selectedName ? effectivePlayers.find(p => p.name === selectedName) : null;
 
     // Writes ONE player's placement. Not an ordering of the board: nobody else
     // moves and nobody else is written.
@@ -345,7 +353,8 @@ export default function ScoutingView({ players }) {
     };
 
     const saveEntry = (updated) => {
-        const current = effectivePlayers.find(p => p.name === updated.name);
+        const current = effectivePlayers.find(p => p.id && p.id === updated.playerId)
+            ?? (selectedPlayer?.name === updated.name ? selectedPlayer : effectivePlayers.find(p => p.name === updated.name));
         const wantedRank = updated.personalRank;
         const wantedRound = updated.round;
 
@@ -375,7 +384,7 @@ export default function ScoutingView({ players }) {
         // position is a value between his new neighbours rather than an index
         // that everything below has to make room for.
         if (wantedRank != null && current && wantedRank !== current.overallRank) {
-            const moved = moveToRank(effectivePlayers, updated.name, wantedRank);
+            const moved = moveToRank(effectivePlayers, current ?? updated.name, wantedRank);
             if (moved) entries = placeOne(entries, current, moved);
         } else if (current && (updated.round !== current.round || updated.tier !== current.tier)) {
             // Changing the tier directly: he goes to the end of the new tier,
@@ -393,7 +402,7 @@ export default function ScoutingView({ players }) {
         commitBoard(entries);
     };
 
-    const handleReorder = (newOrderedNames) => {
+    const handleReorder = (newOrder) => {
         // Exactly one player moved; find HIM, and the two he landed between.
         //
         // Which end of the change he is at depends on the direction, and this
@@ -407,26 +416,24 @@ export default function ScoutingView({ players }) {
         // The moved player is at one end of the changed span: if the new
         // ordering's first changed name is the old ordering's last changed
         // name, he came up; otherwise he went down.
-        const oldNames = effectivePlayers.map(p => p.name);
+        const oldOrder = effectivePlayers.map(playerKey);
         let first = 0;
-        while (first < oldNames.length && oldNames[first] === newOrderedNames[first]) first += 1;
-        if (first === oldNames.length) return;   // nothing actually moved
+        while (first < oldOrder.length && oldOrder[first] === newOrder[first]) first += 1;
+        if (first === oldOrder.length) return;   // nothing actually moved
 
-        let last = oldNames.length - 1;
-        while (last > first && oldNames[last] === newOrderedNames[last]) last -= 1;
+        let last = oldOrder.length - 1;
+        while (last > first && oldOrder[last] === newOrder[last]) last -= 1;
 
-        const movedName = newOrderedNames[first] === oldNames[last]
-            ? newOrderedNames[first]
-            : newOrderedNames[last];
-        const at = newOrderedNames.indexOf(movedName);
+        const movedKey = newOrder[first] === oldOrder[last] ? newOrder[first] : newOrder[last];
+        const at = newOrder.indexOf(movedKey);
         if (at === -1) return;
 
-        const byName = new Map(effectivePlayers.map(p => [p.name, p]));
-        const moved = byName.get(movedName);
+        const byKey = new Map(effectivePlayers.map(p => [playerKey(p), p]));
+        const moved = byKey.get(movedKey);
         if (!moved) return;
 
-        const before = byName.get(newOrderedNames[at - 1]) ?? null;
-        const after = byName.get(newOrderedNames[at + 1]) ?? null;
+        const before = byKey.get(newOrder[at - 1]) ?? null;
+        const after = byKey.get(newOrder[at + 1]) ?? null;
         const host = before ?? after;
         if (!host) return;
 
@@ -476,8 +483,9 @@ export default function ScoutingView({ players }) {
         // within it, so the merged pool is rebuilt here rather than waiting
         // for the hook's own reload.
         const pool = [...boardPlayers, ...rows
-            .filter(r => !boardPlayers.some(p => p.name === r.name))
-            .map(r => toPoolPlayer(r))];
+            .map((r, i) => ({ row: r, id: ids[i] }))
+            .filter(({ row, id }) => !boardPlayers.some(p => (id ? p.id === id : p.name === row.name)))
+            .map(({ row, id }) => ({ ...toPoolPlayer(row), ...(id ? { id } : {}) }))];
 
         // rankBoard calls its resolver as entryFor(p.name, p) — the same
         // shape as this file's own `entryFor` above — so `pool`'s existing,
@@ -505,10 +513,12 @@ export default function ScoutingView({ players }) {
         };
 
         let ordering = rankBoard(pool, lookup(entries));
-        rows.filter(r => r.rank !== '').forEach(r => {
-            const moved = moveToRank(ordering, r.name, parseInt(r.rank, 10));
+        rows.forEach((r, i) => {
+            if (r.rank === '') return;
+            const who = ordering.find(p => ids[i] && p.id === ids[i]) ?? ordering.find(p => p.name === r.name);
+            const moved = who ? moveToRank(ordering, who, parseInt(r.rank, 10)) : null;
             if (!moved) return;
-            entries = placeOne(entries, ordering.find(p => p.name === r.name) ?? r, moved);
+            entries = placeOne(entries, who, moved);
             ordering = rankBoard(pool, lookup(entries));
         });
 
@@ -580,7 +590,7 @@ export default function ScoutingView({ players }) {
         });
         setBoards(next);
         invalidatePools();
-        if (name !== previous.name) setSelectedName(name);
+        if (name !== previous.name) select({ id: previous.id, name });
         return null;
     };
 
@@ -588,7 +598,7 @@ export default function ScoutingView({ players }) {
         deletePlayer(player);
         setHidden(hiddenPlayers());
         invalidatePools();
-        setSelectedName(null);
+        select(null);
     };
 
     const handleRestoreAll = () => {
@@ -925,10 +935,10 @@ export default function ScoutingView({ players }) {
                 {showRanking && (
                 <ScoutingLeftPanel
                     orderedPlayers={orderedPlayers}
-                    selectedName={selectedName}
+                    selectedKey={selectedKey}
                     // Clicking the selected player again closes his card — the same
                     // gesture that opened it, which is how a toggle should behave.
-                    onSelect={(p) => setSelectedName(prev => (prev === p.name ? null : p.name))}
+                    onSelect={toggleSelected}
                     onReorder={readOnly ? null : handleReorder}
                 />
                 )}
@@ -936,10 +946,10 @@ export default function ScoutingView({ players }) {
                 <ScoutingGroupedList
                     players={visiblePlayers}
                     groupBy={groupBy}
-                    selectedName={selectedName}
+                    selectedKey={selectedKey}
                     // Clicking the selected player again closes his card — the same
                     // gesture that opened it, which is how a toggle should behave.
-                    onSelect={(p) => setSelectedName(prev => (prev === p.name ? null : p.name))}
+                    onSelect={toggleSelected}
                     tagFor={(name, qualifier) => entryFor(name, qualifier)?.tag ?? null}
                     // On a phone this is the only column, so the players the
                     // grouping cannot place go at the bottom of it.
@@ -950,10 +960,10 @@ export default function ScoutingView({ players }) {
                     <UnmatchedList
                         players={visiblePlayers}
                         groupBy={groupBy}
-                        selectedName={selectedName}
+                        selectedKey={selectedKey}
                         // Clicking the selected player again closes his card — the same
                     // gesture that opened it, which is how a toggle should behave.
-                    onSelect={(p) => setSelectedName(prev => (prev === p.name ? null : p.name))}
+                    onSelect={toggleSelected}
                         tagFor={(name, qualifier) => entryFor(name, qualifier)?.tag ?? null}
                     />
                 )}
@@ -964,12 +974,12 @@ export default function ScoutingView({ players }) {
                     the column you are looking at when nobody is selected. */}
                 {showSidePanel && selectedPlayer && (
                     <ScoutingControls
-                        key={`${selectedName || 'none'}-${activeBoard}`}
+                        key={`${selectedKey ?? 'none'}-${activeBoard}`}
                         player={selectedPlayer}
                         entry={selectedPlayer ? entryFor(selectedPlayer.name, selectedPlayer) : null}
                         onChange={saveEntry}
                         readOnly={readOnly}
-                        onClose={() => setSelectedName(null)}
+                        onClose={() => select(null)}
                         boardLabel={selectedPlayer ? boardById(activeBoard)?.label ?? '' : null}
                         onPrevBoard={() => cycleBoard(-1)}
                         onNextBoard={() => cycleBoard(1)}
@@ -1025,20 +1035,20 @@ export default function ScoutingView({ players }) {
                     onClose={() => { setAddOpen(false); setPendingImport(null); }}
                     existingPlayers={boardPlayers}
                     onSubmit={handleAddProspects}
-                    onOpenPlayer={setSelectedName}
+                    onOpenPlayer={select}
                     initialRows={pendingImport}
                 />
             )}
 
             {!showSidePanel && selectedPlayer && (
                 <ScoutingControls
-                    key={`${selectedName}-${activeBoard}-modal`}
+                    key={`${selectedKey}-${activeBoard}-modal`}
                     variant="modal"
                     player={selectedPlayer}
                     entry={entryFor(selectedPlayer.name, selectedPlayer)}
                     onChange={saveEntry}
                     readOnly={readOnly}
-                    onClose={() => setSelectedName(null)}
+                    onClose={() => select(null)}
                     boardLabel={boardById(activeBoard)?.label ?? ''}
                     onPrevBoard={() => cycleBoard(-1)}
                     onNextBoard={() => cycleBoard(1)}

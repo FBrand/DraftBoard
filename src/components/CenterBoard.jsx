@@ -3,6 +3,7 @@ import PlayerCard from './PlayerCard';
 import { tierKey, compareTiers } from '../utils/boardRanking';
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { DraggableCard, DroppableCell } from './BoardDnd';
+import { playerKey } from '../utils/playerKey';
 
 // Generalized board-grid primitive: position columns x round/tier rows,
 // derived purely from `players`' own position/group/drafted fields. Reused
@@ -43,7 +44,7 @@ const CenterBoard = ({ players, onAction, columnOrder = [], isFocusMode = false,
 
         // Dropped ON a card: he goes above that man, adopting his tier and
         // column. Dropped on the cell itself: tier and column only.
-        const before = target.player && target.player.name !== player.name ? target.player : null;
+        const before = target.player && playerKey(target.player) !== playerKey(player) ? target.player : null;
 
         const samePlace = player.round === target.tier.round && player.tier === target.tier.tier;
         const samePosition = !target.position
@@ -185,7 +186,7 @@ const CenterBoard = ({ players, onAction, columnOrder = [], isFocusMode = false,
                                         className="slot-cell"
                                     >
                                         {roundPlayers.map(player => {
-                                            const isBest = bestAvailable[pos]?.name === player.name;
+                                            const isBest = !!bestAvailable[pos] && playerKey(bestAvailable[pos]) === playerKey(player);
                                             // Not taken by THIS board's rule
                                             // renders as plainly available —
                                             // undimmed, no pick label, and
@@ -205,8 +206,8 @@ const CenterBoard = ({ players, onAction, columnOrder = [], isFocusMode = false,
                                             );
                                             return (
                                                 <DraggableCard
-                                                    key={`${player.name}-${player.position}`}
-                                                    id={`card-${player.name}-${player.position}`}
+                                                    key={playerKey(player)}
+                                                    id={`card-${playerKey(player)}`}
                                                     data={{
                                                         player,
                                                         tier: { round: group.round, tier: group.tier },

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { groupPlayers, missingFor, placementLabel } from '../utils/grouping';
 import { tagById } from '../utils/playerTags';
+import { playerKey } from '../utils/playerKey';
 
 /**
  * The board as a collapsible list rather than a grid.
@@ -37,7 +38,7 @@ function PlayerRow({ player, selected, onSelect, tag, showMissing }) {
 }
 
 export default function ScoutingGroupedList({
-    players, groupBy, selectedName, onSelect, tagFor, unmatchedInline = false,
+    players, groupBy, selectedKey, onSelect, tagFor, unmatchedInline = false,
 }) {
     const [collapsed, setCollapsed] = useState(() => new Set());
 
@@ -58,9 +59,9 @@ export default function ScoutingGroupedList({
 
     const rowsFor = (list, showMissing = false) => list.map(p => (
         <PlayerRow
-            key={`${p.name}|${p.position}`}
+            key={playerKey(p)}
             player={p}
-            selected={p.name === selectedName}
+            selected={playerKey(p) === selectedKey}
             onSelect={onSelect}
             tag={tagFor?.(p.name, p) ?? null}
             showMissing={showMissing}
@@ -113,7 +114,7 @@ export default function ScoutingGroupedList({
  * the current grouping needs, which makes it the fastest way to find the gaps
  * worth filling in.
  */
-export function UnmatchedList({ players, groupBy, selectedName, onSelect, tagFor }) {
+export function UnmatchedList({ players, groupBy, selectedKey, onSelect, tagFor }) {
     const { unmatched } = useMemo(() => groupPlayers(players, groupBy), [players, groupBy]);
     const what = { school: 'no school', round: 'unranked', position: 'no position' }[groupBy] ?? 'incomplete';
 
@@ -129,9 +130,9 @@ export function UnmatchedList({ players, groupBy, selectedName, onSelect, tagFor
                     ? <div className="scouting-empty">Nothing missing.</div>
                     : unmatched.map(p => (
                         <PlayerRow
-                            key={`${p.name}|${p.position}`}
+                            key={playerKey(p)}
                             player={p}
-                            selected={p.name === selectedName}
+                            selected={playerKey(p) === selectedKey}
                             onSelect={onSelect}
                             tag={tagFor?.(p.name, p) ?? null}
                             showMissing
