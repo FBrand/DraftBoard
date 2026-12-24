@@ -1,8 +1,9 @@
 # DraftBoard
 
 A five-stage NFL offseason tracker, built as a broadcast companion for RGR
-Football. It runs entirely in the browser: no account, no server, no network
-call after the page loads.
+Football. It builds two ways: local, where everything stays in your browser and
+needs no account, or shared, where experts sign in and viewers follow along
+through a Firebase backend.
 
 ![Draft Board Preview](board.png)
 
@@ -29,9 +30,9 @@ Roll back and the old season is intact.
 
 ## What it stores, and where
 
-Everything lives in the browser, as **documents in collections** — the shape a
-document database uses, kept deliberately so that moving to a shared backend is
-a change of adapter rather than a rewrite.
+Data is held as **documents in collections** — the shape a document database
+uses, so that the backend is a choice of adapter. The notes below describe the
+local build.
 
 - Each collection is one localStorage key; the key *is* the path
   (`db_boards/{boardId}/entries`).
@@ -46,7 +47,7 @@ quota actually counts. Worth reading before adding a collection: **one season
 is about 1MB against a 5MB quota**, so the browser holds roughly three to five
 seasons before it refuses to save.
 
-On the `firebase` branch, evaluations (an expert's strengths/weaknesses/notes)
+In the shared build, evaluations (an expert's strengths/weaknesses/notes)
 are globally readable by design, independent of any board-level privacy —
 they're keyed by author and span every board he's built. See
 `docs/FIREBASE.md`.
@@ -76,26 +77,19 @@ new name against everyone already known before creating a record.
 ## Tests
 
 ```sh
-npm test                    # unit + browser
-npm run test:unit           # vitest, ~500 tests, seconds
-npm run test:browser        # playwright: drag, layout, modals, routing
-npm run test:browser:docker # the same, pinned to the 1.55.0 image
+npm run test:quick          # unit tests touched by unpushed changes, and a build; under 5 minutes
+WORKERS=4 npm run test:full # everything: unit, database rules, both builds in a browser
 ```
 
-The split is deliberate: anything that is a function of values is a unit test,
-and the browser suite keeps only what a browser can prove — drag-and-drop,
-clipping, stacking contexts, modals. `playwright.phone.config.js` runs specs at
-390px with a real touchscreen — **38 of 47 pass**. It is not wired into
-`npm test` because the nine that fail need device-aware handling (on a phone
-the player card opens as a modal, so a spec clicking what would be the side
-panel is blocked by it), not because the app is broken there.
+The full run needs Docker. Anything that is a function of values is a unit test,
+and the browser suites keep only what a browser can prove. See
+`tests/README.md`.
 
 ## Branches
 
-- **`pastel-lantern`** — this one. Local-only, no backend, no account.
-- **`firebase`** — the same app plus a shared backend, so a viewer can follow
-  an expert's board live. It is `pastel-lantern` plus that work and nothing
-  else; see `docs/FIREBASE.md` on that branch.
+- **`master`** and **`pastel-lantern`** — deployed as the local build.
+- **`firebase0.2`** — the shared build, deployed to `/firebase2/`. See
+  `docs/FIREBASE.md`.
 
 ## Options and saving
 
@@ -220,7 +214,8 @@ The application is fully static and can be hosted on any web server or hosting p
 
 3. Ensure your server is configured for SPA routing (fallback to `index.html`).
 
-The app runs entirely in the browser and requires no backend.
+The local build requires no backend. The shared build takes its Firebase settings
+from the `VITE_*` variables; see `docs/FIREBASE.md`.
 
 ### Live Sync Modularity
 The application features a robust discovery system. If the `src/services/` directory (containing synchronization logic) is missing, the "Live Sync" functionality will gracefully disable itself in the UI without affecting the core board experience.
