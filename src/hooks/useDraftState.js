@@ -620,7 +620,15 @@ export const useDraftState = () => {
         const found = resolveAll(named.map(p => ({ name: p.name, position: p.position, school: p.school })));
         const idOf = new Map(named.map((p, i) => [p, found[i]]));
         // Rows naming somebody already in the league are left out, and said so.
-        const allowed = importedDrafted.filter(p => !tooLate(p.playerId ?? idOf.get(p)));
+        const year = loadedSeason.current?.year ?? draftYear();
+        const out = [];
+        const allowed = importedDrafted.filter(p => {
+            const him = byId(p.playerId ?? idOf.get(p) ?? '');
+            if (!enteredElsewhen(him, year)) return true;
+            out.push(`${him.name} (${him.draftYear})`);
+            return false;
+        });
+        if (out.length) setRefusal({ message: `Left out, already in the league: ${out.join(', ')}.` });
 
         const playersIndex = buildNameIndex(players);
         const enrichedDrafted = allowed.map(id => {
@@ -671,7 +679,7 @@ export const useDraftState = () => {
         // Update current pick
         const lastPick = enrichedDrafted.reduce((max, p) => Math.max(max, p.pickNumber), 0);
         setCurrentPick(lastPick + 1);
-    }, [saveHistory, players, editable, tooLate]);
+    }, [saveHistory, players, editable]);
 
     // Live Sync Polling
     useEffect(() => {
