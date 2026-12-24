@@ -108,7 +108,7 @@ bypasses the adapter into localStorage, and there are no console errors.
 VITE_BACKEND=memory npm run build:memory
 npx vite preview --outDir dist-mem --port 4174
 docker run --rm --network host -v "$PWD":/work -w /work \
-  mcr.microsoft.com/playwright:v1.55.0-noble node /work/.audit/noLoadSync.mjs
+  mcr.microsoft.com/playwright:v1.55.1-noble node /work/.audit/noLoadSync.mjs
 ```
 
 ```bash

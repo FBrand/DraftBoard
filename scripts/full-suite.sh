@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.." || exit 1
 renice -n 19 $$ >/dev/null
 LOGS=dist-full-logs; rm -rf "$LOGS"; mkdir -p "$LOGS"
 export WORKERS="${WORKERS:-3}" EMULATOR_HOST=127.0.0.1:8081 AUTH_EMULATOR_HOST=127.0.0.1:9098
-IMAGE=mcr.microsoft.com/playwright:v1.55.0-noble
+IMAGE=mcr.microsoft.com/playwright:v1.55.1-noble
 MODULES="$(readlink -f node_modules)"; ROOT="$(dirname "$MODULES")"
 # A run by hand as root leaves files this one cannot replace.
 docker run --rm -v "$PWD":/w --entrypoint rm "$IMAGE" -rf /w/test-results
