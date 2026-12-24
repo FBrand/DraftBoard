@@ -944,9 +944,17 @@ export function createRepository(adapter = localAdapter) {
                 else if (write.merge && adapter.commit) {
                     await adapter.commit(write.collection, [{ id: write.id, doc: write.doc, merge: true }]);
                 } else await adapter.set(write.collection, write.id, write.doc);
-                if (pending.get(key) === write) pending.delete(key);
+                const newest = pending.get(key) === write;
+                if (newest) pending.delete(key);
                 persistQueue();
                 lastError = null;
+                landed(write.collection, write.id, write.doc, write.merge);
+                // A refused write had been taken off the screen.
+                if (newest && cache.has(write.collection)) {
+                    const shown = cache.get(write.collection)?.[write.id];
+                    applyLocal(write.collection, write.id,
+                        write.doc === null || !write.merge ? write.doc : { ...shown, ...write.doc });
+                }
             } catch (err) {
                 const verdict = classifyWriteError(err, { canRefetch: !!adapter.watch });
                 lastError = err?.message ?? String(err);
