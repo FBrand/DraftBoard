@@ -220,6 +220,8 @@ match is. **New player** is at the top.
 - Choosing a player fills in the fields from his record. Changing his name,
   position or school then makes him a new player; filling in something his
   record lacks does not.
+- In Scouting, **Position on this board** keeps your own reading where it
+  differs from the player's record, and changing it keeps the player chosen.
 - A completely different name is never offered, and neither is somebody whose
   draft year is more than a year from the one you are adding.
 

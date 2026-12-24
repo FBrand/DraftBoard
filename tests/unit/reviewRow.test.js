@@ -59,6 +59,14 @@ describe('a row under review', () => {
         expect(repeats([row(2019), row(2024), row(2019)])).toEqual([-1, -1, 0]);
     });
 
+    it('keeps a board reading of the position that his record does not share', () => {
+        const picked = entered => choose(prospect({ name: 'Jeremiah Love', ...entered }), 'p_love');
+        expect(picked({ position: 'WR' }).fields).toMatchObject({ position: 'RB', positionOverride: 'WR' });
+        expect(picked({ position: 'RB' }).fields.positionOverride).toBeUndefined();
+        expect(statusOf(edit(picked({}), 'positionOverride', 'FB'))).toBe('chosen');
+        expect(choose(picked({ position: 'WR' }), NEW).fields.positionOverride).toBeUndefined();
+    });
+
     it('never changes what the screen fixes', () => {
         const row = choose(createRow('draft', { name: 'Jeremiah Love' }, { draftYear: 2027, team: 'KC' }), 'p_love');
         expect(row.fields).toMatchObject({ draftYear: 2027, team: 'KC', name: 'Jeremiyah Love' });

@@ -42,7 +42,7 @@ const NUMBERS = [
 ];
 
 const blankRow = (seed = {}) => ({
-    name: '', position: '', school: '',
+    name: '', position: '', positionOverride: '', school: '',
     tag: null, round: '', tier: '', rank: '', matrixTotal: '', matrixPosition: '',
     strengths: [], weaknesses: [], notes: [],
     // Who he is taken to be, from the verification step on.
@@ -59,6 +59,7 @@ const seedTag = (raw) => {
 const withReview = (row, review) => ({
     ...row, review,
     name: review.fields.name ?? '', position: review.fields.position ?? '', school: review.fields.school ?? '',
+    positionOverride: review.fields.positionOverride ?? '',
 });
 
 const reviewed = (row, players) => withReview(row, createRow('scouting',
@@ -184,6 +185,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPla
             playerId: isPlayer(review) ? review.choice : null,
             name: r.name.trim(),
             position: r.position.trim().toUpperCase(),
+            positionOverride: r.positionOverride.trim().toUpperCase(),
             school: r.school.trim(),
             strengths: r.strengths.map(s => s.trim()).filter(Boolean),
             weaknesses: r.weaknesses.map(s => s.trim()).filter(Boolean),

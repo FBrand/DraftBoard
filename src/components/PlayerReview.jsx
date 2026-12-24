@@ -4,6 +4,7 @@ import { NEW, PRESETS, choose, edit, statusOf } from '../utils/reviewRow';
 const FIELDS = [
     ['name', 'Player Name', { placeholder: 'e.g. John Doe', autoFocus: true, autoComplete: 'off' }],
     ['position', 'Position', { placeholder: 'e.g. LB' }],
+    ['positionOverride', 'Position on this board', { placeholder: 'only if you see him elsewhere' }],
     ['spot', 'Roster Position', {}],
     ['school', 'School', { placeholder: 'e.g. Indiana' }],
     ['draftYear', 'Draft Year', { type: 'number', min: 1936, placeholder: 'e.g. 2024' }],

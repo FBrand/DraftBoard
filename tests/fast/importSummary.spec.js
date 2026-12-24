@@ -12,7 +12,8 @@ test('scouting: creating a board from a CSV reviews every row before writing', a
     const csv = [
         'group,name,position',
         '1.1,Fernando Mendoza,QB',
-        '1.2,Arvell Reese,EDGE',
+        // His record says EDGE; this board has him inside.
+        '1.2,Arvell Reese,DL',
         '2.1,Completely Unknown Person,WR',
     ].join('\n');
     const known = () => page.evaluate(() => (localStorage.getItem('db_players') || '').includes('Completely Unknown Person'));
@@ -33,6 +34,8 @@ test('scouting: creating a board from a CSV reviews every row before writing', a
         await dialog.locator('.ap-item', { hasText: name }).click();
         await dialog.locator('.review-candidate .up-match', { hasText: name }).click();
     }
+    await expect(dialog.getByLabel('Position', { exact: true })).toHaveValue('EDGE');
+    await expect(dialog.getByLabel('Position on this board')).toHaveValue('DL');
     await dialog.getByRole('button', { name: /to board$/ }).click();
     await expect(dialog).toBeHidden();
 

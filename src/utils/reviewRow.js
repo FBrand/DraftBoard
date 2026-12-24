@@ -11,7 +11,7 @@ export const NEW = 'new';
 
 /** `edit`, `fixed` or absent (hidden), per preset. Free agency uses `roster`. */
 export const PRESETS = {
-    scouting: { name: 'edit', position: 'edit', school: 'edit', draftYear: 'fixed' },
+    scouting: { name: 'edit', position: 'edit', positionOverride: 'edit', school: 'edit', draftYear: 'fixed' },
     draft: { name: 'edit', position: 'edit', school: 'edit', team: 'fixed', draftYear: 'fixed', draftRound: 'fixed', pickNumber: 'fixed' },
     udfa: { name: 'edit', position: 'edit', school: 'edit', team: 'edit', draftYear: 'fixed' },
     roster: {
@@ -49,6 +49,12 @@ function filled(row, player) {
         const value = player?.[key];
         if (PRESETS[row.preset][field] === 'edit' && value != null && value !== '') fields[field] = value;
     });
+    // Where this board sees him elsewhere than his record does, that stays.
+    const seen = row.entered.position;
+    if (PRESETS[row.preset].positionOverride && seen && player?.position
+        && canonicalPosition(seen) !== canonicalPosition(player.position)) {
+        fields.positionOverride ||= seen;
+    }
     // A signing comes from the club the record has him at.
     if (row.preset === 'roster' && player?.team && player.team !== fields.team) fields.previousTeam = player.team;
     return fields;

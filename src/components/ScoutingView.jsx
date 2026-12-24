@@ -464,7 +464,7 @@ export default function ScoutingView({ players }) {
             const round = r.round === '' ? null : parseInt(r.round, 10);
             const tier = r.tier === '' ? null : parseInt(r.tier, 10);
             const patch = {
-                position: r.position, school: r.school, tag: r.tag, round, tier,
+                position: r.positionOverride || r.position, school: r.school, tag: r.tag, round, tier,
                 strengths: r.strengths, weaknesses: r.weaknesses, notes: r.notes,
                 updatedAt: new Date().toISOString(),
                 // A board file says the order within a tier.
