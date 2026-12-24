@@ -123,6 +123,9 @@ test.describe('the shared backend', () => {
         await card.click();
 
         const text = `reached the database ${uid.slice(0, 6)}`;
+        // Nobody holds this board, so its card is read first: the pencil
+        // unlocks the remarks, which are the writer's own on any board.
+        await page.locator('.side-panel.right-panel .scouting-edit-btn').first().click();
         const field = page.getByPlaceholder(/Add strength/i);
         await expect(field).toBeVisible({ timeout: 15_000 });
         await field.fill(text);

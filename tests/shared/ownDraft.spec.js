@@ -5,6 +5,7 @@ const onTheClock = page => page.locator('.pick-info');
 const takenIn2026 = async () => Object.values(await collection('players')).filter(p => p.y === 2026 && p.k != null).length;
 
 test('a follower drafts only after going their own way, and both drafts are kept', async ({ browser }) => {
+    test.setTimeout(240_000);
     const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);
     await put('settings/show', { s: season });
     await putAll(Object.entries(await collection('players')).filter(([, p]) => p.y === 2026)

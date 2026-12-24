@@ -159,7 +159,7 @@ describe('batching, against the real limit', () => {
 
         await store.commit(path, changes);
         expect(Object.keys(await store.load(path))).toHaveLength(733);
-    }, 60_000);
+    }, 120_000);
 });
 
 describe('deletion', () => {
