@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openWarm, TABS } from './helpers.js';
+import { openWarm, steady, TABS } from './helpers.js';
 
 /**
  * Rolling over, and rolling back.
@@ -24,8 +24,7 @@ const openSeasons = async (page) => {
 
 const countOn = async (page, tab, selector) => {
     await page.getByRole('button', { name: TABS[tab], exact: true }).click();
-    await page.waitForTimeout(600);
-    return page.locator(selector).count();
+    return steady(page, () => page.locator(selector).count());
 };
 
 test('a new season starts at free agency, and rolling back restores what was there', async ({ page }) => {

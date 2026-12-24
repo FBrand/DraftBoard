@@ -20,4 +20,4 @@ apk add -q openjdk21-jre-headless
 : > firestore-debug.log 2>/dev/null || true
 : > ui-debug.log 2>/dev/null || true
 exec ./node_modules/.bin/firebase emulators:start \
-  --only firestore,auth --project demo-draftboard
+  ${EMULATOR_CONFIG:+--config "$EMULATOR_CONFIG"} --only firestore,auth --project demo-draftboard

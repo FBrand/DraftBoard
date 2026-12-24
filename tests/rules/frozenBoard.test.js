@@ -18,7 +18,7 @@ beforeAll(async () => {
     env = await initializeTestEnvironment({
         projectId: 'demo-frozen',
         firestore: {
-            host: '127.0.0.1', port: 8080,
+            host: '127.0.0.1', port: Number(process.env.EMULATOR_HOST?.split(':')[1] ?? 8080),
             rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'),
         },
     });

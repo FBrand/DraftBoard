@@ -1,35 +1,32 @@
 import { defineConfig, devices } from '@playwright/test';
+import { offline } from './tests/support/offline.js';
 
 /**
- * The shared-backend suite. Separate from the fast suite on purpose.
+ * The shared-backend suite, against the emulator.
  *
  * These are the only tests that can tell a working backend from a dead one:
  * they read Firestore back over REST and assert what is STORED, not what the
- * page believes. That requires the emulator, a seeded project and a build
- * pointed at both — three preconditions the fast suite must not inherit.
+ * page believes. It is its own target so that `npm test` needs no emulator.
  *
- * It lived in tests/fast for one afternoon and broke `npm test` for anyone
- * without the emulator running, which is the failure this file exists to stop:
- * a suite with an external dependency must be its own target, so the default
- * one stays hermetic.
+ * Every worker has a project of its own and every test a fresh seed (see
+ * tests/shared/harness.js), so they run in parallel and in any order.
  *
- *   npm run emulator
- *   npm run seed:firestore -- --project demo-draftboard --host 127.0.0.1:8080 --wipe
- *   npm run build:firebase && npx vite preview --outDir dist-fb --port 4173
- *   npm run test:shared
+ *   npm run test:full        starts everything this needs
  */
-const PORT = process.env.PORT ?? 4173;
+const PORT = process.env.SHARED_PORT ?? 4184;
 
 export default defineConfig({
     testDir: './tests/shared',
-    fullyParallel: false,
+    fullyParallel: true,
     retries: 0,
-    workers: 1,
+    workers: Number(process.env.WORKERS ?? 3),
     reporter: [['list']],
-    timeout: 90_000,
-    expect: { timeout: 10_000 },
+    timeout: 150_000,
+    expect: { timeout: 15_000 },
+    outputDir: 'test-results/shared',
     use: {
-        baseURL: process.env.BASE_URL ?? `http://localhost:${PORT}`,
+        baseURL: `http://w${process.env.TEST_PARALLEL_INDEX ?? 0}.localhost:${PORT}`,
+        launchOptions: offline,
         trace: 'off',
         screenshot: 'only-on-failure',
         actionTimeout: 20_000,

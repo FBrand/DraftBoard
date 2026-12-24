@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
-import { SNAPSHOT_PATH } from './globalSetup';
+import { SNAPSHOT_PATH, SMALL_PATH } from './globalSetup';
 
 export const TABS = {
     fa: '💰 Free Agency',
@@ -10,26 +10,26 @@ export const TABS = {
     roster: '🏈 Roster',
 };
 
-let snapshot = null;
-const state = () => (snapshot ??= JSON.parse(readFileSync(SNAPSHOT_PATH, 'utf8')));
+const read = {};
+const state = path => (read[path] ??= JSON.parse(readFileSync(path, 'utf8')));
 
 /**
  * Opens the app with the warm snapshot already in storage.
  *
  * The guard is load-bearing. addInitScript runs before EVERY navigation, not
- * once — so without it a page.reload() re-injected the original snapshot and
- * silently undid whatever the test had just done. Every "and it survives a
- * reload" assertion was really testing the seeding, and failing honestly:
- * the drag had persisted, and then been overwritten.
+ * once, so without it a page.reload() puts the snapshot back and undoes what
+ * the test just did. Marked rather than read off an empty store: a test that
+ * had set one preference first silently got a cold start.
  *
- * Seeding only into empty storage gives the intended behaviour: the first
- * load starts warm, and every later load sees what the app actually wrote.
+ * A small class by default, because a page load costs what the board on it
+ * costs. `full` is for a test about size: scrolling, layout, a whole draft.
  */
-export async function openWarm(page, tab) {
+export async function openWarm(page, tab, { full = false } = {}) {
     await page.addInitScript((data) => {
-        if (localStorage.length > 0) return;
-        for (const [k, v] of Object.entries(data)) localStorage.setItem(k, v);
-    }, state());
+        if (sessionStorage.getItem('test_seeded')) return;
+        sessionStorage.setItem('test_seeded', '1');
+        for (const [k, v] of Object.entries(data)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+    }, state(full ? SNAPSHOT_PATH : SMALL_PATH));
     await page.goto('/');
     await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
     if (tab) await gotoTab(page, tab);
@@ -50,6 +50,18 @@ export async function gotoTab(page, tab) {
     await closeCardModal(page);
     await page.getByRole('button', { name: TABS[tab], exact: true }).click();
     await page.waitForTimeout(250);
+}
+
+/** Reads something until two readings in a row agree: what is on screen has stopped changing. */
+export async function steady(page, read, { every = 400 } = {}) {
+    let last = JSON.stringify(await read());
+    for (let i = 0; i < 25; i += 1) {
+        await page.waitForTimeout(every);
+        const now = await read();
+        if (JSON.stringify(now) === last) return now;
+        last = JSON.stringify(now);
+    }
+    throw new Error('it never settled');
 }
 
 export function slotNames(page) {

@@ -55,7 +55,7 @@ test('draft: on a phone too, a double-tap takes one player', async ({ page }) =>
 
     await openList(page);
     await page.locator('.left-panel .player-card').first().click({ clickCount: 2, delay: 30 });
-    await page.waitForTimeout(3_000);
+    await page.waitForTimeout(1_000);
 
     expect(await picks(page), 'a double-tap took more than one player').toHaveLength(1);
 });

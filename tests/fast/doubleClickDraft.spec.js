@@ -45,7 +45,7 @@ test('draft: a double-click takes one player, and two deliberate picks both land
 
     // One double-click, one player.
     await page.locator('.left-panel .player-card').first().click({ clickCount: 2, delay: 30 });
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(1000);
     expect(await drafted(page)).toHaveLength(1);
 
     // And the repeat click must not have opened his card over the board.

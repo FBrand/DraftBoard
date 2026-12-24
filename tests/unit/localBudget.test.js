@@ -22,7 +22,7 @@ import { measureDump, familiesOf, human, BUDGET } from '../../src/utils/storageB
 const PLAYERS = 350;      // roughly a draft class
 const AUTHORS = 10;       // the ten experts the plan is sized for
 const PER_PLAYER = 5;     // remarks each author writes on a player he has seen
-const SEEN = 0.5;         // and he writes about half the class
+const SEEN = 0.1;         // a sample of the class; the cost is per remark, so it scales
 
 beforeEach(async () => {
     globalThis.resetStorage();
@@ -90,17 +90,17 @@ describe('a ten-expert season', () => {
         expect(written).toBe(AUTHORS * PLAYERS * SEEN * PER_PLAYER);
 
         // The plan's central claim, now measured rather than multiplied: TWO
-        // ten-expert seasons do not fit. Half a class measures 1.33 MB, so a
-        // full one is about 2.7 MB against a 5 MB ceiling — the plan's
+        // ten-expert seasons do not fit. A full class
+        // is about 2.7 MB against a 5 MB ceiling — the plan's
         // arithmetic said 3.12 MB, which is the same answer to the same
         // question, and either way the conclusion holds: the binding
         // constraint is INTRA-season, and every inter-season mechanism is
         // useless against it. Dropping the oldest season cannot save a season
         // that does not fit on its own.
         //
-        // Asserted on the extrapolation rather than by writing the other half,
-        // because doubling the write loop doubles a 23-second test to prove
-        // a multiplication by two.
+        // Asserted on the extrapolation rather than by writing the rest,
+        // because writing the other nine tenths would take a minute to prove
+        // a multiplication by ten.
         expect(data / SEEN).toBeGreaterThan(BUDGET / 2);
     }, 120_000);
 });

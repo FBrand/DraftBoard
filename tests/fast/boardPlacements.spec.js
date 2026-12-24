@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openWarm, gotoTab, dragTo } from './helpers';
+import { openWarm, dragTo } from './helpers';
 
 const firstRow = page => page.locator('.board-row').first();
 

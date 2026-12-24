@@ -32,7 +32,7 @@ const entriesPerBoard = (page) => page.evaluate(() => {
 });
 
 test('scouting: a new empty board carries every player, unranked, without a reload', async ({ page }) => {
-    await openWarm(page, 'scouting');
+    await openWarm(page, 'scouting', { full: true });
     await page.waitForSelector('.sg-row', { timeout: 45_000 });
 
     const before = await rows(page);

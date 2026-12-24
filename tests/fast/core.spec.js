@@ -20,7 +20,7 @@ import {
 import { playerFields } from '../../src/data/fieldNames.js';
 
 test.describe('rendering', () => {
-    test('every tab renders, with no console errors and no native dialogs', async ({ page }) => {
+    test('every tab renders and the guide opens, with no console errors and no native dialogs', async ({ page }) => {
         const errors = trackErrors(page);
         await openWarm(page);
 
@@ -31,6 +31,14 @@ test.describe('rendering', () => {
             await expect(page.locator('.roster-view, .main-layout, .scouting-layout').first()).toBeVisible();
         }
         expect(errors, errors.join('\n')).toEqual([]);
+
+        await test.step('the user guide opens from the tab bar and renders the document', async () => {
+            await page.getByRole('button', { name: '? Help' }).click();
+            await expect(page.locator('.help-modal')).toBeVisible();
+            await expect(page.locator('.help-body h1')).toContainText('DraftBoard');
+            await page.keyboard.press('Escape');
+            await expect(page.locator('.help-modal')).toBeHidden();
+        });
     });
 
     test('a cold start reaches a usable app', async ({ page }) => {
@@ -66,6 +74,12 @@ test.describe('routing', () => {
         await page.goForward();
         await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
         await expect(page.locator('.view-tab.active')).toHaveText(TABS.scouting);
+
+        await test.step('an unknown view falls back rather than rendering nothing', async () => {
+            await page.goto('/?view=not-a-real-view');
+            await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
+            await expect(page.locator('.view-tab.active')).toBeVisible();
+        });
     });
 
     test('a scouting link carries the board and the player, and beats what was stored', async ({ page }) => {
@@ -88,19 +102,15 @@ test.describe('routing', () => {
         await expect(page.locator('.view-tab.active')).toHaveText(TABS.scouting);
         await expect(page.locator('.sg-row.selected .sg-name')).toHaveText(name);
     });
-
-    test('an unknown view falls back rather than rendering nothing', async ({ page }) => {
-        await page.addInitScript(() => {});
-        await page.goto('/?view=not-a-real-view');
-        await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
-        await expect(page.locator('.view-tab.active')).toBeVisible();
-    });
 });
 
-test.describe('overlays', () => {
-    test('Escape closes an overlay, and menus escape their clipping parents', async ({ page }) => {
-        await openWarm(page, 'scouting');
-
+/**
+ * One page load, several questions. Each step leaves the screen as it found it:
+ * the load is what a test costs, and these all start from the same one.
+ */
+test('scouting: menus, settings, adding a player and exporting the board', async ({ page }) => {
+    await openWarm(page, 'scouting');
+    await test.step('Escape closes an overlay, and menus escape their clipping parents', async () => {
         // The menu lives in a portal because .scouting-layout clips it.
         await page.locator('.top-panel .app-menu-trigger').click();
         const menu = page.locator('.app-menu-list');
@@ -115,20 +125,206 @@ test.describe('overlays', () => {
         await expect(menu).toBeHidden();
     });
 
-    test('the user guide opens from the tab bar and renders the document', async ({ page }) => {
-        await openWarm(page);
-        await page.getByRole('button', { name: '? Help' }).click();
-        await expect(page.locator('.help-modal')).toBeVisible();
-        await expect(page.locator('.help-body h1')).toContainText('DraftBoard');
+    await test.step('a non-http matrix link is refused', async () => {
+        await page.locator('.top-panel .app-menu-trigger').click();
+        await page.getByRole('menuitem', { name: /Settings/i }).click();
+
+        const modal = page.locator('.app-settings');
+        await expect(modal).toBeVisible();
+
+        const link = modal.locator('input[type="url"]');
+        await link.fill('javascript:alert(1)');
+        await page.getByRole('button', { name: 'Save' }).click();
+        // Refused rather than stored: the modal stays open and says why.
+        await expect(modal).toBeVisible();
+        await expect(page.locator('.ap-error')).toBeVisible();
         await page.keyboard.press('Escape');
-        await expect(page.locator('.help-modal')).toBeHidden();
+        await expect(modal).toBeHidden();
+    });
+
+    await test.step('a typed player reaches verification', async () => {
+        await page.getByRole('button', { name: '+ Add Players' }).click();
+
+        const modal = page.locator('.add-prospects');
+        await expect(modal).toBeVisible();
+
+        await modal.locator('input').nth(0).fill('Test Prospect');
+        await modal.locator('input').nth(1).fill('QB');
+        await page.getByRole('button', { name: 'Review' }).click();
+
+        // An import or a typed row PROPOSES; nothing is written until the
+        // verification step is submitted, so the modal is still up.
+        await expect(modal).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(modal).toBeHidden();
+    });
+
+    await test.step('a name already on the board is blocked, and cancelling writes nothing', async () => {
+        await page.waitForSelector('.sg-row', { timeout: 30_000 });
+        const existing = await page.locator('.sg-row .sg-name').first().innerText();
+        const before = await page.locator('.sg-row').count();
+
+        await page.getByRole('button', { name: '+ Add Players' }).click();
+        const modal = page.locator('.add-prospects');
+        await modal.locator('input').nth(0).fill(existing);
+        await modal.locator('input').nth(1).fill('QB');
+
+        await page.getByRole('button', { name: /^Review/ }).click();
+
+        // He is already there. Adding him again would make two of him, so the
+        // verification step says so and the submit stays shut until it is
+        // resolved — rather than the board quietly growing a duplicate.
+        await expect(modal.locator('.ap-collision')).toBeVisible();
+        await expect(modal.getByRole('button', { name: / to board$/ })).toBeDisabled();
+
+        // Backing out leaves the board exactly as it was.
+        await page.keyboard.press('Escape');
+        await expect(modal).toBeHidden();
+        await expect(page.locator('.sg-row')).toHaveCount(before);
+
+        // And reopening starts a fresh batch rather than resuming the
+        // abandoned one.
+        await page.getByRole('button', { name: '+ Add Players' }).click();
+        await expect(modal.locator('input').nth(0)).toHaveValue('');
+        await page.keyboard.press('Escape');
+        await expect(modal).toBeHidden();
+    });
+
+    await test.step('the board CSV carries what an analyst wrote, markers and all', async () => {
+        await page.waitForSelector('.sg-row', { timeout: 45_000 });
+
+        // Write one of each kind on whoever is first, through the panel the
+        // analyst actually uses.
+        await page.locator('.sg-row').first().click();
+        const panel = page.locator('.side-panel.right-panel');
+        await expect(panel.locator('.scouting-list-field')).toHaveCount(3);
+
+        const kinds = ['Elite arm talent', 'Footwork under pressure', 'Two-year starter'];
+        for (let i = 0; i < 3; i += 1) {
+            const box = panel.locator('.scouting-list-add').nth(i);
+            await box.locator('input').fill(kinds[i]);
+            await box.locator('button').click();
+            await expect(panel.getByText(kinds[i])).toBeVisible();
+        }
+
+        // At 390px the card opened as a modal and is now in front of the menu.
+        await closeCardModal(page);
+
+        const download = page.waitForEvent('download');
+        await page.locator('.top-panel .app-menu-trigger').click();
+        await page.getByRole('menuitem', { name: /Export Board CSV/i }).click();
+        const file = await download;
+        const text = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
+
+        // The header a spreadsheet needs, and one line per marker. Without the
+        // "Remarks:" prefix, Sheets and Excel read a leading + or - as a
+        // formula and mangle the cell before it is ever saved.
+        expect(text.split('\n')[0]).toContain('evaluation');
+        expect(text).toContain('Remarks:');
+        expect(text).toContain('+ Elite arm talent');
+        expect(text).toContain('- Footwork under pressure');
+        expect(text).toContain('• Two-year starter');
     });
 });
 
-test.describe('the player card', () => {
-    test('opens outside Scouting, edits facts, and never re-ranks', async ({ page }) => {
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.rv-slot-name', { timeout: 30_000 });
+test('roster: moving a player, and taking it back', async ({ page }) => {
+    await openWarm(page, 'roster');
+    await page.waitForSelector('.roster-grid', { timeout: 45_000 });
+    await test.step('dragging a slot does not open the card', async () => {
+        const slots = page.locator('.rv-slot-name');
+        await dragTo(page, slots.nth(0), slots.nth(1));
+        // A drag is not a click: the card must not appear.
+        await expect(page.locator('.scouting-modal-box')).toHaveCount(0);
+    });
+
+    await test.step('a move is written through to storage', async () => {
+        const before = await slotNames(page);
+        const slots = page.locator('.rv-slot-name');
+        await dragTo(page, slots.nth(0), slots.nth(2));
+        const after = await slotNames(page);
+        expect(after).not.toEqual(before);
+
+        await page.reload();
+        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
+        expect(await slotNames(page)).toEqual(after);
+    });
+
+    await test.step('undo restores it, and that reaches storage too', async () => {
+        const before = await slotNames(page);
+
+        const slots = page.locator('.rv-slot-name');
+        await dragTo(page, slots.nth(0), slots.nth(2));
+        expect(await slotNames(page)).not.toEqual(before);
+
+        await page.getByRole('button', { name: /Undo/i }).first().click();
+        await expect.poll(() => slotNames(page)).toEqual(before);
+
+        await page.reload();
+        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
+        expect(await slotNames(page), 'undo did not write through').toEqual(before);
+    });
+});
+
+test('roster: injured reserve and the specialists take a drag', async ({ page }) => {
+    await openWarm(page, 'roster');
+    await page.waitForSelector('.roster-grid', { timeout: 45_000 });
+    await test.step('dragging a player off injured reserve activates him', async () => {
+        // Injured reserve is a place, not a flag: dropping a player there puts
+        // him on it and dragging him out takes him off. That drag IS the
+        // activation — there is deliberately no button saying so twice.
+        const ir = page.locator('.roster-ir .rv-slot').first();
+        await ir.scrollIntoViewIfNeeded();
+        await expect(ir).toBeVisible();
+        await dragTo(page, ir, page.locator('.roster-cuts').first());
+        await expect(page.locator('.roster-ir .rv-slot-name')).toHaveCount(0, { timeout: 15_000 });
+    });
+
+    await test.step('a specialist slot takes a drop, empty or not', async () => {
+        // Polled, not slept on. A drag lands when it lands, and under four
+        // workers a fixed wait is a coin toss.
+        const spec = () => page.evaluate(() =>
+            [...document.querySelectorAll('.rv-specialist')].map(s =>
+                `${s.querySelector('.rv-specialist-label')?.textContent}=${s.querySelector('.rv-slot-name')?.textContent ?? '-'}`).join('|'));
+        const cell = (label) => page.locator('.rv-specialist').filter({ hasText: label }).locator('.rv-slot').first();
+
+        await page.locator('.roster-specialists').scrollIntoViewIfNeeded();
+        const punter = (await spec()).split('|').find(s => s.startsWith('Punter=')).split('=')[1];
+
+        await dragTo(page, cell('Kicker'), page.locator('.roster-cuts').first());
+        await expect.poll(spec, { timeout: 15_000 }).toContain('Kicker=-');
+
+        // And back INTO the empty one. An empty specialist used to render a
+        // "NEED" label instead of a cell, so the three positions you are most
+        // likely to be filling had nowhere to drop a player.
+        await page.locator('.roster-specialists').scrollIntoViewIfNeeded();
+        await dragTo(page, cell('Punter'), cell('Kicker'));
+        await expect.poll(spec, { timeout: 15_000 }).toContain(`Kicker=${punter}`);
+    });
+});
+
+test('the player card outside Scouting', async ({ page }) => {
+    await openWarm(page, 'roster');
+    await page.waitForSelector('.rv-slot-name', { timeout: 30_000 });
+    await test.step("a remark can be written on a veteran, who is on nobody's draft board", async () => {
+        await page.locator('.rv-slot-name').first().click();
+        const card = page.locator('.scouting-modal-box');
+        await expect(card).toBeVisible();
+
+        // Locked, there is nothing to type into: a card you opened to read
+        // should not have an open text box on a broadcast.
+        await expect(card.locator('.scouting-list-add')).toHaveCount(0);
+
+        // One pencil unlocks the whole card. A veteran was never in a class
+        // anybody ranked, so this is the only place anything can be said
+        // about him at all.
+        await card.locator('.scouting-edit-btn').first().click();
+        await expect(card.locator('.scouting-list-add').first()).toBeVisible();
+        await expect(card.locator('.scouting-list-field')).toHaveCount(3);
+        await page.keyboard.press('Escape');
+        await expect(card).toBeHidden();
+    });
+
+    await test.step('it opens from the roster and free agency, edits facts, and never re-ranks', async () => {
         await page.locator('.rv-slot-name').first().click();
 
         const card = page.locator('.scouting-modal-box');
@@ -156,34 +352,6 @@ test.describe('the player card', () => {
         await expect(card).toBeVisible();
         await expect(card.locator('.scouting-fact-grid')).toBeVisible();
         await page.keyboard.press('Escape');
-    });
-
-    test('a remark can be written on a veteran, who is on nobody\'s draft board', async ({ page }) => {
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.rv-slot-name', { timeout: 30_000 });
-        await page.locator('.rv-slot-name').first().click();
-        const card = page.locator('.scouting-modal-box');
-        await expect(card).toBeVisible();
-
-        // Locked, there is nothing to type into: a card you opened to read
-        // should not have an open text box on a broadcast.
-        await expect(card.locator('.scouting-list-add')).toHaveCount(0);
-
-        // One pencil unlocks the whole card. A veteran was never in a class
-        // anybody ranked, so this is the only place anything can be said
-        // about him at all.
-        await card.locator('.scouting-edit-btn').first().click();
-        await expect(card.locator('.scouting-list-add').first()).toBeVisible();
-        await expect(card.locator('.scouting-list-field')).toHaveCount(3);
-    });
-
-    test('dragging a roster slot does not open the card', async ({ page }) => {
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.rv-slot-name', { timeout: 30_000 });
-        const slots = page.locator('.rv-slot-name');
-        await dragTo(page, slots.nth(0), slots.nth(1));
-        // A drag is not a click: the card must not appear.
-        await expect(page.locator('.scouting-modal-box')).toHaveCount(0);
     });
 });
 
@@ -215,81 +383,9 @@ test.describe('drag and drop', () => {
         await page.waitForSelector('.scouting-rank-row', { timeout: 45_000 });
         expect(await names(), 'the order did not survive the reload').toEqual(after);
     });
-
-    test('roster: a slot moves, and the move is written through to storage', async ({ page }) => {
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-
-        const before = await slotNames(page);
-        const slots = page.locator('.rv-slot-name');
-        await dragTo(page, slots.nth(0), slots.nth(2));
-        const after = await slotNames(page);
-        expect(after).not.toEqual(before);
-
-        await page.reload();
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-        expect(await slotNames(page)).toEqual(after);
-    });
-
-    test('roster: dragging a player off injured reserve activates him', async ({ page }) => {
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-
-        // Injured reserve is a place, not a flag: dropping a player there puts
-        // him on it and dragging him out takes him off. That drag IS the
-        // activation — there is deliberately no button saying so twice.
-        const ir = page.locator('.roster-ir .rv-slot').first();
-        await ir.scrollIntoViewIfNeeded();
-        await expect(ir).toBeVisible();
-        await dragTo(page, ir, page.locator('.roster-cuts').first());
-        await expect(page.locator('.roster-ir .rv-slot-name')).toHaveCount(0, { timeout: 15_000 });
-    });
-
-    test('roster: a specialist slot takes a drop, empty or not', async ({ page }) => {
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-
-        // Polled, not slept on. A drag lands when it lands, and under four
-        // workers a fixed wait is a coin toss.
-        const spec = () => page.evaluate(() =>
-            [...document.querySelectorAll('.rv-specialist')].map(s =>
-                `${s.querySelector('.rv-specialist-label')?.textContent}=${s.querySelector('.rv-slot-name')?.textContent ?? '-'}`).join('|'));
-        const cell = (label) => page.locator('.rv-specialist').filter({ hasText: label }).locator('.rv-slot').first();
-
-        await page.locator('.roster-specialists').scrollIntoViewIfNeeded();
-        const punter = (await spec()).split('|').find(s => s.startsWith('Punter=')).split('=')[1];
-
-        await dragTo(page, cell('Kicker'), page.locator('.roster-cuts').first());
-        await expect.poll(spec, { timeout: 15_000 }).toContain('Kicker=-');
-
-        // And back INTO the empty one. An empty specialist used to render a
-        // "NEED" label instead of a cell, so the three positions you are most
-        // likely to be filling had nowhere to drop a player.
-        await page.locator('.roster-specialists').scrollIntoViewIfNeeded();
-        await dragTo(page, cell('Punter'), cell('Kicker'));
-        await expect.poll(spec, { timeout: 15_000 }).toContain(`Kicker=${punter}`);
-    });
 });
 
 test.describe('undo', () => {
-    test('roster undo restores what was removed, and it reached storage', async ({ page }) => {
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-        const before = await slotNames(page);
-
-        const slots = page.locator('.rv-slot-name');
-        await dragTo(page, slots.nth(0), slots.nth(2));
-        expect(await slotNames(page)).not.toEqual(before);
-
-        await page.getByRole('button', { name: /Undo/i }).first().click();
-        await page.waitForTimeout(300);
-        expect(await slotNames(page)).toEqual(before);
-
-        await page.reload();
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-        expect(await slotNames(page), 'undo did not write through').toEqual(before);
-    });
-
     test('each stage undoes its own work, not the stage you were on before', async ({ page }) => {
         await openWarm(page, 'scouting');
         await page.waitForSelector('.sg-row', { timeout: 30_000 });
@@ -305,23 +401,20 @@ test.describe('undo', () => {
         // Move somebody on Consensus.
         const rows = page.locator('.scouting-rank-row');
         await dragTo(page, rows.nth(0), rows.nth(3));
-        await page.waitForTimeout(400);
-        expect(await order()).not.toEqual(consensusBefore);
+        await expect.poll(order).not.toEqual(consensusBefore);
 
         // Switch analyst. His board is untouched, so there is nothing for HIM
         // to undo — and the button says so. A shared history would offer to
         // undo a move made on somebody else's board.
         await page.getByRole('button', { name: 'Dan', exact: true }).click();
-        await page.waitForTimeout(600);
         await expect(page.getByRole('button', { name: /Undo/i }).first()).toBeDisabled();
 
         // And Consensus still holds the move, waiting for its own undo.
         await page.getByRole('button', { name: 'Consensus', exact: true }).click();
-        await page.waitForTimeout(600);
-        expect(await order()).not.toEqual(consensusBefore);
+        await expect(page.getByRole('button', { name: /Undo/i }).first()).toBeEnabled();
+        await expect.poll(order).not.toEqual(consensusBefore);
         await page.getByRole('button', { name: /Undo/i }).first().click();
-        await page.waitForTimeout(400);
-        expect(await order()).toEqual(consensusBefore);
+        await expect.poll(order).toEqual(consensusBefore);
     });
 
     test('free agency undoes an added candidate', async ({ page }) => {
@@ -331,60 +424,10 @@ test.describe('undo', () => {
 
         const slots = page.locator('.rv-slot-name');
         await dragTo(page, slots.nth(0), slots.nth(2));
-        await page.waitForTimeout(300);
-        expect(await slotNames(page)).not.toEqual(before);
+        await expect.poll(() => slotNames(page)).not.toEqual(before);
 
         await page.getByRole('button', { name: /Undo/i }).first().click();
-        await page.waitForTimeout(300);
-        expect(await slotNames(page)).toEqual(before);
-    });
-});
-
-test.describe('adding players', () => {
-    test('a typed player reaches verification, commits, and lands on the board', async ({ page }) => {
-        await openWarm(page, 'scouting');
-        await page.getByRole('button', { name: '+ Add Players' }).click();
-
-        const modal = page.locator('.add-prospects');
-        await expect(modal).toBeVisible();
-
-        await modal.locator('input').nth(0).fill('Test Prospect');
-        await modal.locator('input').nth(1).fill('QB');
-        await page.getByRole('button', { name: 'Review' }).click();
-
-        // An import or a typed row PROPOSES; nothing is written until the
-        // verification step is submitted, so the modal is still up.
-        await expect(modal).toBeVisible();
-    });
-
-    test('a name already on the board is blocked, and cancelling writes nothing', async ({ page }) => {
-        await openWarm(page, 'scouting');
-        await page.waitForSelector('.sg-row', { timeout: 30_000 });
-        const existing = await page.locator('.sg-row .sg-name').first().innerText();
-        const before = await page.locator('.sg-row').count();
-
-        await page.getByRole('button', { name: '+ Add Players' }).click();
-        const modal = page.locator('.add-prospects');
-        await modal.locator('input').nth(0).fill(existing);
-        await modal.locator('input').nth(1).fill('QB');
-
-        await page.getByRole('button', { name: /^Review/ }).click();
-
-        // He is already there. Adding him again would make two of him, so the
-        // verification step says so and the submit stays shut until it is
-        // resolved — rather than the board quietly growing a duplicate.
-        await expect(modal.locator('.ap-collision')).toBeVisible();
-        await expect(modal.getByRole('button', { name: / to board$/ })).toBeDisabled();
-
-        // Backing out leaves the board exactly as it was.
-        await page.keyboard.press('Escape');
-        await expect(modal).toBeHidden();
-        await expect(page.locator('.sg-row')).toHaveCount(before);
-
-        // And reopening starts a fresh batch rather than resuming the
-        // abandoned one.
-        await page.getByRole('button', { name: '+ Add Players' }).click();
-        await expect(modal.locator('input').nth(0)).toHaveValue('');
+        await expect.poll(() => slotNames(page)).toEqual(before);
     });
 });
 
@@ -445,66 +488,9 @@ test.describe('session and init', () => {
     });
 });
 
-test.describe('settings', () => {
-    test('positional value is editable, persists, and a non-http matrix link is refused', async ({ page }) => {
-        await openWarm(page, 'scouting');
-        await page.locator('.top-panel .app-menu-trigger').click();
-        await page.getByRole('menuitem', { name: /Settings/i }).click();
-
-        const modal = page.locator('.app-settings');
-        await expect(modal).toBeVisible();
-
-        const link = modal.locator('input[type="url"]');
-        await link.fill('javascript:alert(1)');
-        await page.getByRole('button', { name: 'Save' }).click();
-        // Refused rather than stored: the modal stays open and says why.
-        await expect(modal).toBeVisible();
-        await expect(page.locator('.ap-error')).toBeVisible();
-    });
-});
-
-test.describe('the board CSV', () => {
-    test('exports what an analyst wrote, markers and all', async ({ page }) => {
-        await openWarm(page, 'scouting');
-        await page.waitForSelector('.sg-row', { timeout: 45_000 });
-
-        // Write one of each kind on whoever is first, through the panel the
-        // analyst actually uses.
-        await page.locator('.sg-row').first().click();
-        const panel = page.locator('.side-panel.right-panel');
-        await expect(panel.locator('.scouting-list-field')).toHaveCount(3);
-
-        const kinds = ['Elite arm talent', 'Footwork under pressure', 'Two-year starter'];
-        for (let i = 0; i < 3; i += 1) {
-            const box = panel.locator('.scouting-list-add').nth(i);
-            await box.locator('input').fill(kinds[i]);
-            await box.locator('button').click();
-            await page.waitForTimeout(200);
-        }
-
-        // At 390px the card opened as a modal and is now in front of the menu.
-        await closeCardModal(page);
-
-        const download = page.waitForEvent('download');
-        await page.locator('.top-panel .app-menu-trigger').click();
-        await page.getByRole('menuitem', { name: /Export Board CSV/i }).click();
-        const file = await download;
-        const text = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
-
-        // The header a spreadsheet needs, and one line per marker. Without the
-        // "Remarks:" prefix, Sheets and Excel read a leading + or - as a
-        // formula and mangle the cell before it is ever saved.
-        expect(text.split('\n')[0]).toContain('evaluation');
-        expect(text).toContain('Remarks:');
-        expect(text).toContain('+ Elite arm talent');
-        expect(text).toContain('- Footwork under pressure');
-        expect(text).toContain('• Two-year starter');
-    });
-});
-
 test.describe('the draft board in normal view', () => {
     test('scrolls down its own column without taking the side panels with it', async ({ page }) => {
-        await openWarm(page, 'draft');
+        await openWarm(page, 'draft', { full: true });
         await page.waitForSelector('.center-board-container .player-card', { timeout: 45_000 });
 
         // The whole assertion is that the board scrolls WITHOUT dragging the
@@ -543,7 +529,6 @@ test.describe('the draft board in normal view', () => {
         expect(after.left).toBe(before.left);
         expect(after.right).toBe(before.right);
     });
-
 
     test('keeps drafted players in place and collapses only emptied tiers', async ({ page }) => {
         await openWarm(page, 'draft');

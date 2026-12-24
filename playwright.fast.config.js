@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { offline } from './tests/support/offline.js';
 
 // The fast suite. See tests/fast/core.spec.js for what it covers and why the
 // rest moved to Vitest.
@@ -26,6 +27,7 @@ export default defineConfig({
     expect: { timeout: 8_000 },
     use: {
         baseURL: BASE_URL,
+        launchOptions: offline,
         trace: 'off',
         screenshot: 'only-on-failure',
         video: 'off',
@@ -54,7 +56,7 @@ export default defineConfig({
     // Its own output directory, so a rebuild can never land in the directory a
     // running preview is already serving from.
     webServer: process.env.NO_WEBSERVER ? undefined : {
-        command: `VITE_BACKEND=local VITE_FIREBASE_EMULATOR= VITE_FIREBASE_PROJECT_ID= VITE_FIREBASE_API_KEY= VITE_FIREBASE_AUTH_DOMAIN= VITE_FIREBASE_APP_ID= VITE_FIREBASE_STORAGE_BUCKET= VITE_FIREBASE_MESSAGING_SENDER_ID= npm run build -- --outDir dist-fast && npm run preview -- --outDir dist-fast --port ${PORT}`,
+        command: `VITE_BACKEND=local VITE_FIREBASE_EMULATOR= VITE_FIREBASE_PROJECT_ID= VITE_FIREBASE_API_KEY= VITE_FIREBASE_AUTH_DOMAIN= VITE_FIREBASE_APP_ID= VITE_FIREBASE_STORAGE_BUCKET= VITE_FIREBASE_MESSAGING_SENDER_ID= npm run build -- --outDir dist-fast && node tests/support/serve.mjs dist-fast ${PORT}`,
         url: BASE_URL,
         reuseExistingServer: true,
         timeout: 180_000,

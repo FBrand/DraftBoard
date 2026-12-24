@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
 
 test('undo takes back the latest pick, again and again, across a reload', async ({ page }) => {
-    await openWarm(page, 'draft');
+    await openWarm(page, 'draft', { full: true });
     const headline = page.locator('.pick-info:visible').first();
     const undo = async (pick) => {
         await page.locator('.undo-pill:visible').first().click();

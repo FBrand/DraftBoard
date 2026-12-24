@@ -14,13 +14,25 @@
 import { chromium } from '@playwright/test';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { offline } from '../support/offline.js';
+import { smallClass } from '../support/smallClass.js';
 
 export const SNAPSHOT_PATH = 'test-results/.state-snapshot.json';
+export const SMALL_PATH = 'test-results/.state-small.json';
+
+/** Storage holds one collection per `db_` key. */
+function shrink(state) {
+    const stored = Object.keys(state).filter(k => k.startsWith('db_') && !k.startsWith('db_own_'));
+    const small = smallClass(Object.fromEntries(stored.map(k => [k.slice(3), JSON.parse(state[k])])));
+    return { ...state, ...Object.fromEntries(Object.entries(small).map(([p, docs]) => [`db_${p}`, JSON.stringify(docs)])) };
+}
 
 export default async function globalSetup(config) {
-    const baseURL = config.projects[0]?.use?.baseURL ?? 'http://localhost:4173';
-    const browser = await chromium.launch();
-    const page = await browser.newPage({ baseURL });
+    const local = config.projects.find(p => p.name === 'local') ?? config.projects[0];
+    const baseURL = local?.use?.baseURL ?? 'http://localhost:4173';
+    const browser = await chromium.launch(offline);
+    const context = await browser.newContext({ baseURL });
+    const page = await context.newPage();
 
     await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
@@ -31,9 +43,9 @@ export default async function globalSetup(config) {
     await page.getByRole('button', { name: '🏈 Roster', exact: true }).click();
     await page.waitForSelector('.roster-grid', { timeout: 60_000 });
     await page.getByRole('button', { name: '💰 Free Agency', exact: true }).click();
-    await page.waitForTimeout(1500);
+    await page.waitForSelector('.rv-slot-name', { timeout: 60_000 });
     await page.getByRole('button', { name: '🔎 Scouting', exact: true }).click();
-    await page.waitForTimeout(1500);
+    await page.waitForSelector('.sg-row', { timeout: 60_000 });
 
     const state = await page.evaluate(() => Object.fromEntries(
         Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]),
@@ -41,6 +53,10 @@ export default async function globalSetup(config) {
 
     mkdirSync(dirname(SNAPSHOT_PATH), { recursive: true });
     writeFileSync(SNAPSHOT_PATH, JSON.stringify(state));
+    const small = shrink(state);
+    writeFileSync(SMALL_PATH, JSON.stringify(small));
+    const count = s => Object.keys(JSON.parse(s.db_players)).length;
+    console.log(`[globalSetup] players: ${count(state)} full, ${count(small)} small`);
     console.log(`[globalSetup] snapshot: ${Object.keys(state).length} keys`);
 
     await browser.close();

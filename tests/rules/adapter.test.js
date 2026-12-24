@@ -27,7 +27,7 @@ let store;
 beforeAll(async () => {
     env = await initializeTestEnvironment({
         projectId: PROJECT,
-        firestore: { host: '127.0.0.1', port: 8080, rules: 'rules_version = "2";\nservice cloud.firestore { match /databases/{db}/documents { match /{d=**} { allow read, write: if true; } } }' },
+        firestore: { host: '127.0.0.1', port: Number(process.env.EMULATOR_HOST?.split(':')[1] ?? 8080), rules: 'rules_version = "2";\nservice cloud.firestore { match /databases/{db}/documents { match /{d=**} { allow read, write: if true; } } }' },
     });
 });
 
