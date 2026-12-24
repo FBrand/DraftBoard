@@ -476,8 +476,8 @@ export default function ScoutingView({ players }) {
             if (idx !== -1) entries[idx] = { ...entries[idx], ...patch };
             else entries.push({ ...scoutingState.makeEntry(r.name, r.position, r.school, ids[i]), ...patch });
 
-            if (r.matrixTotal !== '') athleticMatrix.setScore(r.name, 'total', r.matrixTotal, { id: ids[i] });
-            if (r.matrixPosition !== '') athleticMatrix.setScore(r.name, 'position', r.matrixPosition, { id: ids[i] });
+            if (r.matrixTotal !== '') athleticMatrix.setScore(ids[i], 'total', r.matrixTotal);
+            if (r.matrixPosition !== '') athleticMatrix.setScore(ids[i], 'position', r.matrixPosition);
         });
 
         // The new players have to be in the pool before they can be ranked
@@ -567,7 +567,6 @@ export default function ScoutingView({ players }) {
         // every load — resolves back to this same player instead of creating
         // a second record for him.
         if (previous.id) playerRegistry.rename(previous.id, { name, school });
-        if (name !== previous.name) athleticMatrix.renameScores(previous.name, name, previous);
 
         const next = {};
         boardList.forEach(({ id: b }) => {
@@ -770,7 +769,7 @@ export default function ScoutingView({ players }) {
             // exporter's own — not "the board's", which was never a thing that
             // could be read back consistently.
             remarksFor: (p) => (ownerId && p.id ? remarksFor(ownerId, p.id) : []),
-            matrixFor: (p) => athleticMatrix.getScores(p.name, p),
+            matrixFor: (p) => athleticMatrix.getScores(p.id),
         });
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = URL.createObjectURL(blob);

@@ -9,6 +9,7 @@ test('loading picks keeps a name nobody has seen', async ({ page }) => {
     const csv = 'overall,player,position,team\n1,Zebulon Quarrie,QB,LV\n';
     await page.locator('input[type="file"][accept=".csv"]')
         .setInputFiles({ name: 'picks.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await page.locator('.modal-content.add-prospects').getByRole('button', { name: 'Import', exact: true }).click();
 
     await expect.poll(async () => (await records(page)).find(p => p.n === 'Zebulon Quarrie')?.k,
         { timeout: 20_000 }).toBe(1);

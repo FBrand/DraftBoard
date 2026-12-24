@@ -211,6 +211,10 @@ function RemarkList({ label, symbol, cls, kind, remarks, seasons, onAdd, onRemov
 // remounts it on selection change rather than syncing state via an effect
 // (see https://react.dev/learn/you-might-not-need-an-effect).
 export default function ScoutingControls({ player, entry, onChange, onClose, boardLabel, onPrevBoard, onNextBoard, variant = 'panel', readOnly = false, allVoiceNotes, onPlayerSave, onPlayerDelete, onEntryChange, onBoardPosition, remarks = [], seasons = [], onAddRemark, onRemoveRemark }) {
+    // A roster slot carries a name, not an id, so it is resolved — without
+    // creating anything, because opening a card must not invent a player.
+    const playerId = player?.id
+        ?? (player?.name ? resolvePlayer({ name: player.name, position: player.position }, { create: false }) : null);
     // Total Rank, Position Rank and Round.Group are the board's own
     // parameters, so they show the player's current values rather than blank
     // boxes — you're adjusting the real thing, not a field that merely sits
@@ -224,7 +228,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // shared store, and the card has to re-render off that new value — the
     // Athletic Matrix credit line keys off it, and previously only appeared
     // after a remount.
-    const [matrix, setMatrix] = useState(() => athleticMatrix.getScores(player?.name, player));
+    const [matrix, setMatrix] = useState(() => athleticMatrix.getScores(playerId));
     const [numbers, setNumbers] = useState({
         personalRank: player?.overallRank ?? '',
         positionRank: player?.positionRank ?? '',
@@ -262,10 +266,6 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // correct, and the opinions are three analysts' and not yours to edit from
     // here.
     //
-    // A roster slot carries a name, not an id, so it is resolved — without
-    // creating anything, because opening a card must not invent a player.
-    const playerId = player?.id
-        ?? (player?.name ? resolvePlayer({ name: player.name, position: player.position }, { create: false }) : null);
     const [facts, setFactsState] = useState(() => factsFor(playerId));
 
     // A roster slot knows a name and not much else — no school, and a position
@@ -322,10 +322,10 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     const commitNumber = (field, raw) => {
         const value = raw === '' ? null : parseInt(raw, 10);
         if (field.key === 'athleticMatrixTotal') {
-            athleticMatrix.setScore(player.name, 'total', value, player);
+            athleticMatrix.setScore(playerId, 'total', value);
             setMatrix(m => ({ ...m, total: value }));
         } else if (field.key === 'athleticMatrixPosition') {
-            athleticMatrix.setScore(player.name, 'position', value, player);
+            athleticMatrix.setScore(playerId, 'position', value);
             setMatrix(m => ({ ...m, position: value }));
         } else {
             commit({ [field.key]: value });
