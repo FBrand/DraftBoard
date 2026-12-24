@@ -372,7 +372,7 @@ function RosterSidebar({ cuts, onSign, signLabel, masterPlayers, draftedPlayers,
     );
 }
 
-function IRDropZone({ reserve, masterPlayers, draftedPlayers, onInfoOpen }) {
+function IRDropZone({ reserve, masterPlayers, draftedPlayers, onInfoOpen, label = 'INJURY RESERVE' }) {
     const { setNodeRef, isOver } = useDroppable({
         id: 'drop-ir-zone',
         data: { kind: 'item', posId: '__ir__', slotIdx: reserve.length, targetZone: 'ir' },
@@ -384,7 +384,7 @@ function IRDropZone({ reserve, masterPlayers, draftedPlayers, onInfoOpen }) {
                 interaction — there was briefly a button here doing the second
                 half, which is a second way to say something the drag already
                 says. */}
-            <div className="roster-ir-label">INJURY RESERVE — {reserve.length}</div>
+            <div className="roster-ir-label">{label} — {reserve.length}</div>
             <div className="roster-ir-list">
                 {reserve.map((entry, i) => (
                     <SlotCell
@@ -403,7 +403,8 @@ function DepthHeader({ showPracticeSquad = true }) {
     return (
         <React.Fragment>
             <div className="rv-h">Pos</div>
-            <div className="rv-h" style={{ textAlign: 'left', paddingLeft: 10 }}>53-Man</div>
+            {/* In free agency the 53 is only a projection (SPEC §12.4). */}
+            <div className="rv-h" style={{ textAlign: 'left', paddingLeft: 10 }}>{showPracticeSquad ? '53-Man' : 'Projected 53'}</div>
             {showPracticeSquad && <div className="rv-h" style={{ textAlign: 'left', paddingLeft: 10 }}>Practice Squad</div>}
             <div className="rv-h" style={{ textAlign: 'left', paddingLeft: 10 }}>Reserve</div>
         </React.Fragment>
@@ -511,7 +512,13 @@ export default function DepthChartGrid({
                     </div>
 
                     {/* IR — bottom */}
-                    <IRDropZone reserve={reserve} masterPlayers={masterPlayers} draftedPlayers={draftedPlayers} onInfoOpen={onInfoOpen} showPracticeSquad={showPracticeSquad} />
+                    {/* Free agency has no injured reserve. Its reserve pool is the
+                        column beside the 53; anybody filed here by an older build
+                        stays reachable. */}
+                    {(showPracticeSquad || reserve.length > 0) && (
+                        <IRDropZone reserve={reserve} masterPlayers={masterPlayers} draftedPlayers={draftedPlayers} onInfoOpen={onInfoOpen}
+                            label={showPracticeSquad ? 'INJURY RESERVE' : 'RESERVE'} />
+                    )}
                 </div>
 
                 <RosterSidebar cuts={cuts} onSign={onSignClick} signLabel={signButtonLabel} masterPlayers={masterPlayers} draftedPlayers={draftedPlayers} onInfoOpen={onInfoOpen} showPracticeSquad={showPracticeSquad} />

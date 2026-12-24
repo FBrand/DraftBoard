@@ -310,8 +310,9 @@ you made them. The counter counts your team's, not the league's, and
 
 ## 💰 Free Agency and 🏈 Roster
 
-Both are depth charts: position rows, with slots for the 53, the practice
-squad, IR and cuts. Drag players between slots and rows; drag a row to reorder
+Both are depth charts: position rows. The roster has slots for the 53, the
+practice squad, injured reserve and cuts; free agency has a projected 53, a
+reserve pool and cuts. Drag players between slots and rows; drag a row to reorder
 it.
 
 **Free Agency** holds *candidates* — people you are considering — and flags

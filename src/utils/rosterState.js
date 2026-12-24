@@ -359,6 +359,7 @@ const official = createOfficialVersion({
     migrate,
     version: STATE_VERSION,
     stampIds: stampPlayerIds,
+    keepsInjured: true,
 });
 
 export const loadOfficial = () => official.loadOfficial();

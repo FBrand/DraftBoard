@@ -85,6 +85,21 @@ describe('adopting the official roster', () => {
         expect(cutNames(loadState())).toEqual([]);
     });
 
+    it('keeps my injured players on injured reserve, listed or not', () => {
+        saveState(chartOf(['Mahomes'], ['Pacheco']));
+        publishOfficial();
+        saveState({ ...chartOf(['Fields']), reserve: [named('Mahomes'), named('Rice')] });
+
+        expect(countDisplaced()).toBe(1);
+        adoptOfficial();
+
+        const mine = loadState();
+        expect(mine.reserve.map(s => s.name)).toEqual(['Mahomes', 'Rice']);
+        expect(namesIn(mine, 'QB')).toEqual([null]);
+        expect(namesIn(mine, 'RB')).toEqual(['Pacheco']);
+        expect(cutNames(mine)).toEqual(['Fields']);
+    });
+
     it('is nothing to do when nobody has published', () => {
         saveState(chartOf(['Fields']));
         expect(adoptOfficial()).toBeNull();
@@ -147,10 +162,8 @@ describe('adopting official, with players outside the depth chart', () => {
         publishOfficial();
         saveState(withReserve(['Mahomes'], ['Hurt Guy']));
 
-        const result = adoptOfficial();
-        // He is displaced, and he is still somewhere.
-        expect(result.displaced).toBe(1);
-        expect(allNames(loadState())).toContain('Hurt Guy');
+        expect(adoptOfficial().displaced).toBe(0);
+        expect(loadState().reserve.map(sl => sl.name)).toEqual(['Hurt Guy']);
     });
 
     it('keeps a player I had already cut', () => {
@@ -171,7 +184,7 @@ describe('adopting official, with players outside the depth chart', () => {
         const predicted = countDisplaced();
         const actual = adoptOfficial().displaced;
         expect(predicted).toBe(actual);
-        expect(predicted).toBe(2);
+        expect(predicted).toBe(1);   // the injured man stays put
     });
 
     it('does not cut somebody official has on ITS reserve', () => {

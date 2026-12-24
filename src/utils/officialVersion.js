@@ -110,8 +110,24 @@ function playersNotIn(from, to) {
  * @param {(state: object) => object|null} cfg.migrate
  * @param {number} cfg.version
  * @param {(chart: object) => object} [cfg.stampIds]
+ * @param {boolean} [cfg.keepsInjured]  the reserve is injured reserve
  */
-export function createOfficialVersion({ stage, seasonId, loadState, saveState, migrate, version, stampIds = (x) => x }) {
+export function createOfficialVersion({ stage, seasonId, loadState, saveState, migrate, version, stampIds = (x) => x, keepsInjured = false }) {
+    /** Official, except that whoever I have injured stays injured. */
+    function around(official, mine) {
+        const injured = keepsInjured ? (mine?.reserve ?? []).filter(Boolean) : [];
+        if (!injured.length) return official;
+        const keys = new Set(injured.map(slotKey));
+        const free = slot => (slot && keys.has(slotKey(slot)) ? null : slot);
+        return {
+            ...official,
+            depthChart: Object.fromEntries(Object.entries(official.depthChart ?? {})
+                .map(([row, slots]) => [row, (slots ?? []).map(free)])),
+            reserve: [...(official.reserve ?? []).filter(free), ...injured],
+            cuts: (official.cuts ?? []).filter(free),
+        };
+    }
+
     /**
      * The official chart — what the show says, as opposed to what I would do.
      *
@@ -168,10 +184,11 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
      * says which ones.
      */
     function adoptOfficial() {
-        const official = loadOfficial();
-        if (!official) return null;
+        const published = loadOfficial();
+        if (!published) return null;
 
         const mine = loadState();
+        const official = around(published, mine);
         const displaced = mine ? playersNotIn(mine, official) : [];
         // Official's placements, official's reserve, and a cut panel holding
         // both lists — because replacing the whole state means my own cut panel
@@ -190,9 +207,10 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
      * followed: safe to run again whenever official moves.
      */
     function fillFromOfficial() {
-        const official = loadOfficial();
+        const published = loadOfficial();
         const mine = loadState();
-        if (!official || !mine) return null;
+        if (!published || !mine) return null;
+        const official = around(published, mine);
 
         const next = { ...mine, depthChart: { ...mine.depthChart } };
         let filled = 0;
@@ -218,10 +236,10 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
      * to click through.
      */
     function countDisplaced() {
-        const official = loadOfficial();
+        const published = loadOfficial();
         const mine = loadState();
-        if (!official || !mine) return 0;
-        return playersNotIn(mine, official).length;
+        if (!published || !mine) return 0;
+        return playersNotIn(mine, around(published, mine)).length;
     }
 
     return {
