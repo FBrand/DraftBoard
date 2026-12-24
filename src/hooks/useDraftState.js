@@ -22,9 +22,9 @@ import { getColumnOrder } from '../utils/appSettings';
 // previous answer would write one season's work into another's key.
 
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
-import { latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick } from '../utils/draftPhase';
+import { latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick, enteredElsewhen } from '../utils/draftPhase';
 import { TEAM_CONFIG } from '../constants';
-import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany } from '../utils/playerRegistry';
+import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 
@@ -137,6 +137,8 @@ export const useDraftState = () => {
     const [currentPick, setCurrentPick] = useState(1);
     const [remotePicks, setRemotePicks] = useState([]);
     const [history, setHistory] = useState(null);
+    // Why the last pick was refused, for whoever shows messages.
+    const [refusal, setRefusal] = useState(null);
     const [loading, setLoading] = useState(true);
     const [isLiveSync, setIsLiveSync] = useState(() => {
         return localStorage.getItem(IS_LIVE_SYNC_KEY) === 'true';
@@ -390,11 +392,20 @@ export const useDraftState = () => {
         [draftedPlayers],
     );
 
+    const tooLate = useCallback((playerId) => {
+        const him = playerId ? byId(playerId) : null;
+        const year = loadedSeason.current?.year ?? draftYear();
+        if (!enteredElsewhen(him, year)) return false;
+        setRefusal({ message: `${him.name} entered the league in ${him.draftYear}, so he cannot be picked in ${year}.` });
+        return true;
+    }, []);
+
     const draftPlayer = useCallback((player) => {
         if (player.drafted || !editable()) return;
         // A typed name has no id yet, and the pick must carry one.
         const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
         if (alreadyTaken({ id: playerId })) return;
+        if (tooLate(playerId)) return;
         // A pick is undone by its number, so nothing older is left to restore.
         acted.current = true;
         setHistory(null);
@@ -460,7 +471,7 @@ export const useDraftState = () => {
 
         triggerChime();
         setCurrentPick(prev => prev + 1);
-    }, [currentPick, ourPicksLeft, remotePicks, players, triggerChime, privatePick, alreadyTaken, editable]);
+    }, [currentPick, ourPicksLeft, remotePicks, players, triggerChime, privatePick, alreadyTaken, editable, tooLate]);
 
     /** The same pick, a different player. The number, club and whose pick it was stay. */
     const swapPick = useCallback((pickNumber, player) => {
@@ -468,6 +479,7 @@ export const useDraftState = () => {
         if (!old || !editable()) return;
         const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
         if (alreadyTaken({ id: playerId })) return;
+        if (tooLate(playerId)) return;
         saveHistory();
 
         const taken = { drafted: true, pickNumber, draftedByUs: old.draftedByUs, team: old.team };
@@ -481,7 +493,7 @@ export const useDraftState = () => {
         const replace = list => list.map(p => (p === old || (isDraftPick(p) && pickNumberOf(p) === pickNumber) ? next : p));
         setDraftedPlayers(replace);
         setYourPicks(replace);
-    }, [draftedPlayers, players, saveHistory, alreadyTaken, editable]);
+    }, [draftedPlayers, players, saveHistory, alreadyTaken, editable, tooLate]);
 
     /**
      * Signs an undrafted free agent. Deliberately NOT draftPlayer: that stamps
@@ -494,6 +506,7 @@ export const useDraftState = () => {
         if (player.drafted || !editable()) return;
         const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
         if (alreadyTaken({ id: playerId })) return;
+        if (tooLate(playerId)) return;
         saveHistory();
 
         // Signings are numbered on from the end of the draft. UDFA rows read
@@ -527,7 +540,7 @@ export const useDraftState = () => {
                 isUdfa: true, draftYear: seasonYear(), draftPick: null, draftRound: null, team: club,
             }, privatePick());
         }
-    }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken, editable]);
+    }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken, editable, tooLate]);
 
     const undoAction = useCallback(() => {
         if (!history || !editable()) return;
@@ -603,11 +616,14 @@ export const useDraftState = () => {
         // The CSV import sets draftedByUs on each entry; fall back to checking if team === KC.
         // Loading picks is a person adding them, so a name nobody has seen gets
         // its record here. The saves that follow never create one.
-        resolveAll(importedDrafted.filter(p => !p.playerId && p.name)
-            .map(p => ({ name: p.name, position: p.position, school: p.school })));
+        const named = importedDrafted.filter(p => !p.playerId && p.name);
+        const found = resolveAll(named.map(p => ({ name: p.name, position: p.position, school: p.school })));
+        const idOf = new Map(named.map((p, i) => [p, found[i]]));
+        // Rows naming somebody already in the league are left out, and said so.
+        const allowed = importedDrafted.filter(p => !tooLate(p.playerId ?? idOf.get(p)));
 
         const playersIndex = buildNameIndex(players);
-        const enrichedDrafted = importedDrafted.map(id => {
+        const enrichedDrafted = allowed.map(id => {
             // Imported rows never carry a registry id (sessionSerializer's
             // columns are overall/player/position/team) so resolvePlayerIndex
             // would always fall through to this anyway - qualify directly by
@@ -655,7 +671,7 @@ export const useDraftState = () => {
         // Update current pick
         const lastPick = enrichedDrafted.reduce((max, p) => Math.max(max, p.pickNumber), 0);
         setCurrentPick(lastPick + 1);
-    }, [saveHistory, players, editable]);
+    }, [saveHistory, players, editable, tooLate]);
 
     // Live Sync Polling
     useEffect(() => {
@@ -850,6 +866,7 @@ export const useDraftState = () => {
         // The season what is above belongs to.
         loadedSeasonId: seasonId(),
         draftEditable: !loading && editable(),
+        draftRefusal: refusal,
         independent: alone.current,
         // Watching the lead's draft, with nothing of one's own to change.
         following: !loading && !alone.current && repository.isLive() && !iAmLead(seasonId())

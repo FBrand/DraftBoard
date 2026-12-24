@@ -46,6 +46,7 @@ function App() {
     loading,
     loadedSeasonId,
     draftEditable,
+    draftRefusal,
     independent,
     following,
     setIndependent,
@@ -127,6 +128,9 @@ function App() {
   const [infoPlayer, setInfoPlayer] = useState(null);
 
   const [toast, setToast] = useState(null);
+  React.useEffect(() => {
+    if (draftRefusal) setToast({ message: draftRefusal.message, tone: 'error' });
+  }, [draftRefusal]);
   const dismissToast = useCallback(() => setToast(null), []);
   // Import replaces every stage's state at once, so it asks first. The file
   // is read before confirming — no point warning about an overwrite that a

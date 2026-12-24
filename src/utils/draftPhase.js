@@ -82,6 +82,15 @@ export function highestDraftPick(players) {
     }, 0);
 }
 
+/**
+ * Whether he came into the league in another year than this one, and so cannot
+ * be drafted or signed as a rookie again: doing it would overwrite when he did.
+ */
+export function enteredElsewhen(record, year) {
+    if (!record?.draftYear || Number(record.draftYear) === Number(year)) return false;
+    return record.draftPick != null || record.draftRound != null || record.isUdfa === true;
+}
+
 /** The selection with the highest number, which is the one undo takes back. */
 export function latestDraftPick(players) {
     return (players ?? []).filter(isDraftPick)
