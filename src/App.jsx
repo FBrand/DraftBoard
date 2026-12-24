@@ -44,6 +44,7 @@ function App() {
     remotePicks,
     loading,
     loadedSeasonId,
+    draftEditable,
     isLiveSync,
     canLiveSync,
     toggleLiveSync,
@@ -325,6 +326,7 @@ function App() {
               updateOurPicks={updateOurPicks}
               resetDraft={resetDraft}
               undoAction={undoDraft}
+              draftEditable={draftEditable}
               columnOrder={columnOrder}
               importDraftState={importDraftState}
               signUndrafted={signUndrafted}
@@ -344,6 +346,7 @@ function App() {
               columnOrder={columnOrder}
               signUndrafted={signUndrafted}
               undoAction={undoAction}
+              draftEditable={draftEditable}
               currentPick={currentPick}
               onInfoOpen={setInfoPlayer}
             />

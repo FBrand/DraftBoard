@@ -19,7 +19,7 @@ import usePlayerTags from '../hooks/usePlayerTags';
 export default function DraftView({
     players, ourPicksLeft, draftedPlayers, yourPicks, currentPick, remotePicks,
     isLiveSync, canLiveSync, toggleLiveSync, draftPlayer, updateOurPicks,
-    resetDraft, undoAction, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer,
+    resetDraft, undoAction, draftEditable, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const tagFor = usePlayerTags();
@@ -87,6 +87,7 @@ export default function DraftView({
                 onSavePicks={handleSavePicks}
                 onLoadPicks={handleLoadPicks}
                 boardEditable={boardEditable}
+                draftEditable={draftEditable}
                 onToggleBoardEdit={() => setBoardEditable(v => !v)}
                 isLiveSync={isLiveSync}
                 canLiveSync={canLiveSync}
@@ -138,7 +139,7 @@ export default function DraftView({
                     isFocusMode={isFocusMode}
                     onInfoOpen={onInfoOpen}
                     tagFor={tagFor}
-                    editable={boardEditable}
+                    editable={boardEditable && draftEditable}
                     onPlace={placePlayer}
                     // Drafted means drafted. A player signed as a UDFA went
                     // undrafted, so he stays available here.

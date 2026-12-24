@@ -5,6 +5,7 @@
  * position this analyst reads him at. Players the board holds that the pool
  * lacks are added, so a prospect added in the app appears in the Draft too.
  */
+import { canEdit } from './permissions';
 import { boardById, boardBySlug } from './boardRegistry';
 import { loadState as loadBoardState, saveState } from './scoutingState';
 import { buildNameIndex, findMatchingIndex } from './nameMatcher';
@@ -65,7 +66,9 @@ export function resolveBoardPlayers(players, boardSlug, {
  */
 export function placeOnBoard(boardId, player, target) {
     const round = target?.round ?? null;
-    if (round == null || !boardById(boardId)) return;
+    const board = boardById(boardId);
+    if (round == null || !board) return;
+    if (!canEdit({ kind: 'placement', ownerId: board.ownerId, shared: !board.authorId })) return;
     const tier = target.tier ?? null;
 
     const state = loadBoardState(boardId);

@@ -25,7 +25,7 @@ const PickHeadline = ({ currentPick, currentPickStatus, draftComplete }) => (
     </div>
 );
 
-const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isLiveSync, canLiveSync, toggleLiveSync, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit }) => {
+const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isLiveSync, canLiveSync, toggleLiveSync, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit, draftEditable = true }) => {
     const [isExporting, setIsExporting] = useState(false);
     const [toast, setToast] = useState(null);
     // Claiming or releasing the lead changes a document this panel reads
@@ -96,8 +96,8 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                     onSelect={chooseBoard}
                 />
                 <div className="top-actions">
-                    <button className="action-pill trade-pill" onClick={onUpdatePicks}>Update Picks</button>
-                    <button className="action-pill" onClick={onDraftUnranked}>+ Draft Unranked Player</button>
+                    <button className="action-pill trade-pill" onClick={onUpdatePicks} disabled={!draftEditable}>Update Picks</button>
+                    <button className="action-pill" onClick={onDraftUnranked} disabled={!draftEditable}>+ Draft Unranked Player</button>
                     <button
                         className="action-pill export-pill"
                         onClick={handleExport}
@@ -106,7 +106,7 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                         {isExporting ? 'Generating...' : 'Export Board'}
                     </button>
                     <button className="action-pill focus-pill" onClick={onToggleFocus}>⛶ Exit Full Board</button>
-                    <button className="action-pill undo-pill" onClick={onUndo}>Undo</button>
+                    <button className="action-pill undo-pill" onClick={onUndo} disabled={!draftEditable}>Undo</button>
                 </div>
 
                 <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
@@ -148,20 +148,20 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                 )}
                 {/* Undo and Full Board stay out here — both are used live,
                     mid-draft. Everything occasional moves into the menu. */}
-                <button className="action-pill" onClick={onDraftUnranked}>+ Draft Unranked Player</button>
+                <button className="action-pill" onClick={onDraftUnranked} disabled={!draftEditable}>+ Draft Unranked Player</button>
                 <button className="action-pill focus-pill" onClick={onToggleFocus}>⛶ Full Board</button>
-                <button className="action-pill undo-pill" onClick={onUndo}>Undo</button>
+                <button className="action-pill undo-pill" onClick={onUndo} disabled={!draftEditable}>Undo</button>
                 {/* Out here with Undo rather than in the menu: who is running
                     the draft is something you need to see at a glance while it
                     is happening, not something you go looking for. */}
                 <LeadControl key={leadTick} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)} />
                 <Menu items={[
-                    { label: boardEditable ? '✓ Editing board — click to stop' : '✎ Edit Board', onClick: onToggleBoardEdit, title: 'Drag cards between tiers, and into other position columns' },
-                    { label: 'Update Our Picks…', onClick: onUpdatePicks },
+                    draftEditable && { label: boardEditable ? '✓ Editing board — click to stop' : '✎ Edit Board', onClick: onToggleBoardEdit, title: 'Drag cards between tiers, and into other position columns' },
+                    draftEditable && { label: 'Update Our Picks…', onClick: onUpdatePicks },
                     { label: 'Save Picks…', onClick: onSavePicks, title: 'This draft\'s picks and UDFA signings, as CSV' },
-                    { label: 'Load Picks…', onClick: onLoadPicks, title: 'Replaces the picks made so far' },
+                    draftEditable && { label: 'Load Picks…', onClick: onLoadPicks, title: 'Replaces the picks made so far' },
                     { label: 'Export Board Image…', onClick: handleExport, title: 'JPEG snapshot of the board' },
-                    { label: 'Reset Draft…', onClick: onReset, tone: 'danger' },
+                    draftEditable && { label: 'Reset Draft…', onClick: onReset, tone: 'danger' },
                 ]} />
             </div>
 

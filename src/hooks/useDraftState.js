@@ -9,6 +9,7 @@ import { joinIndex, findJoin } from '../utils/pickJoin';
 import { openDepthCharts } from '../data/depthChartStore';
 import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE } from '../data/draftStore';
 import { repository } from '../data/repository';
+import { canEdit } from '../utils/permissions';
 import { PLAYERS } from '../utils/playerRegistry';
 import { reconcileDraft } from '../utils/draftReconcile';
 import { openSetup } from '../utils/seasonInit';
@@ -219,6 +220,10 @@ export const useDraftState = () => {
     // page that saved what it had loaded or been sent kept a private copy that
     // hid everything the lead did afterwards.
     const acted = useRef(false);
+
+    // A season you are only looking at is a record. The lead's draft is shared,
+    // so it also closes when the season viewers see has moved past it.
+    const editable = useCallback(() => canEdit({ kind: 'stage', shared: iAmLead(seasonId()) }), [seasonId]);
 
     const saveHistory = useCallback(() => {
         acted.current = true;
@@ -518,7 +523,7 @@ export const useDraftState = () => {
     );
 
     const draftPlayer = useCallback((player) => {
-        if (player.drafted) return;
+        if (player.drafted || !editable()) return;
         // A typed name has no id yet, and the pick must carry one.
         const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
         if (alreadyTaken({ id: playerId })) return;
@@ -587,7 +592,7 @@ export const useDraftState = () => {
 
         triggerChime();
         setCurrentPick(prev => prev + 1);
-    }, [currentPick, ourPicksLeft, remotePicks, players, triggerChime, privatePick, alreadyTaken]);
+    }, [currentPick, ourPicksLeft, remotePicks, players, triggerChime, privatePick, alreadyTaken, editable]);
 
     /**
      * Signs an undrafted free agent. Deliberately NOT draftPlayer: that stamps
@@ -597,7 +602,7 @@ export const useDraftState = () => {
      * is an identifier, not a pick — and `currentPick` never moves.
      */
     const signUndrafted = useCallback((player) => {
-        if (player.drafted) return;
+        if (player.drafted || !editable()) return;
         const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school });
         if (alreadyTaken({ id: playerId })) return;
         saveHistory();
@@ -633,10 +638,10 @@ export const useDraftState = () => {
                 isUdfa: true, draftYear: seasonYear(), draftPick: null, draftRound: null, team: club,
             }, privatePick());
         }
-    }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken]);
+    }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken, editable]);
 
     const undoAction = useCallback(() => {
-        if (!history) return;
+        if (!history || !editable()) return;
         acted.current = true;
         setPlayers(history.players);
         setOurPicksLeft(history.ourPicksLeft);
@@ -644,10 +649,11 @@ export const useDraftState = () => {
         setDraftedPlayers(history.draftedPlayers);
         setYourPicks(history.yourPicks);
         setHistory(null);
-    }, [history]);
+    }, [history, editable]);
 
     /** The draft screen's undo: the last edit, else the latest pick, however often. */
     const undoDraft = useCallback(() => {
+        if (!editable()) return;
         if (history) { undoAction(); return; }
         const last = latestDraftPick(draftedPlayers);
         if (!last) return;
@@ -661,15 +667,17 @@ export const useDraftState = () => {
         setYourPicks(prev => prev.filter(p => pickNumberOf(p) !== pickNumber));
         if (last.draftedByUs) setOurPicksLeft(prev => [...new Set([...prev, pickNumber])].sort((a, b) => a - b));
         setCurrentPick(pickNumber);
-    }, [history, undoAction, draftedPlayers, players]);
+    }, [history, undoAction, draftedPlayers, players, editable]);
 
     const updateOurPicks = useCallback((newPicks) => {
+        if (!editable()) return;
         saveHistory();
         setOurPicksLeft(newPicks);
-    }, [saveHistory]);
+    }, [saveHistory, editable]);
 
     // Clears the draft only, in place: no reload, because this happens on air.
     const resetDraft = useCallback(() => {
+        if (!editable()) return;
         acted.current = true;
         setHistory(null);
         removeStage(DRAFT_STORAGE_KEY, seasonId());
@@ -681,9 +689,10 @@ export const useDraftState = () => {
         setDraftedPlayers([]);
         setYourPicks([]);
         setCurrentPick(1);
-    }, [draftedPlayers, seasonId]);
+    }, [draftedPlayers, seasonId, editable]);
 
     const importDraftState = useCallback(async (importedState) => {
+        if (!editable()) return;
         await ensureAllPlayers();
         saveHistory();
         const { draftedPlayers: importedDrafted, ourPicksLeft: importedKCLeft } = importedState;
@@ -778,7 +787,7 @@ export const useDraftState = () => {
                 }
             }
             const picks = await provider.fetchDraftData();
-            if (!picks || picks.length === 0) return;
+            if (!picks || picks.length === 0 || !editable()) return;
 
             // Following a feed is something this person switched on.
             acted.current = true;
@@ -943,6 +952,7 @@ export const useDraftState = () => {
         loading,
         // The season what is above belongs to.
         loadedSeasonId: seasonId(),
+        draftEditable: !loading && editable(),
         isLiveSync,
         canLiveSync,
         columnOrder,

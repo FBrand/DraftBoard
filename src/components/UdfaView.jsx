@@ -18,7 +18,7 @@ import { csvField, parseCsvLine } from '../utils/csvUtils';
 // looked like the same action, but draftPlayer stamps the current pick number
 // and advances the draft, so clicking a UDFA card mid-draft consumed a real
 // pick and recorded the signing in draft order.
-export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, undoAction, currentPick, onInfoOpen }) {
+export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, undoAction, draftEditable, currentPick, onInfoOpen }) {
     const [isUnrankedOpen, setIsUnrankedOpen] = useState(false);
     // Clicking a card used to sign him outright. A signing records a team and
     // a league-entry fact, and doing that on one click — during a broadcast,
@@ -130,25 +130,26 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                     <button
                         onClick={() => setIsUnrankedOpen(true)}
                         className="action-pill"
-                        disabled={!draftComplete}
+                        disabled={!draftComplete || !draftEditable}
                     >+ Sign Unranked Player</button>
                     {/* Signing goes through the draft's own history, so it was
                         always undoable — this view just never offered it. */}
                     <button
                         onClick={undoAction}
+                        disabled={!draftEditable}
                         className="action-pill undo-pill"
                         title="Undo the last signing"
                     >Undo</button>
                     <Menu items={[
                         { label: 'Export Signed UDFAs…', onClick: exportSigned, title: 'name, position, school, team' },
-                        { label: 'Import Signed UDFAs…', file: { accept: '.csv', onFile: importSigned }, title: 'Signs everyone in the file, the same way the button does' },
+                        draftEditable && { label: 'Import Signed UDFAs…', file: { accept: '.csv', onFile: importSigned }, title: 'Signs everyone in the file, the same way the button does' },
                     ]} />
                 </div>
             </div>
             <div className="udfa-body">
             <CenterBoard
                 players={players}
-                onAction={draftComplete ? setSignPlayer : undefined}
+                onAction={draftComplete && draftEditable ? setSignPlayer : undefined}
                 columnOrder={columnOrder}
                 isFocusMode={false}
                 onInfoOpen={onInfoOpen}

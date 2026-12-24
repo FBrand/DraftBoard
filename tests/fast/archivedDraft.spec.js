@@ -47,4 +47,13 @@ test('last season\'s draft cannot be undone, added to or reset from the next one
     }
     await page.waitForTimeout(1200);
     expect(await picks(page), 'Reset cleared the finished draft').toBe(before);
+
+    // Rolling back makes it the season you work in again (SPEC §5).
+    await openSeasons();
+    await page.getByRole('button', { name: 'Roll back to 2026' }).click();
+    await page.getByRole('button', { name: 'Leave 2027' }).click();
+    await settle();
+    await gotoTab(page, 'draft');
+    await page.locator('.undo-pill:visible').first().click();
+    await expect.poll(() => picks(page)).toBe(before - 1);
 });
