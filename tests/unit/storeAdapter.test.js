@@ -169,3 +169,17 @@ describe('what it deliberately does not offer', () => {
         expect(adapter.loadSync).toBeUndefined();
     });
 });
+
+describe('a read that failed', () => {
+    it('is tried again the next time the collection is wanted', async () => {
+        await remote.set(BOARD, 'p1', { r: 1 });
+        const real = remote.load.bind(remote);
+        const load = vi.spyOn(remote, 'load').mockRejectedValueOnce(new Error('offline'));
+        build();
+
+        expect(await adapter.load(BOARD)).toEqual({});
+        load.mockImplementation(real);
+        expect(await adapter.load(BOARD)).toEqual({ p1: { r: 1 } });
+        expect(errors).toHaveLength(1);
+    });
+});

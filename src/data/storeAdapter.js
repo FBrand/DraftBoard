@@ -79,9 +79,11 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
                 await first.get(path);
                 return store.view(path);
             }
-            read.add(path);
+            // Marked only once it has answered, so a failed read is tried again.
+            // Loads at the same time share the store's one read.
             try {
                 await store.ready(path);
+                read.add(path);
             } catch (err) {
                 // A failed read is reported and then answered from what this
                 // person has, which is the whole reason a viewer sees his own work
