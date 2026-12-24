@@ -15,7 +15,7 @@ import { canEdit } from '../utils/permissions';
 import { canPublish } from '../utils/officialVersion';
 import useUndoableState from '../hooks/useUndoableState';
 import UnrankedModal from './UnrankedModal';
-import { resolve as resolvePlayer, setFacts } from '../utils/playerRegistry';
+import { setFacts } from '../utils/playerRegistry';
 
 // Needs + candidates snapshot — not a signing tracker (see faState.js).
 // Renders the same DepthChartGrid Roster uses, against FA's own candidate
@@ -187,12 +187,8 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
         // acquired one. A player is registered before he is placed; this is
         // the path where that was not true.
         //
-        // The record the form was pointed at, when somebody picked one — then
-        // his name, then a new one. Qualifying by position here made a second
-        // record for a player the app already knew.
-        const candidateId = linkedId
-            ?? resolvePlayer({ name }, { create: false })
-            ?? resolvePlayer({ name, position });
+        // The form says who: the player picked from its list, or a new one.
+        const candidateId = linkedId;
 
         if (team || previousTeam || draftYear || draftRound) {
             const id = candidateId;

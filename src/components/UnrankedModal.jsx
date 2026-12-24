@@ -1,7 +1,7 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
-import { resolve as resolvePlayer, byId, searchPlayers } from '../utils/playerRegistry';
+import { byId, findCandidates, findIdentical, createPlayer } from '../utils/playerRegistry';
 
 // mode: 'draft' | 'roster' | 'postdraft'
 // 'draft'     → draft board during the draft: Name+Pos, Draft
@@ -36,10 +36,7 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
     // the app already knew.
     const [school, setSchool] = useState(() => {
         if (initialPlayer?.school) return initialPlayer.school;
-        if (!initialPlayer?.name) return '';
-        const id = initialPlayer.id
-            ?? resolvePlayer({ name: initialPlayer.name }, { create: false });
-        return (id && byId(id)?.school) || '';
+        return (initialPlayer?.id && byId(initialPlayer.id)?.school) || '';
     });
     // Where he lines up, as opposed to what he plays. A board says a man is an
     // OT; a depth chart has an LT and an RT and no row called OT. Rather than
@@ -74,17 +71,20 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
     const rowLabels = rosterRows.map(r => r.label);
     const matchesARow = (p) => rowLabels.some(l => l.toUpperCase() === String(p).trim().toUpperCase());
 
+    // Picking him from the list is the only way to mean an existing player.
+    // Anybody else is new, unless nothing at all would tell the two apart.
+    const plays = position.trim() || rosterRow.trim();
+    const twin = !linkedId && everyone && name.trim() && plays
+        ? findIdentical({ name: name.trim(), position: plays, school: school.trim() }) : null;
     // A swap cannot bring in somebody who already holds a pick.
-    const chosenId = linkedId ?? (mode === 'swap' && name && position
-        ? resolvePlayer({ name, position, school }, { create: false }) : null);
-    const taken = !!chosenId && !!takenIds?.has(chosenId);
-    const disabled = !everyone || !name || (!position && !rosterRow) || taken;
+    const taken = !!linkedId && !!takenIds?.has(linkedId);
+    const disabled = !everyone || !name || !plays || !!twin || taken;
 
     // Who the app already knows by that name. The form had no way of showing
     // this: nothing warned, nothing offered him, and the first feedback came
     // after saving — as a second record you could not see, because the card
     // that displays him resolves by name and finds the original.
-    const matches = linkedId ? [] : searchPlayers(name);
+    const matches = linkedId ? [] : findCandidates({ name, position: plays, school });
     const stillLoading = matches === null;
     const linked = linkedId ? byId(linkedId) : null;
 
@@ -127,11 +127,8 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
         }
         const club = clubOverride !== undefined ? clubOverride : team;
         onDraft({
-            // The record this is about, when you picked one. Without it the
-            // caller looks him up by name and position — and a roster row is
-            // an alignment, not a position, so it found nobody and made a
-            // second him.
-            ...(linkedId ? { id: linkedId } : {}),
+            // The record this is about: the one picked, or a new one.
+            id: linkedId ?? createPlayer({ name: name.trim(), position: playsAs.toUpperCase(), school: school.trim() }),
             name: name.trim(),
             // What he plays, which is his — it goes on his record.
             position: playsAs.toUpperCase(),
@@ -195,13 +192,14 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
                     {matches?.length > 0 && (
                         <div className="up-matches">
                             <div className="up-matches-label">
-                                Already known — pick him rather than adding a second
+                                Already known — pick one, or carry on to add a new player
                             </div>
                             {matches.map(p => (
                                 <button key={p.id} type="button" className="up-match" onClick={() => pickExisting(p)}>
                                     <span className="up-match-name">{p.name}</span>
                                     <span className="up-match-meta">
-                                        {[p.position, p.school, p.team].filter(Boolean).join(' · ')}
+                                        {[p.position, p.school, p.team, p.draftYear && `${p.isUdfa ? 'UDFA' : 'draft'} ${p.draftYear}`]
+                                            .filter(Boolean).join(' · ')}
                                     </span>
                                 </button>
                             ))}
@@ -290,6 +288,12 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
                         </>
                     )}
                     {taken && <div className="ap-error">He already has a pick.</div>}
+                    {twin && (
+                        <div className="ap-error">
+                            A {twin.name} at {twin.position} is already known. Pick him from the list, or give
+                            the school that tells them apart.
+                        </div>
+                    )}
                     <div className="modal-actions" style={{ marginTop: 20 }}>
                         {mode === 'swap' && (
                             <div style={{ display: 'flex', gap: 10 }}>

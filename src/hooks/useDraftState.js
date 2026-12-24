@@ -112,7 +112,7 @@ function recordDraftFacts(drafted) {
     setFactsMany(updates);
     return ids;
 }
-import { findMatchingPlayerIndex, buildNameIndex, findMatchingIndex, resolvePlayerIndex } from '../utils/nameMatcher';
+import { findMatchingPlayerIndex, buildNameIndex, findMatchingIndex, indexOfPlayer } from '../utils/nameMatcher';
 
 const DRAFT_STORAGE_KEY = 'nfl_draft_board_state';
 const IS_LIVE_SYNC_KEY = 'nfl_draft_live_sync';
@@ -556,7 +556,7 @@ export const useDraftState = () => {
         // `player` came from a card already resolved to render it — id-first,
         // never bare-name matching for a normal draft/sign action. The real
         // fallback case is UnrankedModal's typed-name-with-no-id path.
-        const matchIdx = resolvePlayerIndex(player, players);
+        const matchIdx = indexOfPlayer(player, players);
         
         setPlayers(prev => prev.map((p, idx) =>
             idx === matchIdx
@@ -613,8 +613,8 @@ export const useDraftState = () => {
         saveHistory();
 
         const taken = { drafted: true, pickNumber, draftedByUs: old.draftedByUs, team: old.team };
-        const out = resolvePlayerIndex(old, players);
-        const at = resolvePlayerIndex(player, players);
+        const out = indexOfPlayer(old, players);
+        const at = indexOfPlayer(player, players);
         setPlayers(prev => prev.map((p, idx) => {
             if (idx === at) return { ...p, ...taken };
             return idx === out ? { ...p, drafted: false, pickNumber: null, draftedByUs: false, team: null } : p;
@@ -656,7 +656,7 @@ export const useDraftState = () => {
         // `player` came from a card already resolved to render it — id-first,
         // never bare-name matching for a normal draft/sign action. The real
         // fallback case is UnrankedModal's typed-name-with-no-id path.
-        const matchIdx = resolvePlayerIndex(player, players);
+        const matchIdx = indexOfPlayer(player, players);
         setPlayers(prev => prev.map((p, idx) => (idx === matchIdx ? { ...p, ...signed } : p)));
         setDraftedPlayers(prev => [...prev, signed]);
 
@@ -690,7 +690,7 @@ export const useDraftState = () => {
         if (!last) return;
         acted.current = true;
         const pickNumber = pickNumberOf(last);
-        const at = resolvePlayerIndex(last, players);
+        const at = indexOfPlayer(last, players);
         setPlayers(prev => prev.map((p, idx) =>
             idx === at ? { ...p, drafted: false, pickNumber: null, draftedByUs: false, team: null } : p
         ));

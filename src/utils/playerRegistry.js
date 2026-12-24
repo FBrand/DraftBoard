@@ -18,7 +18,7 @@
  * is what makes that move a change of adapter rather than a rewrite.
  */
 import { buildNameIndex, findMatchingIndex, nameKey } from './nameMatcher';
-import { samePosition } from './positionTaxonomy';
+import { samePosition, canonicalPosition } from './positionTaxonomy';
 import { repository } from '../data/repository';
 import { prefixedId } from './ids';
 import { playerFields } from '../data/fieldNames';
@@ -298,6 +298,55 @@ export function searchPlayers(term, limit = 6) {
         .sort((a, b) => a.score - b.score || a.player.name.localeCompare(b.player.name))
         .slice(0, limit)
         .map(s => s.player);
+}
+
+/**
+ * Who a form might mean, searched on name, position and school: name matches
+ * first, then the more that match, the higher. Position alone finds nobody, or every cornerback
+ * would be offered. Null while the registry is loading, like searchPlayers.
+ */
+export function findCandidates({ name, position, school }, limit = 8) {
+    const typed = nameKey(String(name ?? '').trim());
+    const where = nameKey(String(school ?? '').trim());
+    if (typed.length < 2 && where.length < 2) return [];
+    if (!repository.isLoaded(PLAYERS)) return null;
+
+    const words = typed.split(/\s+/).filter(Boolean);
+    const byName = (key) => {
+        if (typed.length < 2) return 0;
+        if (key === typed) return 3;
+        if (key.startsWith(typed)) return 2;
+        return words.every(w => key.includes(w)) ? 1 : 0;
+    };
+
+    return loadRegistry()
+        .filter(p => !p.hidden)
+        .map((player) => {
+            const named = byName(nameKey(player.name));
+            const schooled = where.length >= 2 && !!player.school && nameKey(player.school).startsWith(where);
+            const placed = !!canonicalPosition(position) && !!canonicalPosition(player.position)
+                && samePosition(player.position, position);
+            return { player, named, schooled, fields: (named ? 1 : 0) + (placed ? 1 : 0) + (schooled ? 1 : 0) };
+        })
+        .filter(c => c.named || c.schooled)
+        // Name matches first, or a shelf of school-mates would push the namesake
+        // off the list; then whoever matches more, and better.
+        .sort((a, b) => (b.named > 0) - (a.named > 0) || b.fields - a.fields
+            || b.named - a.named || a.player.name.localeCompare(b.player.name))
+        .slice(0, limit)
+        .map(c => c.player);
+}
+
+/** Somebody already recorded whom these three could not be told apart from. */
+export function findIdentical({ name, position, school }) {
+    return loadRegistry().find(p => !p.hidden && nameKey(p.name) === nameKey(name)
+        && samePosition(p.position, position)
+        && (!school || !p.school || nameKey(p.school) === nameKey(school))) ?? null;
+}
+
+/** A new record, whoever else has the name. */
+export function createPlayer({ name, position, school }) {
+    return resolveAll([{ name, position, school }], { distinct: true })[0];
 }
 
 export function byId(id) {

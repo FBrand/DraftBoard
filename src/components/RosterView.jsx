@@ -21,7 +21,7 @@ import { whenIdentityKnown } from '../data/identityReady';
 import { repository } from '../data/repository';
 import { viewedSeason, openBoards } from '../utils/boardRegistry';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
-import { resolve as resolvePlayer, setFacts, byId } from '../utils/playerRegistry';
+import { setFacts, byId } from '../utils/playerRegistry';
 import { authorById } from '../utils/boardRegistry';
 import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
@@ -212,28 +212,8 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
         // record. How he arrived HERE is a fact about this roster, so it stays
         // on the slot.
         //
-        // Look him up by NAME first. The position typed here is a depth-chart
-        // ALIGNMENT — LT, WR.Z, DL.3T — and a player's position is what he
-        // plays, OT or WR. Qualifying the lookup by the alignment therefore
-        // matched nobody: signing Diego Pounds at LT, who is already in the
-        // registry as an OT out of Ole Miss drafted in 2026, minted a SECOND
-        // Diego Pounds with no school and no draft history. On screen it
-        // looked right, because the card resolves by name and found the
-        // original — the duplicate was only visible in storage.
-        //
-        // Two players really can share a name, which is what the qualified
-        // lookup is for; it stays as the fallback when the name alone finds
-        // nobody and a record has to be created.
-        // Resolved out here, not inside the facts branch, because the SLOT needs
-        // it too: a slot carries the id of the man in it now, and leaving this
-        // block-scoped meant placeAt referenced an identifier that was not in
-        // scope — every sign threw and the dialog simply never closed.
-        //
-        // This is also the answer to "is a player always registered before he
-        // reaches the roster": here, yes. The last call creates.
-        const signedId = linkedId
-            ?? resolvePlayer({ name: displayName }, { create: false })
-            ?? resolvePlayer({ name: displayName, position });
+        // The form says who: the player picked from its list, or a new one.
+        const signedId = linkedId;
 
         if (team || previousTeam || draftYear || draftRound) {
             const id = signedId;

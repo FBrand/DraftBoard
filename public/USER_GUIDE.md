@@ -210,12 +210,13 @@ like any other.
 Two players may share a name as long as the position or the school differs —
 that really happens in a draft class, and the app will not merge them.
 
-**While you type a name, anyone the app already knows by it appears underneath**
-with his position, school and club. Pick him and the form fills itself from his
-record — and, more importantly, the player you end up with is *him* rather than
-a second copy carrying the same name and none of his history. This is worth
-using: without it, signing somebody the app already had produced two records,
-and the card on screen went on showing the original, so nothing looked wrong.
+**While you type, players the app already knows appear underneath**, searched by
+name, position and school: name matches first, then whoever matches more. Each
+shows position, school, NFL team and draft year. **Pick him** to mean that
+player, and the form fills itself from his record. **Pick nobody** and you get a
+new player, even if the name exists. The one exception: with the same name,
+position and school there would be no telling the two apart, so the form asks
+you to pick him or give the school that differs.
 
 ### Settings
 

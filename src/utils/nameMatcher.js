@@ -351,3 +351,15 @@ export function resolvePlayerIndex(player, list, listIdField = 'id') {
     if (!player?.name) return -1;
     return findMatchingIndex(player.name, buildNameIndex(list), player);
 }
+
+/**
+ * Where a player somebody has just chosen sits in a list. Unlike
+ * resolvePlayerIndex, an entry carrying another id is another man, whatever he
+ * is called: the one chosen may be a new namesake.
+ */
+export function indexOfPlayer(player, list) {
+    const open = list.map((p, index) => ({ p, index }))
+        .filter(({ p }) => !player?.id || !p.id || p.id === player.id);
+    const at = resolvePlayerIndex(player, open.map(o => o.p));
+    return at === -1 ? -1 : open[at].index;
+}
