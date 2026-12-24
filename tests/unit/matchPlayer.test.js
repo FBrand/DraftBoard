@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { match, MAX_SCORE } from '../../src/utils/matchPlayer';
+import { match, twinOf, MAX_SCORE } from '../../src/utils/matchPlayer';
 import { repository } from '../../src/data/repository';
 import { playerFields } from '../../src/data/fieldNames';
 import { PLAYERS, createPlayer, byId } from '../../src/utils/playerRegistry';
@@ -115,5 +115,24 @@ describe('a new player', () => {
         const veteran = createPlayer({ name: 'Old Hand', position: 'QB' });
         expect(byId(prospect).draftYear).toBe(2027);
         expect(byId(veteran).draftYear ?? null).toBeNull();
+    });
+});
+
+describe('renaming somebody into another player', () => {
+    beforeEach(() => put({ ...moore, id: 'p_other', name: 'Some Body' }));
+
+    it('is caught when name, position, school and draft year would all be the same', () => {
+        expect(twinOf('p_other', { name: 'DJ Moore', school: 'Maryland' })?.id).toBe('p_moore');
+    });
+
+    it('is allowed when one of them differs or a draft year is unset', () => {
+        expect(twinOf('p_other', { name: 'DJ Moore', school: 'Iowa' })).toBeNull();
+        expect(twinOf('p_other', { name: 'DJ Moore', school: 'Maryland', position: 'QB' })).toBeNull();
+        put({ id: 'p_undated', name: 'No Year', position: 'WR', school: 'Maryland' });
+        expect(twinOf('p_undated', { name: 'DJ Moore', school: 'Maryland' })).toBeNull();
+    });
+
+    it('never counts the player himself', () => {
+        expect(twinOf('p_moore', { name: 'DJ Moore', school: 'Maryland' })).toBeNull();
     });
 });

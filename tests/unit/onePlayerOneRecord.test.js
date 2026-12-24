@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
 import { repository } from '../../src/data/repository';
-import { resolve, register, byId, merge, loadRegistry, setFacts, openRegistry } from '../../src/utils/playerRegistry';
+import { resolve, byId, merge, loadRegistry, setFacts, openRegistry } from '../../src/utils/playerRegistry';
 import { writeEntries, readEntries } from '../../src/data/boardEntries';
 import { addRemark, remarksFor, removeRemark, openEvaluations } from '../../src/utils/evaluations';
 import { writeChart, readChart } from '../../src/data/depthChartStore';
@@ -12,15 +12,6 @@ beforeEach(async () => {
     repository.invalidate();
     await seedApp();
     await openRegistry();
-});
-
-describe('adding a player', () => {
-    it('gives him a record, and keeps a near-namesake apart', () => {
-        const first = register({ name: 'Jon Sample', position: 'WR', school: 'Ohio State' });
-        expect(byId(first)).toBeTruthy();
-        expect(register({ name: 'Jon Sample', position: 'WR', school: 'Ohio State' })).toBe(first);
-        expect(register({ name: 'Jon Sample', position: 'QB', school: 'Ohio State' })).not.toBe(first);
-    });
 });
 
 describe('a merge', () => {

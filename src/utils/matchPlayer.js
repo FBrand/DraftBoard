@@ -96,6 +96,20 @@ function isPerfect(incoming, player) {
 }
 
 /**
+ * Another player who could not be told from this one under this identity: the
+ * same name, position, school and draft year (SPEC §3). Null when there is none.
+ */
+export function twinOf(id, { name, position, school }) {
+    const self = byId(id);
+    const born = year(self?.draftYear);
+    if (!born) return null;
+    const plays = basePos(position ?? self.position);
+    return loadRegistry().find(p => p.id !== self.id && !p.hidden && year(p.draftYear) === born
+        && clean(p.name) === clean(name) && basePos(p.position) === plays
+        && schoolKey(p.school) === schoolKey(school)) ?? null;
+}
+
+/**
  * @param {object} incoming {id?, name, position?, school?, draftYear?, team?, previousTeam?, from?}
  *                          `from` is the team a signing brings him from.
  * @param {object} [options]

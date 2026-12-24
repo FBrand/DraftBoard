@@ -9,6 +9,8 @@ import * as athleticMatrix from '../utils/athleticMatrix';
 import { whoHasWorkedOn } from '../utils/playerWork';
 import { factsFor, setFacts, resolve as resolvePlayer, rename as renamePlayer, byId } from '../utils/playerRegistry';
 import { savePlayerEdit } from '../utils/prospects';
+import { twinOf } from '../utils/matchPlayer';
+import { ensureAllPlayers } from '../utils/seasonPlayers';
 import MergeDuplicate from './MergeDuplicate';
 import { REMARK_KINDS, myVoice } from '../utils/evaluations';
 
@@ -416,6 +418,8 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
             // by the registry id, which a rename does not change, so they
             // follow on their own.
             const { position, ...facts } = patch;
+            const twin = playerId && twinOf(playerId, { ...facts, position: prospect ? undefined : position });
+            if (twin) return setBaseError(`Another ${twin.name} with that position, school and draft year already exists.`);
             savePlayerEdit(player, facts);
             if (playerId) renamePlayer(playerId, facts);
             if (position && position !== shownPosition) {
@@ -506,6 +510,8 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
                             onClick={() => {
                                 setBase({ name: player.name, position: shownPosition, school: shownSchool });
                                 setEditingBase(true);
+                                // The double being looked for may be outside this season.
+                                ensureAllPlayers();
                             }}>✎</button>
                     )}
                     <button className="close-btn" onClick={closeCard}>&times;</button>

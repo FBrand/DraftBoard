@@ -19,7 +19,8 @@ import AddProspectsModal from './AddProspectsModal';
 import SettingsModal from './SettingsModal';
 import { TextPromptDialog } from './Dialogs';
 import { ensureAllPlayers, markSeason } from '../utils/seasonPlayers';
-import { addProspect, savePlayerEdit, deletePlayer, restorePlayer, hiddenPlayers, toPoolPlayer, classify } from '../utils/prospects';
+import { addProspect, savePlayerEdit, deletePlayer, restorePlayer, hiddenPlayers, toPoolPlayer } from '../utils/prospects';
+import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
@@ -538,19 +539,9 @@ export default function ScoutingView({ players }) {
             || school !== (previous.school ?? '');
         if (!changed) return null;
 
-        // Only a clash with an identical identity blocks — a namesake at
-        // another position or school is a different man, not a duplicate.
-        //
-        // Excluded by id, not by object identity: rankBoard returns fresh
-        // objects, so `p !== previous` was true for the player himself and
-        // every rename collided with the player being renamed.
-        const others = boardPlayers.filter(p => (previous.id
-            ? p.id !== previous.id
-            : !(p.name === previous.name && p.position === previous.position)));
-        const hit = classify(name, others, { position, school });
-        if (hit.match) {
-            return `${hit.match.name}${hit.match.position ? ` (${hit.match.position})` : ''} is already on the board.`;
-        }
+        // Position stays with the board, so his record's own decides.
+        const twin = twinOf(previous.id, { name, school });
+        if (twin) return `Another ${twin.name} with that position, school and draft year already exists.`;
 
         // Name and school are FACTS: he has one name and went to one school,
         // and getting either wrong is a mistake to correct everywhere.
