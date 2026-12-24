@@ -4476,6 +4476,7 @@ body.export-mode .card-glow {
 .lineup-table input { width: 20px; height: 20px; margin: 2px; }
 .lineup-add { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
 .lineup-warning { color: var(--chiefs-gold); }
+.lineup-remove { margin-left: 6px; }
 
 /* A finger needs more than a cursor does. The row's delete cross is left small
    on purpose: it asks nothing before it removes the row. */

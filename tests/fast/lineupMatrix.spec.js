@@ -33,4 +33,12 @@ test('settings: the line-up table is edited by ticking, and kept', async ({ page
     await openSettings(page);
     await expect(tick('STAR', 'CB.N')).toBeChecked();
     await expect(tick('QB', 'QB')).toBeChecked();
+
+    // An alias is refused with where it is filed; an added name can go again.
+    await add.fill('olb');
+    await add.press('Enter');
+    await expect(page.getByText('OLB is filed under LB.O.')).toBeVisible();
+    await expect(tick('OLB', 'CB.L')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Remove STAR', exact: true }).click();
+    await expect(tick('STAR', 'CB.N')).toHaveCount(0);
 });

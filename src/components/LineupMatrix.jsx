@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { OFFENSE_SPOTS, DEFENSE_SPOTS, defaultLineup, DEFAULT_GROUPS } from '../utils/positionTaxonomy';
+import {
+    OFFENSE_SPOTS, DEFENSE_SPOTS, defaultLineup, DEFAULT_GROUPS, canonicalPosition,
+} from '../utils/positionTaxonomy';
 
 /** Names against depth-chart spots, one table for each side of the ball. */
 export default function LineupMatrix({ table, onChange }) {
@@ -13,6 +15,7 @@ export default function LineupMatrix({ table, onChange }) {
 
 function Side({ title, spots, other, table, onChange }) {
     const [added, setAdded] = useState('');
+    const [refused, setRefused] = useState(null);
     const shipped = defaultLineup(DEFAULT_GROUPS);
     // A name sits on the side it ships on; one somebody added, where it is
     // ticked, or on both until it is.
@@ -27,9 +30,19 @@ function Side({ title, spots, other, table, onChange }) {
     };
     const add = () => {
         const name = added.trim().toUpperCase();
-        if (name && !table[name]) onChange({ ...table, [name]: [] });
+        if (!name) return;
+        // Placement looks a name up under what it is filed as, so ticks on an
+        // alias would be read by nothing.
+        const filed = canonicalPosition(name);
+        if (filed !== name) {
+            setRefused(filed ? `${name} is filed under ${filed}.` : `${name} is not a position.`);
+            return;
+        }
+        if (!table[name]) onChange({ ...table, [name]: [] });
+        setRefused(null);
         setAdded('');
     };
+    const remove = (name) => onChange(Object.fromEntries(Object.entries(table).filter(([key]) => key !== name)));
 
     const empty = spots.filter(spot => !names.some(name => table[name].includes(spot)));
     const idle = names.filter(name => !table[name].length);
@@ -47,7 +60,13 @@ function Side({ title, spots, other, table, onChange }) {
                     <tbody>
                         {names.map(name => (
                             <tr key={name}>
-                                <th scope="row">{name}</th>
+                                <th scope="row">
+                                    {name}
+                                    {!shipped[name] && (
+                                        <button type="button" className="ap-link lineup-remove"
+                                            aria-label={`Remove ${name}`} onClick={() => remove(name)}>×</button>
+                                    )}
+                                </th>
                                 {spots.map(spot => (
                                     <td key={spot}>
                                         <input type="checkbox" aria-label={`${name} at ${spot}`}
@@ -65,6 +84,7 @@ function Side({ title, spots, other, table, onChange }) {
                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
                 <button type="button" className="ap-link" onClick={add} disabled={!added.trim()}>Add</button>
             </div>
+            {refused && <span className="settings-hint lineup-warning">{refused}</span>}
             {empty.length > 0 && <span className="settings-hint lineup-warning">No name can stand at {empty.join(', ')}.</span>}
             {idle.length > 0 && <span className="settings-hint lineup-warning">{idle.join(', ')} can stand nowhere.</span>}
         </div>
