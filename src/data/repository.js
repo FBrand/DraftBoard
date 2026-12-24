@@ -112,6 +112,8 @@ export function createRepository(adapter = localAdapter) {
     // guard below has to let their first snapshot through: it is the load,
     // not a late arrival after an invalidate.
     const loadingByWatch = new Set();
+    // Loads the store could not answer.
+    const unread = new Set();
 
     /**
      * Collections being kept up to date by the store, and how to stop.
@@ -218,7 +220,7 @@ export function createRepository(adapter = localAdapter) {
             // transient failure would be cached for the life of the page and
             // never retried.
             if (!adapter.readFailed?.(collection)) loaded.add(collection);
-            else reportReadFailure(collection);
+            else { unread.add(collection); reportReadFailure(collection); }
             // Anything still queued is NEWER than anything the store can
             // return — that is what "not saved yet" means — so it goes on top.
             // Refusals do not: see `refused`.
@@ -348,8 +350,10 @@ export function createRepository(adapter = localAdapter) {
                 // watcher is the one exception: its first snapshot is the
                 // load itself, and dropping it would hang the caller waiting
                 // on it (readyVia).
+                // So is one whose load failed: the listener is how it recovers.
                 if (!loaded.has(collection)) {
-                    if (!loadingByWatch.has(collection)) return;
+                    if (!loadingByWatch.has(collection) && !unread.has(collection)) return;
+                    unread.delete(collection);
                     loadingByWatch.delete(collection);
                     if (!adapter.readFailed?.(collection)) loaded.add(collection);
                 }
@@ -1273,7 +1277,7 @@ export function createRepository(adapter = localAdapter) {
     function invalidate(collection) {
         stopWatching(collection);
         if (collection == null) { cache.clear(); fromStore.clear(); loaded.clear(); loading.clear(); }
-        else { cache.delete(collection); fromStore.delete(collection); loaded.delete(collection); loading.delete(collection); }
+        else { cache.delete(collection); fromStore.delete(collection); loaded.delete(collection); loading.delete(collection); unread.delete(collection); }
     }
 
     // Anything left from a previous visit is picked up before anything else

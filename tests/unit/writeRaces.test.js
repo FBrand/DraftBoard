@@ -262,3 +262,18 @@ describe('a read the database could not answer', () => {
         expect(heard).toEqual([['read', 'unavailable']]);
     });
 });
+
+describe('a followed collection whose first read failed', () => {
+    it('fills in when the listener answers', async () => {
+        const store = database({ players: { p1: { n: 'A' } } });
+        store.failReads = 1;
+        const repo = store.open();
+        await repo.ready('players');
+        expect(repo.hasRead('players')).toBe(false);
+
+        repo.follow('players', () => {});
+        await settle(20);
+        expect(repo.get('players', 'p1')?.n).toBe('A');
+        expect(repo.hasRead('players')).toBe(true);
+    });
+});

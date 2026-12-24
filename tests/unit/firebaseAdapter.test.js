@@ -64,6 +64,18 @@ beforeEach(() => {
     adapter = createFirebaseAdapter();
 });
 
+describe('an empty answer from the cache alone', () => {
+    it('is not an answer', async () => {
+        const { getDocs } = await import('firebase/firestore');
+        const fake = { empty: true, size: 0, metadata: { fromCache: true }, forEach: () => {} };
+        const fs = await import('firebase/firestore');
+        const spy = vi.spyOn(fs, 'getDocs').mockResolvedValueOnce(fake);
+        await expect(adapter.load('players')).rejects.toMatchObject({ code: 'unavailable' });
+        spy.mockRestore();
+        expect(getDocs).toBeTypeOf('function');
+    });
+});
+
 describe('what counts as a collection', () => {
     it('accepts an odd number of segments, which is what Firestore calls a collection', () => {
         expect(isCollectionPath('players')).toBe(true);

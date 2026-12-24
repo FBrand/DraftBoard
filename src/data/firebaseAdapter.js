@@ -61,6 +61,13 @@ function assertCollection(path) {
  * @param {Function} [config.identity]  () => the signed-in uid, or null
  * @param {Function} [config.isExpert]  () => boolean
  */
+/**
+ * With the connection down Firestore does not fail a read, it answers from its
+ * cache, which on a first visit is empty. That is not an answer.
+ */
+const unanswered = snap => !!snap.metadata?.fromCache && snap.empty;
+const notReached = () => Object.assign(new Error('The database could not be reached.'), { code: 'unavailable' });
+
 export function createFirebaseAdapter({ identity = null, isExpert = null } = {}) {
     // Imported once, on the first call, and reused. The SDK is a large
     // dependency and a build that never talks to Firebase should never pay
@@ -124,6 +131,7 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
             const { getDocs } = fsApi;
             const snap = await getDocs(source(fsApi, path));
             if (globalThis.__DB_TRACE) console.log(`[trace] read ${path} x${snap.size}`);
+            if (unanswered(snap)) throw notReached();
             const docs = {};
             snap.forEach(d => { docs[d.id] = d.data(); });
             return docs;
@@ -151,14 +159,21 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
             assertCollection(path);
             let stop = null;
             let cancelled = false;
+            let answered = false;
             (async () => {
                 try {
                     const fsApi = await api();
                     const { onSnapshot } = fsApi;
                     if (cancelled) return;
+                    // Metadata changes are asked for so that a collection which
+                    // really is empty is heard of once the server confirms it.
                     stop = onSnapshot(
                         source(fsApi, path),
+                        { includeMetadataChanges: true },
                         (snap) => {
+                            if (!answered && unanswered(snap)) return;
+                            if (answered && snap.docChanges && !snap.docChanges().length) return;
+                            answered = true;
                             if (globalThis.__DB_TRACE) console.log(`[trace] snapshot ${path} x${snap.size}`);
                             const docs = {};
                             snap.forEach(d => { docs[d.id] = d.data(); });

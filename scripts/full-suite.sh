@@ -59,7 +59,7 @@ node tests/support/serve.mjs dist-full-fb 4184 >"$LOGS/serve-shared.log" 2>&1 & 
 
 T=$(date +%s)
 docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e NO_UPDATE_NOTIFIER=1 --name full-suite-pw \
-  -v "$PWD":"$PWD" -v "$ROOT":"$ROOT":ro -w "$PWD" \
+  -v "$PWD":"$PWD" $([ "$ROOT" = "$PWD" ] || echo "-v $ROOT:$ROOT:ro") -w "$PWD" \
   -e NO_WEBSERVER=1 -e PORT=4183 -e SHARED_PORT=4184 -e WORKERS -e EMULATOR_HOST "$IMAGE" \
   npx playwright test --config playwright.full.config.js "$@" >"$LOGS/browser.log" 2>&1 || STATUS=1
 took "browser" "$T"

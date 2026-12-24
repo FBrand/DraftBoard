@@ -78,6 +78,8 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
         async load(path) {
             if (read.has(path)) {
                 await first.get(path);
+                // Followed and still silent after the wait: not read.
+                if (!store.isLoaded(path)) errors.set(path, Object.assign(new Error('The database could not be reached.'), { code: 'unavailable' }));
                 return store.view(path);
             }
             // Marked only once it has answered, so a failed read is tried again.
@@ -136,7 +138,7 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
         newAuthorId: taken => backend.newIdentity?.(taken) ?? null,
 
         /** Whether the last read of this collection failed. */
-        readFailed: path => store.readiness(path).failed,
+        readFailed: path => store.readiness(path).failed || (errors.has(path) && !store.isLoaded(path)),
         readError: path => errors.get(path),
 
         /** The store underneath, for a caller that needs a layer by name. */
