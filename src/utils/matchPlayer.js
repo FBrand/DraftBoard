@@ -1,0 +1,111 @@
+/**
+ * The one matcher: who an incoming row might be. Used at ingestion only.
+ */
+import { basePos, getLevenshteinDistance, nameKey, normalizeString } from './nameMatcher';
+import { compatiblePositions } from './positionTaxonomy';
+import { byId, loadRegistry } from './playerRegistry';
+
+/** Name 100, school 40, position 20, team 10, previous team 5. */
+export const MAX_SCORE = 175;
+/** What school and position alone score. */
+export const DEFAULT_CUTOFF = 60;
+
+const clean = v => String(v ?? '').trim();
+const letters = name => normalizeString(name).replace(/ /g, '').length;
+const year = v => Number.parseInt(v, 10) || null;
+
+// Not nameMatcher's: that one drops "state", which makes Ohio State and Ohio one school.
+const schoolKey = s => normalizeString(clean(s))
+    .replace(/^the /, '').replace(/^university of /, '').replace(/ university$/, '');
+
+function nameScore(a, b) {
+    if (clean(a) === clean(b)) return 100;
+    if (normalizeString(a) === normalizeString(b)) return 95;
+    const [x, y] = [nameKey(a), nameKey(b)];
+    if (x === y) return 85;
+    if (` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `)) return 70;
+    const allowed = Math.min(4, Math.floor(Math.min(letters(a), letters(b)) / 3));
+    const typos = getLevenshteinDistance(x, y, allowed);
+    return typos <= allowed ? 70 - typos * 10 : 0;
+}
+
+/** A renamed or merged player's earlier names count as his. */
+const namesOf = player => [player, ...(player.aliases ?? [])].map(n => n.name);
+
+function schoolScore(a, b) {
+    if (!clean(a) || !clean(b)) return 20;
+    return schoolKey(a) === schoolKey(b) ? 40 : 0;
+}
+
+function positionScore(a, b) {
+    const [x, y] = [basePos(a), basePos(b)];
+    if (!x || !y) return 10;
+    if (x === y) return 20;
+    return compatiblePositions(x, y) ? 10 : 0;
+}
+
+const sameTeam = (a, b) => !!clean(a) && clean(a).toUpperCase() === clean(b).toUpperCase();
+
+// A signing says where he comes from, which the record holds as his current team.
+function teamScore(incoming, player) {
+    if (clean(incoming.from)) {
+        if (sameTeam(incoming.from, player.team)) return 10;
+        return sameTeam(incoming.from, player.previousTeam) ? 5 : 0;
+    }
+    return (sameTeam(incoming.team, player.team) ? 10 : 0)
+        + (sameTeam(incoming.previousTeam, player.previousTeam) ? 5 : 0);
+}
+
+function yearFactor(a, b) {
+    const [x, y] = [year(a), year(b)];
+    if (!x || !y) return 0.95;
+    const off = Math.abs(x - y);
+    if (off === 0) return 1;
+    return off === 1 ? 0.75 : 0;
+}
+
+function scoreOf(incoming, player) {
+    const fields = Math.max(...namesOf(player).map(name => nameScore(incoming.name, name)))
+        + schoolScore(incoming.school, player.school)
+        + positionScore(incoming.position, player.position)
+        + teamScore(incoming, player);
+    return fields * yearFactor(incoming.draftYear, player.draftYear);
+}
+
+function isPerfect(incoming, player) {
+    return namesOf(player).some(name => clean(name) === clean(incoming.name))
+        && !!basePos(incoming.position) && basePos(incoming.position) === basePos(player.position)
+        && !!clean(incoming.school) && schoolKey(incoming.school) === schoolKey(player.school)
+        && !!year(incoming.draftYear) && year(incoming.draftYear) === year(player.draftYear);
+}
+
+/**
+ * @param {object} incoming {id?, name, position?, school?, draftYear?, team?, previousTeam?, from?}
+ *                          `from` is the team a signing brings him from.
+ * @param {object} [options]
+ * @param {string} [options.season] only that season's players
+ * @param {number} [options.cutoff] score out of MAX_SCORE a candidate has to beat
+ * @returns {{exactMatch: object|null, matches: Array<{player: object, percent: number}>}}
+ */
+export function match(incoming, { season = null, cutoff = DEFAULT_CUTOFF } = {}) {
+    const known = incoming?.id ? byId(incoming.id) : null;
+    const scored = [];
+    const perfect = [];
+
+    if (clean(incoming?.name)) {
+        loadRegistry().forEach(player => {
+            if (player.hidden || player.id === known?.id) return;
+            if (season && !player.usedIn?.includes(season) && !player.inPools?.includes(season)) return;
+            if (isPerfect(incoming, player)) perfect.push(player);
+            const score = scoreOf(incoming, player);
+            if (score > cutoff) scored.push({ player, score });
+        });
+    }
+
+    const matches = scored
+        .sort((a, b) => b.score - a.score || a.player.name.localeCompare(b.player.name))
+        .map(({ player, score }) => ({ player, percent: Math.round((score / MAX_SCORE) * 100) }));
+
+    if (known) return { exactMatch: known, matches: [{ player: known, percent: 100 }, ...matches] };
+    return { exactMatch: perfect.length === 1 ? perfect[0] : null, matches };
+}

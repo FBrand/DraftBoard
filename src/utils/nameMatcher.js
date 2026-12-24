@@ -13,7 +13,7 @@ const NICKNAME_MAP = {
 };
 
 // 1. Punctuation & space normalization
-function normalizeString(name) {
+export function normalizeString(name) {
     if (!name) return "";
     return name.toLowerCase()
         .replace(/[.,'´`-]/g, "")
@@ -49,7 +49,7 @@ function applyNickname(name) {
  * resolving the player pool is mostly misses, and a miss is what runs the
  * distance pass against every name already known.
  */
-function getLevenshteinDistance(a, b, maxDist = Infinity) {
+export function getLevenshteinDistance(a, b, maxDist = Infinity) {
     if (a.length === 0) return b.length;
     if (b.length === 0) return a.length;
     if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
@@ -128,7 +128,7 @@ export function buildNameIndex(playersList) {
 // Enrique Cruz Jr was in the registry twice for exactly that reason — OT from
 // the rankings file and URA from his pick.
 const UNKNOWN_POSITION = 'URA';
-function basePos(position) {
+export function basePos(position) {
     // Through the taxonomy first, so an ALIGNMENT folds to the position it
     // belongs to: LDE and RDE are both EDGE, LG and OG are both IOL, NT is
     // DL. Without it the two vocabularies looked like two men, and seven of
