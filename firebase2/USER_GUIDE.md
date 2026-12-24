@@ -208,7 +208,7 @@ like any other.
 ### Who is this?
 
 Everywhere a player comes in — Add Players, the add, sign and swap forms, and
-the roster, free agency and UDFA imports — the app shows who you might mean,
+the roster, free agency, UDFA and picks imports — the app shows who you might mean,
 best match first, with position, school, NFL team, draft year and how good the
 match is. **New player** is at the top.
 
@@ -273,7 +273,8 @@ instead.
 - Your own picks run along the bottom — scroll them with the wheel. UDFA
   signings are not among them; those belong to the UDFA tab.
 - **More → Save Picks / Load Picks** writes this draft's picks to a CSV and
-  reads them back. That is the *picks*, not the whole app — Manage in the tab
+  reads them back, listing every pick under *Who is this?* before anything
+  changes. That is the *picks*, not the whole app — Manage in the tab
   bar is the one that covers every stage.
 
 **✎ Edit Board** makes the board itself draggable during the draft, because a
