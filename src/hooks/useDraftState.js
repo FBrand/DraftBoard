@@ -22,7 +22,7 @@ import { getColumnOrder } from '../utils/appSettings';
 // previous answer would write one season's work into another's key.
 
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
-import { latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick, enteredElsewhen } from '../utils/draftPhase';
+import { highestDraftPick, latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick, enteredElsewhen } from '../utils/draftPhase';
 import { TEAM_CONFIG } from '../constants';
 import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
@@ -628,7 +628,8 @@ export const useDraftState = () => {
             out.push(`${him.name} (${him.draftYear})`);
             return false;
         });
-        if (out.length) setRefusal({ message: `Left out, already in the league: ${out.join(', ')}.` });
+        const more = out.length > 5 ? ` and ${out.length - 5} more` : '';
+        if (out.length) setRefusal({ message: `Left out, already in the league: ${out.slice(0, 5).join(', ')}${more}.` });
 
         const playersIndex = buildNameIndex(players);
         const enrichedDrafted = allowed.map(id => {
@@ -677,8 +678,7 @@ export const useDraftState = () => {
         setYourPicks(newYourPicks);
 
         // Update current pick
-        const lastPick = enrichedDrafted.reduce((max, p) => Math.max(max, p.pickNumber), 0);
-        setCurrentPick(lastPick + 1);
+        setCurrentPick(highestDraftPick(enrichedDrafted) + 1);
     }, [saveHistory, players, editable]);
 
     // What the feed has already been applied, so a later poll does not undo an edit.
@@ -696,6 +696,7 @@ export const useDraftState = () => {
         if (!isLiveSync || loading) return;
 
         let provider = null;
+        let stale = false;
         const poll = async () => {
             if (!import.meta.env.VITE_ENABLE_SYNC) return;
 
@@ -720,8 +721,10 @@ export const useDraftState = () => {
             let picks;
             try {
                 picks = await provider.fetchDraftData();
+                if (stale) return;
                 feedFailed.current = false;
             } catch (err) {
+                if (stale) return;
                 console.warn('Live sync poll failed', err);
                 if (!feedFailed.current) setRefusal({ message: 'Live Sync could not read the picks. It keeps trying.' });
                 feedFailed.current = true;
@@ -830,7 +833,7 @@ export const useDraftState = () => {
 
         poll();
         const interval = setInterval(poll, 30000);
-        return () => clearInterval(interval);
+        return () => { stale = true; clearInterval(interval); };
     }, [isLiveSync, loading, draftedPlayers, yourPicks, ourPicksLeft, currentPick, triggerChime, editable]);
 
     /**
