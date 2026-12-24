@@ -40,7 +40,8 @@ const database = (docs) => {
         watch(path, onDocs) {
             const push = () => onDocs(select(path));
             state.watchers.add(push);
-            Promise.resolve().then(push);
+            if (state.answersAfter) setTimeout(push, state.answersAfter);
+            else Promise.resolve().then(push);
             return () => state.watchers.delete(push);
         },
         identity: () => 'me',
@@ -227,5 +228,22 @@ describe('a write made while the rest of a collection is loading', () => {
         repo.commit('players', [{ id: 'p1', doc: { k: 12 }, merge: true }]);
         await widening;
         expect(repo.get('players', 'p1')?.k).toBe(12);
+    });
+});
+
+describe('a collection that is followed before it has answered', () => {
+    it('is not reported as read, and empty, before the answer is in', async () => {
+        const store = database({ settings: { show: { s: 's_2027' } } });
+        store.answersAfter = 500;
+        const repo = store.open();
+        repo.follow('settings', () => {});
+        let seen = 'not yet';
+        repo.ready('settings').then(() => { seen = repo.get('settings', 'show')?.s ?? 'nothing'; });
+
+        await settle(100);
+        expect(seen).toBe('not yet');
+        expect(repo.hasRead('settings')).toBe(false);
+        await settle(1000);
+        expect(seen).toBe('s_2027');
     });
 });
