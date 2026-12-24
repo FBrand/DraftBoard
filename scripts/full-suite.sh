@@ -29,7 +29,7 @@ fi
 # until tests time out. Started without firebase-tools, which logs every request.
 docker rm -f full-suite-emu >/dev/null 2>&1
 docker run -d --rm --name full-suite-emu --network host "$EMULATOR_IMAGE" \
-  sh -c 'exec java -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
+  sh -c 'exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
 trap 'docker rm -f full-suite-emu >/dev/null 2>&1; kill $S1 $S2 2>/dev/null' EXIT
 # Logins: left running. It takes two minutes to start and does not slow down.
 if ! docker ps --format '{{.Names}}' | grep -qx full-suite-auth; then
