@@ -28,7 +28,6 @@ import { repository } from '../data/repository';
 import { entriesPath } from '../data/boardEntries';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
 import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
-import { ratedElsewhere } from '../utils/ratedElsewhere';
 
 const TAG_FILTERS = [
     { id: 'all', label: 'All' },
@@ -39,7 +38,6 @@ const TAG_FILTERS = [
     // combined with a tag, which sounds flexible and in practice just made two
     // controls that looked alike behave differently.
     { id: 'unranked', label: 'Unranked' },
-    { id: 'others', label: 'Only others rated' },
 ];
 
 // Uses the same board-grid CenterBoard renders for Draft — building a
@@ -258,11 +256,8 @@ export default function ScoutingView({ players }) {
         setRemarkTick(t => t + 1);
     };
 
-    const elsewhere = ratedElsewhere(boards, activeBoard, boardList.map(b => b.id));
-
     const visiblePlayers = useMemo(() => {
         return effectivePlayers.filter(p => {
-            if (tagFilter === 'others') return elsewhere.has(p.id);
             // Unranked means nobody has placed him in a tier yet — the state
             // every added player starts in, and the working list an analyst
             // needs after a weekend of games.
@@ -273,7 +268,7 @@ export default function ScoutingView({ players }) {
             return entry?.tag === tagFilter;
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [effectivePlayers, tagFilter, entryIndex, boards]);
+    }, [effectivePlayers, tagFilter, entryIndex]);
 
     // Already ordered by effective rank above.
     const orderedPlayers = effectivePlayers;
