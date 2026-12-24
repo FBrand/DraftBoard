@@ -458,6 +458,7 @@ export default function ScoutingView({ players }) {
         const ids = rows.map(r => {
             if (!r.playerId) return addProspect({ name: r.name, position: r.position, school: r.school });
             markSeason([r.playerId], viewedSeason()?.id, { cast: true });
+            playerRegistry.fillBlanks(r.playerId, r);
             return r.playerId;
         });
 

@@ -490,6 +490,22 @@ export function rename(id, patch) {
     return true;
 }
 
+/**
+ * Stores what somebody entered for a known player whose record leaves his
+ * position or school blank. Never overwrites.
+ */
+export function fillBlanks(id, { position, school }) {
+    const record = byId(id);
+    if (!record) return false;
+    const patch = {};
+    if (!clean(record.position) && clean(position)) patch.position = clean(position).toUpperCase();
+    if (!clean(record.school) && clean(school)) patch.school = clean(school);
+    if (!Object.keys(patch).length) return false;
+    const doc = patchOf({ ...patch, updatedAt: new Date().toISOString() });
+    repository.commit(PLAYERS, [{ id: record.id, doc, merge: true }]);
+    return true;
+}
+
 /** The facts recorded for a player, with nulls for the ones nobody has. */
 export function factsFor(id) {
     const record = id ? byId(id) : null;

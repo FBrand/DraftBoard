@@ -1,7 +1,7 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
-import { byId, createPlayer } from '../utils/playerRegistry';
+import { byId, createPlayer, fillBlanks } from '../utils/playerRegistry';
 import { draftYear as classYear, getSessionTeam } from '../utils/appSettings';
 import { createRow, refresh, edit, isPlayer, statusOf } from '../utils/reviewRow';
 import PlayerReview from './PlayerReview';
@@ -91,6 +91,11 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
         const previousTeam = text('previousTeam').toUpperCase();
         const draftYear = parseInt(f.draftYear, 10);
         const draftRound = parseInt(f.draftRound, 10);
+        if (isPlayer(row)) fillBlanks(row.choice, { position: text('position'), school });
+        // A free agency target has not moved: his club stays what it is.
+        const target = mode === 'candidate';
+        const moved = MOVED_CLUBS.has(suffix) && previousTeam
+            && !(target && previousTeam === byId(row.choice)?.team);
         onDraft({
             // The record this is about: the one picked, or a new one.
             id: isPlayer(row) ? row.choice : createPlayer({ name, position: playsAs, school, draftYear }),
@@ -105,8 +110,8 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
             // Blank is meaningful in the UDFA stage: signed, but not yet
             // assigned to a club. Passing '' says that; omitting the key
             // would let the caller fall back to the session team.
-            ...(club ? { team: club } : (mode === 'postdraft' ? { team: '' } : {})),
-            ...(MOVED_CLUBS.has(suffix) && previousTeam ? { previousTeam } : {}),
+            ...(target ? {} : club ? { team: club } : (mode === 'postdraft' ? { team: '' } : {})),
+            ...(moved ? { previousTeam } : {}),
             ...(row.preset === 'roster' && draftYear ? { draftYear } : {}),
             ...(draftRound ? { draftRound } : {}),
             overallRank: 999,

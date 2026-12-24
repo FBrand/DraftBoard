@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { applyRosterRows, reviewRosterRows } from '../../src/utils/rosterImport';
+import { applyRosterRows, reviewRosterRows, rosterNote } from '../../src/utils/rosterImport';
 import { choose, NEW, statusOf } from '../../src/utils/reviewRow';
 import { parseRosterList } from '../../src/utils/rosterList';
 import { repository } from '../../src/data/repository';
@@ -34,6 +34,28 @@ describe('importing a roster list', () => {
     it('takes the draft year from the arrival where the file gives none', () => {
         const state = applyRosterRows(reviewRosterRows(parseRosterList('name,spot,arrival\nRookie,QB,UDFA'), 'KC'), layout, 'KC');
         expect(byId(state.depthChart['O-QB-0'][0].playerId)).toMatchObject({ isUdfa: true, draftYear: expect.any(Number) });
+    });
+
+    it('stores a position and school the record leaves blank, and overwrites neither', () => {
+        repository.set(PLAYERS, 'p_blank', playerFields.lean({ name: 'Blank Man', position: '', aliases: [], hidden: false }));
+        const file = 'id,name,position,school,spot\np_blank,Blank Man,IOL,Tennessee,QB\np_known,Known Man,WR,Iowa,QB';
+        applyRosterRows(reviewRosterRows(parseRosterList(file), 'KC'), layout, 'KC');
+
+        expect(byId('p_blank')).toMatchObject({ position: 'IOL', school: 'Tennessee' });
+        expect(byId('p_known').position).toBe('QB');
+    });
+
+    it('does not say a candidate came from the club he is at', () => {
+        repository.set(PLAYERS, 'p_known', playerFields.lean({ name: 'Known Man', position: 'QB', team: 'LV', aliases: [], hidden: false }));
+        applyRosterRows(reviewRosterRows(parseRosterList('id,name,spot\np_known,Known Man,QB'), 'KC'), layout, null);
+
+        expect(byId('p_known')).toMatchObject({ team: 'LV' });
+        expect(byId('p_known').previousTeam ?? null).toBeNull();
+    });
+
+    it('counts a second specialist among those going to Cuts', () => {
+        const reviewed = reviewRosterRows(parseRosterList('name,spot\nFirst Kicker,K\nSecond Kicker,K'), 'KC');
+        expect(rosterNote(reviewed, layout)).toContain('1 with no spot');
     });
 
     it('does not give a candidate a club', () => {
