@@ -11,6 +11,12 @@ a measurement has been wrong more than once here.
 
 ---
 
+## Seen in the free agency screen, 2026-12-24
+
+| # | What | State |
+|---|---|---|
+| F1 | At 1600px the cut panel's cards run past the right edge, which hides their tags. Probably older than the projected 53 change. | OPEN |
+
 ## Found by auditing the new write queue, 2026-09-14
 
 Three, all in code written the same day, all found by driving the thing rather

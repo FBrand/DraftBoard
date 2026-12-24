@@ -18,7 +18,7 @@ import { csvField, parseCsvLine } from '../utils/csvUtils';
 // looked like the same action, but draftPlayer stamps the current pick number
 // and advances the draft, so clicking a UDFA card mid-draft consumed a real
 // pick and recorded the signing in draft order.
-export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, undoAction, draftEditable, currentPick, onInfoOpen }) {
+export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, undoAction, draftEditable, following, currentPick, onInfoOpen }) {
     const [isUnrankedOpen, setIsUnrankedOpen] = useState(false);
     // Clicking a card used to sign him outright. A signing records a team and
     // a league-entry fact, and doing that on one click — during a broadcast,
@@ -125,6 +125,11 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                     {!draftComplete && (
                         <span className="udfa-locked-note" title={`The draft is still on pick ${currentPick}`}>
                             Signing opens when the draft ends
+                        </span>
+                    )}
+                    {following && (
+                        <span className="udfa-locked-note">
+                            Following the live draft. To sign, choose “Draft on your own” on the Draft Board.
                         </span>
                     )}
                     <button

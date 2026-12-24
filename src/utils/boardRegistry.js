@@ -522,10 +522,10 @@ export async function scrapSeason() {
     // before anything is wiped, as this fails when offline.
     if (last) await ensureAllPlayers();
     await Promise.all(stages.map(stage => removeChart(stage, outgoing.id, last ? ALL_SCOPES : myScope())));
+    removeOwnDraft(outgoing.id);
 
     if (last) {
         await removeDraft(outgoing.id);
-        removeOwnDraft(outgoing.id);
         await write(SEASONS, seasonFields, { ...outgoing, status: 'scrapped' });
         if (repository.get(SETTINGS, 'show')?.s === outgoing.id) await moveShow(previous.id);
     }

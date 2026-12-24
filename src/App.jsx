@@ -46,6 +46,7 @@ function App() {
     loadedSeasonId,
     draftEditable,
     independent,
+    following,
     setIndependent,
     isLiveSync,
     canLiveSync,
@@ -331,6 +332,7 @@ function App() {
               undoAction={undoDraft}
               swapPick={swapPick}
               independent={independent}
+              following={following}
               setIndependent={setIndependent}
               draftEditable={draftEditable}
               columnOrder={columnOrder}
@@ -353,6 +355,7 @@ function App() {
               signUndrafted={signUndrafted}
               undoAction={undoAction}
               draftEditable={draftEditable}
+              following={following}
               currentPick={currentPick}
               onInfoOpen={setInfoPlayer}
             />

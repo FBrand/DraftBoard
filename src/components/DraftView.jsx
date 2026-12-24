@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
+import Toast from './Toast';
 import { viewedSeason } from '../utils/boardRegistry';
 import { serializeDraftState, deserializeDraftState, getExportFilename } from '../utils/sessionSerializer';
 import TopPanelDraft from './TopPanel_Draft';
@@ -19,7 +20,7 @@ import usePlayerTags from '../hooks/usePlayerTags';
 export default function DraftView({
     players, ourPicksLeft, draftedPlayers, yourPicks, currentPick, remotePicks,
     isLiveSync, canLiveSync, toggleLiveSync, draftPlayer, updateOurPicks,
-    resetDraft, undoAction, swapPick, draftEditable, independent, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer,
+    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const tagFor = usePlayerTags();
@@ -30,6 +31,12 @@ export default function DraftView({
     const [boardEditable, setBoardEditable] = useState(false);
     const [confirmReset, setConfirmReset] = useState(false);
     const [swapAt, setSwapAt] = useState(null);
+    const [hint, setHint] = useState(null);
+    const dismissHint = useCallback(() => setHint(null), []);
+    // A click that did nothing would look like a fault.
+    const pick = following
+        ? () => setHint('You are following the live draft. Choose “Draft on your own” to pick.')
+        : draftPlayer;
     const picksFileRef = useRef(null);
 
     const handleSavePicks = () => {
@@ -124,7 +131,7 @@ export default function DraftView({
                     {!isFocusMode && (
                         <LeftPanel
                             players={players}
-                            onDraft={draftComplete ? setSignPlayer : draftPlayer}
+                            onDraft={draftComplete ? setSignPlayer : pick}
                             onInfoOpen={onInfoOpen}
                             tagFor={tagFor}
                         />
@@ -137,7 +144,7 @@ export default function DraftView({
                     // there is nothing left to draft, so a click asks who he
                     // is — it used to open a UDFA signing form, which belongs
                     // to the UDFA stage and not to a board you are reading.
-                    onAction={draftComplete ? onInfoOpen : draftPlayer}
+                    onAction={draftComplete ? onInfoOpen : pick}
                     columnOrder={columnOrder}
                     isFocusMode={isFocusMode}
                     onInfoOpen={onInfoOpen}
@@ -186,6 +193,8 @@ export default function DraftView({
                 pick={swapAt}
                 takenIds={new Set(draftedPlayers.map(p => p.playerId ?? p.id))}
             />
+
+            <Toast message={hint} onDismiss={dismissHint} />
 
             {confirmReset && (
                 <ConfirmDialog

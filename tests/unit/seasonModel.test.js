@@ -209,6 +209,18 @@ describe('leaving a season', () => {
     });
 });
 
+describe('rolling back', () => {
+    it('wipes your own draft of the season you leave, others still in it or not', async () => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
+        fake.db.settings = { show: { s: 's_2027' } };
+        fake.db.authors = { me: { n: 'Me', w: 's_2027' }, other: { n: 'Other', w: 's_2027' } };
+        const app = await pageLoad();
+        localStorage.setItem('own_draft_s_2027', '{"on":true}');
+        await app.scrapSeason();
+        expect(localStorage.getItem('own_draft_s_2027')).toBeNull();
+    });
+});
+
 describe('a season everybody has left', () => {
     beforeEach(() => {
         fake.db.seasons.s_2027 = { y: 2027, t: 'open' };

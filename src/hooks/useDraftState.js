@@ -993,6 +993,9 @@ export const useDraftState = () => {
         loadedSeasonId: seasonId(),
         draftEditable: !loading && editable(),
         independent: alone.current,
+        // Watching the lead's draft, with nothing of one's own to change.
+        following: !loading && !alone.current && repository.isLive() && !iAmLead(seasonId())
+            && canEdit({ kind: 'stage' }),
         setIndependent,
         isLiveSync,
         canLiveSync,

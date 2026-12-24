@@ -37,6 +37,9 @@
  * Stored / not yet / never. Three states, because the world has three, and the
  * model that had two is what turned every permission error into silent loss.
  */
+// Both read storage when first loaded, so the prefix has to be in place before
+// them, however the bundler splits the chunks.
+import './storagePrefix';
 import { requireBackend } from './contract';
 
 /** @param {import('./contract').Backend} backend */
@@ -142,7 +145,7 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
                 mine: Object.fromEntries([...mine.entries()]),
                 unsent: [...unsent.values()].map(bare),
                 stranded,
-                v: 3,
+                v: 4,
             }));
         } catch { /* a full quota must not break a write */ }
     };
@@ -161,11 +164,16 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
             // Before version 3 a page merely open saved the draft as its own,
             // which hid the lead's from then on. Those copies are not work.
             const copied = backend.capabilities.shared && !(saved?.v >= 3);
+            // Before version 4 a play-along pick was a private copy of the
+            // whole player, which hides everything said about him since.
+            const picked = backend.capabilities.shared && !(saved?.v >= 4);
+            const work = docs => Object.fromEntries(Object.entries(docs)
+                .filter(([, d]) => d?.k == null && d?.u == null));
             stranded.push(...(saved?.stranded ?? []));
             if (old) stranded.push(...(saved?.unsent ?? []));
             Object.entries(saved?.mine ?? {}).forEach(([collection, docs]) => {
                 if (copied && collection === 'draft_state') return;
-                if (docs && typeof docs === 'object') mine.set(collection, docs);
+                if (docs && typeof docs === 'object') mine.set(collection, picked && collection === 'players' ? work(docs) : docs);
             });
             (old ? [] : saved?.unsent ?? []).forEach((c) => {
                 if (c?.collection && c?.id !== undefined) unsent.set(key(c.collection, c.id), c);

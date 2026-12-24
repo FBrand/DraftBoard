@@ -3,6 +3,7 @@ import PlayerCard from './PlayerCard';
 import Toast from './Toast';
 import Menu from './Menu';
 import { getSessionTeam } from '../utils/appSettings';
+import { isDraftPick } from '../utils/draftPhase';
 
 const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
     const scrollRef = useRef(null);
@@ -55,7 +56,7 @@ const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSw
                     onInfoOpen={player.name ? onInfoOpen : undefined}
                     alwaysClickable
                 />
-                {onSwap && draftedPlayers.some(dp => dp.pickNumber === p.overall) && (
+                {onSwap && draftedPlayers.some(dp => dp.pickNumber === p.overall && isDraftPick(dp)) && (
                     <button
                         type="button"
                         className="pick-swap"
