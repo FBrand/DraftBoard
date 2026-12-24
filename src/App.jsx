@@ -108,11 +108,15 @@ function App() {
   const shownRef = React.useRef(null);
   React.useEffect(() => {
     if (loading) return undefined;
-    shownRef.current ??= showSeason()?.id ?? null;
+    // Only a pointer that has been read can be seen to move.
+    const known = () => (repository.hasRead('settings') ? showSeason() : null);
+    shownRef.current ??= known()?.id ?? null;
     return followShow(() => {
-      const now = showSeason();
+      const now = known();
       if (!now || now.id === shownRef.current) return;
+      const first = shownRef.current == null;
       shownRef.current = now.id;
+      if (first) return;
       setToast({ message: `The show moved to ${now.year}. Open Seasons to follow it.`, tone: 'info' });
     });
   }, [loading]);
@@ -171,6 +175,9 @@ function App() {
   //
   // It is shown whatever its permanence, because there is no retry coming to
   // make it good — the watcher is gone until something re-subscribes.
+  const [unread, setUnread] = useState(false);
+  React.useEffect(() => repository.onSyncChange(() => setUnread(repository.hasUnread())), []);
+
   React.useEffect(() => onDamaged((key) => setToast({
     message: `Some saved data could not be read (${key}). A copy was kept; it has not been deleted.`,
     tone: 'error',
@@ -415,6 +422,14 @@ function App() {
       {/* The banner says WHY, because a stage that silently refuses to change
           looks broken. The reason comes from the same function the stores ask,
           so the explanation cannot drift from the rule. */}
+      {/* Stays for as long as anything is missing: a passing notice leaves an
+          empty app that says nothing. */}
+      {unread && (
+        <div className="season-banner">
+          <span>Could not load from the database, so something is missing here.</span>
+          <button type="button" className="action-pill" onClick={() => window.location.reload()}>Reload</button>
+        </div>
+      )}
       {editRefusal({ kind: 'stage' })?.reason === 'unconfirmed' && (
         <div className="season-banner">
           <span>{editRefusal({ kind: 'stage' }).message}</span>

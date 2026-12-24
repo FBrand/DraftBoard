@@ -204,11 +204,12 @@ export function createRepository(adapter = localAdapter) {
     function reportReadFailure(collection) {
         const error = adapter.readError?.(collection);
         // Refused is an answer: a viewer is not let into everything.
-        if (!error || classifyWriteError(error, { canRefetch: !!adapter.watch }).reason === 'permission-denied') return;
+        if (!error || classifyWriteError(error, { canRefetch: !!adapter.watch }).reason === 'permission-denied') return false;
         reportWriteError({
             collection, id: null, op: 'read', error, permanent: false,
             advice: 'Could not load from the database, so what is on screen may be incomplete. Reload when online.',
         });
+        return true;
     }
 
     /** Loads a collection into memory once. Returns a promise for the caller. */
@@ -220,8 +221,9 @@ export function createRepository(adapter = localAdapter) {
             // A read the store could not answer must not count as loaded, or a
             // transient failure would be cached for the life of the page and
             // never retried.
-            if (!adapter.readFailed?.(collection)) loaded.add(collection);
-            else { unread.add(collection); reportReadFailure(collection); }
+            if (!adapter.readFailed?.(collection)) { loaded.add(collection); unread.delete(collection); }
+            else if (reportReadFailure(collection)) unread.add(collection);
+            announce();
             // Anything still queued is NEWER than anything the store can
             // return — that is what "not saved yet" means — so it goes on top.
             // Refusals do not: see `refused`.
@@ -354,7 +356,7 @@ export function createRepository(adapter = localAdapter) {
                 // So is one whose load failed: the listener is how it recovers.
                 if (!loaded.has(collection)) {
                     if (!loadingByWatch.has(collection) && !unread.has(collection)) return;
-                    unread.delete(collection);
+                    if (unread.delete(collection)) announce();
                     loadingByWatch.delete(collection);
                     if (!adapter.readFailed?.(collection)) loaded.add(collection);
                 }
@@ -782,6 +784,11 @@ export function createRepository(adapter = localAdapter) {
         if (pending.size) return { state: 'retrying', pending: pending.size, refused: 0, error: lastError, advice: lastAdvice };
         if (inFlight) return { state: 'saving', pending: 0, refused: 0, error: null, advice: null };
         return { state: 'saved', pending: 0, refused: 0, error: null, advice: null };
+    }
+
+    /** Whether something the app asked for has still not been read. */
+    function hasUnread() {
+        return unread.size > 0;
     }
 
     /** Whether a write to this document is still waiting to be sent again. */
@@ -1298,7 +1305,7 @@ export function createRepository(adapter = localAdapter) {
         refusedWrites, discardRefused, reread, dropPrivate, writeFailed, superseding, scope, unscope, sendStranded, discardStranded,
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, discardPending, adapter,
-        identity, newAuthorId, isExpert, isQueued,
+        identity, newAuthorId, isExpert, isQueued, hasUnread,
     };
 }
 
