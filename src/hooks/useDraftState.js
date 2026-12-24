@@ -681,8 +681,18 @@ export const useDraftState = () => {
         setCurrentPick(lastPick + 1);
     }, [saveHistory, players, editable]);
 
+    // What the feed has already been applied, so a later poll does not undo an edit.
+    const feedHeld = useRef(new Set());
+    const feedOurs = useRef(null);
+    const feedFailed = useRef(false);
+
     // Live Sync Polling
     useEffect(() => {
+        if (!isLiveSync) {
+            feedHeld.current = new Set();
+            feedOurs.current = null;
+            feedFailed.current = false;
+        }
         if (!isLiveSync || loading) return;
 
         let provider = null;
@@ -707,19 +717,44 @@ export const useDraftState = () => {
                     return;
                 }
             }
-            const picks = await provider.fetchDraftData();
-            if (!picks || picks.length === 0 || !editable()) return;
+            let picks;
+            try {
+                picks = await provider.fetchDraftData();
+                feedFailed.current = false;
+            } catch (err) {
+                console.warn('Live sync poll failed', err);
+                if (!feedFailed.current) setRefusal({ message: 'Live Sync could not read the picks. It keeps trying.' });
+                feedFailed.current = true;
+                return;
+            }
+            if (picks.length === 0 || !editable()) return;
 
             // Following a feed is something this person switched on.
             acted.current = true;
             setRemotePicks(picks);
+
+            // A pick number is filled once; an existing pick is never changed.
+            draftedPlayers.forEach(p => feedHeld.current.add(pickNumberOf(p)));
+            const fresh = picks.filter(rp => rp.player && !feedHeld.current.has(rp.overall));
+            fresh.forEach(rp => feedHeld.current.add(rp.overall));
+
+            // Only what the feed itself changed is applied to our remaining picks.
+            const fed = picks
+                .filter(p => p.team === TEAM_CONFIG.abbreviation && !p.player)
+                .map(p => p.overall);
+            const before = feedOurs.current;
+            feedOurs.current = fed;
+            const left = (!before ? fed : [...new Set([
+                ...ourPicksLeft.filter(n => fed.includes(n) || !before.includes(n)),
+                ...fed.filter(n => !before.includes(n)),
+            ])]).slice().sort((a, b) => a - b);
+            const leftChanged = left.join() !== [...ourPicksLeft].sort((a, b) => a - b).join();
 
             setPlayers(prevPlayers => {
                 if (!Array.isArray(prevPlayers)) return [];
                 let updatedPlayers = [...prevPlayers];
                 let updatedDrafted = [...draftedPlayers];
                 let updatedYourPicks = [...yourPicks];
-                let updatedKCLeft = [...ourPicksLeft];
                 let maxOverall = currentPick;
                 let changed = false;
                 // updatedPlayers only has existing entries replaced in place below
@@ -727,107 +762,51 @@ export const useDraftState = () => {
                 const updatedPlayersIndex = buildNameIndex(updatedPlayers);
 
                 // 1. Update pick assignments (Trades)
-                const chiefsPicks = picks
-                    .filter(p => p.team === TEAM_CONFIG.abbreviation && !p.player)
-                    .map(p => p.overall);
-
-                if (JSON.stringify([...chiefsPicks].sort((a, b) => a - b)) !== JSON.stringify([...updatedKCLeft].sort((a, b) => a - b))) {
-                    setOurPicksLeft(chiefsPicks);
+                if (leftChanged) {
+                    setOurPicksLeft(left);
                     changed = true;
                 }
 
                 // 2. Process picks with players
-                picks.forEach(rp => {
-                    if (rp.player) {
-                        const isOurPick = (rp.team === TEAM_CONFIG.abbreviation);
+                fresh.forEach(rp => {
+                    const isOurPick = (rp.team === TEAM_CONFIG.abbreviation);
 
-                        // Bare name match, no qualifier available - ESPNProvider.js
-                        // only extracts { name: pick.athlete.displayName } from
-                        // ESPN's real payload, which does carry a stable athlete
-                        // id and position, just not read yet. Same bug class as
-                        // the id-first fixes elsewhere in this file; deferred,
-                        // since ESPN sync is an explicit proof-of-concept not
-                        // used on the public instance (see CLAUDE.md) - fixing
-                        // this properly means touching the provider too.
-                        const playerIndex = findMatchingIndex(rp.player.name, updatedPlayersIndex);
+                    // Bare name match, no qualifier available - ESPNProvider.js
+                    // only extracts { name: pick.athlete.displayName } from
+                    // ESPN's real payload, which does carry a stable athlete
+                    // id and position, just not read yet. Same bug class as
+                    // the id-first fixes elsewhere in this file; deferred,
+                    // since ESPN sync is an explicit proof-of-concept not
+                    // used on the public instance (see CLAUDE.md) - fixing
+                    // this properly means touching the provider too.
+                    const playerIndex = findMatchingIndex(rp.player.name, updatedPlayersIndex);
+                    let picked = null;
 
-                        if (playerIndex !== -1) {
-                            const existingPlayer = updatedPlayers[playerIndex];
-
-                            if (!existingPlayer.drafted) {
-                                // Newly drafted ranked player
-                                const player = { ...existingPlayer };
-                                player.drafted = true;
-                                player.pickNumber = rp.overall;
-                                player.draftedByUs = isOurPick;
-                                player.team = rp.team;
-
-                                updatedPlayers[playerIndex] = player;
-                                updatedDrafted.push(player);
-                                if (player.draftedByUs) {
-                                    updatedYourPicks.push(player);
-                                }
-                                changed = true;
-                            } else {
-                                // Already drafted. Check for trade updates
-                                if (existingPlayer.team !== rp.team || existingPlayer.pickNumber !== rp.overall) {
-                                    const updatedP = { ...existingPlayer, team: rp.team, pickNumber: rp.overall, draftedByUs: isOurPick };
-                                    updatedPlayers[playerIndex] = updatedP;
-
-                                    const draftIdx = updatedDrafted.findIndex(dp => dp.name === existingPlayer.name);
-                                    if (draftIdx !== -1) updatedDrafted[draftIdx] = updatedP;
-
-                                    const yourIdx = updatedYourPicks.findIndex(dp => dp.name === existingPlayer.name);
-                                    if (isOurPick && yourIdx === -1) {
-                                        updatedYourPicks.push(updatedP);
-                                    } else if (!isOurPick && yourIdx !== -1) {
-                                        updatedYourPicks.splice(yourIdx, 1);
-                                    }
-                                    changed = true;
-                                }
-                            }
-                        } else {
-                            // Player NOT found on rankings board (Unranked)
-                            // Same deferred ESPN gap as above - no qualifier
-                            // available without touching ESPNProvider.js.
-                            const unrankedIdx = findMatchingPlayerIndex(rp.player.name, updatedDrafted);
-
-                            if (unrankedIdx === -1) {
-                                // New unranked player via live sync
-                                const newUnranked = {
-                                    name: rp.player.name,
-                                    position: "URA", // Unranked Placeholder
-                                    drafted: true,
-                                    pickNumber: rp.overall,
-                                    draftedByUs: isOurPick,
-                                    team: rp.team
-                                };
-                                updatedDrafted.push(newUnranked);
-                                if (isOurPick) {
-                                    updatedYourPicks.push(newUnranked);
-                                }
-                                changed = true;
-                            } else {
-                                // Existing unranked player. Check for trade updates
-                                const existingUnranked = updatedDrafted[unrankedIdx];
-                                if (existingUnranked.team !== rp.team || existingUnranked.pickNumber !== rp.overall) {
-                                    const updatedUnranked = { ...existingUnranked, team: rp.team, pickNumber: rp.overall, draftedByUs: isOurPick };
-                                    updatedDrafted[unrankedIdx] = updatedUnranked;
-
-                                    const yourIdx = updatedYourPicks.findIndex(dp => dp.name === existingUnranked.name);
-                                    if (isOurPick && yourIdx === -1) {
-                                        updatedYourPicks.push(updatedUnranked);
-                                    } else if (!isOurPick && yourIdx !== -1) {
-                                        updatedYourPicks.splice(yourIdx, 1);
-                                    }
-                                    changed = true;
-                                }
-                            }
+                    if (playerIndex !== -1) {
+                        if (!updatedPlayers[playerIndex].drafted) {
+                            picked = { ...updatedPlayers[playerIndex], drafted: true, pickNumber: rp.overall, draftedByUs: isOurPick, team: rp.team };
+                            updatedPlayers[playerIndex] = picked;
                         }
+                    } else if (findMatchingPlayerIndex(rp.player.name, updatedDrafted) === -1) {
+                        // Not on the rankings board.
+                        picked = {
+                            name: rp.player.name,
+                            position: "URA", // Unranked Placeholder
+                            drafted: true,
+                            pickNumber: rp.overall,
+                            draftedByUs: isOurPick,
+                            team: rp.team
+                        };
+                    }
 
-                        if (rp.overall >= maxOverall) {
-                            maxOverall = rp.overall + 1;
-                        }
+                    if (picked) {
+                        updatedDrafted.push(picked);
+                        if (isOurPick) updatedYourPicks.push(picked);
+                        changed = true;
+                    }
+
+                    if (rp.overall >= maxOverall) {
+                        maxOverall = rp.overall + 1;
                     }
                 });
 
