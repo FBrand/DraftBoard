@@ -150,6 +150,15 @@ describe('an import that cannot be finished', () => {
         expect(localStorage.getItem('db_players')).toBe(A_SESSION.db_players);
     });
 
+    it.each([['nothing at all', null], ['an object instead of text', { p1: { n: 'Him' } }]])('touches nothing when a collection holds %s', (_, value) => {
+        put(A_SESSION);
+        const bundle = JSON.parse(exportSession());
+        bundle.data.db_players = value;
+
+        expect(() => importSession(JSON.stringify(bundle))).toThrow(/damaged at "db_players"/);
+        expect(localStorage.getItem('db_players')).toBe(A_SESSION.db_players);
+    });
+
     it('puts the old session back when storing fails part-way', () => {
         put(A_SESSION);
         const bundle = JSON.parse(exportSession());
