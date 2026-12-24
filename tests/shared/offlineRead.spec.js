@@ -1,4 +1,4 @@
-import { test, expect } from './harness';
+import { test, expect, open } from './harness';
 
 /**
  * A read made with the connection down is not an answer. Firestore does not
@@ -21,3 +21,21 @@ test('a page that started without a connection fills in, or says so, once it is 
         timeout: 40_000, message: 'an empty roster, and nothing to say it was never read',
     }).toBe(true);
 });
+
+for (const email of [null, 'calm@example.com']) {
+    test(`an ordinary visit raises no alarm, for ${email ? 'an expert' : 'a viewer'}`, async ({ browser }) => {
+        const { page } = await open(browser, { email });
+        // Kept, because a toast that came and went is still an alarm.
+        await page.evaluate(() => {
+            window.alarms = [];
+            const look = () => { const t = document.body.innerText.match(/Could not [^\n]{0,80}/); if (t && !window.alarms.includes(t[0])) window.alarms.push(t[0]); };
+            look();
+            new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
+        });
+        for (const tab of ['💰 Free Agency', '🔎 Scouting', '🪧 UDFA', '🏈 Roster', '📋 Draft Board']) {
+            await page.getByRole('button', { name: tab, exact: true }).click();
+            await page.waitForTimeout(2000);
+        }
+        expect(await page.evaluate(() => window.alarms)).toEqual([]);
+    });
+}
