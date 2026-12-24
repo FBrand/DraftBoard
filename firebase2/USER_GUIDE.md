@@ -250,7 +250,13 @@ instead.
 - **Normal view** hides drafted players and collapses emptied rows, so what's
   left is what you see.
 - **⛶ Full Board** shows everyone, dimming the players already gone.
-- **Undo** steps back through picks if a pick was entered wrong.
+- With a shared board you **follow** the lead's picks as they are made.
+  **Draft on your own** starts your own version from where the lead had got to;
+  it stays on your machine. **Follow the live draft** switches back, and yours
+  is kept.
+- **Undo** takes back the latest pick, as often as you press it.
+- **⇄** on a pick in the list swaps the player taken there, keeping the number.
+- **Reset Draft** (under More) clears every pick, after telling you how many.
 - **+ Draft Unranked Player** takes somebody who isn't on the board at all.
 - Your own picks run along the bottom — scroll them with the wheel. UDFA
   signings are not among them; those belong to the UDFA tab.
@@ -304,8 +310,9 @@ you made them. The counter counts your team's, not the league's, and
 
 ## 💰 Free Agency and 🏈 Roster
 
-Both are depth charts: position rows, with slots for the 53, the practice
-squad, IR and cuts. Drag players between slots and rows; drag a row to reorder
+Both are depth charts: position rows. The roster has slots for the 53, the
+practice squad, injured reserve and cuts; free agency has a projected 53, a
+reserve pool and cuts. Drag players between slots and rows; drag a row to reorder
 it.
 
 **Free Agency** holds *candidates* — people you are considering — and flags
