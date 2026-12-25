@@ -2,7 +2,7 @@ import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
-import { applyRosterRows, reviewRosterRows, rosterNote } from '../utils/rosterImport';
+import { applyRosterRows, reviewRosterRows, rosterNote, rowsFromChart } from '../utils/rosterImport';
 import ImportModal from './ImportModal';
 import {
     loadState, saveState, defaultState, followState, followPath,
@@ -385,18 +385,25 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
             return;
         }
         await ensureAllPlayers();
-        setPendingImport(rows);
+        setPendingImport({ rows, layout: state.positionConfig });
+    };
+
+    // A pasted or fetched chart brings its own position rows.
+    const reviewChart = async (parsed) => {
+        const rows = rowsFromChart(parsed);
+        if (!rows.length) throw new Error('No players found in that source.');
+        await ensureAllPlayers();
+        setPendingImport({ rows, layout: parsed.positionConfig });
     };
 
     const applyImport = (reviewed) => {
-        history.reset(applyRosterRows(reviewed, state.positionConfig, getSessionTeam()));
+        history.reset(applyRosterRows(reviewed, pendingImport.layout, getSessionTeam()));
         setPendingImport(null);
     };
 
     const handleFetchAdapter = async () => {
         try {
-            await ensureAllPlayers();
-            history.reset(await fetchAdapterRoster());
+            await reviewChart(await fetchAdapterRoster());
         } catch (err) {
             setToast({ message: 'Failed to fetch roster: ' + err.message, tone: 'error' });
         }
@@ -482,10 +489,9 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
     };
 
     const handlePasteHtml = async () => {
-        await ensureAllPlayers();
         if (!pastedHtml.trim()) return;
         try {
-            history.reset(parseHTMLToRoster(pastedHtml));
+            await reviewChart(parseHTMLToRoster(pastedHtml));
             setIsPasting(false);
         } catch (err) { setToast({ message: 'Could not parse pasted roster: ' + err.message, tone: 'error' }); }
     };
@@ -613,10 +619,10 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
             {pendingImport && (
                 <ImportModal
                     title="Import this roster?"
-                    rows={pendingImport}
+                    rows={pendingImport.rows}
                     review={rows => reviewRosterRows(rows, getSessionTeam())}
-                    note={reviewed => rosterNote(reviewed, state.positionConfig)}
-                    spots={[...state.positionConfig.offense, ...state.positionConfig.defense].map(r => r.label).concat(SPECIALIST_IDS)}
+                    note={reviewed => rosterNote(reviewed, pendingImport.layout)}
+                    spots={[...pendingImport.layout.offense, ...pendingImport.layout.defense].map(r => r.label).concat(SPECIALIST_IDS)}
                     onConfirm={applyImport}
                     onCancel={() => setPendingImport(null)}
                 />

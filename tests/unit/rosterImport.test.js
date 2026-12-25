@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { applyRosterRows, reviewRosterRows, rosterNote } from '../../src/utils/rosterImport';
+import { applyRosterRows, reviewRosterRows, rosterNote, rowsFromChart } from '../../src/utils/rosterImport';
 import { choose, NEW, statusOf } from '../../src/utils/reviewRow';
 import { parseRosterList } from '../../src/utils/rosterList';
 import { repository } from '../../src/data/repository';
@@ -56,6 +56,16 @@ describe('importing a roster list', () => {
     it('counts a second specialist among those going to Cuts', () => {
         const reviewed = reviewRosterRows(parseRosterList('name,spot\nFirst Kicker,K\nSecond Kicker,K'), 'KC');
         expect(rosterNote(reviewed, layout)).toContain('1 with no spot');
+    });
+
+    it('reads a parsed depth chart as rows, taking the arrival out of the name', () => {
+        const rows = rowsFromChart({
+            positionConfig: layout, reserve: ['Hurt Man'],
+            depthChart: { 'O-QB-0': [{ name: 'Known Man:24/1', zone: '53' }, undefined, { name: 'Squad Man', zone: 'ps' }], P: [{ name: 'Punt Man:UDFA', zone: '53' }] },
+        });
+        expect(rows.map(r => [r.name, r.spot, r.zone, r.arrival])).toEqual([
+            ['Known Man', 'QB', '53', '24/1'], ['Squad Man', 'QB', 'ps', ''], ['Punt Man', 'P', '53', 'UDFA'], ['Hurt Man', '', 'ir', ''],
+        ]);
     });
 
     it('does not give a candidate a club', () => {
