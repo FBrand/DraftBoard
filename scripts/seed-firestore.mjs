@@ -389,7 +389,8 @@ async function build() {
     // One registry record per player, minted by the app's own resolver so the
     // ids and the alias handling are the real ones.
     const cast = [...union.values()];
-    const ids = resolveAll(cast);
+    // They are this season's prospects, so each carries its class year.
+    const ids = resolveAll(cast.map(p => ({ ...p, draftYear: season.year })));
     const idByName = new Map();
     cast.forEach((p, i) => { if (ids[i]) idByName.set(String(p.name).trim().toLowerCase(), ids[i]); });
 
