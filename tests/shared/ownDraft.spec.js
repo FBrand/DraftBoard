@@ -40,4 +40,12 @@ test('a follower drafts only after going their own way, and both drafts are kept
     await expect(onTheClock(viewer)).toContainText('#4');
     await reloads(viewer, null, () => viewer.getByRole('button', { name: 'Draft on your own' }).click());
     await expect(onTheClock(viewer)).toContainText('#3');
+
+    // Or start it again from where the lead is now.
+    await reloads(viewer, null, () => viewer.getByRole('button', { name: 'Follow the live draft' }).click());
+    await viewer.getByRole('button', { name: 'Start yours again from here' }).click();
+    await reloads(viewer, null, () => viewer.getByRole('button', { name: 'Start again', exact: true }).click());
+    await expect(onTheClock(viewer)).toContainText('#4');
+    await pick(viewer);
+    await expect(onTheClock(viewer)).toContainText('#5');
 });

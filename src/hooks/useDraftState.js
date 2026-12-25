@@ -605,10 +605,13 @@ export const useDraftState = () => {
         setCurrentPick(1);
     }, [draftedPlayers, seasonId, editable]);
 
-    /** Switches between your own draft and the lead's. Yours starts from what is on screen. */
-    const setIndependent = useCallback((on) => {
+    /**
+     * Switches between your own draft and the lead's. Yours is kept as you left
+     * it; `fresh` replaces it with what is on screen, as a first one starts.
+     */
+    const setIndependent = useCallback((on, { fresh = false } = {}) => {
         const sid = seasonId();
-        const own = readOwnDraft(sid) ?? { draftedPlayers, ourPicksLeft, currentPick, remotePicks };
+        const own = (fresh ? null : readOwnDraft(sid)) ?? { draftedPlayers, ourPicksLeft, currentPick, remotePicks };
         writeOwnDraft(sid, { ...own, on });
         window.location.reload();
     }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, seasonId]);

@@ -293,7 +293,8 @@ instead.
 - With a shared board you **follow** the lead's picks as they are made.
   **Draft on your own** starts your own version from where the lead had got to;
   it stays on your machine. **Follow the live draft** switches back, and yours
-  is kept.
+  is kept. To begin yours again instead, use **Start yours again from here**
+  while following.
 - **Undo** takes back the latest pick, as often as you press it.
 - **⇄** on a pick in the list swaps the player taken there, keeping the number.
 - **Reset Draft** (under More) clears every pick, after telling you how many.

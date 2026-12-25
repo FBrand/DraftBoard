@@ -1,11 +1,14 @@
 /** The draft lead and the maintainers, as the screens use them. */
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../data/draftStore';
 import { MAINTAINERS, roleId, holderOf, iHold, maintains, pendingOn, claim, release, followMaintainers } from '../data/holding';
+import { readOwnDraft } from '../data/ownDraft';
 import { isShared } from './session';
 
 export { draftLead, iAmLead, claimLead, releaseLead, leadPending, followMaintainers };
 
 export const mayPublish = maintains;
+
+export const hasOwnDraft = seasonId => !!readOwnDraft(seasonId);
 
 export function maintainerOf(seasonId, key) {
     const id = roleId(seasonId, key);

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ConfirmDialog } from './Dialogs';
-import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../utils/roles';
+import { draftLead, iAmLead, claimLead, releaseLead, leadPending, hasOwnDraft } from '../utils/roles';
 import { isShared, myId } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/people';
@@ -29,6 +29,7 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     const othersLead = isShared() && canLead && !!holder && !mine;
     const [, setHeard] = useState(0);
     const [releasing, setReleasing] = useState(false);
+    const [restarting, setRestarting] = useState(false);
     useEffect(() => (othersLead ? followInvites(() => setHeard(n => n + 1)) : undefined), [othersLead]);
     useEffect(() => (othersLead ? followAdmins(() => setHeard(n => n + 1)) : undefined), [othersLead]);
 
@@ -60,11 +61,29 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
         );
     }
 
+    const kept = hasOwnDraft(seasonId);
     const goAlone = (
-        <button type="button" className="action-pill" onClick={() => onIndependent(true)}
-            title="Make your own picks from here. They stay on this machine.">
-            Draft on your own
-        </button>
+        <>
+            <button type="button" className="action-pill" onClick={() => onIndependent(true)}
+                title={kept ? 'Back to your own draft, as you left it.' : 'Make your own picks from here. They stay on this machine.'}>
+                Draft on your own
+            </button>
+            {kept && (
+                <button type="button" className="action-pill" onClick={() => setRestarting(true)}
+                    title="Replace your own draft with the live one and carry on from there.">
+                    Start yours again from here
+                </button>
+            )}
+            {restarting && (
+                <ConfirmDialog
+                    title="Start your own draft again?"
+                    message="Your earlier solo picks are replaced by the live draft as it stands. This cannot be undone."
+                    confirmLabel="Start again"
+                    onCancel={() => setRestarting(false)}
+                    onConfirm={() => { setRestarting(false); onIndependent(true, { fresh: true }); }}
+                />
+            )}
+        </>
     );
 
     if (!canLead) {
