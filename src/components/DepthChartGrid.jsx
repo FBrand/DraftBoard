@@ -5,22 +5,9 @@ import {
 } from '@dnd-kit/core';
 import { SPECIALIST_IDS, POS_TRANSLATIONS } from '../utils/rosterState';
 import { slotIdentity } from '../utils/formatName';
-import { isUndraftedSigning, isDraftPick } from '../utils/draftPhase';
+import { isUndraftedSigning, roundForPick } from '../utils/draftPhase';
 
 const PS_SLOTS = 3;
-
-// ── Helper: Pick to Round ──────────────────────────────────────────────
-function getRoundFromPick(pick) {
-    const p = parseInt(pick);
-    if (isNaN(p)) return null;
-    if (p <= 32) return 1;
-    if (p <= 64) return 2;
-    if (p <= 100) return 3;
-    if (p <= 135) return 4;
-    if (p <= 175) return 5;
-    if (p <= 210) return 6;
-    return 7;
-}
 
 function zoneClass(zone, isNeed) {
     if (zone) return `zone-${zone}`;
@@ -59,25 +46,14 @@ function slotMeta(slot, masterPlayers, draftedPlayers) {
     const draftData = findById(draftedPlayers) || findById(masterPlayers);
 
     let topLabel = suffix || '';
-    if (draftData && (draftData.round || draftData.pickNumber)) {
-        // `round` on a board player is the round somebody PROJECTED him in, not
-        // the round he went in. For a player who was never taken those are not
-        // the same thing at all: Diego Pounds sat in the fifth round of the
-        // board and signed as an undrafted free agent, and the slot labelled
-        // him R5 — a round he was never picked in, on a roster card, where
-        // every other number means something that actually happened.
-        if (isUndraftedSigning(draftData)) {
-            topLabel = 'UDFA';
-        } else {
-            const r = draftData.round || getRoundFromPick(draftData.pickNumber);
-            const p = draftData.pickNumber;
-            if (r && p && !isNaN(parseInt(p))) topLabel = `R${r}: ${p}`;
-            else if (isDraftPick(draftData) && r) topLabel = `R${r}`;
-            else if (p) topLabel = !isNaN(parseInt(p)) ? `PICK ${p}` : p;
-            // No pick and no proof he was drafted: say nothing rather than
-            // present a projection as history.
-            else topLabel = suffix || '';
-        }
+    // A board player's `round` is where somebody PROJECTED him. This card says
+    // what happened, so only the pick counts.
+    const p = draftData?.pickNumber;
+    if (p) {
+        const r = roundForPick(p);
+        if (isUndraftedSigning(draftData)) topLabel = 'UDFA';
+        else if (r) topLabel = `R${r}: ${p}`;
+        else topLabel = Number.isFinite(Number(p)) ? `PICK ${p}` : p;
     } else if (suffix && /^\d+$/.test(suffix)) {
         topLabel = `R${suffix}`;
     }
