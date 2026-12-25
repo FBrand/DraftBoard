@@ -49,6 +49,10 @@ machine, to hand a board to someone else, or to keep a snapshot before you try
 something drastic. The per-tab CSV exports are separate and narrower; the
 session file is the whole thing.
 
+A session file from an older version may name players without saying which
+player is meant. Importing one first lists those names and asks who each is;
+nothing is replaced until you confirm, and a line you leave out is removed.
+
 **Manage → Seasons…** is the season stack. One season is *current* and
 writable; the ones under it are kept and read-only, because a board is the
 record of where somebody had a player at the time and history does not get
