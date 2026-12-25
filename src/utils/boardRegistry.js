@@ -699,19 +699,12 @@ export function openInvites() {
     return repository.ready(EMAIL2AUTHOR);
 }
 
-/**
- * Drops the cached invite list so the next read fetches it again.
- *
- * Inviting and revoking go straight through the SDK in utils/auth.js rather
- * than the repository — they are single-document writes on a collection
- * nothing else stores through — so the cache here does not hear about them
- * and would keep answering with the list as it was at sign-in. Everything it
- * feeds is display (see ownerRevokedLocally), so a stale answer is a button
- * drawn wrongly rather than a wrong decision, but a button drawn wrongly for
- * the rest of the session is worth one re-read to avoid.
- */
-export function invalidateInvites() {
-    repository.invalidate(EMAIL2AUTHOR);
+/** Hears of every invite written or taken back while it listens. */
+export function followInvites(fn) {
+    // Followed only once read: a snapshot of an unread collection is dropped.
+    let stop = null, left = false;
+    openInvites().then(() => { if (!left) { stop = repository.follow(EMAIL2AUTHOR, fn); fn(); } }, () => {});
+    return () => { left = true; stop?.(); };
 }
 
 /**

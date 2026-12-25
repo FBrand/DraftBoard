@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../data/draftStore';
-import { authorById, openInvites, ownerRevokedLocally } from '../utils/boardRegistry';
+import { authorById, followInvites, ownerRevokedLocally } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
 
 /**
@@ -24,10 +24,8 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
 
     // Whether the holder still has his invite, which only an expert may read.
     const othersLead = repository.isLive() && canLead && !!holder && !mine;
-    const [, setInvitesRead] = useState(false);
-    useEffect(() => {
-        if (othersLead) openInvites().then(() => setInvitesRead(true), () => {});
-    }, [othersLead]);
+    const [, setHeard] = useState(0);
+    useEffect(() => (othersLead ? followInvites(() => setHeard(n => n + 1)) : undefined), [othersLead]);
 
     if (!repository.isLive() || !seasonId) return null;
     const gone = othersLead && ownerRevokedLocally(holder);

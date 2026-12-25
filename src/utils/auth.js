@@ -316,10 +316,6 @@ export async function inviteExpert(email) {
         invitedAt: new Date().toISOString(),
     };
     await setDoc(doc(db, 'email2author', normalized), record);
-    // The cache that decides which Claim buttons to draw does not hear about
-    // a write made straight through the SDK. See boardRegistry.
-    const { invalidateInvites } = await import('./boardRegistry');
-    invalidateInvites();
     return { email: normalized, ...record };
 }
 
@@ -346,8 +342,6 @@ export async function revokeExpert(email) {
 
     const { db, doc, deleteDoc, getDocs, collection } = await store();
     await deleteDoc(doc(db, 'email2author', normalized));
-    const { invalidateInvites } = await import('./boardRegistry');
-    invalidateInvites();
 
     // Find his author by the email stored on it. Nothing else links the two:
     // the invite is keyed by address and the author by uid, which is exactly
@@ -402,8 +396,6 @@ export async function reinstateExpert(email, authorId = null) {
         invitedBy: lower(current?.email) || 'an expert',
         invitedAt: new Date().toISOString(),
     });
-    const { invalidateInvites } = await import('./boardRegistry');
-    invalidateInvites();
 
     let id = authorId;
     if (!id) {

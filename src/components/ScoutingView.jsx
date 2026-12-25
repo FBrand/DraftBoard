@@ -23,7 +23,7 @@ import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, openInvites, followBoards } from '../utils/boardRegistry';
+import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, followInvites, followBoards } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
 import { playerKey } from '../utils/playerKey';
 import { entriesPath } from '../data/boardEntries';
@@ -153,9 +153,7 @@ export default function ScoutingView({ players }) {
     const [invitesLoaded, setInvitesLoaded] = useState(0);
     useEffect(() => {
         if (!repository.isLive() || !isExpert()) return undefined;
-        let cancelled = false;
-        openInvites().then(() => { if (!cancelled) setInvitesLoaded(n => n + 1); }).catch(() => {});
-        return () => { cancelled = true; };
+        return followInvites(() => setInvitesLoaded(n => n + 1));
     }, [activeBoard]);
 
     // Whether the Claim control should be offered at all. Answered from the
