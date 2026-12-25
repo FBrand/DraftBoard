@@ -3,4 +3,11 @@ let publisher = null;
 
 export function setPublisher(next) { publisher = next; }
 
-export function publishPick(pick) { publisher?.publish(pick); }
+export function publishPick(pick) {
+    // A failing publisher must not stop the pick halfway.
+    try {
+        publisher?.publish(pick);
+    } catch (err) {
+        console.warn('Publishing a pick failed', err);
+    }
+}
