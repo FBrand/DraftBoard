@@ -19,6 +19,7 @@
  */
 import { buildNameIndex, findMatchingIndex } from './nameMatcher';
 import { repository } from '../data/repository';
+import { publishPick } from '../data/publisher';
 import { prefixedId } from './ids';
 import { playerFields } from '../data/fieldNames';
 import { activeSeason } from './appSettings';
@@ -463,7 +464,19 @@ export function setFacts(id, patch, opts) {
     if (!changed) return false;
 
     repository.commit(PLAYERS, [{ id: record.id, doc: patchOf(changed), merge: true }], opts);
+    announcePick(record, changed, opts);
     return true;
+}
+
+/** A pick made, changed or taken back in the live draft goes to the publisher. */
+function announcePick(record, changed, opts) {
+    // Somebody's own draft on a shared build is not the show's.
+    if (!('draftPick' in changed) || (opts?.mine && repository.isLive())) return;
+    const after = { ...record, ...changed };
+    publishPick({
+        playerId: record.id, draftPick: after.draftPick ?? null,
+        draftYear: after.draftYear ?? null, team: after.team ?? null,
+    });
 }
 
 /**
@@ -504,16 +517,20 @@ function changedFacts(record, patch) {
  */
 export function setFactsMany(updates, opts) {
     const changes = [];
+    const picks = [];
 
     (updates ?? []).forEach(({ id, patch }) => {
         const record = byId(id);
         if (!record || !patch) return;
 
         const changed = changedFacts(record, patch);
-        if (changed) changes.push({ id: record.id, doc: patchOf(changed), merge: true });
+        if (!changed) return;
+        changes.push({ id: record.id, doc: patchOf(changed), merge: true });
+        picks.push([record, changed]);
     });
 
     if (changes.length) repository.commit(PLAYERS, changes, opts);
+    picks.forEach(([record, changed]) => announcePick(record, changed, opts));
     return changes.length;
 }
 
