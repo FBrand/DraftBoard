@@ -19,7 +19,7 @@ import AddProspectsModal from './AddProspectsModal';
 import SettingsModal from './SettingsModal';
 import { TextPromptDialog } from './Dialogs';
 import { ensureAllPlayers, markSeason } from '../utils/seasonPlayers';
-import { addProspect, savePlayerEdit, deletePlayer, restorePlayer, hiddenPlayers, toPoolPlayer } from '../utils/prospects';
+import { addProspect, deletePlayer, restorePlayer, hiddenPlayers, toPoolPlayer } from '../utils/prospects';
 import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
@@ -568,11 +568,7 @@ export default function ScoutingView({ players }) {
         // seeded from different files. There was simply no way to SET one
         // without setting everybody's. So it is set globally when a player is
         // first added, and after that each board keeps its own.
-        savePlayerEdit(previous, { name, school });
-        // The registry record keeps its id and gains the old identity as an
-        // alias, so the rankings file — which still carries the old name on
-        // every load — resolves back to this same player instead of creating
-        // a second record for him.
+        // The record keeps its id and gains the old identity as an alias.
         if (previous.id) playerRegistry.rename(previous.id, { name, school });
 
         const next = {};

@@ -3,7 +3,7 @@ import { seedApp } from './seedForTests';
 import { repository, createRepository } from '../../src/data/repository';
 import { resolve, byId, merge, openRegistry } from '../../src/utils/playerRegistry';
 import { addRemark, remarksFor, removeRemark, openEvaluations } from '../../src/utils/evaluations';
-import { addProspect, savePlayerEdit, deletePlayer, applyProspects } from '../../src/utils/prospects';
+import { addProspect, deletePlayer } from '../../src/utils/prospects';
 import { listBoards } from '../../src/utils/boardRegistry';
 import { writeEntries, readEntries } from '../../src/data/boardEntries';
 import { boardFromEntries } from '../../src/data/boardPool';
@@ -39,21 +39,13 @@ describe('a merge', () => {
     });
 });
 
-describe('correcting a school', () => {
-    it('leaves the position alone when the edit does not name one', () => {
-        addProspect({ name: 'Pool Tackle', position: 'OT', school: 'Wrong' });
-        savePlayerEdit({ name: 'Pool Tackle', position: 'LT', school: 'Wrong' }, { name: 'Pool Tackle', school: 'Right' });
-        expect(applyProspects([]).find(p => p.name === 'Pool Tackle')).toMatchObject({ position: 'OT', school: 'Right' });
-    });
-});
-
 describe('a removed player', () => {
     it('is shown by no board that still holds an entry for him', () => {
         const boardId = listBoards()[0].id;
         const id = addProspect({ name: 'Gone Tomorrow', position: 'QB', school: 'T' });
         writeEntries(boardId, [...readEntries(boardId), { playerId: id, name: 'Gone Tomorrow', position: 'QB' }]);
         expect(boardFromEntries(boardId).map(p => p.id)).toContain(id);
-        deletePlayer({ id, name: 'Gone Tomorrow', position: 'QB', school: 'T' });
+        deletePlayer({ id });
         expect(boardFromEntries(boardId).map(p => p.id)).not.toContain(id);
     });
 });
