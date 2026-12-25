@@ -1,5 +1,8 @@
 # SPEC coverage — `firebase0.2` @ `6b21fd9`
 
+**Rows that were not Met were re-read on 25 December.** The summary below the
+tables is the 22 December picture.
+
 **22 December 2026.** `docs/SPEC.md` read clause by clause against the code.
 
 Every plan so far has been **bug-driven**: revisions 0–3 start from the October
@@ -25,16 +28,16 @@ concern, and both position tables exist and are editable.
 |---|---|---|
 | FA laid out exactly like the Roster | Met | `DepthChartGrid` shared |
 | FA starts from last season's closing roster | Met | `carryRosterFrom` |
-| FA answers "who in camp" and "who makes the 53" | **Absent** | No projection distinct from the camp squad |
-| **FA zones = projected 53 + cuts + a single reserve pool** | Partial | **No IR in FA to remove.** `__ir__` is a drop-target identifier; every branch at `FreeAgencyView.jsx:91-100` writes `next.reserve`, and `faState.js:3` documents FA as `{positionConfig, depthChart, reserve, cuts}` — word-boundary search for `ir`/`injured` finds nothing. Residue is the projected 53 only |
+| FA answers "who in camp" and "who makes the 53" | Met | 53 column and reserve: `DepthChartGrid.jsx:186-205` |
+| **FA zones = projected 53 + cuts + a single reserve pool** | Met | 53, reserve and cuts, no IR: `DepthChartGrid.jsx:186-205` |
 | FA is not a signings tracker or budget tool | Met | — |
 | Scouting built ground-up, not a comparison view | Met | — |
 | Collapsible list grouped by position/school/round | Met | — |
-| Desktop vs phone layout order | Unchecked | — |
-| Filter to players somebody else evaluated and you have not | **Absent** | `TAG_FILTERS` (`ScoutingView.jsx:31-40`) is All, the four tags, Untagged, Unranked — nothing about other authors' evaluations. Unplanned work; now Phase G |
+| Desktop vs phone layout order | Met | Narrow drops ranking and side panel, unmatched goes inline: `useScoutingLayout.js:55-62`, `ScoutingView.jsx:838` |
+| Filter to players somebody else evaluated and you have not | **Absent** | Read `ScoutingView.jsx:36-45`: the filters are tags, Untagged, Unranked. Plan G |
 | Reorder by dragging, on board and list | Met | — |
 | Typing a rank moves the player; no two share a rank | Met | 26 tests in `boardRanking.test.js` |
-| Draft: normal hides gone, collapses an empty **tier** | Partial | `CLAUDE.md` flags normal-view filtering as historically incomplete |
+| Draft: normal hides gone, collapses an empty **tier** | Met | `gridLayout` in `utils/grouping.js`, tested in `gridLayout.test.js` |
 | Expert sets picks per round, not calculated | Met | `DEFAULT_ROUND_SIZES`, editable |
 | UDFA stays shut until the draft is done | Met | `draftPhase` |
 | **UDFA: signed or rookie-minicamp invited to any team** | Met | `UnrankedModal.jsx:305` — "Minicamp Invite", submits `INV`. My grep was case-sensitive against a capital M, and `BUGS.md:703` already recorded the button from my own probe |
@@ -72,7 +75,7 @@ concern, and both position tables exist and are editable.
 | Bulk form, Tab/Enter flow, CSV in the same shape | Met | `AddProspectsModal` |
 | Verification step; nothing written until submitted | Met | — |
 | Collisions block submit, offer the existing card | Met | — |
-| Position free text + dropdown, one required | Unchecked | — |
+| Position free text + dropdown, one required | **Absent** | Read `AddProspectsModal.jsx:228-250`: free text only, no dropdown, and a position matching no depth-chart spot is accepted. In no plan phase |
 | **An added player is an ordinary player** | Met | `addProspect` mints a record since 22 Dec (plan A) |
 
 ## §5 Seasons / §12.3
@@ -91,26 +94,26 @@ concern, and both position tables exist and are editable.
 
 | Clause | Status | Evidence |
 |---|---|---|
-| Section applies only with a backend | Partial | `isLive()` is the seam; maintainer UI not yet gated |
+| Section applies only with a backend | Met | Role controls hide without a shared store: `MaintainerControl.jsx`, `LeadControl.jsx` |
 | Invitation-based sign-in; deactivation keeps the person | Met | `email2author`, 122 rules tests |
 | Owned / orphaned / shared boards | Met | Rules, measured both directions |
 | Deactivation releases; reactivation takes back the unclaimed | Met | `ownerRevoked` carve-out |
 | Per-board visibility, default expert | Met | For boards |
 | Every stage personal + one official | Met | Scopes + `official` |
 | Official records who set it and when | Met | `writeStamp` |
-| Take official; displaced go to the cut panel | Partial | Works; **loses IR status** — displaced land in `cuts` |
-| **Fill gaps: leftmost player for an unfilled position first** | **Absent** | `officialVersion.js:199-204` iterates index-aligned, with no leftmost-for-an-unfilled-position rule |
+| Take official; displaced go to the cut panel | Met | `officialVersion.js:186`; a player on IR is in the reserve, which official replaces and `playersNotIn` then sends to cuts, as §6 says |
+| **Fill gaps: leftmost player for an unfilled position first** | Met | `officialVersion.js:209` |
 | No version of your own ⇒ you see official, read-only | Met | Fallback + `OfficialBar` |
-| Lead claims/releases; only his picks reach the database | **Partial** | Claim/release and rules met. **Enforcement is not: any expert can write `players`**, and `draftPlayer` mints records |
-| Following is the default; working alone is chosen | **Absent (the decision)** | Write-routing exists, the *choice* does not: `privatePick` is `{ mine: !iAmLead(seasonId()) }` (`useDraftState.js:156`) — derived from lead-holding, never chosen. "Partial" was generous; E2 builds the decision from nothing |
-| Your own draft starts where the followed one got to | **Absent** | Verified round 1 — nothing seeds a private draft from the followed state; `privatePick` routes writes but carries no starting point |
-| Undo: lead-only, most recent only, repeatable | **Absent** | `undoAction` is one step, in React state, not lead-gated |
-| Swap at a pick | **Absent** | Verified round 1 — no `swapPick`/`replacePick` path exists; correcting an early pick requires undoing forward of it |
-| Reset says how many players it will clear | Partial | `removeDraft` clears; no count shown |
+| Lead claims/releases; only his picks reach the database | Met | Setting a pick needs the lead: `firestore.rules:432` (`match /players`) |
+| Following is the default; working alone is chosen | Met | `useDraftState.js:609` `setIndependent` |
+| Your own draft starts where the followed one got to | Met | `useDraftState.js:609`: seeded from the picks on screen |
+| Undo: lead-only, most recent only, repeatable | Met | `useDraftState.js:569` `undoDraft`, gated by `editable()` |
+| Swap at a pick | Met | `useDraftState.js:482` `swapPick`; `tests/fast/swapPick.spec.js` |
+| Reset says how many players it will clear | Met | `DraftView.jsx:217` |
 | A player already in a roster stays when his pick is undone | Met | By omission — additive sync never removes |
-| Roster built from own draft **unless following official** | Partial | Built from own; no following-official branch |
-| Personal roster visibility, same as a board | **Absent** | Charts carry no visibility field |
-| Changes reach other screens without reloading | Partial | Boards, players, draft state and **both charts** followed — `rosterState.js:86-87` mirrors `faState.js:39-40`. Only **seasons** are not. (Reviewer's #8 corrects revision 3's "most charts" here) |
+| Roster built from own draft **unless following official** | Met | Built from the draft on screen, which is your own or the followed one: `rosterSync.js:36` |
+| Personal roster visibility, same as a board | **Absent** | Read `depthChartStore.js`: no visibility field. Waits for a decision (follow-up D8) |
+| Changes reach other screens without reloading | Met | Seasons and the show pointer too: `seasons.js:47` `followShow` |
 | Remarks do not stream; opening a card shows current | Met | `openEvaluations` |
 
 ## §7 Data in and out
@@ -119,7 +122,7 @@ concern, and both position tables exist and are editable.
 |---|---|---|
 | Single-stage data in/out as CSV | Met | — |
 | Remarks travel in the player's row, `+ − •` | Met | `evaluations_kc_2026.csv` format |
-| Depth-chart exports have no gaps in a section | Unchecked | — |
+| Depth-chart exports have no gaps in a section | Met | One line per player, none for an empty spot: `rosterList.js:37-57` |
 | Whole session exported/restored as one JSON file | Met | `appSession.js` |
 | An expert's import is a proposal, reviewed first | Met | — |
 
@@ -129,7 +132,7 @@ concern, and both position tables exist and are editable.
 |---|---|---|
 | **Two tables, both global and editable** | Met once the rule is deployed | Stored in `settings/app` since 22 Dec (plan Q); the live project needs the `settings` rule |
 | Compatibility governs placement | Met | — |
-| **Compatibility governs merge candidacy** | Partial | Proposal flow and a merge control on the card (plan A). The base-position qualification is plan B |
+| **Compatibility governs merge candidacy** | Met | Merge on the card: `ScoutingControls.jsx:524` |
 | A merge is a proposal an expert confirms; never automatic | Met | `prospects.js:158-166`; its comment names the seven real duplicate pairs it was built for |
 | Judged against the **base** position, never a board override | Met | Draft picks and signings go by player id first (plan B) |
 | A field neither side declares is not a difference | Met | `nameMatcher`, documented |
@@ -138,25 +141,25 @@ concern, and both position tables exist and are editable.
 
 | Clause | Status | Evidence |
 |---|---|---|
-| Phone down to a narrow screen | Partial | `BUGS.md`: draft/UDFA are a 2160px canvas at phone width; tap targets under 28px |
+| Phone down to a narrow screen | Met | Draft and UDFA zoom on a phone (`BoardZoom.jsx`); steppers and tabs 28px |
 | Any view linkable, returns as it was | Met | `useUrlParam` |
 | Work survives closing the browser | Met | localStorage; `db_own_*` for own layers |
-| A failed save is visible, never silent, work not lost | Partial | Writes: fixed 22 Dec (plan P). Reads of corrupt data: plan I3, I15 |
+| A failed save is visible, never silent, work not lost | Met | `useStoreNotices.js`, `SyncStatus.jsx`; unreadable data: `readStored.js` |
 | Help button | Met | `HelpModal` |
-| Undo in every stage, steps back through that stage | Partial | Per-stage undo exists; the draft's is one step |
-| Clearing and scrapping sit outside undo and warn first | Partial | Warnings exist; scrap has no count |
+| Undo in every stage, steps back through that stage | Met | Draft: `useDraftState.js:569` steps back pick by pick |
+| Clearing and scrapping sit outside undo and warn first | Met | Rollback says what is wiped before it runs: `SeasonModal.jsx:216-222` |
 
 ## §12 Addendum
 
 | Clause | Status |
 |---|---|
-| 12.0 Backend swappable, one option none | Partial — `isLive()` exists; authority is Firestore-only |
+| 12.0 Backend swappable, one option none | Met: local, memory and Firebase behind one adapter (`data/backend.js`). Other backends are parked |
 | 12.1 Base position + per-board override | Met — see §3 |
 | 12.2 Accounts unless local | Met |
-| 12.3 Rollover creates a board per author | **Absent** |
-| 12.4 FA is the extended offseason roster | Partial — no IR present after all; the projected 53 is absent |
-| 12.5 Compatibility defines merges | Partial — proposal flow exists; `merge()` unreachable from the UI; base-position qualification waits on 12.1 |
-| 12.6 Undo is not global; warn first | Partial |
+| 12.3 Rollover creates a board per author | Superseded | SPEC §5: you get your own board when you move in, `seasons.js:164` |
+| 12.4 FA is the extended offseason roster | Met | See §2 |
+| 12.5 Compatibility defines merges | Met | `ScoutingControls.jsx:524` |
+| 12.6 Undo is not global; warn first | Met: `SeasonModal.jsx:216-222`, `DraftView.jsx:217` |
 
 ---
 
@@ -186,11 +189,11 @@ unreliable one; `Met` rows needed positive evidence to earn the mark.
 
 | Clause | Status | Evidence |
 |---|---|---|
-| §6 shared boards and official written only by whoever holds the role (`6300ea2`) | **Absent** | Plan phase M |
-| §8 line-up matrix (offense, defense), groups folded in | **Absent** | `COVERS` is fixed and read-only; groups are a separate field. Plan phase G |
-| §6 admins | **Absent** | Plan phase J |
+| §6 shared boards and official written only by whoever holds the role (`6300ea2`) | Met | `firestore.rules:93` `holdsRole`, `:152` `mayWriteBoard` |
+| §8 line-up matrix (offense, defense), groups folded in | Partial | `positionTaxonomy.js:181-215`: the matrix drives placement |
+| §6 admins | Met | `firestore.rules:70` `isAdmin` |
 | §5 a scrapped season is hidden and can be started again | Met | plan D |
-| §6 private boards hidden | Partial | Entries follow visibility; the board document is `allow read: if true`. Plan phase J |
+| §6 private boards hidden | Met | `firestore.rules:300`; one list query per allowed kind |
 | §9 a failed save is visible (shared build) | Met | Fixed 22 Dec (plan P); `tests/rules/writePath.test.js` |
 | §5 a new season works as its own year | Met | Fixed 22 Dec (plan Q); `tests/fast/seasonYear.spec.js` |
 
@@ -221,6 +224,6 @@ ordering (`officialVersion.js:199-204` iterates index-aligned); chart visibility
 (`visibility: 'v'` is in `boardFields`, `fieldNames.js:170`; `depthChartStore`
 has none).
 
-**Unchecked and therefore unknown:** desktop/phone layout order, position
+**Unchecked and therefore unknown** (22 December; all re-read since): desktop/phone layout order, position
 free-text/dropdown behaviour, depth-chart export gaps.
 
