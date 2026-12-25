@@ -23,7 +23,7 @@ const about = p => [p.position, p.school, p.team, p.draftYear && `draft ${p.draf
  * Review, confirmation and data entry for one incoming player: who it might be
  * on top, the data below. `row` comes from utils/reviewRow and goes back changed.
  */
-export default function PlayerReview({ row, onChange, spots = [], spotError = null, without = null, children }) {
+export default function PlayerReview({ row, onChange, spots = [], without = null, children }) {
     const status = statusOf(row);
     const [shown, setShown] = useState(null);
     const closeCard = useCallback(() => setShown(null), []);
@@ -87,7 +87,6 @@ export default function PlayerReview({ row, onChange, spots = [], spotError = nu
                         {field('position')}
                         {field('spot')}
                         <p className="up-position-hint">Either one is enough — the empty one takes the other's value.</p>
-                        {spotError}
                     </div>
                 );
             })}

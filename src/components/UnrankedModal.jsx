@@ -54,7 +54,6 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
         if (!isOpen) return;
         ensureAllPlayers().then(() => { setEveryone(true); setRow(refresh); }, () => setEveryone(false));
     }, [isOpen]);
-    const [rowError, setRowError] = useState(null);
 
     useEscapeKey(onClose, isOpen);
 
@@ -62,7 +61,8 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
 
     // The dropdown exists where a depth chart does. The draft and UDFA forms
     // are about entering the league, not about standing somewhere.
-    const asksForRow = rosterRows.length > 0;
+    // Where neither the dropdown nor the text names a row, the chart decides:
+    // by position, or into the cut panel.
     const rowLabels = rosterRows.map(r => r.label);
     const matchesARow = (p) => rowLabels.some(l => l.toUpperCase() === String(p).trim().toUpperCase());
 
@@ -79,13 +79,6 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
         if (disabled) return;
 
         const standsAt = text('spot') || (matchesARow(playsAs) ? playsAs : '');
-        if (asksForRow && !standsAt) {
-            // The one case the app cannot answer: a position no row is called.
-            // Left open on purpose — closing it and guessing a row is how a
-            // tackle ended up wherever the alphabet put him.
-            setRowError(`Nothing on the depth chart is called "${playsAs}". Pick where he lines up.`);
-            return;
-        }
         const club = String(clubOverride ?? f.team ?? getSessionTeam()).trim().toUpperCase();
         const school = text('school');
         const previousTeam = text('previousTeam').toUpperCase();
@@ -137,8 +130,7 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
                 <form onSubmit={e => { e.preventDefault(); submit(); }} className="picks-form">
                     {!everyone && <div className="up-matches-label">Checking who is already known…</div>}
                     <PlayerReview row={row} spots={rowLabels} without={onReadAs ? null : 'positionOverride'}
-                        spotError={rowError && <div className="ap-error">{rowError}</div>}
-                        onChange={next => { setRow(next); setRowError(null); }} />
+                        onChange={setRow} />
                     {taken && <div className="ap-error">He already has a pick.</div>}
                     <div className="modal-actions" style={{ marginTop: 20 }}>
                         {(mode === 'swap' || mode === 'draft') && (

@@ -166,9 +166,11 @@ player card opens on top of the verification step, so that closing the card retu
 you to the verification with no data lost. Data added during verification gets ingested
 with the player. This has to be quick enough to use while watching a player live.
 
-Position is entered as free text alongside a dropdown of depth-chart positions.
-Only one is required and the empty one takes the other's value; if the free
-text does not match a depth-chart position, the form stays open and says so.
+Position is free text; the field suggests, alphabetically, the positions players
+already have, and accepts any other. On the roster and free agency, a dropdown of
+depth-chart rows stands beside it: only one is required and the empty one takes
+the other's value; if the free text matches no row, the player is placed in the
+cut panel and a notice says so.
 
 A player added this way with no ranking information arrives **unranked** and 
 is otherwise an ordinary player. There is an Unranked filter to find them.
@@ -196,8 +198,8 @@ alongside his own; everyone after him finds it already there.
 Two things therefore answer "which season", and they are different questions:
 
 - **The season the show is in** — what the live draft runs in, and what the
-  audience sees. Any expert can move it, deliberately, and it records who and
-  when.
+  audience sees. Only an admin can move it, deliberately, and it records who
+  and when. Only an admin can remove that season or change its year.
 - **The season each expert is working in** — his own, and his alone. Somebody
   else moving on does not move him, and does not make his work read-only.
 

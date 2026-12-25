@@ -14,6 +14,7 @@ import { getSessionTeam } from '../utils/appSettings';
 import { SPECIALIST_IDS } from '../utils/rosterState';
 import { makeSlot, resolvePosition } from '../utils/rosterState';
 import DepthChartGrid from './DepthChartGrid';
+import Toast from './Toast';
 import ChartSelector from './ChartSelector';
 import ViewedChart from './ViewedChart';
 import { TextPromptDialog } from './Dialogs';
@@ -47,6 +48,8 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     // through the store — React cannot notice that on its own.
     const [officialTick, setOfficialTick] = useState(0);
     const [officialNote, setOfficialNote] = useState(null);
+    const [toast, setToast] = useState(null);
+    const dismissToast = useCallback(() => setToast(null), []);
 
     const [state, setState, history] = useUndoableState(
         () => faState.loadState(),
@@ -217,23 +220,22 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             });
         }
 
+        // The row the form asked for outright, rather than inferred from what
+        // he plays — see UnrankedModal. No row for him: the cut panel.
+        const wanted = rosterRow || position;
+        if (!resolvePosition(wanted, state.positionConfig, state.depthChart)) {
+            setState(prev => ({ ...prev, cuts: [...(prev.cuts ?? []), makeSlot(name, 'cut', null, candidateId ?? null)] }));
+            setToast({ message: `${name} is in the cut panel: no depth-chart row takes ${position}.`, tone: 'info' });
+            return;
+        }
+
         setState(prev => {
-            // The row the form asked for outright, rather than inferred from
-            // what he plays — see UnrankedModal. Position is the fallback for
-            // paths that do not ask.
-            let rowId = resolvePosition(rosterRow || position, prev.positionConfig, prev.depthChart);
-            const next = { ...prev, positionConfig: { ...prev.positionConfig }, depthChart: { ...prev.depthChart } };
-            if (!rowId) {
-                const isDefense = ['ED', 'DT', 'DE', 'LB', 'CB', 'S', 'NT'].includes(position);
-                const phase = isDefense ? 'defense' : 'offense';
-                rowId = `${phase[0].toUpperCase()}-${position}-${Date.now()}`;
-                next.positionConfig[phase] = [...next.positionConfig[phase], { id: rowId, label: position, slots53: 2 }];
-                next.depthChart[rowId] = [];
-            }
+            const rowId = resolvePosition(wanted, prev.positionConfig, prev.depthChart);
+            const next = { ...prev, depthChart: { ...prev.depthChart } };
             const arr = [...(next.depthChart[rowId] ?? [])];
             // A free 53 slot, else the reserve: everything after the 53.
-            const s53 = Math.max(next.positionConfig[rowId?.startsWith('D-') ? 'defense' : 'offense']
-                ?.find(r => r.id === rowId)?.slots53 ?? 2, 1);
+            const s53 = Math.max([...next.positionConfig.offense, ...next.positionConfig.defense]
+                .find(r => r.id === rowId)?.slots53 ?? 2, 1);
             let idx = arr.findIndex(s => !s);
             if (idx === -1) idx = Math.max(arr.length, 0);
             arr[idx] = makeSlot(name, idx < s53 ? '53' : 'r', null, candidateId ?? null);
@@ -398,6 +400,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 key={officialTick}
             />
             {officialNote ? <div className="official-bar-note" role="status">{officialNote}</div> : null}
+            <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
 
             <DepthChartGrid
                 showPracticeSquad={false}

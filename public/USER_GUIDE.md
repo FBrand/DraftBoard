@@ -227,6 +227,8 @@ or paste a CSV; either way you land on the same verification step, and
 **nothing is saved until you submit it**. An import is a proposal, not a bulk
 write.
 
+The form starts with three rows and adds another as soon as you type in the last.
+
 An added player arrives **unranked** and is not marked as special in any way.
 From that point he is just a player: edit him, tag him, rank him, draft him
 like any other.
@@ -392,12 +394,10 @@ on its own is enough** — the empty one takes the other's value.
 - **Roster Position** is a dropdown of the rows your depth chart actually has,
   and it is where he stands: LT, WR.Z, DL.3T.
 
-Most of the time they are the same word and you fill in one. They come apart on
-the offensive line, where a board says a man is an **OT** and a depth chart has
-an **LT** and an **RT** and nothing called OT. The app will not decide that for
-you — it asks, because which side he plays is a judgement and guessing it
-silently is worse than asking. If you type a position no row answers to, the
-form stays open and tells you which word it could not place.
+Most of the time they are the same word and you fill in one. Where you leave the
+dropdown empty, the position tables pick the row: an **OT** goes to whichever of
+**LT** and **RT** has fewer players. Choose the row yourself when the side
+matters. A position no row takes puts him in the **cut panel**, with a notice.
 
 So signing an OT at left tackle leaves him an OT who is standing at LT, rather
 than quietly rewriting what he plays.

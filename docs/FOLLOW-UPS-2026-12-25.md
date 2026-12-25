@@ -19,7 +19,7 @@ plan on 25 December unless it says otherwise.
 | U9 | Two browser tests fail without internet access, because the fonts load from Google. | test runs | small |
 | U10 | A private board whose owner has no author record shows up for nobody, so no admin can claim it. The app cannot query for it. | Review, 25 Dec | note only |
 | U11 | (done 25 Dec: button added) Scouting has a "Rename board" dialog that no button opens. Remove it, or add the button (only for a board you may change). | seen 25 Dec | small |
-| U12 | (done 25 Dec: suggestions, not restriction; SPEC wording waits) SPEC §4: Add Players should offer a dropdown of depth-chart positions beside the free text, and hold the form open on a position that matches none. Only the free text exists, and no plan phase covers it. | coverage table, 25 Dec | small |
+| U12 | (done 25 Dec: suggestions; SPEC §4 reworded as approved) SPEC §4: Add Players should offer a dropdown of depth-chart positions beside the free text, and hold the form open on a position that matches none. Only the free text exists, and no plan phase covers it. | coverage table, 25 Dec | small |
 | U13 | One browser test (`openPage`, a viewer following the lead) failed once: the page reloaded while the test was signing in. Passed three times after. | test run, 25 Dec | watch |
 
 ## Needs you
@@ -27,7 +27,7 @@ plan on 25 December unless it says otherwise.
 | # | What | Suggestion |
 |---|---|---|
 | D1 | Personal roster copies made before the "only looking" fix stay, and no longer follow the official one. Delete the copies identical to it? | delete |
-| D2 | (25 Dec: user asked why perfect matches are not taken; proposal waiting for a yes) Importing an old session file asks about every name (519 in a full test). Add "take the first suggestion for all"? | leave as is |
+| D2 | (25 Dec: the user said no; it keeps asking) Importing an old session file asks about every name (519 in a full test). Add "take the first suggestion for all"? | leave as is |
 | D3 | (yes, 25 Dec; done) `CLAUDE.md` still describes matching by name and older seeding. May I update it? | yes |
 | D4 | GitHub reports vulnerable packages on `master`. Update them there? | yes, when `master` is next touched |
 | D5 | (25 Dec: decide again after looking at replacements for browser storage) Plan item I5, discarding cached remarks in the shared build. They are only in memory and small. Drop it? | drop |

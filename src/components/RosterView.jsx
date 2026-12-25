@@ -222,11 +222,10 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         // for the paths that do not ask — an import, a sync.
         const rowId = resolvePosition(rosterRow || position, state.positionConfig, next.depthChart);
 
+        // No row for what he plays: the cut panel, from where he can be dragged.
         if (!rowId) {
-            setToast({
-                message: `No ${position} row on the depth chart — add one, then sign ${displayName}.`,
-                tone: 'error',
-            });
+            setState({ ...next, cuts: [...(next.cuts ?? []), makeSlot(displayName, 'cut', arrival, signedId ?? null)] });
+            setToast({ message: `${displayName} is in the cut panel: no depth-chart row takes ${position}.`, tone: 'info' });
             return;
         }
 
