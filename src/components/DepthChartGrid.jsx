@@ -4,7 +4,6 @@ import {
     useSensor, useSensors, MouseSensor, TouchSensor
 } from '@dnd-kit/core';
 import { SPECIALIST_IDS, POS_TRANSLATIONS } from '../utils/rosterState';
-import { buildNameIndex, findMatchingIndex } from '../utils/nameMatcher';
 import { slotIdentity } from '../utils/formatName';
 import { isUndraftedSigning, isDraftPick } from '../utils/draftPhase';
 
@@ -48,36 +47,16 @@ function getOrBuildIdIndex(list) {
     return map;
 }
 
-const nameIndexCache = new WeakMap();
-function getOrBuildIndex(list) {
-    if (!list) return [];
-    let idx = nameIndexCache.get(list);
-    if (!idx) {
-        idx = buildNameIndex(list);
-        nameIndexCache.set(list, idx);
-    }
-    return idx;
-}
-
 function slotMeta(slot, masterPlayers, draftedPlayers) {
     // The arrival tag lives beside the name now rather than inside it, so
     // the name stays a clean identity. slotIdentity reads either shape.
     const { displayName, suffix, nameColor } = slotIdentity(slot);
 
-    const findByRobustName = (list) => {
-        if (!list) return null;
-        const idx = findMatchingIndex(displayName, getOrBuildIndex(list));
-        return idx !== -1 ? list[idx] : null;
-    };
-    // The slot says who he IS now. Ask that first and the fuzzy match never
-    // runs — it stays as the fallback for slots written before ids existed,
-    // and for anybody the registry has no record of.
     const findById = (list) => {
         if (!slot?.playerId || !list) return null;
         return getOrBuildIdIndex(list)?.get(slot.playerId) ?? null;
     };
-    const draftData = findById(draftedPlayers) || findById(masterPlayers)
-        || findByRobustName(draftedPlayers) || findByRobustName(masterPlayers);
+    const draftData = findById(draftedPlayers) || findById(masterPlayers);
 
     let topLabel = suffix || '';
     if (draftData && (draftData.round || draftData.pickNumber)) {
@@ -106,11 +85,8 @@ function slotMeta(slot, masterPlayers, draftedPlayers) {
     const rawPos = draftData?.position || '';
     const displayPos = POS_TRANSLATIONS[rawPos] || rawPos;
 
-    // findById already resolved this above when the slot carries a playerId;
-    // carrying the id on rather than discarding it is what lets onInfoOpen
-    // hand PlayerInfoModal an exact match instead of a name for it to
-    // re-resolve (and possibly miss, on a name shared by two players).
-    const id = draftData?.id ?? draftData?.playerId ?? null;
+    // The slot's own id, so the card opens on him even when no list holds him.
+    const id = slot?.playerId ?? null;
 
     return { displayName, nameColor, topLabel, displayPos, id };
 }

@@ -2,13 +2,11 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import ScoutingControls from './ScoutingControls';
 import * as scoutingState from '../utils/scoutingState';
 import { openBoardEntries } from '../data/boardEntries';
-import { buildNameIndex, findMatchingIndex } from '../utils/nameMatcher';
 import { rankBoard } from '../utils/boardRanking';
 import useBoardRankings from '../hooks/useBoardRankings';
 
 import { allBoards, voiceName, boardById, boardBySlug, currentSeason, listSeasons } from '../utils/boardRegistry';
 import { myVoice, remarksFor, voicesFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
-import { resolve as resolvePlayer } from '../utils/playerRegistry';
 
 // The player card, opened by right-click / long-press on a player anywhere
 // OUTSIDE Scouting — the draft board, UDFA, and the Roster/FA depth charts.
@@ -67,23 +65,11 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     // Memoised: a fresh `?? []` each render would invalidate everything below
     // it, re-ranking the whole pool on every render.
     const entries = useMemo(() => boards[activeBoard]?.entries ?? [], [boards, activeBoard]);
-    const entryIndex = useMemo(() => buildNameIndex(entries), [entries]);
-    // By registry id where both sides have one; the qualified name match is
-    // the fallback for entries written before ids existed.
     const entryById = useMemo(
         () => new Map(entries.filter(e => e.playerId).map(e => [e.playerId, e])),
         [entries],
     );
-    const entryFor = useCallback((name, qualifier) => {
-        if (qualifier?.id) {
-            const hit = entryById.get(qualifier.id);
-            if (hit) return hit;
-        }
-        // Name only — see the note on `resolved`. An entry records the
-        // position THAT board gave him, which is exactly what may differ.
-        const i = findMatchingIndex(name, entryIndex);
-        return i !== -1 ? entries[i] : null;
-    }, [entries, entryIndex, entryById]);
+    const entryFor = useCallback((name, qualifier) => entryById.get(qualifier?.id) ?? null, [entryById]);
 
     // Each analyst ranks a different pool (their own rankings file), so paging
     // boards has to re-rank against that board's players — not re-rank one
@@ -104,51 +90,14 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     // Ranking the pool is the same work Scouting does for its own view; it's
     // recomputed only when the board changes, not on every render.
     const ranked = useMemo(() => rankBoard(pool, entryFor), [pool, entryFor]);
-    const rankedIndex = useMemo(() => buildNameIndex(ranked), [ranked]);
-
+    // A card carries `id`, a pick `playerId`. A roster veteran is in no
+    // ranking, so what the caller handed over stands.
+    const asked = player?.id ?? player?.playerId ?? null;
     const resolved = useMemo(() => {
         if (!player) return null;
-
-        // The id is the identity, so use it when both sides have one — an
-        // exact hit, no fuzziness to get wrong.
-        if (player.id) {
-            const hit = ranked.find(p => p.id === player.id);
-            if (hit) return hit;
-        }
-
-        // Otherwise match on the NAME ALONE. Position deliberately does not
-        // qualify here: a player is labelled differently by different
-        // analysts — Rueben Bain Jr is DL.3T on consensus and EDGE on both
-        // personal boards — and passing him as a qualifier made the lookup
-        // fail against any board that disagreed. The card then fell back to
-        // the raw player, who carries no derived ranks, so his position rank
-        // read "???" on a board that had in fact ranked him.
-        //
-        // This is the same rule useBoardRankings.joinKeyFor uses, and for the
-        // same reason: "are these two different men" is not the question here,
-        // "is this the same man on another analyst's board" is.
-        const i = findMatchingIndex(player.name, rankedIndex);
-        // Fall back to whatever the caller handed us — a roster slot can hold
-        // someone who isn't in the rankings at all (an UDFA, a veteran).
-        return i !== -1 ? ranked[i] : player;
-    }, [player, ranked, rankedIndex]);
-
-    // A depth-chart slot holds a name, not a player record, but slotMeta
-    // resolves and forwards an id whenever it found one for the slot — so
-    // this only falls back to a fresh, unqualified name resolution for a
-    // slot slotMeta itself couldn't resolve (written before ids existed, or
-    // nobody the registry has a record of). Resolving without creating finds
-    // him if he IS registered; a player genuinely unknown to the registry
-    // simply gets no remarks rather than a new record minted behind
-    // somebody's back.
-    // By NAME, not by name and position — same rule as `resolved` above, and
-    // it bites here for the same reason. A depth-chart row says "DL" while the
-    // rankings file that created the record said "DL.3T", so qualifying by
-    // position missed, the player had no id, and with no id there was no
-    // remark handler and therefore no pencil: the roster card silently lost
-    // the ability to write anything at all.
-    const playerId = resolved?.id
-        ?? (resolved ? resolvePlayer({ name: resolved.name }, { create: false }) : null);
+        return (asked && ranked.find(p => p.id === asked)) || player;
+    }, [player, asked, ranked]);
+    const playerId = asked;
 
     // Load this player's remarks when the card opens.
     //
@@ -253,25 +202,16 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
      * number would need the whole board, which Scouting has and this does not.
      */
     const saveEntry = useCallback((updated) => {
-        if (!activeBoard || !resolved) return;
+        if (!activeBoard || !resolved || !playerId) return;
         const board = scoutingState.loadState(activeBoard);
         const entries = [...board.entries];
-
-        // `resolved` (target) carries the board-aware id when there is one —
-        // id-first, then a BARE name fallback, deliberately unqualified: see
-        // the comment on `resolved` above. Position differs by analyst
-        // (Rueben Bain Jr is DL.3T on consensus, EDGE elsewhere), and
-        // qualifying by it here once made the lookup miss and duplicate an
-        // entry instead of updating it. Same rule `entryFor` already uses.
-        const target = resolved;
-        let at = target.id ? entries.findIndex(e => e.playerId === target.id) : -1;
-        if (at === -1) at = findMatchingIndex(target.name, buildNameIndex(entries));
+        const at = entries.findIndex(e => e.playerId === playerId);
 
         const { personalRank: _drop, ...persisted } = updated;
         if (at !== -1) entries[at] = { ...entries[at], ...persisted };
         else {
             entries.push({
-                ...scoutingState.makeEntry(target.name, target.position, target.school ?? '', target.id ?? null),
+                ...scoutingState.makeEntry(resolved.name, resolved.position, resolved.school ?? '', playerId),
                 ...persisted,
             });
         }
@@ -279,7 +219,7 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
         const next = { ...board, entries };
         scoutingState.saveState(activeBoard, next);
         setBoards(prev => ({ ...prev, [activeBoard]: next }));
-    }, [activeBoard, resolved]);
+    }, [activeBoard, resolved, playerId]);
 
 
     const myId = myVoice();
