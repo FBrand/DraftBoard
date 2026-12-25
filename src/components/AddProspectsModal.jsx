@@ -51,6 +51,15 @@ const blankRow = (seed = {}) => ({
     ...seed,
 });
 
+const isEmptyRow = r => !r.name.trim() && !r.position.trim() && !r.school.trim();
+
+/** At least three rows to type in, and always a blank one under the last used. */
+const padded = (rows) => {
+    const out = [...rows];
+    while (out.length < 3 || !isEmptyRow(out[out.length - 1])) out.push(blankRow());
+    return out;
+};
+
 // A CSV cell for a field the form renders as a choice, not free text.
 const seedTag = (raw) => {
     const v = String(raw ?? '').trim().toLowerCase();
@@ -74,7 +83,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
     // Mounted fresh each time it opens, so a lazy initialiser is enough.
     const [step, setStep] = useState(initialRows?.length ? 'verify' : 'entry');
     const [rows, setRows] = useState(() => {
-        if (!initialRows?.length) return [blankRow(), blankRow(), blankRow()];
+        if (!initialRows?.length) return padded([]);
         const players = loadRegistry();
         return initialRows.map(r => reviewed(blankRow(r), players));
     });
@@ -92,13 +101,14 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
     }, [isOpen]);
     useEscapeKey(onClose, isOpen);
 
-    const setRow = (i, patch) => setRows(prev => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+    const setRow = (i, patch) => setRows((prev) => {
+        const next = prev.map((r, j) => (j === i ? { ...r, ...patch } : r));
+        return step === 'entry' ? padded(next) : next;
+    });
 
     const filled = rows.filter(r => r.name.trim());
 
     // ---- step 1: entry -----------------------------------------------------
-
-    const isEmptyRow = (r) => !r.name.trim() && !r.position.trim() && !r.school.trim();
 
     const focusName = (i) => requestAnimationFrame(() => nameRefs.current[i]?.focus());
 
@@ -109,12 +119,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
         // them" — the same gesture as pressing the button, without reaching
         // for the mouse.
         if (isEmptyRow(rows[i])) return toVerify();
-        if (i === rows.length - 1) {
-            setRows(prev => [...prev, blankRow()]);
-            focusName(i + 1);
-        } else {
-            focusName(i + 1);
-        }
+        focusName(i + 1);
     };
 
     const toVerify = () => {
@@ -133,9 +138,9 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
 
     // Back to typing shows what was typed, not what a selection filled in.
     const toEntry = () => {
-        setRows(prev => prev.map(r => (r.review
+        setRows(prev => padded(prev.map(r => (r.review
             ? { ...r, name: r.review.entered.name ?? '', position: r.review.entered.position ?? '', school: r.review.entered.school ?? '', review: null }
-            : r)));
+            : r))));
         setStep('entry');
     };
 

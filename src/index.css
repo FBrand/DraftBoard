@@ -2942,6 +2942,12 @@ body.export-mode .card-glow {
 }
 
 .ap-col-head {
+  /* Stays in view while the rows scroll under it. */
+  position: sticky;
+  top: 0;
+  background: var(--panel-bg);
+  /* Spreads over the gaps between the headings, so no row shows through. */
+  box-shadow: 0 -4px 0 8px var(--panel-bg);
   font-size: 0.66rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
