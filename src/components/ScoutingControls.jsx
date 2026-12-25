@@ -284,8 +284,8 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // Who was picked where is the lead drafter's to say (firestore.rules), so a
     // pick of the show's draft is not offered to anybody else.
     const show = showSeason();
-    const leadsPick = repository.isLive() && !!show && record?.draftYear === show.year && !iAmLead(show.id);
-    const held = key => leadsPick && (key === 'draftPick' || (key === 'draftYear' && record.draftPick != null));
+    const pickIsLeads = repository.isLive() && !!show && record?.draftYear === show.year && !iAmLead(show.id);
+    const held = key => pickIsLeads && (key === 'draftPick' || (key === 'draftYear' && record.draftPick != null));
 
     const commitFact = (key, raw) => {
         if (!playerId) return;
