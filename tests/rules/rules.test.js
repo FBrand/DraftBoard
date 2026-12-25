@@ -64,7 +64,7 @@ afterAll(async () => { await env?.cleanup(); });
 const START = {
     'authors/dan-uid': { n: 'Dan', e: 'dan-uid@example.com' },
     'authors/ryan-uid': { n: 'Ryan', e: 'ryan-uid@example.com' },
-    'boards/b_dan': { l: 'Dan', a: 'dan-uid', o: 'dan-uid', s: 's_1' },
+    'boards/b_dan': { l: 'Dan', a: 'dan-uid', o: 'dan-uid', s: 's_1', v: 'public' },
     'boards/b_consensus': { l: 'Consensus', a: null, o: null, s: 's_1' },
     // A personal board nobody has claimed — the "orphaned" state the
     // claim/orphan tests exercise, distinct from consensus (which has no
@@ -73,7 +73,7 @@ const START = {
     // him, so his board is exactly the one a real expert is meant to be able
     // to take over.
     'authors/a_orphan': { n: 'Orphan', e: 'orphan@draftboard.local' },
-    'boards/b_orphan': { l: 'Orphan', a: 'a_orphan', o: null, s: 's_1' },
+    'boards/b_orphan': { l: 'Orphan', a: 'a_orphan', o: null, s: 's_1', v: 'public' },
     'seasons/s_1': { y: 2026, t: 'current' },
     // Both test experts need an invite for isExpert() to accept them. It
     // matches the default email expert(uid) builds. Existence is the whole
@@ -151,7 +151,7 @@ describe('an expert', () => {
         const db = expert('dan-uid');
         await assertSucceeds(setDoc(doc(db, 'players/p_1'), { n: 'Fernando Mendoza' }));
         await assertSucceeds(setDoc(doc(db, 'seasons/s_1'), { y: 2026, t: 'current' }));
-        await assertSucceeds(setDoc(doc(db, 'seasons/s_1/charts/rosterState/rows/qb'), { l: 'QB' }));
+        await assertSucceeds(setDoc(doc(db, 'seasons/s_1/charts/rosterState/scopes/official/rows/qb'), { l: 'QB' }));
         await assertSucceeds(setDoc(doc(db, 'seasons/s_1/setup/season'), { at: 1 }));
         await assertSucceeds(setDoc(doc(db, 'draft_state/s_1'), { value: { currentPick: 1 } }));
     });
@@ -919,10 +919,8 @@ describe('depth charts, which belong to a person or to the show', () => {
         await assertFails(setDoc(doc(expert('dan-uid'), `${rows('s_1', 'fa_state_v1', 'ryan-uid')}/WR`), { l: 'WR' }));
     });
 
-    it('still let an expert write the old unscoped path, which the live build uses', async () => {
-        // Deliberate and temporary. The deployed build predates the scope and
-        // would start failing its roster writes the moment this is taken away.
-        await assertSucceeds(setDoc(doc(expert('dan-uid'), 'seasons/s_1/charts/rosterState/rows/QB'), { l: 'QB' }));
+    it('refuse the unscoped path from before charts had an owner', async () => {
+        await assertFails(setDoc(doc(expert('dan-uid'), 'seasons/s_1/charts/rosterState/rows/QB'), { l: 'QB' }));
     });
 
     it('keep the season’s other collections writable by any expert', async () => {

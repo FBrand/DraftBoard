@@ -410,9 +410,12 @@ export function readStamp(stage, seasonId) {
 export function removeChart(stage, seasonId, scopeId = myScope()) {
     if (scopeId == null) return Promise.resolve([]);
     const targets = scopeId === ALL_SCOPES
-        ? [ownPaths(stage, seasonId, myScope()), ownPaths(stage, seasonId, OFFICIAL),
-            { rows: legacyRowsPath(stage, seasonId), bands: legacyBandsPath(stage, seasonId) }]
+        ? [ownPaths(stage, seasonId, myScope()), ownPaths(stage, seasonId, OFFICIAL)]
         : [ownPaths(stage, seasonId, scopeId)];
+    // Only a local store has charts from before scopes; the shared one refuses the path.
+    if (scopeId === ALL_SCOPES && !repository.isLive()) {
+        targets.push({ rows: legacyRowsPath(stage, seasonId), bands: legacyBandsPath(stage, seasonId) });
+    }
 
     return Promise.all(targets.flatMap(({ rows, bands }) => [
         setAt(rows).removeAll(SCOPE),

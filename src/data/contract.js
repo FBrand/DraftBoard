@@ -242,6 +242,8 @@ export function fromLegacyAdapter(adapter) {
         );
     }
     if (adapter.scope) backend.scope = (...args) => adapter.scope(...args);
+    if (adapter.queries) backend.queries = (...args) => adapter.queries(...args);
+    if (adapter.requery) backend.requery = (...args) => adapter.requery(...args);
     if (adapter.identity) backend.identity = () => adapter.identity();
     if (adapter.newAuthorId) backend.newIdentity = taken => adapter.newAuthorId(taken);
 

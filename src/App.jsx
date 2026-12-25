@@ -14,7 +14,7 @@ import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import ManageExpertsModal from './components/ManageExpertsModal';
 import { followSignedInSeason } from './utils/playerRegistry';
-import { currentSeason, viewedSeason, setViewedSeason, createBoard, hasSharedBoard, showSeason, followShow } from './utils/boardRegistry';
+import { currentSeason, viewedSeason, setViewedSeason, createBoard, hasSharedBoard, showSeason, followShow, followInvites, refreshBoards } from './utils/boardRegistry';
 import { invalidateBoards } from './hooks/useBoardRankings';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
@@ -107,6 +107,14 @@ function App() {
       window.location.reload();
     }).catch(() => {});
   }, [loading, authUser, loadedSeasonId]);
+
+  // Which boards may be listed depends on who is asking and who is still invited.
+  React.useEffect(() => {
+    if (loading || !authUser || !repository.isLive()) return undefined;
+    const again = () => { refreshBoards().catch(() => {}); };
+    again();
+    return isExpertNow ? followInvites(again) : undefined;
+  }, [loading, authUser, isExpertNow]);
 
   // Somebody else moving the show on does not move you; you are told.
   const shownRef = React.useRef(null);

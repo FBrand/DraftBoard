@@ -79,6 +79,22 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
         const scope = scopes.get(path);
         return scope ? fs.query(all, fs.where(scope[0], 'array-contains', scope[1])) : all;
     };
+    // Collections the rules let nobody list whole: path -> () => [[field, value]],
+    // one query each, the answers merged.
+    const alternatives = new Map();
+    const watching = new Set();
+    const sources = (fs, path) => (alternatives.has(path)
+        ? alternatives.get(path)().map(([field, value]) => fs.query(fs.collection(fs.db, path), fs.where(field, '==', value)))
+        : [source(fs, path)]);
+    const merged = (snaps) => {
+        const docs = {};
+        snaps.forEach(snap => snap.forEach(d => { docs[d.id] = d.data(); }));
+        return docs;
+    };
+    // One of several queries refused (somebody thought removed who is not)
+    // contributes nothing; it must not take the others down with it.
+    const refusedAlone = (path, err) => alternatives.has(path) && err?.code === 'permission-denied';
+    const NOTHING = { forEach() {} };
     let sdk = null;
     async function api() {
         if (sdk) return sdk;
@@ -125,15 +141,25 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
             else scopes.delete(path);
         },
 
+        /** Reads this collection as several queries; see `alternatives`. */
+        queries(path, make) { alternatives.set(path, make); },
+
+        /** Restarts what is listening, after the answer to "which queries" changed. */
+        requery(path) { watching.forEach(w => { if (w.path === path) w.start(); }); },
+
         async load(path) {
             assertCollection(path);
             const fsApi = await api();
             const { getDocs } = fsApi;
-            const snap = await getDocs(source(fsApi, path));
-            if (globalThis.__DB_TRACE) console.log(`[trace] read ${path} x${snap.size}`);
-            if (unanswered(snap)) throw notReached();
-            const docs = {};
-            snap.forEach(d => { docs[d.id] = d.data(); });
+            const queries = sources(fsApi, path);
+            const answers = await Promise.all(queries.map(q => getDocs(q).catch((err) => {
+                if (queries.length > 1 && refusedAlone(path, err)) return null;
+                throw err;
+            })));
+            const snaps = answers.filter(Boolean);
+            const docs = merged(snaps);
+            if (globalThis.__DB_TRACE) console.log(`[trace] read ${path} x${Object.keys(docs).length}`);
+            if (snaps.some(unanswered)) throw notReached();
             return docs;
         },
 
@@ -157,39 +183,49 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
          */
         watch(path, onDocs, onError) {
             assertCollection(path);
-            let stop = null;
+            let stops = [];
             let cancelled = false;
-            let answered = false;
-            (async () => {
+            const halt = () => { stops.forEach(stop => stop()); stops = []; };
+            const self = { path, start: async () => {
                 try {
                     const fsApi = await api();
                     const { onSnapshot } = fsApi;
                     if (cancelled) return;
+                    halt();
+                    const queries = sources(fsApi, path);
+                    const held = queries.map(() => null);
                     // Metadata changes are asked for so that a collection which
                     // really is empty is heard of once the server confirms it.
-                    stop = onSnapshot(
-                        source(fsApi, path),
+                    stops = queries.map((query, i) => onSnapshot(
+                        query,
                         { includeMetadataChanges: true },
                         (snap) => {
-                            if (!answered && unanswered(snap)) return;
-                            if (answered && snap.docChanges && !snap.docChanges().length) return;
-                            answered = true;
-                            if (globalThis.__DB_TRACE) console.log(`[trace] snapshot ${path} x${snap.size}`);
-                            const docs = {};
-                            snap.forEach(d => { docs[d.id] = d.data(); });
+                            if (!held[i] && unanswered(snap)) return;
+                            if (held[i] && snap.docChanges && !snap.docChanges().length) return;
+                            held[i] = snap;
+                            // Reported once every query has answered.
+                            if (held.includes(null)) return;
+                            const docs = merged(held);
+                            if (globalThis.__DB_TRACE) console.log(`[trace] snapshot ${path} x${Object.keys(docs).length}`);
                             onDocs(docs);
                         },
                         // A listener that dies takes live updates with it and
                         // says nothing. The collection keeps whatever it last
                         // held, which is right — stale beats blank — but
                         // somebody has to be told it stopped being live.
-                        (err) => onError?.(err),
-                    );
+                        (err) => {
+                            if (queries.length === 1 || !refusedAlone(path, err)) { onError?.(err); return; }
+                            held[i] = NOTHING;
+                            if (!held.includes(null)) onDocs(merged(held));
+                        },
+                    ));
                 } catch (err) {
                     onError?.(err);
                 }
-            })();
-            return () => { cancelled = true; stop?.(); stop = null; };
+            } };
+            watching.add(self);
+            self.start();
+            return () => { cancelled = true; watching.delete(self); halt(); };
         },
 
         async set(path, id, doc) {

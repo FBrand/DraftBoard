@@ -345,10 +345,7 @@ service cloud.firestore {
       allow create: if isAdmin()
                     && request.resource.data.invitedBy == request.auth.token.email.lower();
       allow update: if false;
-      // Revocation. Any expert may revoke any other; the app refuses to
-      // target your OWN entry (self-lockout), which the rule does not need
-      // to enforce because either direction is fine for somebody else's.
-      // Never your own, or the last admin could leave nobody able to invite.
+      // Revocation is an admin's. Never your own, or the last admin could leave nobody able to invite.
       allow delete: if isAdmin() && email != request.auth.token.email.lower();
     }
 
@@ -613,29 +610,20 @@ service cloud.firestore {
         allow write: if isExpert() && (scopeId == request.auth.uid || scopeId == 'official');
       }
 
-      //   seasons/{id}/charts/{stage}/rows|bands   where builds before the
-      // scope existed wrote. Matched exactly rather than with a wildcard,
-      // because /charts/{stage}/{rest=**} would cover the scoped paths above
-      // and hand every expert write access to all of them again — the same
-      // union trap, one level down.
-      //
-      // Still writable, because the deployed build is one of those older
-      // builds and taking the write away would break the live site before it
-      // is redeployed. Nothing in this build writes here.
-      match /charts/{stage}/rows/{rowId} {
-        allow read: if true;
-        allow write: if isExpert();
-      }
-      match /charts/{stage}/bands/{bandId} {
-        allow read: if true;
-        allow write: if isExpert();
-      }
     }
 
     // --- boards, which have an owner --------------------------------------
 
     match /boards/{boardId} {
-      allow read: if true;
+      // A private board is hidden, its name and owner included. Listed by one
+      // query per branch below (boardRegistry.boardQueries): a list is allowed
+      // only where the query alone proves it, so `v` is read bare.
+      allow read: if resource == null
+                  || resource.data.a == null
+                  || resource.data.v == 'public'
+                  || (request.auth != null && resource.data.o == request.auth.uid)
+                  || (isExpert() && (resource.data.v == 'expert' || resource.data.o == null))
+                  || (isExpert() && ownerRevoked(resource.data.o));
       // Creating a board requires claiming it: an expert may not mint a board
       // owned by somebody else, which is the whole point of storing ownerId.
       //

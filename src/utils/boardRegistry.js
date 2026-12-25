@@ -112,7 +112,36 @@ const newId = (prefix) => prefixedId(
  * (scripts/seed/), and a local store is filled from what the seeder built
  * (data/hydrate.js) before anything renders.
  */
+/**
+ * The queries that together answer "which boards may I see": the rules let
+ * nobody list them all, because a private board's name is its owner's.
+ */
+function boardQueries() {
+    const f = boardFields.map;
+    const me = repository.identity();
+    const list = [[f.authorId, null], [f.visibility, 'public']];
+    if (me) list.push([f.ownerId, me]);
+    if (repository.isExpert()) {
+        list.push([f.visibility, 'expert'], [f.ownerId, null]);
+        // A removed expert's private boards are every expert's to see.
+        allOf(AUTHORS, 'author').filter(a => ownerRevokedLocally(a.id))
+            .forEach(a => list.push([f.ownerId, a.id]));
+    }
+    return list;
+}
+// Registered on use: at import the repository may not exist yet.
+const byQueries = () => repository.adapter.queries?.(BOARDS_COLLECTION, boardQueries);
+
+/** Reads the boards again: who is asking, or who is still invited, has changed. */
+export async function refreshBoards() {
+    // Who has been removed is read from these, which only an expert may.
+    if (repository.isExpert()) await Promise.all([repository.reread(AUTHORS), repository.ready(EMAIL2AUTHOR)]);
+    repository.adapter.requery?.(BOARDS_COLLECTION);
+    await repository.reread(BOARDS_COLLECTION);
+}
+
 export async function openBoards() {
+    byQueries();
     await Promise.all([
         repository.ready(SETTINGS),
         repository.ready(SEASONS),
@@ -682,6 +711,7 @@ export async function orphanBoard(id, ownerId) {
  */
 export function followBoards(onChange) {
     if (!repository.isLive()) return () => {};
+    byQueries();
     return repository.follow(BOARDS_COLLECTION, onChange);
 }
 

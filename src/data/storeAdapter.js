@@ -124,6 +124,13 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
             read.delete(path);
         },
 
+        /** Reads a collection as several queries, for a backend that must. */
+        queries(path, make) { backend.queries?.(path, make); },
+        requery(path) {
+            backend.requery?.(path);
+            read.delete(path);
+        },
+
         /** Narrows or widens a collection; the next load reads it afresh. */
         scope(path, field, value) {
             backend.scope?.(path, field, value);

@@ -99,7 +99,7 @@ a show, export.
 
 ---
 
-### Experts and admins
+## Experts and admins
 
 On the shared version, **Manage → Manage Experts** lists who may publish. Some
 experts are **admins**: only they can invite or remove experts, make or unmake
