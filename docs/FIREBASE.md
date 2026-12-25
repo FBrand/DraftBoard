@@ -86,7 +86,9 @@ nobody can invite anybody. The address must be exactly the one Google returns fo
 the account.
 
 `--wipe` empties a used project first. It keeps invites, admins and the experts'
-own profiles, and deletes everything else they entered.
+own profiles, and deletes everything else they entered. It lists that and asks
+for the project id before deleting, so run it in a terminal. With `--dry-run`
+and the key it only lists.
 
 ## Two things that will bite
 

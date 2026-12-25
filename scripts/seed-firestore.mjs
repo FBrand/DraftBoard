@@ -35,6 +35,9 @@
  *   # a fresh project's first admin; --wipe first empties a used one
  *   npm run seed:firestore -- --project <id> --key <file> --wipe --admin you@example.com
  *
+ * --wipe lists what it will delete and asks for the project id; with --dry-run
+ * and the key it only lists.
+ *
  * GETTING THE KEY: Firebase console -> Project settings -> Service accounts ->
  * Generate new private key. It bypasses security rules entirely, which is the
  * point and also why it must never be committed — add it to .gitignore or keep
@@ -43,6 +46,7 @@
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { accessToken } from './seed/serviceToken.mjs';
 import { resolve as resolvePath, dirname } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
@@ -202,9 +206,11 @@ async function commitAll(project, token, writes, { dryRun, host, chunk: size = 5
  * run: without this a second seed sits beside the first.
  *
  * Kept, because a person has them and no seed can bring them back: invites,
- * admins, and the profile and published name of everybody with a real address.
+ * admins, and every profile and published name except the seed's own
+ * placeholders. Everything else goes, so anywhere but a demo- project it says
+ * what that is first and waits for the project id to be typed.
  */
-async function wipe(project, token, { host }) {
+async function wipe(project, token, { host, preview = false }) {
     const base = documentsBase(project, host);
     const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
     const call = async (url, init) => {
@@ -234,26 +240,45 @@ async function wipe(project, token, { host }) {
         for (const id of under) {
             // showMissing: a chart's parents are never written, only its rows.
             const documents = await pages(pageToken => call(
-                `${base}${parent}/${id}?pageSize=300&showMissing=true${pageToken ? `&pageToken=${pageToken}` : ''}`));
+                `${base}${parent}/${id}?pageSize=300&showMissing=true${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`));
             for (const d of documents) {
                 const path = d.name.split('/documents/')[1];
-                if (d.fields) found.push({ name: d.name, path, fields: d.fields });
+                // An empty document has no fields; only a missing one has no createTime.
+                if (d.createTime) found.push({ name: d.name, path, fields: d.fields ?? {} });
                 if (!LEAVES.has(id)) await walk(`/${path}`);
             }
         }
     };
     await walk('');
 
-    const people = new Set(found
-        .filter(d => d.path.startsWith('authors/') && !(d.fields.e?.stringValue ?? '.local').endsWith('.local'))
+    const placeholders = new Set(found
+        .filter(d => d.path.startsWith('authors/') && d.fields.e?.stringValue?.endsWith('.local'))
         .map(d => d.path.split('/')[1]));
     const kept = ({ path }) => {
         const [collection, id] = path.split('/');
         return collection === 'email2author' || collection === 'admins'
-            || ((collection === 'authors' || collection === 'author_names') && people.has(id));
+            || ((collection === 'authors' || collection === 'author_names') && !placeholders.has(id));
     };
-    const targets = found.filter(d => !kept(d)).map(d => d.name);
+    const doomed = found.filter(d => !kept(d));
+    const targets = doomed.map(d => d.name);
     console.log(`Wipe: ${targets.length} documents; keeping ${found.length - targets.length} (invites, admins, experts' profiles).`);
+
+    const counts = {};
+    doomed.forEach(({ path }) => {
+        const kind = path.split('/').map((part, i) => (i % 2 ? '*' : part)).join('/');
+        counts[kind] = (counts[kind] ?? 0) + 1;
+    });
+    Object.entries(counts).sort().forEach(([kind, n]) => console.log(`  ${String(n).padStart(6)}  ${kind}`));
+    const experts = new Map(found
+        .filter(d => d.path.startsWith('authors/') && !placeholders.has(d.path.split('/')[1]))
+        .map(d => [d.path.split('/')[1], d.fields.n?.stringValue ?? d.path.split('/')[1]]));
+    doomed.filter(d => d.path.split('/').length === 2 && d.path.startsWith('boards/')).forEach((d) => {
+        const owner = experts.get(d.fields.o?.stringValue) ?? experts.get(d.fields.a?.stringValue);
+        if (owner) console.log(`  an expert's board goes: ${d.fields.l?.stringValue ?? d.path} (${owner})`);
+    });
+
+    if (preview || !targets.length) return;
+    if (!project.startsWith('demo-')) await confirmByName(project);
 
     for (let i = 0; i < targets.length; i += 500) {
         await call(`${base}:commit`, {
@@ -261,6 +286,17 @@ async function wipe(project, token, { host }) {
         });
         process.stdout.write(`  deleted ${Math.min(i + 500, targets.length)}/${targets.length}\n`);
     }
+}
+
+/** Goes on only if the project id is typed. No answer, or no terminal to ask in, is a no. */
+async function confirmByName(project) {
+    const lines = createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await new Promise((resolve) => {
+        lines.on('close', () => resolve(''));
+        lines.question(`Type the project id (${project}) to delete these for good: `, resolve);
+    });
+    lines.close();
+    if (answer.trim() !== project) throw new Error('Not confirmed; nothing was deleted or written.');
 }
 
 /** Invites `email` and makes him admin. What is already there is left as it is. */
@@ -609,10 +645,10 @@ if (opts.snapshot) {
 if (opts.dryRun) {
     // One per collection rather than the first three, which were all seasons
     // and authors and told you nothing about the shape of an entry.
-    if (opts.wipe) {
-        // Listing the target needs the credentials a dry run does not have.
-        console.log('--wipe was passed and CANNOT be previewed: listing what would be');
-        console.log('deleted requires the key. Re-run without --dry-run to perform it.');
+    if (opts.wipe && (opts.key || opts.host)) {
+        await wipe(opts.project, opts.host ? 'owner' : await accessToken(opts.key), { host: opts.host, preview: true });
+    } else if (opts.wipe) {
+        console.log('--wipe: add --key to list what it would delete.');
     }
     console.log('--dry-run: nothing written. One sample per collection:');
     const seen = new Set();
