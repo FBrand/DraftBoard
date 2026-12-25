@@ -1,4 +1,6 @@
 import React from 'react';
+import useIsMobile from '../hooks/useIsMobile';
+import BoardZoom from './BoardZoom';
 import PlayerCard from './PlayerCard';
 import { tierKey, compareTiers } from '../utils/boardRanking';
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -27,6 +29,9 @@ const CenterBoard = ({ players, onAction, columnOrder = [], isFocusMode = false,
     // The UDFA board asks "is he still unsigned", where that same signing does
     // take him off the list. One predicate, supplied by the caller.
     const isTaken = takenTest ?? ((pl) => !!pl.drafted);
+    // The board is wide by design; a phone may shrink it to see more of it.
+    const isMobile = useIsMobile();
+    const [zoom, setZoom] = React.useState(1);
     const [dragging, setDragging] = React.useState(null);
     const sensors = useSensors(
         // Same activation as the roster grid: 8px of movement, so a click to
@@ -128,7 +133,8 @@ const CenterBoard = ({ players, onAction, columnOrder = [], isFocusMode = false,
 
     const grid = (
         <div className="center-board-container" style={{ '--pos-count': positions.length }}>
-            <div className="board-grid">
+            {isMobile && <BoardZoom zoom={zoom} onZoom={setZoom} />}
+            <div className="board-grid" style={{ zoom }}>
                 {/* Header Row */}
                 <div 
                     className="header-cell round-header-label" 
