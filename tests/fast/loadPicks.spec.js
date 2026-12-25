@@ -58,3 +58,14 @@ test('draft: a saved file with signings in it loads back at the right pick', asy
     await confirm(page);
     await expect(headlineOf(page)).toContainText(`#${next}`);
 });
+
+test('draft: Load Picks asks for nothing it does not keep', async ({ page }) => {
+    await openWarm(page, 'draft');
+    await expect(headlineOf(page)).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
+    // His record says QB, the file something else.
+    await load(page, ['name,position,school,overall,team', 'Fernando Mendoza,WR,Indiana,1,LV'].join('\n'));
+    const review = page.locator('.modal-content.add-prospects');
+    await review.locator('.review-candidate .up-match', { hasText: 'Fernando Mendoza' }).click();
+    await expect(review.getByLabel('Position', { exact: true })).toHaveValue('QB');
+    await expect(review.getByLabel('Position on this board')).toHaveCount(0);
+});
