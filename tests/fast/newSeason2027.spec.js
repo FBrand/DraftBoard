@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openWarm, gotoTab } from './helpers';
+import { openWarm, gotoTab, closeCardModal } from './helpers';
 
 /**
  * The report of 28 October: roll over, make a board, add players, rank two,
@@ -43,6 +43,7 @@ test('a new season lists what was added to it, placed and unplaced, in Scouting 
 
     // Rank two of them from their cards.
     for (const [i, name] of NAMES.slice(0, 2).entries()) {
+        await closeCardModal(page);
         await row(name).first().click();
         const round = page.getByRole('spinbutton', { name: 'Round', exact: true });
         await round.fill(String(i + 1));

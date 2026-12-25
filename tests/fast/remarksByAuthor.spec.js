@@ -56,7 +56,8 @@ test('the card names who wrote what, on a board with no author of its own', asyn
 
     // Mansoor Delane is the first player in evaluations_kc_2026.csv.
     const card = page.locator('.scouting-modal-box');
-    const player = page.locator('.player-card', { hasText: 'Delane' }).first();
+    // Under Your Picks: a finished draft collapses the taken rows of the board.
+    const player = page.locator('.bp-pick', { hasText: 'Delane' });
     await expect(player).toBeVisible({ timeout: 30_000 });
     await player.click({ button: 'right' });
     await expect(card).toBeVisible({ timeout: 20_000 });

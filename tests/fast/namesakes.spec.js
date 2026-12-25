@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { expect, openWarm } from './helpers';
+import { expect, openWarm, closeCardModal } from './helpers';
 
 /** Two men may share a name. Whatever is done to one must not reach the other. */
 const NAME = 'Fernando Mendoza';
@@ -37,12 +37,14 @@ test('scouting: two players of one name are two players', async ({ page }) => {
     await page.waitForSelector('.sg-row', { timeout: 45_000 });
     await expect(panel.getByText('Fills the gap')).toBeVisible({ timeout: 20_000 });
 
+    await closeCardModal(page);
     await quarterback.click();
     await expect(page.locator('.sg-row.selected')).toHaveCount(1);
     await expect(panel).toContainText('Indiana');
     await expect(panel.getByText('Fills the gap')).toHaveCount(0);
 
     // He was added on one board, and every board ranks both of them.
+    await closeCardModal(page);
     await page.locator('button').filter({ hasText: /^Dan$/ }).first().click();
     await expect(rows).toHaveCount(2);
 

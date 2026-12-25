@@ -16,7 +16,8 @@ const bring = async (page, name, text) => {
 const stored = page => page.evaluate(() => Object.fromEntries(Object.keys(localStorage)
     .filter(k => k.startsWith('db_')).map(k => [k, localStorage.getItem(k)])));
 
-test('a session file brings everything back, and a damaged one changes nothing', async ({ page }) => {
+test('a session file brings everything back, and a damaged one changes nothing', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'drags with a mouse, which a phone has not; touchDrag.spec covers a finger');
     await openWarm(page, 'roster');
     await page.waitForSelector('.roster-grid', { timeout: 45_000 });
     await dragTo(page, page.locator('.rv-slot-name').nth(0), page.locator('.rv-slot-name').nth(2));

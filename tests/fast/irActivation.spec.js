@@ -15,7 +15,8 @@ import { expect, openWarm, dragTo } from './helpers';
  * the same preconditions as that test, so a failure here cannot be blamed on
  * the state this one built for itself.
  */
-test('roster: a player on injured reserve can be brought back onto the 53', async ({ page }) => {
+test('roster: a player on injured reserve can be brought back onto the 53', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'drags with a mouse, which a phone has not; touchDrag.spec covers a finger');
     await openWarm(page, 'roster');
     await page.waitForSelector('.roster-grid', { timeout: 45_000 });
 

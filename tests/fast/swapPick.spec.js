@@ -13,6 +13,9 @@ test('swapping a pick changes who was taken there, and nothing else', async ({ p
         .filter(p => p.y === 2026 && p.k != null).length);
     const count = await picked();
 
+    // On a phone the picks are behind their own button.
+    const picksPanel = page.getByRole('button', { name: 'Toggle Picks' });
+    if (await picksPanel.isVisible()) await picksPanel.click();
     await page.getByRole('button', { name: 'Swap the player at pick 3', exact: true }).click();
     await page.getByPlaceholder('e.g. John Doe').fill('Swapped Inman');
     await page.getByPlaceholder('e.g. LB').fill('QB');

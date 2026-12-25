@@ -227,7 +227,8 @@ test('scouting: menus, settings, adding a player and exporting the board', async
     });
 });
 
-test('roster: moving a player, and taking it back', async ({ page }) => {
+test('roster: moving a player, and taking it back', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'drags with a mouse, which a phone has not; touchDrag.spec covers a finger');
     await openWarm(page, 'roster');
     await page.waitForSelector('.roster-grid', { timeout: 45_000 });
     await test.step('dragging a slot does not open the card', async () => {
@@ -631,7 +632,8 @@ test.describe('seasons', () => {
 });
 
 test.describe('when the store refuses', () => {
-    test('the change is kept, the queue retries, and it lands when the store returns', async ({ page }) => {
+    test('the change is kept, the queue retries, and it lands when the store returns', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'drags with a mouse, which a phone has not; touchDrag.spec covers a finger');
         // A drag, a queue, a backoff and a reload. Long on an idle box and
         // longer with four workers on it.
         test.slow();
@@ -698,7 +700,8 @@ test.describe('when the store refuses', () => {
         expect(await slotNames(page), 'the queued write never landed').toEqual(moved);
     });
 
-    test('unsaved work survives the reload somebody does when it looks stuck', async ({ page }) => {
+    test('unsaved work survives the reload somebody does when it looks stuck', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'drags with a mouse, which a phone has not; touchDrag.spec covers a finger');
         test.slow();
         await openWarm(page, 'roster');
         await page.waitForSelector('.roster-grid', { timeout: 45_000 });
