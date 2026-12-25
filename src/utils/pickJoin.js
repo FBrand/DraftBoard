@@ -28,7 +28,8 @@ export function joinIndex(list) {
     const rows = list ?? [];
     const byId = new Map();
     rows.forEach((row, i) => {
-        const id = row?.playerId ?? row?.id;
+        const own = row?.playerId ?? row?.id;
+        const id = own && canonicalId(own);
         // First one wins: two rows claiming the same player is a corruption,
         // and quietly taking the later one would hide it.
         if (id && !byId.has(id)) byId.set(id, i);
