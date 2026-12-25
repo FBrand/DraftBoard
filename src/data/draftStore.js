@@ -168,11 +168,12 @@ function setLead(seasonId, holder, asked, onSettled) {
  * release is his to make, and a draft that changes hands under the man running
  * it is the kind of thing that happens live on air.
  */
-export function claimLead(seasonId, onSettled) {
+export function claimLead(seasonId, onSettled, { revoked = () => false } = {}) {
     const me = repository.identity();
     if (!me) return false;
     const held = draftLead(seasonId);
-    if (held && held !== me) return false;
+    // A holder who has lost his access cannot release it, so it may be taken.
+    if (held && held !== me && !revoked(held)) return false;
 
     // A private turn counter left from before would sit on top of the live one.
     repository.dropPrivate(DRAFT_STATE, draftScope(seasonId));

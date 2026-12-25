@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../data/draftStore';
-import { authorById } from '../utils/boardRegistry';
+import { authorById, openInvites, ownerRevokedLocally } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
 
 /**
@@ -17,12 +17,20 @@ import { repository } from '../data/repository';
  * to somebody who is alone is noise.
  */
 export default function LeadControl({ seasonId, onChange, independent = false, onIndependent }) {
-    if (!repository.isLive() || !seasonId) return null;
-
-    const holder = draftLead(seasonId);
-    const mine = iAmLead(seasonId);
+    const holder = seasonId ? draftLead(seasonId) : null;
+    const mine = !!seasonId && iAmLead(seasonId);
     const me = repository.identity();
     const canLead = !!me && repository.isExpert?.();
+
+    // Whether the holder still has his invite, which only an expert may read.
+    const othersLead = repository.isLive() && canLead && !!holder && !mine;
+    const [, setInvitesRead] = useState(false);
+    useEffect(() => {
+        if (othersLead) openInvites().then(() => setInvitesRead(true), () => {});
+    }, [othersLead]);
+
+    if (!repository.isLive() || !seasonId) return null;
+    const gone = othersLead && ownerRevokedLocally(holder);
 
     // A name where the holder has an author record, the raw id otherwise —
     // never nothing, because "somebody else is leading" with no idea who is
@@ -75,6 +83,23 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
                     title="Give up the lead. Your picks stay exactly where they are, and whoever claims it next continues from there.">
                     Release lead
                 </button>
+            </span>
+        );
+    }
+
+    if (gone) {
+        const takeOver = () => {
+            claimLead(seasonId, () => onChange?.(), { revoked: ownerRevokedLocally });
+            onChange?.();
+        };
+        return (
+            <span className="lead-control">
+                {holderName} no longer has access
+                <button type="button" className="action-pill" onClick={takeOver}
+                    title="Run the live draft from where it stands.">
+                    Take the lead
+                </button>
+                {goAlone}
             </span>
         );
     }

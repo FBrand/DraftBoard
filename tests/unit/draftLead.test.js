@@ -81,6 +81,13 @@ describe('holding the live draft', () => {
         expect(draftLead(SEASON)).toBe('somebody-else');
     });
 
+    it('can be taken from a holder who has lost his access', () => {
+        repository.set(DRAFT_STATE, draftScope(SEASON), { o: 'somebody-else', value: {} });
+
+        expect(claimLead(SEASON, undefined, { revoked: uid => uid === 'somebody-else' })).toBe(true);
+        expect(iAmLead(SEASON)).toBe(true);
+    });
+
     it('is idempotent for the holder', () => {
         claimLead(SEASON);
         expect(claimLead(SEASON)).toBe(true);
