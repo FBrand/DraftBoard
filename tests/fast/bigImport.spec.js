@@ -16,10 +16,12 @@ test('scouting: typing in the review of 300 players does not stall', async ({ pa
 
     const name = modal.getByLabel('Player Name').first();
     await name.click();
+    // Keys go to the focused field: looking it up by label on each key would be timing the test.
+    await name.press('End');
     const took = [];
     for (const letter of 'abcde') {
         const from = Date.now();
-        await name.press(letter);
+        await page.keyboard.press(letter);
         await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done))));
         took.push(Date.now() - from);
     }

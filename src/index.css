@@ -4515,6 +4515,9 @@ body.export-mode .card-glow {
 .ap-title { margin-left: 12px; font-size: 0.8rem; font-weight: 400; color: var(--text-dim); }
 .add-prospects .ap-verify-list { flex: 1; min-height: 0; gap: 8px; }
 .ap-player.ap-item { flex-shrink: 0; padding: 6px 8px; gap: 4px; }
+/* Rows off screen are not laid out, which a long list needs. */
+.ap-player.ap-item { content-visibility: auto; contain-intrinsic-size: auto 110px; }
+.ap-line { font-size: 0.68rem; color: var(--text-dim); }
 .ap-player.blocked { border-width: 1px; }
 .ap-player .text-input { padding: 3px 6px; height: 28px; font-size: 0.85rem; }
 .ap-player .ap-tag-btn { width: 26px; height: 26px; }

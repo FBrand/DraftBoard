@@ -268,7 +268,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
                     </>
                 ) : (
                     <>
-                        <ImportReview reviews={reviews} ids={rows.map(r => r.key)} ready={everyone}
+                        <ImportReview reviews={reviews} ids={rows.map(r => r.key)} ready={everyone} data={i => rows[i]}
                             onReview={(i, next) => setRows(prev => prev.map((r, j) => (j === i ? withReview(r, next) : r)))}
                             extras={(i) => {
                                 const r = rows[i];
