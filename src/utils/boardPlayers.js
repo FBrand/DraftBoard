@@ -8,7 +8,6 @@
 import { canEdit } from './permissions';
 import { boardById, boardBySlug } from './boardRegistry';
 import { loadState as loadBoardState, saveState } from './scoutingState';
-import { buildNameIndex, findMatchingIndex } from './nameMatcher';
 import { rankBoard } from './boardRanking';
 import { byId } from './playerRegistry';
 import { seasonCast, removedFrom } from './seasonPlayers';
@@ -32,16 +31,9 @@ export function resolveBoardPlayers(players, boardSlug, {
     if (!entries?.length) return players.map(unplaced);
 
     const byPlayer = new Map(entries.filter(e => e.playerId).map(e => [e.playerId, e]));
-    const index = buildNameIndex(entries);
     const used = new Set();
     const entryFor = (name, player) => {
-        let entry = player?.id ? byPlayer.get(player.id) : null;
-        if (!entry) {
-            const at = findMatchingIndex(name, index, player);
-            // An entry with another id is another player, whatever he is called.
-            const named = at !== -1 ? entries[at] : null;
-            entry = named && !(player?.id && named.playerId) ? named : null;
-        }
+        const entry = byPlayer.get(player?.id);
         if (!entry) return { cleared: true, round: null, tier: null };
         used.add(entry);
         return entry;

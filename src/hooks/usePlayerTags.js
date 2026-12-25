@@ -1,7 +1,5 @@
 import { useMemo, useCallback, useEffect, useState, useRef } from 'react';
 import * as scoutingState from '../utils/scoutingState';
-import { buildNameIndex, findMatchingIndex } from '../utils/nameMatcher';
-
 import { listBoards, followBoards } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
 import { entriesPath } from '../data/boardEntries';
@@ -22,35 +20,14 @@ export function boardForCurrentRankings() {
     }
 }
 
-/**
- * Builds the id map alongside the existing fuzzy index — a plain function,
- * not a hook, so it's directly testable without rendering anything.
- */
+/** A board's tags by player id. */
 export function loadTagIndex(entries) {
-    const byId = new Map();
-    entries.forEach((e, i) => { if (e.playerId) byId.set(e.playerId, i); });
-    return { entries, index: buildNameIndex(entries), byId };
+    return new Map(entries.filter(e => e.playerId).map(e => [e.playerId, e.tag ?? null]));
 }
 
-/**
- * The lookup itself, id-first — a plain function so the decision (not just
- * the data shape above) is directly testable too. This runs once per
- * rendered card on the Draft/UDFA board, a real render-loop path, not a
- * click handler: both sides already carry an id (the board pool's player,
- * and this board's entries) by the time this is called, so only fall back to
- * a fuzzy scan — an O(n) scan, versus an O(1) map lookup, which is the whole
- * reason to prefer the id path here specifically — when it genuinely can't
- * answer (no id on the qualifier, or a stale one).
- */
-export function tagFor(name, qualifier, loaded) {
-    if (!loaded.entries.length) return null;
-    const idHit = qualifier?.id != null ? loaded.byId.get(qualifier.id) : undefined;
-    if (idHit !== undefined) return loaded.entries[idHit].tag ?? null;
-    const entry = loaded.entries[findMatchingIndex(name, loaded.index, qualifier)];
-    // By name only where neither side can say who: an entry with another id is
-    // another player, whatever he is called.
-    if (!entry || (qualifier?.id != null && entry.playerId)) return null;
-    return entry.tag ?? null;
+/** A card carries `id`, a pick `playerId`. */
+export function tagFor(player, loaded) {
+    return loaded.get(player?.id ?? player?.playerId) ?? null;
 }
 
 /**
@@ -141,5 +118,5 @@ export default function usePlayerTags(board = null) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [key, fresh]);
 
-    return useCallback((name, qualifier) => tagFor(name, qualifier, loaded), [loaded]);
+    return useCallback((name, player) => tagFor(player, loaded), [loaded]);
 }

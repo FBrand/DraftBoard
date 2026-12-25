@@ -122,7 +122,7 @@ describe('resolveBoardPlayers for draft board ranking', () => {
         expect(ward.positionRank).toBe(2);
     });
 
-    it('matches entries by name fallback when playerId is absent', () => {
+    it('places nobody by name: an entry without an id is not his', () => {
         const newBoard = { id: 'b_custom', slug: 'custom-board', rankingsFile: null };
         const entries = [
             { playerId: null, name: 'Travis Hunter', position: 'CB', round: 1, tier: 1 },
@@ -134,8 +134,6 @@ describe('resolveBoardPlayers for draft board ranking', () => {
         });
 
         const hunter = result.find(p => p.id === 'p2');
-        expect(hunter.round).toBe(1);
-        expect(hunter.tier).toBe(1);
-        expect(hunter.overallRank).toBe(1);
+        expect(hunter.round).toBeNull();
     });
 });

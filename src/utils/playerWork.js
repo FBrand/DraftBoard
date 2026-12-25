@@ -14,23 +14,14 @@
 import { allBoards, voiceName } from './boardRegistry';
 import * as scoutingState from './scoutingState';
 import { voicesFor } from './evaluations';
-import { buildNameIndex, findMatchingIndex } from './nameMatcher';
 
 const placed = (entry) => !!entry && (entry.round != null || entry.tier != null || !!entry.tag);
 
-/** The entry a board holds for this player, by id where there is one. */
+/** The entry a board holds for this player. */
 function entryOn(board, player) {
+    if (!player?.id) return null;
     const entries = scoutingState.loadState(board.id).entries ?? [];
-    if (player?.id) {
-        const hit = entries.find(e => e.playerId === player.id);
-        if (hit) return hit;
-    }
-    if (!player?.name) return null;
-    // Name only: a board may record a different position for the same man. A
-    // known player is looked for by name only among entries from before ids.
-    const open = player.id ? entries.filter(e => !e.playerId) : entries;
-    const at = findMatchingIndex(player.name, buildNameIndex(open));
-    return at === -1 ? null : open[at];
+    return entries.find(e => e.playerId === player.id) ?? null;
 }
 
 /**
