@@ -100,6 +100,13 @@ export function parseProspectCSV(text) {
         row.strengths = remarks.filter(r => r.kind === 'strength').map(r => r.text);
         row.weaknesses = remarks.filter(r => r.kind === 'weakness').map(r => r.text);
         row.notes = remarks.filter(r => r.kind === 'note').map(r => r.text);
+        // Beside a round, the rank is his order inside that tier, as the export
+        // writes it. Read as a total rank, it would move him out of the round.
+        const order = Number.parseFloat(row.rank);
+        if (row.round && Number.isFinite(order)) {
+            row.withinGroup = order;
+            row.rank = '';
+        }
         return row;
     }).filter(r => r.name);
 }
