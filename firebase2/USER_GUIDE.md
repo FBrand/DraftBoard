@@ -106,6 +106,13 @@ experts are **admins**: only they can invite or remove experts, make or unmake
 other admins, and release the draft lead of somebody who is away. Nobody can
 remove themselves, so one admin always remains.
 
+The **shared board**, the **official roster** and the **official free agency
+board** each have one **maintainer**. Only the maintainer changes the shared
+board or publishes that official version; everybody else reads it. An expert
+takes the role with **Maintain it** and gives it up with **Release**. An admin
+can release somebody who is away. While nobody holds a role, nothing is
+published under it.
+
 ## 🔎 Scouting — building a board
 
 This is where most of the work happens. A **board** is one person's ranking of
@@ -304,6 +311,9 @@ the clock. Drop a card:
   everybody else's board alone.
 
 It is off by default. Mid-draft, a stray drag is expensive.
+
+On a phone, the **−** and **+** at the bottom shrink the board to show more
+positions at once, on the Draft and UDFA tabs.
 
 Each pick records the year, the overall pick number and the team. The **round
 is never guessed from the pick number** — compensatory picks make that
