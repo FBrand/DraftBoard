@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { repository } from '../../src/data/repository';
-import { parseRosterLayout } from '../../scripts/seed/rosterLayout';
+import { readSeedChart } from '../../scripts/seed/chart';
 import { writeChart, rowsPath } from '../../src/data/depthChartStore';
 
 /**
@@ -41,7 +40,7 @@ beforeEach(async () => {
 
 describe('what writeChart produces', () => {
     it('has no undefined anywhere, for the shipped pre-draft roster', async () => {
-        const state = parseRosterLayout(readFileSync('seed-data/roster_predraft.csv', 'utf8'));
+        const state = readSeedChart('roster_predraft');
         writeChart(STAGE, SEASON, state);
 
         const docs = repository.docs(rowsPath(STAGE, SEASON)) ?? {};
@@ -53,7 +52,7 @@ describe('what writeChart produces', () => {
     });
 
     it('has no undefined for the full 91-man roster either', async () => {
-        const state = parseRosterLayout(readFileSync('seed-data/roster.csv', 'utf8'));
+        const state = readSeedChart('roster');
         writeChart(STAGE, SEASON, state);
 
         const docs = repository.docs(rowsPath(STAGE, SEASON)) ?? {};
@@ -65,7 +64,7 @@ describe('what writeChart produces', () => {
     it('has no undefined for a chart whose rows are not in positionConfig', async () => {
         // Specialists live in depthChart with no chip of their own, and take
         // the other branch of writeChart.
-        const state = parseRosterLayout(readFileSync('seed-data/roster.csv', 'utf8'));
+        const state = readSeedChart('roster');
         const stray = { ...state, positionConfig: { offense: [], defense: [] } };
         writeChart(STAGE, SEASON, stray);
 

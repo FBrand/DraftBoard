@@ -1,27 +1,78 @@
-Phase,pos,slots53,slot1,slot2,slot3,slot4,slot5
-O,WR.Z,2,Tyquan Thornton:FA,Nikko Remigio:UDFA
-O,WR.X,2,Xavier Worthy:24/1,Jason Brownlee:FA,R:Andrew Armstrong:FA
-O,WR.S,2,Rashee Rice:23/2,Jalen Royals:25/4,R:Jimmy Holiday:FA
-O,LT,2,Josh Simmons:25/1,Esa Pole:FA,R:Ethan Driskell:UDFA
-O,LG,2,Kingsley Suamataia:24/2,C.J. Hanson:24/7
-O,C,2,Creed Humphrey:21/2,Hunter Nourzad:24/5
-O,RG,2,Trey Smith:21/6,Mike Caliendo:UDFA
-O,RT,2,Jaylon Moore:FA,Wanya Morris:23/3,R:Chukwuebuka Godrick:FA,R:Matt Waletzko:FA
-O,TE,4,Travis Kelce:13/3,Noah Gray:21/5,Jared Wiley:24/4,Jake Briningstool:UDFA,R:Tre Watson:UDFA
-O,QB,3,Patrick Mahomes:17/1,Justin Fields:TR,Chris Oladokun:FA,R:Jake Haener:FA
-O,RB,4,Kenneth Walker:FA,Brashard Smith:25/7,Emari Demercado:FA,ShunDerrick Powell:FA
-D,LDE,3,George Karlaftis:22/1,Ethan Downs:FA,Tyreke Smith:FA
-D,DT.3T,2,Khyiris Tonga:FA,Omarr Norman-Lott:25/2
-D,DT.1T,2,Chris Jones:16/2,Zacch Pickens:FA,R:Marcus Harris:FA
-D,RDE,2,Ashton Gillotte:25/3,Felix Anudike-Uzomah:23/1
-D,LB.W,2,Drue Tranquill:FA,Jeffrey Bassa:25/5,R:Cole Christiansen:FA,R:Kam Arnold:FA
-D,LB.M,3,Nick Bolton:21/2,Jack Cochrane:UDFA,Cooper McDonald:UDFA,R:Brandon George:UDFA
-D,CB.L,2,Nohl Williams:25/3,Melvin Smith Jr.:UDFA
-D,S.S,2,Chamarri Conner:23/4,Jaden Hicks:24/4
-D,S.F,2,Alohi Gilman:FA,Chris Roland-Wallace:UDFA,R:Tanner McCalister:FA
-D,CB.R,2,Kristian Fulton:FA,Kaiir Elam:FA
-D,CB.N,2,Kader Kohou:FA,Kevin Knowles:UDFA
-S,P,Matt Araiza:FA
-S,K,Harrison Butker:FA
-S,LS,James Winchester:FA
-CUT,CUT,,Mike Danna,JuJu Smith-Schuster,Deon Bush,Robert Tonyan,Keaontay Ingram,Mike Edwards,Kareem Hunt,Janarius Robinson,Nazeeh Johnson,Eric Scott,Mike Pennel
+id,name,position,school,spot,zone,arrival,previousTeam,draftYear,draftRound,matrixTotal,matrixPosition
+p_gwg3zjw3,Tyquan Thornton,WR,Baylor,WR.Z,53,FA,,,,,
+p_rit2gw69,Nikko Remigio,WR,Fresno State,WR.Z,53,UDFA,,,,,
+p_d5syvjq9,Xavier Worthy,WR,Texas,WR.X,53,24/1,,,,,
+p_fftg6yw4,Jason Brownlee,WR,Southern Miss,WR.X,53,FA,,,,,
+p_5vklf1bo,Andrew Armstrong,WR,Arkansas,WR.X,reserve,FA,,,,,
+p_l9smqhdh,Rashee Rice,WR,SMU,WR.S,53,23/2,,,,,
+p_vbmzbzbw,Jalen Royals,WR,Utah State,WR.S,53,25/4,,,,,
+p_qdi3zrrg,Jimmy Holiday,WR,Louisiana Tech,WR.S,reserve,FA,,,,,
+p_djip6tyz,Josh Simmons,OT,Ohio State,LT,53,25/1,,,,,
+p_r09dwg59,Esa Pole,OT,Washington State,LT,53,FA,,,,,
+p_0gace6lm,Ethan Driskell,OT,Marshall,LT,reserve,UDFA,,,,,
+p_kkijsyc7,Kingsley Suamataia,OT,BYU,LG,53,24/2,,,,,
+p_wjlfa8u0,C.J. Hanson,,,LG,53,24/7,,,,,
+p_d8v0ko30,Creed Humphrey,C,Oklahoma,C,53,21/2,,,,,
+p_380m4awn,Hunter Nourzad,C,Penn State,C,53,24/5,,,,,
+p_7ddpb63e,Trey Smith,G,Tennessee,RG,53,21/6,,,,,
+p_qcts3nna,Mike Caliendo,G,Western Michigan,RG,53,UDFA,,,,,
+p_o5ag687v,Jaylon Moore,OT,Western Michigan,RT,53,FA,,,,,
+p_br1wsmpg,Wanya Morris,OT,Oklahoma,RT,53,23/3,,,,,
+p_77yao3um,Chukwuebuka Godrick,OT,,RT,reserve,FA,,,,,
+p_4wshtmvd,Matt Waletzko,OT,North Dakota,RT,reserve,FA,,,,,
+p_4wv212ta,Travis Kelce,TE,Cincinnati,TE,53,13/3,,,,,
+p_56dkufmn,Noah Gray,TE,Duke,TE,53,21/5,,,,,
+p_xu84lgjf,Jared Wiley,TE,TCU,TE,53,24/4,,,,,
+p_ninn2scg,Jake Briningstool,TE,Clemson,TE,53,UDFA,,,,,
+p_ecvuspw2,Tre Watson,TE,Texas A&M,TE,reserve,UDFA,,,,,
+p_liauyprp,Patrick Mahomes,QB,Texas Tech,QB,53,17/1,,,,,
+p_gcj20bly,Justin Fields,QB,Ohio State,QB,53,TR,,,,,
+p_796s4c1o,Chris Oladokun,QB,South Dakota State,QB,53,FA,,,,,
+p_2f9gsnqv,Jake Haener,QB,Fresno State,QB,reserve,FA,,,,,
+p_x6z113uk,Kenneth Walker,RB,Michigan State,RB,53,FA,,,,,
+p_adjvaqm1,Brashard Smith,RB,SMU,RB,53,25/7,,,,,
+p_dx6mp635,Emari Demercado,RB,TCU,RB,53,FA,,,,,
+p_rarry95g,ShunDerrick Powell,,,RB,53,FA,,,,,
+p_nj36p3h6,George Karlaftis,DE,Purdue,LDE,53,22/1,,,,,
+p_im6f5yss,Ethan Downs,LB,Oklahoma,LDE,53,FA,,,,,
+p_qubkp8l4,Tyreke Smith,DE,Ohio State,LDE,53,FA,,,,,
+p_gmrhnpaq,Khyiris Tonga,DT,BYU,DT.3T,53,FA,,,,,
+p_04gmxlr7,Omarr Norman-Lott,DT,Tennessee,DT.3T,53,25/2,,,,,
+p_m3j6fqq8,Chris Jones,DT,Mississippi State,DT.1T,53,16/2,,,,,
+p_kh03t7ow,Zacch Pickens,,,DT.1T,53,FA,,,,,
+p_toeglkvn,Marcus Harris,DT,Auburn,DT.1T,reserve,FA,,,,,
+p_90yk3uku,Ashton Gillotte,DE,Louisville,RDE,53,25/3,,,,,
+p_msqf55pd,Felix Anudike-Uzomah,DE,Kansas State,RDE,53,23/1,,,,,
+p_61ub3eg5,Drue Tranquill,LB,Notre Dame,LB.W,53,FA,,,,,
+p_2edigb2z,Jeffrey Bassa,LB,Oregon,LB.W,53,25/5,,,,,
+p_btvf16yx,Cole Christiansen,LB,Army,LB.W,reserve,FA,,,,,
+p_gqb6ly6g,Kam Arnold,LB,Boston College,LB.W,reserve,FA,,,,,
+p_a78hwsvb,Nick Bolton,LB,Missouri,LB.M,53,21/2,,,,,
+p_ywkfz339,Jack Cochrane,LB,South Dakota,LB.M,53,UDFA,,,,,
+p_mfoqf3a8,Cooper McDonald,LB,TCU,LB.M,53,UDFA,,,,,
+p_oj773n28,Brandon George,,,LB.M,reserve,UDFA,,,,,
+p_kykdpc0m,Nohl Williams,CB,California,CB.L,53,25/3,,,,,
+p_12ko16d1,Melvin Smith Jr.,CB,Southern Arkansas,CB.L,53,UDFA,,,,,
+p_2b8aplwz,Chamarri Conner,S,Virginia Tech,S.S,53,23/4,,,,,
+p_bs3ja5pb,Jaden Hicks,S,Washington State,S.S,53,24/4,,,,,
+p_3vkwseku,Alohi Gilman,S,Notre Dame,S.F,53,FA,,,,,
+p_l566g06k,Chris Roland-Wallace,CB,USC,S.F,53,UDFA,,,,,
+p_d63gb4ds,Tanner McCalister,S,Ohio State,S.F,reserve,FA,,,,,
+p_otvldcrn,Kristian Fulton,CB,LSU,CB.R,53,FA,,,,,
+p_muy2c7mb,Kaiir Elam,CB,Florida,CB.R,53,FA,,,,,
+p_6jjmzuwz,Kader Kohou,CB,East Texas A&M,CB.N,53,FA,,,,,
+p_rcqbd5bg,Kevin Knowles,CB,Florida State,CB.N,53,UDFA,,,,,
+p_nnegnnbv,Matt Araiza,P,San Diego State,P,53,FA,,,,,
+p_c3k9omf8,Harrison Butker,PK,Georgia Tech,K,53,FA,,,,,
+p_4388ez69,James Winchester,LS,Oklahoma,LS,53,FA,,,,,
+p_22pm1li5,Mike Danna,DE,Michigan,,cut,,,,,,
+p_w3ih2okb,JuJu Smith-Schuster,,,,cut,,,,,,
+p_tboj1v1a,Deon Bush,,,,cut,,,,,,
+p_lqcehdzx,Robert Tonyan,TE,Indiana State,,cut,,,,,,
+p_qyr9rxhr,Keaontay Ingram,,,,cut,,,,,,
+p_s94k0zhs,Mike Edwards,,,,cut,,,,,,
+p_knka18vd,Kareem Hunt,,,,cut,,,,,,
+p_2mc9q0gj,Janarius Robinson,,,,cut,,,,,,
+p_5lz1tcae,Nazeeh Johnson,,,,cut,,,,,,
+p_obxh2p0z,Eric Scott,,,,cut,,,,,,
+p_19wabbg5,Mike Pennel,,,,cut,,,,,,

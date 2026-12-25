@@ -340,8 +340,8 @@ export function mergedIds(id) {
  * The only place a player record and his id are made. A prospect is given his
  * class year as `draftYear`; anybody else, the year the source gives.
  */
-function newRecord({ name, position, school, draftYear = null }, taken) {
-    const id = newId(taken);
+function newRecord({ id: given, name, position, school, draftYear = null }, taken) {
+    const id = given ?? newId(taken);
     taken.add(id);
     return {
         id,
@@ -379,7 +379,9 @@ export function resolveAll(candidates, { create = true, distinct = false } = {})
         const name = clean(c?.name);
         if (!name) { ids.push(null); return; }
 
-        const at = distinct ? -1 : findMatchingIndex(name, index, { position: c.position, school: c.school });
+        // A caller that names the id means that record, made now if it is new.
+        if (c.id && taken.has(c.id)) { ids.push(c.id); return; }
+        const at = distinct || c.id ? -1 : findMatchingIndex(name, index, { position: c.position, school: c.school });
         if (at !== -1) { ids.push(rows[at].id); return; }
         if (!create) { ids.push(null); return; }
 

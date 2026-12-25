@@ -1,15 +1,9 @@
 /**
- * Seed data the rankings files cannot carry.
+ * What a ranking file does not say about a player: how he entered the league.
  *
- * A rankings CSV is `group,name,position,favourite` — an analyst's ordering,
- * and nothing about the player himself. School is missing entirely, which is
- * why a scouting card had no school to show and a grouped-by-school list was
- * not possible. The draft outcome is missing too.
- *
- * Both live in the completed draft file, so `scripts/build-player-facts.mjs`
- * derives `public/player_facts_2026.csv` from it and this applies that on
- * load. It is seed data, not truth: anything an analyst has since corrected in
- * the app wins, so this only ever FILLS BLANKS and never overwrites.
+ * `scripts/build-player-facts.mjs` derives `seed-data/player_facts_2026.csv`,
+ * one row per player under his id, and this lays it over the records the boards
+ * created. It only ever FILLS BLANKS and never overwrites.
  */
 import { parseCsvLine } from '../../src/utils/csvUtils';
 import { loadRegistry, fillMany } from '../../src/utils/playerRegistry';
@@ -60,38 +54,11 @@ function loadRows() {
  * Running again is cheap and safe: it fills blanks only, and commits once for
  * the whole batch, so a pass with nothing to do writes nothing at all.
  */
-/**
- * Names as a key, matched the way the builder wrote them.
- *
- * Deliberately a hash lookup and NOT the fuzzy resolver. The seed covers the
- * whole league now — 2,474 players, because a veteran needs a school too — and
- * resolving that list through resolveAll meant fuzzy-matching every row
- * against the registry on each pass. That blocked the main thread for
- * fourteen seconds: the page rendered one frame in two, every Playwright
- * actionability check timed out against an element that was plainly visible,
- * and the renderer eventually ran out of memory.
- *
- * The direction was the mistake. We do not need to find a record for every
- * row in the file; we need a row for the few hundred records we actually
- * hold. Walking the registry and looking each player up by name is one pass
- * over the records and a hash hit per player.
- */
-const norm = (s) => String(s ?? '').toLowerCase()
-    .replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, '')
-    .replace(/[.,'`’-]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-let byName = null;
+let factsById = null;
 
 function index(rows) {
-    if (byName) return byName;
-    byName = new Map();
-    rows.forEach(r => {
-        const key = norm(r.name);
-        if (key && !byName.has(key)) byName.set(key, r);
-    });
-    return byName;
+    factsById ??= new Map(rows.map(r => [r.id, r]));
+    return factsById;
 }
 
 /**
@@ -132,7 +99,7 @@ export async function applyPlayerFacts() {
     const updates = [];
     loadRegistry().forEach(record => {
         if (record.school && record.team && (record.draftPick != null || record.isUdfa != null)) return;
-        const row = lookup.get(norm(record.name));
+        const row = lookup.get(record.id);
         if (!row) return;
         updates.push({
             id: record.id,

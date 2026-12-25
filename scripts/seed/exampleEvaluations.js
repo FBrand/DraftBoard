@@ -26,7 +26,7 @@
  *     somebody already on the board.
  */
 import { parseRankings } from '../../src/utils/dataParser';
-import { resolveAll } from '../../src/utils/playerRegistry';
+import { byId } from '../../src/utils/playerRegistry';
 import { listBoards } from '../../src/utils/boardRegistry';
 import { remarksFor, addRemark, openEvaluations } from '../../src/utils/evaluations';
 import { currentSeason } from '../../src/utils/boardRegistry';
@@ -74,10 +74,8 @@ export async function seedExampleEvaluations() {
     }
     if (!rows.length) return 0;
 
-    const ids = resolveAll(
-        rows.map(r => ({ name: r.name, position: r.position, school: r.school })),
-        { create: false },
-    );
+    // Only somebody already known: the example annotates, it creates nobody.
+    const ids = rows.map(r => (byId(r.id) ? r.id : null));
 
     // What is already there has to be READABLE before "nothing is there" can
     // mean anything. These seven paths are exactly the ones this example would

@@ -13,9 +13,10 @@
  *   node scripts/fetch-draft-history.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { parseCsvLine } from '../src/utils/csvUtils.js';
 
 const CACHE = new URL('../data/nfl_schools.json', import.meta.url);
-const ROSTER = new URL('../public/roster.csv', import.meta.url);
+const ROSTER = new URL('../seed-data/roster.csv', import.meta.url);
 const SEARCH = (q) => `https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(q)}&limit=5`;
 const ATHLETE = (id) => `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/${id}`;
 
@@ -29,18 +30,9 @@ const getJSON = async (url) => {
     return res.json();
 };
 
-// Every name on the roster, stripped of its zone prefix and arrival suffix.
-const names = [];
-readFileSync(ROSTER, 'utf8').split('\n').slice(1).filter(l => l.trim()).forEach(line => {
-    const cells = line.split(',');
-    cells.slice(cells[0] === 'S' ? 2 : 3).forEach(cell => {
-        const t = cell.trim();
-        if (!t) return;
-        const n = t.replace(/^(R|PS|IR):/, '');
-        const at = n.lastIndexOf(':');
-        names.push(at === -1 ? n : n.slice(0, at));
-    });
-});
+// Every name on the roster: the second column, after the id.
+const names = readFileSync(ROSTER, 'utf8').split('\n').slice(1).filter(l => l.trim())
+    .map(line => parseCsvLine(line)[1]);
 
 const cache = JSON.parse(readFileSync(CACHE, 'utf8'));
 const byName = new Map(cache.players.map(p => [norm(p.name), p]));
