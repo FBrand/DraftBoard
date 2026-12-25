@@ -13,6 +13,8 @@ export const NEW = 'new';
 export const PRESETS = {
     scouting: { name: 'edit', position: 'edit', positionOverride: 'edit', school: 'edit', draftYear: 'fixed' },
     draft: { name: 'edit', position: 'edit', positionOverride: 'edit', school: 'edit', team: 'fixed', draftYear: 'fixed', draftRound: 'fixed', pickNumber: 'fixed' },
+    // A loaded picks file writes no board, so it asks for no board's reading.
+    picks: { name: 'edit', position: 'edit', school: 'edit', team: 'fixed', draftYear: 'fixed', draftRound: 'fixed', pickNumber: 'fixed' },
     udfa: { name: 'edit', position: 'edit', school: 'edit', team: 'edit', draftYear: 'fixed' },
     roster: {
         name: 'edit', position: 'edit', school: 'edit', spot: 'edit', team: 'fixed',
@@ -49,9 +51,10 @@ function filled(row, player) {
         const value = player?.[key];
         if (PRESETS[row.preset][field] === 'edit' && value != null && value !== '') fields[field] = value;
     });
-    // Where this board sees him elsewhere than his record does, that stays.
+    // Where this board sees him elsewhere than his record does, that stays. In
+    // the draft forms a typed position only serves to find him.
     const seen = row.entered.position;
-    if (PRESETS[row.preset].positionOverride && seen && player?.position
+    if (row.preset === 'scouting' && seen && player?.position
         && canonicalPosition(seen) !== canonicalPosition(player.position)) {
         fields.positionOverride ||= seen;
     }

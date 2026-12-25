@@ -6,7 +6,7 @@ export function reviewPickRows(rows, year) {
     const players = loadRegistry();
     return rows.map(row => ({
         ...row,
-        review: createRow('draft', { id: row.playerId, name: row.name, position: row.position, school: row.school },
+        review: createRow('picks', { id: row.playerId, name: row.name, position: row.position, school: row.school },
             { draftYear: year, team: row.team === '-' ? '' : row.team, pickNumber: row.pickNumber }, players),
     }));
 }

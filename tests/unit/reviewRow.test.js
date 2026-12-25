@@ -67,6 +67,12 @@ describe('a row under review', () => {
         expect(choose(picked({ position: 'WR' }), NEW).fields.positionOverride).toBeUndefined();
     });
 
+    it('takes no board reading from what was typed in a draft form', () => {
+        const row = choose(createRow('draft', { name: 'Jeremiah Love', position: 'WR' }, { draftYear: 2026 }), 'p_love');
+        expect(row.fields.position).toBe('RB');
+        expect(row.fields.positionOverride).toBeUndefined();
+    });
+
     it('never changes what the screen fixes', () => {
         const row = choose(createRow('draft', { name: 'Jeremiah Love' }, { draftYear: 2027, team: 'KC' }), 'p_love');
         expect(row.fields).toMatchObject({ draftYear: 2027, team: 'KC', name: 'Jeremiyah Love' });
