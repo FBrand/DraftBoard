@@ -395,7 +395,7 @@ position rank are derived**, never stored, by `utils/boardRanking.js`:
    typing a total rank).
 3. Otherwise, positional value breaks the tie (`POSITION_VALUE`).
 
-Consequences that are easy to regress, and are covered by the 26 tests in
+Consequences that are easy to regress, and are covered by the tests in
 `tests/unit/boardRanking.test.js` — including that typing a rank MOVES a
 player, that he adopts the tier he lands in, and that an unranked player gets
 null rather than the worst number:

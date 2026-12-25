@@ -34,7 +34,7 @@ concern, and both position tables exist and are editable.
 | Scouting built ground-up, not a comparison view | Met | — |
 | Collapsible list grouped by position/school/round | Met | — |
 | Desktop vs phone layout order | Met | Narrow drops ranking and side panel, unmatched goes inline: `useScoutingLayout.js:55-62`, `ScoutingView.jsx:838` |
-| Filter to players somebody else evaluated and you have not | **Absent** | Read `ScoutingView.jsx:36-45`: the filters are tags, Untagged, Unranked. Plan G |
+| Filter to players you have not yet ranked (the clause was changed in `2a01a76`) | Met | The Unranked filter: `ScoutingView.jsx:36-45` |
 | Reorder by dragging, on board and list | Met | — |
 | Typing a rank moves the player; no two share a rank | Met | 26 tests in `boardRanking.test.js` |
 | Draft: normal hides gone, collapses an empty **tier** | Met | `gridLayout` in `utils/grouping.js`, tested in `gridLayout.test.js` |

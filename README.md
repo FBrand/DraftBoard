@@ -5,8 +5,6 @@ Football. It builds two ways: local, where everything stays in your browser and
 needs no account, or shared, where experts sign in and viewers follow along
 through a Firebase backend.
 
-![Draft Board Preview](board.png)
-
 ## The five stages
 
 An offseason **starts** at free agency and **ends** at a 53-man roster, and the
