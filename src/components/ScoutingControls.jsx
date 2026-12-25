@@ -1,6 +1,6 @@
 import { currentSeason } from '../utils/boardRegistry';
 import { activeSeason } from '../utils/appSettings';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 
 import { getAthleticMatrixUrl } from '../utils/appLinks';
@@ -236,8 +236,8 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
         athleticMatrixTotal: matrix.total ?? '',
         athleticMatrixPosition: matrix.position ?? '',
     });
-    // What the boxes showed before anybody typed.
-    const [opened] = useState(numbers);
+    // What each box held when last saved, or when the card opened.
+    const saved = useRef(numbers);
     // Round and tier are two separate inputs; the board stores them joined as
     // 1.3, which is the form rankings.csv uses.
     const [roundVal, setRoundVal] = useState(entry?.round ?? player?.round ?? '');
@@ -323,6 +323,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // Matrix numbers are facts and go on the player's record; everything else
     // on this card belongs to the board being edited.
     const commitNumber = (field, raw) => {
+        saved.current = { ...saved.current, [field.key]: raw };
         const value = raw === '' ? null : parseInt(raw, 10);
         if (field.key === 'athleticMatrixTotal') {
             athleticMatrix.setScore(playerId, 'total', value);
@@ -345,7 +346,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     const closeCard = () => {
         NUMBER_FIELDS.forEach(f => {
             // Only what was typed: a rank can arrive after the card opened.
-            if (!f.editable || String(numbers[f.key]) === String(opened[f.key])) return;
+            if (!f.editable || String(numbers[f.key]) === String(saved.current[f.key])) return;
             const was = f.derived ? player?.[f.derived] : entry?.[f.key];
             const now = numbers[f.key];
             if (String(was ?? '') !== String(now ?? '')) commitNumber(f, now);
