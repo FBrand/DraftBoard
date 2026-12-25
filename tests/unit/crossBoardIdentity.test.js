@@ -17,19 +17,19 @@ import { buildNameIndex, findMatchingIndex } from '../../src/utils/nameMatcher';
  * player — who carries no derived ranks. So a player every board had ranked
  * showed "???" for position rank.
  */
-const load = (f) => parseRankings(readFileSync(`seed-data/${f}`, 'utf8')).filter(p => p?.name);
+const load = (f) => parseRankings(readFileSync(`seed-data/2026/boards/${f}`, 'utf8')).filter(p => p?.name);
 const BAIN = /^Rueben Bain/;
 
 describe('a player labelled differently on different boards', () => {
     it('really is labelled differently — otherwise this test proves nothing', () => {
-        const positions = ['rankings_consensus.csv', 'rankings_dan.csv', 'rankings_ryan.csv']
+        const positions = ['consensus.csv', 'dan.csv', 'ryan.csv']
             .map(f => basePosition(load(f).find(p => BAIN.test(p.name))?.position));
 
         expect(new Set(positions).size).toBeGreaterThan(1);
     });
 
     it('is ranked on every board that lists him', () => {
-        for (const f of ['rankings_consensus.csv', 'rankings_dan.csv', 'rankings_ryan.csv']) {
+        for (const f of ['consensus.csv', 'dan.csv', 'ryan.csv']) {
             const ranked = rankBoard(load(f), () => null).find(p => BAIN.test(p.name));
             expect(ranked?.overallRank, f).not.toBeNull();
             expect(ranked?.positionRank, f).not.toBeNull();
@@ -37,7 +37,7 @@ describe('a player labelled differently on different boards', () => {
     });
 
     it('is found on a board that calls him something else, when matched by name', () => {
-        const consensus = rankBoard(load('rankings_consensus.csv'), () => null);
+        const consensus = rankBoard(load('consensus.csv'), () => null);
         const index = buildNameIndex(consensus);
 
         const found = findMatchingIndex('Rueben Bain Jr', index);
@@ -46,7 +46,7 @@ describe('a player labelled differently on different boards', () => {
     });
 
     it('is NOT found when position is used to qualify him — the bug', () => {
-        const consensus = rankBoard(load('rankings_consensus.csv'), () => null);
+        const consensus = rankBoard(load('consensus.csv'), () => null);
         const index = buildNameIndex(consensus);
 
         // Documents why the card must not pass a position across boards.

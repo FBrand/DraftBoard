@@ -13,6 +13,8 @@
  * a default is. The app loads what it finds and seeds nothing; a local store is
  * filled from the snapshot this produces, before anything renders.
  */
+import { readFileSync, readdirSync } from 'node:fs';
+import { boardsFromFolder } from '../../src/utils/boardFolder.js';
 import { prefixedId } from '../../src/utils/ids.js';
 import { repository } from '../../src/data/repository.js';
 import { seasonFields, boardFields, authorFields } from '../../src/data/fieldNames.js';
@@ -22,18 +24,13 @@ import {
     SEASONS, AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR,
 } from '../../src/utils/records.js';
 
-/**
- * The boards the app shipped with. `slug` is what old links and old storage keys
- * called them, so both keep working; everything else about a board can change.
- */
-/** The seed-data file a shipped board is filled from. */
-export const rankingsFileOf = slug => INITIAL_BOARDS.find(b => b.slug === slug)?.rankingsFile ?? null;
-
-const INITIAL_BOARDS = [
-    { slug: 'consensus', label: 'Consensus', author: null, rankingsFile: 'rankings_consensus.csv' },
-    { slug: 'dan', label: 'Dan', author: 'Dan', rankingsFile: 'rankings_dan.csv' },
-    { slug: 'ryan', label: 'Ryan', author: 'Ryan', rankingsFile: 'rankings_ryan.csv' },
-];
+/** The season's board files: seed-data/<year>/boards, one board each. */
+export function seasonBoards(year = DRAFT_YEAR) {
+    const folder = new URL(`../../seed-data/${year}/boards/`, import.meta.url);
+    return boardsFromFolder(Object.fromEntries(
+        readdirSync(folder).map(file => [file, readFileSync(new URL(file, folder), 'utf8')]),
+    ));
+}
 
 /**
  * Writes them, into a store that must already be empty of boards.
@@ -59,9 +56,9 @@ export async function seedInitialBoards() {
     const names = [];
     const taken = new Set();
 
-    INITIAL_BOARDS.forEach((b, order) => {
+    seasonBoards().forEach((b, order) => {
         let authorId = null;
-        if (b.author) {
+        if (!b.shared) {
             // A PLACEHOLDER author, deliberately not keyed by a uid: no Google
             // account exists for Dan or Ryan, so there is no uid to key one by.
             // The opaque id means `authorId == request.auth.uid` is never true
@@ -74,14 +71,14 @@ export async function seedInitialBoards() {
             // boards taken over by whoever does the work. The address is on a
             // `.local` domain: RFC 6762 reserves it, so no Google account can
             // ever exist there and the mock can never become a way in.
-            const email = `${b.author.toLowerCase()}@draftboard.local`;
+            const email = `${b.slug}@draftboard.local`;
             const id = prefixedId('a', taken);
             taken.add(id);
-            authors.push({ id, name: b.author, email, createdAt });
+            authors.push({ id, name: b.label, email, createdAt });
             // And his name where anybody can read it. Without this the shipped
             // example evaluations — filed under Dan — render as "Unattributed"
             // for every viewer, which is the whole audience.
-            names.push({ id, doc: { n: b.author } });
+            names.push({ id, doc: { n: b.label } });
             invites.push({ id: email, doc: { invitedBy: 'seed', invitedAt: createdAt } });
             authorId = id;
         }

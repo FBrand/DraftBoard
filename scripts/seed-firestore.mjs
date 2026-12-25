@@ -376,11 +376,10 @@ async function build() {
     }
     const { openBoards, listBoards } = await import(`${ROOT}/src/utils/boardRegistry.js`);
     const { currentSeason } = await import(`${ROOT}/src/utils/seasons.js`);
-    const { parseRankings } = await import(`${ROOT}/src/utils/dataParser.js`);
     const { resolveAll, openRegistry, PLAYERS } = await import(`${ROOT}/src/utils/playerRegistry.js`);
     const { seedBoard } = await import(`${ROOT}/scripts/seed/seedBoard.js`);
     const { entriesPath } = await import(`${ROOT}/src/data/boardEntries.js`);
-    const { seedInitialBoards, rankingsFileOf } = await import(`${ROOT}/scripts/seed/initialBoards.js`);
+    const { seedInitialBoards, seasonBoards } = await import(`${ROOT}/scripts/seed/initialBoards.js`);
     const { seedFreeAgency } = await import(`${ROOT}/scripts/seed/freeAgency.js`);
     const { readSeedChart } = await import(`${ROOT}/scripts/seed/chart.js`);
     const { applyPlayerFacts } = await import(`${ROOT}/scripts/seed/playerFacts.js`);
@@ -415,22 +414,16 @@ async function build() {
     // every load and show a banner; it does not read the files any more, and a
     // pool built from board entries cannot contain a duplicate.
     const { reportRankingDuplicates } = await import(`${ROOT}/scripts/seed/checkRankings.mjs`);
-    reportRankingDuplicates(["rankings_consensus.csv", "rankings_dan.csv", "rankings_ryan.csv"].map(f => `${ROOT}/seed-data/${f}`));
+    const files = seasonBoards(season.year);
+    reportRankingDuplicates(files.map(f => `${ROOT}/seed-data/${season.year}/boards/${f.slug}.csv`));
 
     const boards = listBoards();
     if (!boards.length) throw new Error('seedInitialBoards() produced no boards.');
 
-    // Each file, parsed. The union across them is what every board carries:
+    // Each board's file. The union across them is what every board carries:
     // a player one analyst ranked and another did not is UNRANKED on the
     // second board, not missing from it, or there is nowhere to disagree.
-    const parsed = new Map();
-    for (const b of boards) {
-        const name = rankingsFileOf(b.slug);
-        if (!name) continue;
-        const file = `${ROOT}/seed-data/${name}`;
-        if (!existsSync(file)) throw new Error(`Missing ${file}. The CSVs stay in the repo even though the build withholds them.`);
-        parsed.set(b.id, (parseRankings(readFileSync(file, 'utf8')) || []).filter(p => p?.name));
-    }
+    const parsed = new Map(boards.map(b => [b.id, files.find(f => f.slug === b.slug)?.rows ?? []]));
 
     // The union, joined on the id every row carries: an analyst's file may label
     // a player differently, and it is still the same player.

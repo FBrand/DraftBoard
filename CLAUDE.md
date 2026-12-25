@@ -358,7 +358,7 @@ data liability and governance simple.
 The files in `seed-data/` are the input of the setup script
 (`scripts/seed-firestore.mjs`); the app reads none of them.
 
-    rankings_*.csv         each analyst's board (consensus, dan, ryan)
+    <year>/boards/*.csv    one board per file, named by it (consensus is the shared one)
     player_facts_2026.csv  school + draft outcome per player
     roster.csv             the roster the day before cutdown, hand-edited
     roster_predraft.csv    the club's own depth chart before the draft
@@ -462,8 +462,7 @@ Traps, all of which have cost real runs here:
 Root-level Python scripts (`generate_rankings.py`, `generate_consensus.py`,
 `scrape_roster.py`) and a `rankings/` folder of source-specific CSVs (ESPN,
 PFF, CBS, etc.) build the consensus rankings files consumed by the app
-(`rankings_consensus.csv`, `rankings_ryan.csv`, `rankings_dan.csv` in
-`public/`). This consensus-aggregation pipeline is the current production
+(`seed-data/<year>/boards/`, read by the setup script). This consensus-aggregation pipeline is the current production
 approach.
 
 There is an older, separate prototype line of ~50 one-off scripts (outside
