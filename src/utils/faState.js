@@ -10,7 +10,7 @@
  * timestamps, no deal terms, no event log. See
  * /home/dev/.claude/plans/structured-growing-cat.md section 3 for why.
  */
-import { defaultState, stampPlayerIds } from './rosterState';
+import { defaultState } from './rosterState';
 import { readChart, writeChart, hasChart, chartVersion, rowsPath, bandsPath } from '../data/depthChartStore';
 import { repository } from '../data/repository';
 import { viewedSeason } from './boardRegistry';
@@ -82,7 +82,6 @@ const official = createOfficialVersion({
     saveState,
     migrate,
     version: STATE_VERSION,
-    stampIds: stampPlayerIds,
 });
 
 export const loadOfficial = () => official.loadOfficial();
@@ -107,7 +106,6 @@ export function saveState(state) {
     // on each control, because one forgotten button is all it takes and this is
     // the single door every change goes through.
     if (!canEdit({ kind: 'stage' })) return;
-    // See rosterState.saveState — the shape is stamped here, not trusted.
     // Never write over a chart this build cannot read. migrate() refuses a
     // NEWER shape rather than guess at it, and the stage then comes up empty —
     // saving that empty stage back is how "don't guess" turns into losing the
@@ -123,11 +121,7 @@ export function saveState(state) {
     const stored = chartVersion(STORAGE_KEY, seasonId());
     if (stored !== null && stored > STATE_VERSION) return;
 
-    // Same stamping as the roster: a candidate slot says who he IS, so the
-    // sync can carry the id across rather than hand the roster a name to
-    // resolve again, and a reachability question never runs through the
-    // matcher. Shared rather than copied — see rosterState.stampPlayerIds.
-    writeChart(STORAGE_KEY, seasonId(), { ...state, version: STATE_VERSION, depthChart: stampPlayerIds(state.depthChart) });
+    writeChart(STORAGE_KEY, seasonId(), { ...state, version: STATE_VERSION });
 }
 
 /**

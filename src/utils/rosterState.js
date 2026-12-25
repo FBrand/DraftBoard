@@ -11,7 +11,6 @@ import { canEdit } from './permissions';
 // answer changes when somebody switches season, and a stage holding the
 // previous answer would write one season's work into another's key.
 const seasonId = () => viewedSeason()?.id ?? null;
-import { resolveAll } from './playerRegistry';
 import { rowsFor } from './positionTaxonomy';
 import { createOfficialVersion } from './officialVersion';
 
@@ -201,62 +200,6 @@ export function defaultState() {
  */
 export const STATE_VERSION = 1;
 
-/**
- * Gives every slot the id of the man standing in it.
- *
- * Slots carried a NAME and nothing else, so anything asking "who is this"
- * fuzzy-matched on every read, and asking "is this player referenced" — which
- * is what a prune rule needs — ran through the matcher too. A false negative
- * there does not mislabel a card, it deletes somebody who IS referenced.
- *
- * NEVER creates a record. `create: false` is the whole safety of doing this
- * during a load: if the registry has not loaded yet, every lookup returns null
- * and the slots stay as they were, to be stamped on a later pass. Resolving
- * with creation here is precisely how the roster import once minted a
- * duplicate for every player it read.
- */
-export function stampPlayerIds(chart) {
-    if (!chart || typeof chart !== 'object') return chart;
-
-    // ONE resolveAll for the whole chart. resolve() is resolveAll([x]) and
-    // rebuilds a name index over every record in the registry each time it is
-    // called — stamping ninety slots one at a time rebuilt it ninety times,
-    // synchronously, on the save path, and an import visibly stopped
-    // finishing. Same trap the roster import hit before: per-player calls that
-    // each pay for the whole collection.
-    const pending = [];
-    Object.entries(chart).forEach(([rowId, slots]) => {
-        if (!Array.isArray(slots)) return;
-        slots.forEach((slot, i) => {
-            if (slot?.name && !slot.playerId) pending.push({ rowId, i, name: slot.name });
-        });
-    });
-    if (!pending.length) return chart;
-
-    const ids = resolveAll(pending.map(x => ({ name: x.name })), { create: false });
-    const found = new Map();
-    pending.forEach((x, n) => { if (ids[n]) found.set(`${x.rowId}:${x.i}`, ids[n]); });
-    if (!found.size) return chart;
-
-    // Anything that is not a row of slots is passed through untouched. An
-    // earlier version turned an absent row into an empty array, and the grid
-    // renders a trailing empty slot from that.
-    const out = {};
-    Object.entries(chart).forEach(([rowId, slots]) => {
-        if (!Array.isArray(slots)) { out[rowId] = slots; return; }
-        let rowTouched = false;
-        const next = slots.map((slot, i) => {
-            const id = found.get(`${rowId}:${i}`);
-            if (!id) return slot;
-            rowTouched = true;
-            return { ...slot, playerId: id };
-        });
-        out[rowId] = rowTouched ? next : slots;
-    });
-    return out;
-}
-
-
 function migrate(parsed) {
     const from = typeof parsed.version === 'number' ? parsed.version : 1;
     if (from > STATE_VERSION) return null; // written by a newer app — don't guess
@@ -279,9 +222,6 @@ export function saveState(state) {
     // on each control, because one forgotten button is all it takes and this is
     // the single door every change goes through.
     if (!canEdit({ kind: 'stage' })) return;
-    // Stamped here rather than trusted from the caller: an import and the stage
-    // sync both build a state without one, and a chart with no version is a
-    // chart a later build cannot tell apart from its own.
     // Never write over a chart this build cannot read. migrate() refuses a
     // NEWER shape rather than guess at it, and the stage then comes up empty —
     // saving that empty stage back is how "don't guess" turns into losing the
@@ -296,13 +236,7 @@ export function saveState(state) {
     if (!seasonId()) return;
     const stored = chartVersion(STORAGE_KEY, seasonId());
     if (stored !== null && stored > STATE_VERSION) return;
-
-    // Stamped on the way OUT rather than the way in. Doing it in loadState
-    // wrote nothing — the ids lived in memory until something happened to
-    // save — and the registry is not even open on the roster path, so every
-    // lookup returned null anyway. This is the door every change goes through,
-    // and by the time anything is saved the registry is loaded.
-    writeChart(STORAGE_KEY, seasonId(), { ...state, version: STATE_VERSION, depthChart: stampPlayerIds(state.depthChart) });
+    writeChart(STORAGE_KEY, seasonId(), { ...state, version: STATE_VERSION });
 }
 
 /**
@@ -317,7 +251,6 @@ const official = createOfficialVersion({
     saveState,
     migrate,
     version: STATE_VERSION,
-    stampIds: stampPlayerIds,
     isRoster: true,
 });
 
