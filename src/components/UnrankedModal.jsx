@@ -45,7 +45,7 @@ function openRow(mode, player) {
     return createRow(preset, entered, fixed);
 }
 
-const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer = null, rosterRows = [], pick = null, takenIds = null }) => {
+const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer = null, rosterRows = [], pick = null, takenIds = null, onReadAs = null }) => {
     const [row, setRow] = useState(() => openRow(mode, initialPlayer));
     // Somebody outside this season's pool must be found, not added twice.
     // Nothing is submitted until the search covers every player.
@@ -96,9 +96,10 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
         const target = mode === 'candidate';
         const moved = MOVED_CLUBS.has(suffix) && previousTeam
             && !(target && previousTeam === byId(row.choice)?.team);
+        // The record this is about: the one picked, or a new one.
+        const id = isPlayer(row) ? row.choice : createPlayer({ name, position: playsAs, school, draftYear });
         onDraft({
-            // The record this is about: the one picked, or a new one.
-            id: isPlayer(row) ? row.choice : createPlayer({ name, position: playsAs, school, draftYear }),
+            id,
             name,
             // What he plays, which is his — it goes on his record.
             position: playsAs,
@@ -119,6 +120,8 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
             tier: null,
             isUnranked: true,
         });
+        const readAs = text('positionOverride').toUpperCase();
+        if (readAs) onReadAs?.({ id, name }, readAs);
         onClose();
     };
 
@@ -133,7 +136,7 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
                 </div>
                 <form onSubmit={e => { e.preventDefault(); submit(); }} className="picks-form">
                     {!everyone && <div className="up-matches-label">Checking who is already known…</div>}
-                    <PlayerReview row={row} spots={rowLabels}
+                    <PlayerReview row={row} spots={rowLabels} without={onReadAs ? null : 'positionOverride'}
                         spotError={rowError && <div className="ap-error">{rowError}</div>}
                         onChange={next => { setRow(next); setRowError(null); }} />
                     {taken && <div className="ap-error">He already has a pick.</div>}

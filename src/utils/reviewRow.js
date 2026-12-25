@@ -12,7 +12,7 @@ export const NEW = 'new';
 /** `edit`, `fixed` or absent (hidden), per preset. Free agency uses `roster`. */
 export const PRESETS = {
     scouting: { name: 'edit', position: 'edit', positionOverride: 'edit', school: 'edit', draftYear: 'fixed' },
-    draft: { name: 'edit', position: 'edit', school: 'edit', team: 'fixed', draftYear: 'fixed', draftRound: 'fixed', pickNumber: 'fixed' },
+    draft: { name: 'edit', position: 'edit', positionOverride: 'edit', school: 'edit', team: 'fixed', draftYear: 'fixed', draftRound: 'fixed', pickNumber: 'fixed' },
     udfa: { name: 'edit', position: 'edit', school: 'edit', team: 'edit', draftYear: 'fixed' },
     roster: {
         name: 'edit', position: 'edit', school: 'edit', spot: 'edit', team: 'fixed',

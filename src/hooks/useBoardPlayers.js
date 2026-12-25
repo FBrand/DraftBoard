@@ -3,7 +3,7 @@ import useUrlParam from './useUrlParam';
 import { repository } from '../data/repository';
 import { entriesPath, openBoardEntries } from '../data/boardEntries';
 import { boardBySlug, listBoards } from '../utils/boardRegistry';
-import { resolveBoardPlayers, placeOnBoard } from '../utils/boardPlayers';
+import { resolveBoardPlayers, placeOnBoard, readOnBoard, mayPlace } from '../utils/boardPlayers';
 
 /** The pool as the selected board has it, following that board's changes. */
 export default function useBoardPlayers(players, view, draftedPlayers = []) {
@@ -41,5 +41,10 @@ export default function useBoardPlayers(players, view, draftedPlayers = []) {
         setEpoch(e => e + 1);
     }, [boardId]);
 
-    return [shown, placePlayer];
+    const readAs = useCallback((player, position) => {
+        readOnBoard(boardId, player, position);
+        setEpoch(e => e + 1);
+    }, [boardId]);
+
+    return [shown, placePlayer, mayPlace(boardId) ? readAs : null];
 }

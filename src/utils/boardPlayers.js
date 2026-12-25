@@ -62,15 +62,29 @@ export function resolveBoardPlayers(players, boardSlug, {
     return rankBoard([...players, ...added].map(unplaced), entryFor);
 }
 
+export function mayPlace(boardId) {
+    const board = boardById(boardId);
+    return !!board && canEdit({ kind: 'placement', ownerId: board.ownerId, shared: !board.authorId });
+}
+
+/** Records that this board reads him at another position than his own. */
+export function readOnBoard(boardId, player, position) {
+    if (!player.id || !mayPlace(boardId)) return;
+    const state = loadBoardState(boardId);
+    const entries = [...state.entries];
+    const at = entries.findIndex(e => e.playerId === player.id);
+    if (at !== -1) entries[at] = { ...entries[at], position };
+    else entries.push({ playerId: player.id, name: player.name, position, round: null, tier: null });
+    saveState(boardId, { ...state, entries });
+}
+
 /**
  * Saves a card dropped on the Draft board to that board's entry: round, tier,
  * column and order. It used to live in the screen's state and vanish.
  */
 export function placeOnBoard(boardId, player, target) {
     const round = target?.round ?? null;
-    const board = boardById(boardId);
-    if (round == null || !board) return;
-    if (!canEdit({ kind: 'placement', ownerId: board.ownerId, shared: !board.authorId })) return;
+    if (round == null || !mayPlace(boardId)) return;
     const tier = target.tier ?? null;
 
     const state = loadBoardState(boardId);

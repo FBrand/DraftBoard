@@ -24,7 +24,7 @@ import usePlayerTags from '../hooks/usePlayerTags';
 export default function DraftView({
     players, ourPicksLeft, draftedPlayers, yourPicks, currentPick, remotePicks,
     isLiveSync, canLiveSync, toggleLiveSync, draftPlayer, updateOurPicks,
-    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer,
+    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const tagFor = usePlayerTags();
@@ -203,6 +203,7 @@ export default function DraftView({
                 onClose={() => setSwapAt(null)}
                 onDraft={player => swapPick(swapAt, player)}
                 mode="swap"
+                onReadAs={readAs}
                 pick={swapAt}
                 takenIds={new Set(draftedPlayers.map(p => p.playerId ?? p.id))}
             />
@@ -244,6 +245,7 @@ export default function DraftView({
                 onClose={() => setIsUnrankedModalOpen(false)}
                 onDraft={draftComplete ? signUndrafted : draftPlayer}
                 mode={draftComplete ? 'postdraft' : 'draft'}
+                onReadAs={readAs}
             />
         </div>
     );

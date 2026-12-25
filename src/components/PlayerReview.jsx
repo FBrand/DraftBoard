@@ -22,14 +22,14 @@ const about = p => [p.position, p.school, p.team, p.draftYear && `draft ${p.draf
  * Review, confirmation and data entry for one incoming player: who it might be
  * on top, the data below. `row` comes from utils/reviewRow and goes back changed.
  */
-export default function PlayerReview({ row, onChange, spots = [], spotError = null, children }) {
+export default function PlayerReview({ row, onChange, spots = [], spotError = null, without = null, children }) {
     const status = statusOf(row);
     const [shown, setShown] = useState(null);
     const closeCard = useCallback(() => setShown(null), []);
     const paired = !!PRESETS[row.preset].spot && spots.length > 0;
     const field = (name) => {
         const [key, label, props] = FIELDS.find(f => f[0] === name);
-        const mode = PRESETS[row.preset][key];
+        const mode = key === without ? null : PRESETS[row.preset][key];
         const value = row.fields[key] ?? '';
         if (!mode || (mode === 'fixed' && value === '')) return null;
         return (
