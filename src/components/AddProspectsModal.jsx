@@ -65,7 +65,7 @@ const withReview = (row, review) => ({
 const reviewed = (row, players) => withReview(row, createRow('scouting',
     { id: row.id, name: row.name, position: row.position, school: row.school }, { draftYear: classYear() }, players));
 
-export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPlayer, initialRows = null }) {
+export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRows = null }) {
     // Somebody outside this season's pool must be found, not added twice.
     // Nothing is submitted until the search covers every player.
     const [everyone, setEveryone] = useState(false);
@@ -194,7 +194,6 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPla
         onClose();
     };
 
-    const openExisting = ({ id, name }) => { onOpenPlayer?.({ id, name }); onClose(); };
     const current = step === 'verify' ? rows[selected] : null;
 
     // After every hook, so the hook order never changes with visibility.
@@ -260,7 +259,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, onOpenPla
                     </>
                 ) : (
                     <>
-                        <ImportReview reviews={reviews} selected={selected} onSelect={setSelected} onOpenPlayer={openExisting}
+                        <ImportReview reviews={reviews} selected={selected} onSelect={setSelected}
                             onReview={(i, next) => setRows(prev => prev.map((r, j) => (j === i ? withReview(r, next) : r)))}>
                             {current && (
                                 <>

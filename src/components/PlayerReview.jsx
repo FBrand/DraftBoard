@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
+import CandidateCard from './CandidateCard';
 import { NEW, PRESETS, choose, edit, statusOf } from '../utils/reviewRow';
 
 const FIELDS = [
@@ -21,8 +22,10 @@ const about = p => [p.position, p.school, p.team, p.draftYear && `draft ${p.draf
  * Review, confirmation and data entry for one incoming player: who it might be
  * on top, the data below. `row` comes from utils/reviewRow and goes back changed.
  */
-export default function PlayerReview({ row, onChange, spots = [], spotError = null, onOpenPlayer, children }) {
+export default function PlayerReview({ row, onChange, spots = [], spotError = null, children }) {
     const status = statusOf(row);
+    const [shown, setShown] = useState(null);
+    const closeCard = useCallback(() => setShown(null), []);
     const paired = !!PRESETS[row.preset].spot && spots.length > 0;
     const field = (name) => {
         const [key, label, props] = FIELDS.find(f => f[0] === name);
@@ -68,9 +71,7 @@ export default function PlayerReview({ row, onChange, spots = [], spotError = nu
                                 <span className="up-match-meta review-percent">{percent}%</span>
                             </>
                         ))}
-                        {onOpenPlayer && (
-                            <button type="button" className="ap-link" onClick={() => onOpenPlayer(player)}>Card</button>
-                        )}
+                        <button type="button" className="ap-link" onClick={() => setShown(player)}>Card</button>
                     </div>
                 ))}
             </div>
@@ -89,6 +90,7 @@ export default function PlayerReview({ row, onChange, spots = [], spotError = nu
                 );
             })}
             {children}
+            {shown && <CandidateCard player={shown} onClose={closeCard} />}
         </div>
     );
 }

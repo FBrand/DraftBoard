@@ -993,7 +993,6 @@ export default function ScoutingView({ players }) {
                     isOpen
                     onClose={() => { setAddOpen(false); setPendingImport(null); }}
                     onSubmit={handleAddProspects}
-                    onOpenPlayer={select}
                     initialRows={pendingImport}
                 />
             )}
