@@ -29,6 +29,7 @@ plan on 25 December unless it says otherwise.
 | D5 | Plan item I5, discarding cached remarks in the shared build. They are only in memory and small. Drop it? | drop |
 | D6 | Any expert may move or delete the show's season pointer, or change a season's year, which lifts the pick protection. | leave as is |
 | D7 | The GitHub token given on 24 December lasts 30 days and is in this session's log. Revoke it when the work is done. | revoke |
+| D8 | SPEC lets each personal roster be visible to its owner, experts or everybody, but no screen opens another person's roster. Build that screen, or drop the setting? | drop until wanted |
 
 ## Parked
 
