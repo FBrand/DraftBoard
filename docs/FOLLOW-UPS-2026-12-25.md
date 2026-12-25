@@ -19,7 +19,7 @@ plan on 25 December unless it says otherwise.
 | U9 | Two browser tests fail without internet access, because the fonts load from Google. | test runs | small |
 | U10 | A private board whose owner has no author record shows up for nobody, so no admin can claim it. The app cannot query for it. | Review, 25 Dec | note only |
 | U11 | (done 25 Dec: button added) Scouting has a "Rename board" dialog that no button opens. Remove it, or add the button (only for a board you may change). | seen 25 Dec | small |
-| U12 | (25 Dec: asked where positions come from; waiting for the user's yes) SPEC §4: Add Players should offer a dropdown of depth-chart positions beside the free text, and hold the form open on a position that matches none. Only the free text exists, and no plan phase covers it. | coverage table, 25 Dec | small |
+| U12 | (done 25 Dec: suggestions, not restriction; SPEC wording waits) SPEC §4: Add Players should offer a dropdown of depth-chart positions beside the free text, and hold the form open on a position that matches none. Only the free text exists, and no plan phase covers it. | coverage table, 25 Dec | small |
 | U13 | One browser test (`openPage`, a viewer following the lead) failed once: the page reloaded while the test was signing in. Passed three times after. | test run, 25 Dec | watch |
 
 ## Needs you

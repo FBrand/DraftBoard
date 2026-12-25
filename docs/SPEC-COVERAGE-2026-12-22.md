@@ -75,7 +75,7 @@ concern, and both position tables exist and are editable.
 | Bulk form, Tab/Enter flow, CSV in the same shape | Met | `AddProspectsModal` |
 | Verification step; nothing written until submitted | Met | — |
 | Collisions block submit, offer the existing card | Met | — |
-| Position free text + dropdown, one required | **Absent** | Read `AddProspectsModal.jsx:228-250`: free text only, no dropdown, and a position matching no depth-chart spot is accepted. In no plan phase |
+| Position free text + dropdown, one required | Partial | Roster and free agency forms: met (`UnrankedModal.jsx`, `PlayerReview.jsx`). Add Players has the text field only, with suggestions (`PositionInput.jsx`); SPEC wording proposed to the user |
 | **An added player is an ordinary player** | Met | `addProspect` mints a record since 22 Dec (plan A) |
 
 ## §5 Seasons / §12.3
