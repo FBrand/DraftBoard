@@ -99,6 +99,13 @@ a show, export.
 
 ---
 
+## Experts and admins
+
+On the shared version, **Manage → Manage Experts** lists who may publish. Some
+experts are **admins**: only they can invite or remove experts, make or unmake
+other admins, and release the draft lead of somebody who is away. Nobody can
+remove themselves, so one admin always remains.
+
 ## 🔎 Scouting — building a board
 
 This is where most of the work happens. A **board** is one person's ranking of
