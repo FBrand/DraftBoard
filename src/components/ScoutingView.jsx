@@ -12,6 +12,7 @@ import useScoutingLayout from '../hooks/useScoutingLayout';
 import Menu from './Menu';
 import { exportBoardCSV } from '../utils/boardCsv';
 import { rankBoard, moveToRank, between } from '../utils/boardRanking';
+import { useBoardList, useBoardStates } from '../hooks/useScoutingBoards';
 import useBoardRankings, { invalidatePools, invalidateBoards } from '../hooks/useBoardRankings';
 import useUrlParam from '../hooks/useUrlParam';
 import { PLAYER_TAGS } from '../utils/playerTags';
@@ -24,7 +25,7 @@ import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, followBoards } from '../utils/boardRegistry';
+import { createBoard, mayViewBoard, boardBySlug, boardById, renameBoard, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy } from '../utils/boardRegistry';
 import { listSeasons, currentSeason } from '../utils/seasons';
 import { followAdmins, followInvites, isAdminEmail } from '../utils/people';
 import { isShared } from '../utils/session';
@@ -62,10 +63,9 @@ const isAdmin = () => isAdminEmail(getCurrentUser()?.email);
 export default function ScoutingView({ players }) {
     // Which boards exist comes from the registry and is only known once it has
     // loaded, which happens alongside the pools.
-    const [everyBoard, setEveryBoard] = useState(() => listBoards(null, { all: true }));
+    const [everyBoard, rereadBoards] = useBoardList();
     // Filtered as it is drawn: who is asking changes when somebody signs in.
     const boardList = everyBoard.filter(mayViewBoard);
-    const [boards, setBoards] = useState({});
     // Board and selected player live in the URL: "here's what Dan says about
     // this guy" is the thing you actually want to send someone.
     // The URL carries the board's slug, not its id: a link should survive an
@@ -81,6 +81,7 @@ export default function ScoutingView({ players }) {
     // the active board alone — see boardsToOpen.
     const { pools } = useBoardRankings(players, { allBoards: true });
     const boardPlayers = pools?.[activeBoard] ?? players;
+    const [boards, setBoards] = useBoardStates(pools, activeBoard, rereadBoards);
     // The address holds his name, or his id where somebody else has the name.
     const [selectedParam, setSelectedParam] = useUrlParam('player', '');
     // replace, not push: flicking between players shouldn't fill the history
@@ -114,40 +115,6 @@ export default function ScoutingView({ players }) {
     // How the middle column is grouped. A view preference, not board data —
     // it changes how the same players are read, never where they sit.
     const [groupBy, setGroupBy] = useState('position');
-
-    // The boards are read once at mount, which is before the pools have
-    // loaded — and loading them is what SEEDS a board from its rankings file.
-    // Without re-reading, an edit would be computed against the empty
-    // pre-seed state and saved over the seeded one.
-    useEffect(() => {
-        if (!pools) return;
-        const list = listBoards(null, { all: true });
-        setEveryBoard(list);
-        setBoards(Object.fromEntries(list.map(b => [b.id, scoutingState.loadState(b.id)])));
-    }, [pools]);
-
-    // And kept current afterwards. Four documents, so this is the cheapest
-    // subscription in the app, and it covers the staleness that actually
-    // bit: a board claimed, released, hidden or created on another device
-    // used to read as it was at boot until somebody reloaded.
-    useEffect(() => followBoards(() => setEveryBoard(listBoards(null, { all: true }))), []);
-
-    // Following the board, rather than having read it once.
-    //
-    // Against a store that pushes, somebody else's move arrives while this
-    // page is open — which is the entire point of a broadcast companion: the
-    // expert moves a player on stream and the people watching see it, without
-    // being told to reload.
-    //
-    // Only the board being looked at, and only where there is something to
-    // follow. localStorage cannot change behind the app's back, so there the
-    // subscription would cost a re-read of 328 entries on every edit to learn
-    // what the app already knew.
-    useEffect(() => {
-        if (!pools || !activeBoard || !isShared()) return undefined;
-        return scoutingState.followBoardState(activeBoard,
-            state => setBoards(prev => ({ ...prev, [activeBoard]: state })));
-    }, [pools, activeBoard]);
 
     // The invite list, so the Claim control knows whether a board's owner
     // still has access. One collection read for a signed-in expert, cached
@@ -664,7 +631,7 @@ export default function ScoutingView({ players }) {
         // so a new board needs both forgotten before it can be shown as itself
         // rather than as whatever the default pool holds.
         invalidateBoards();
-        setEveryBoard(listBoards(null, { all: true }));
+        rereadBoards();
         setActiveBoard(board.id);
     };
 
@@ -674,19 +641,19 @@ export default function ScoutingView({ players }) {
      * than boardRegistry reading auth.js itself: boardRegistry is imported
      * by permissions.js, which auth.js also feeds, and closing that into a
      * cycle isn't worth it for one id. boardById/authorOf read the live
-     * repository directly, not boardList — setEveryBoard(listBoards(null, { all: true })) below
-     * only forces the re-render, same as renameBoard's own refresh above.
+     * repository directly, not boardList — rereadBoards() below only forces
+     * the re-render.
      */
     const handleClaimBoard = async () => {
         const result = await claimBoard(activeBoard, getCurrentUser()?.id ?? null, { admin: isAdmin() });
         if (!result.ok) return;
-        setEveryBoard(listBoards(null, { all: true }));
+        rereadBoards();
     };
 
     const handleOrphanBoard = async () => {
         const result = await orphanBoard(activeBoard, getCurrentUser()?.id ?? null);
         if (!result.ok) return;
-        setEveryBoard(listBoards(null, { all: true }));
+        rereadBoards();
     };
 
     const handleExportSpreadsheet = () => {
@@ -775,7 +742,7 @@ export default function ScoutingView({ players }) {
                         value={boardById(activeBoard)?.visibility ?? 'expert'}
                         onChange={(e) => {
                             setBoardVisibility(activeBoard, e.target.value);
-                            setEveryBoard(listBoards(null, { all: true }));
+                            rereadBoards();
                         }}
                         className="rv-ctrl-btn"
                         style={{ width: 'auto' }}
@@ -920,7 +887,7 @@ export default function ScoutingView({ players }) {
                     onCancel={() => setRenaming(null)}
                     onSubmit={(label) => {
                         renameBoard(renaming, label);
-                        setEveryBoard(listBoards(null, { all: true }));
+                        rereadBoards();
                         setRenaming(null);
                     }}
                 />
