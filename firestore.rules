@@ -366,16 +366,29 @@ service cloud.firestore {
           : null;
     }
 
+    // The pick this record is in the show's draft, or null: a number, in the
+    // show's year, on a record not folded into another. All three together, or
+    // one write could move a pick out of sight and the next bring it back.
+    function showPick(player, year) {
+      return player.get('y', null) == year && player.get('g', null) == null
+          ? player.get('k', null)
+          : null;
+    }
+
+    // Without a pick number on either side nothing is looked up.
     function pickAllowed(before, after) {
-      return before.get('k', null) == after.get('k', null)
+      return (before.get('k', null) == null && after.get('k', null) == null)
+          || (before.get('k', null) == after.get('k', null)
+              && before.get('y', null) == after.get('y', null)
+              && before.get('g', null) == after.get('g', null))
           || showPickAllowed(before, after, showSeasonId());
     }
 
     function showPickAllowed(before, after, show) {
       return show == null
-          || (before.get('y', null) != seasonYear(show) && after.get('y', null) != seasonYear(show))
+          || showPick(before, seasonYear(show)) == showPick(after, seasonYear(show))
           || leadOf(show) == request.auth.uid
-          || (after.get('k', null) == null && leadOf(show) == null);
+          || (showPick(after, seasonYear(show)) == null && leadOf(show) == null);
     }
 
     match /players/{playerId} {
