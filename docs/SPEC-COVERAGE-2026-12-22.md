@@ -101,7 +101,7 @@ concern, and both position tables exist and are editable.
 | Per-board visibility, default expert | Met | For boards |
 | Every stage personal + one official | Met | Scopes + `official` |
 | Official records who set it and when | Met | `writeStamp` |
-| Take official; displaced go to the cut panel | Met | `officialVersion.js:186`; a player on IR is in the reserve, which official replaces and `playersNotIn` then sends to cuts, as §6 says |
+| Take official; displaced go to the cut panel | Met | `adoptOfficial` in `officialVersion.js`; a player you have on IR stays on IR (`around`, plan F) |
 | **Fill gaps: leftmost player for an unfilled position first** | Met | `officialVersion.js:209` |
 | No version of your own ⇒ you see official, read-only | Met | Fallback + `OfficialBar` |
 | Lead claims/releases; only his picks reach the database | Met | Setting a pick needs the lead: `firestore.rules:432` (`match /players`) |
