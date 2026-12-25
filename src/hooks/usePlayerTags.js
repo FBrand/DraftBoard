@@ -64,15 +64,9 @@ export default function usePlayerTags(board = null) {
     // them, and a listener per viewer for something edited on another screen
     // is not worth the stream.
     //
-    // invalidate() is safe HERE and would not be everywhere: it calls
-    // stopWatching(), which tears down any live subscription on the path and
-    // does not put it back — follow()'s own refcount would be left pointing
-    // at a watcher that no longer exists, and the subscriber would go quiet
-    // for good. It cannot happen from here. ScoutingView is the only thing
-    // that follows this path, App.jsx renders one view at a time, and this
-    // hook is only ever called from DraftView and UdfaView — so Scouting is
-    // always unmounted, and its watcher already stopped, by the time this
-    // runs.
+    // reread(), not invalidate(): on the shared build the latter only clears the
+    // upper cache, and the next read is answered with what was already held.
+    //
     // And only when the board ACTUALLY changed.
     //
     // This used to re-read unconditionally, which is 328 documents every
@@ -92,8 +86,7 @@ export default function usePlayerTags(board = null) {
 
         let cancelled = false;
         const path = entriesPath(key);
-        repository.invalidate(path);
-        repository.ready(path).then(() => {
+        repository.reread(path).then(() => {
             if (cancelled) return;
             seenStamp.current.set(key, stamp);
             setFresh(n => n + 1);
@@ -104,10 +97,8 @@ export default function usePlayerTags(board = null) {
     // Memoise the data, not a closure over it — a useMemo that returns a
     // function defeats the React compiler's memoisation checks.
     //
-    // `fresh` is what carries the re-read above into the render. invalidate()
-    // deliberately does not notify, so nothing re-renders while the
-    // collection is empty mid-flight: this keeps showing the tags it already
-    // had until the new ones have actually arrived.
+    // `fresh` is what carries the re-read above into the render: until the new
+    // entries have arrived this keeps showing the tags it already had.
     const loaded = useMemo(() => {
         const entries = key ? scoutingState.loadState(key)?.entries ?? [] : [];
         return loadTagIndex(entries);
