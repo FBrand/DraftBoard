@@ -258,7 +258,7 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
             variant="modal"
             readOnly
             player={resolved}
-            entry={entryFor(player.name, player)}
+            entry={entryFor(resolved.name, resolved)}
             allVoiceNotes={allVoiceNotes}
             onClose={onClose}
             boardLabel={boardById(activeBoard)?.label ?? ''}
