@@ -267,6 +267,8 @@ export function mayViewBoard(board) {
     const visibility = board.visibility ?? 'expert';
     if (visibility === 'public') return true;
     if (visibility === 'expert') return repository.isExpert();
+    // A removed expert's private boards are every expert's to see.
+    if (repository.isExpert() && ownerRevokedLocally(board.ownerId)) return true;
     return !!board.ownerId && board.ownerId === repository.identity();
 }
 
