@@ -236,6 +236,8 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
         athleticMatrixTotal: matrix.total ?? '',
         athleticMatrixPosition: matrix.position ?? '',
     });
+    // What the boxes showed before anybody typed.
+    const [opened] = useState(numbers);
     // Round and tier are two separate inputs; the board stores them joined as
     // 1.3, which is the form rankings.csv uses.
     const [roundVal, setRoundVal] = useState(entry?.round ?? player?.round ?? '');
@@ -294,7 +296,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // paged to — no rank moves there, because a rank is a position in an
     // ordering and the card is only showing one player.
     const commit = (patch) => {
-        (onEntryChange ?? onChange)({
+        (onEntryChange ?? onChange)?.({
             // Already resolved above (id-first, falling back to a
             // no-create lookup by name+position) — the one place in this
             // component that knows who this card is about, so the entry
@@ -342,7 +344,8 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
      */
     const closeCard = () => {
         NUMBER_FIELDS.forEach(f => {
-            if (!f.editable) return;
+            // Only what was typed: a rank can arrive after the card opened.
+            if (!f.editable || String(numbers[f.key]) === String(opened[f.key])) return;
             const was = f.derived ? player?.[f.derived] : entry?.[f.key];
             const now = numbers[f.key];
             if (String(was ?? '') !== String(now ?? '')) commitNumber(f, now);
