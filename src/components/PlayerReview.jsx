@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import CandidateCard from './CandidateCard';
+import PositionInput from './PositionInput';
 import { NEW, PRESETS, choose, edit, statusOf } from '../utils/reviewRow';
 
 const FIELDS = [
@@ -32,6 +33,7 @@ export default function PlayerReview({ row, onChange, spots = [], spotError = nu
         const mode = key === without ? null : PRESETS[row.preset][key];
         const value = row.fields[key] ?? '';
         if (!mode || (mode === 'fixed' && value === '')) return null;
+        const Field = key === 'position' || key === 'positionOverride' ? PositionInput : 'input';
         return (
             <div className="form-group" key={key}>
                 <label>{label}</label>
@@ -42,7 +44,7 @@ export default function PlayerReview({ row, onChange, spots = [], spotError = nu
                         {spots.map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
                 ) : (
-                    <input className="text-input" type="text" aria-label={label} {...props}
+                    <Field className="text-input" type="text" aria-label={label} {...props}
                         value={value} readOnly={mode === 'fixed'}
                         onChange={e => onChange(edit(row, key, e.target.value))} />
                 )}

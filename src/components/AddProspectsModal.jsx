@@ -1,5 +1,6 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useRef, useEffect } from 'react';
+import PositionInput from './PositionInput';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { parseProspectCSV, CSV_TEMPLATE } from '../utils/prospects';
 import { PLAYER_TAGS } from '../utils/playerTags';
@@ -234,7 +235,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
                                         onChange={e => setRow(i, { name: e.target.value })}
                                         onKeyDown={e => handleEntryKeyDown(e, i)}
                                     />
-                                    <input
+                                    <PositionInput
                                         className="text-input" value={r.position} placeholder="e.g. EDGE"
                                         onChange={e => setRow(i, { position: e.target.value })}
                                         onKeyDown={e => handleEntryKeyDown(e, i)}

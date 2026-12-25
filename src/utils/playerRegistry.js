@@ -275,6 +275,11 @@ export function byId(id) {
     return doc ? { ...playerFields.fat(doc), id: held } : null;
 }
 
+/** The positions players have, alphabetically. */
+export const knownPositions = () => [...new Set(loadRegistry()
+    .map(p => String(p.position ?? '').trim().toUpperCase())
+    .filter(Boolean))].sort();
+
 /** The player an id stands for, or null. What a screen reads. */
 export const playerOf = id => (id ? byId(id) : null);
 
