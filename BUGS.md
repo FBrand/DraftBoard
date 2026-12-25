@@ -17,6 +17,12 @@ a measurement has been wrong more than once here.
 |---|---|---|
 | F1 | At 1600px the cut panel's cards run past the right edge, which hides their tags. Probably older than the projected 53 change. Cards were 100% wide plus padding. Measured after the fix: the panel no longer scrolls sideways. The depth grid beside it was still 38px wider than its column at 1600px: **fixed 25 Dec**, slots narrow to fit, measured at 1600 and 1920. Below that it scrolls, as before. | FIXED |
 
+## Importing a board file, 2026-12-25
+
+| # | What | State |
+|---|---|---|
+| IM1 | Importing a board file through "+ Add Players" put every player in round 1, the app's own export included: `rank` is the order inside the tier there, and was read as a total rank. Reported by the user; fixed by the Reviewer (`1411e82`), tried with the user's 300-player file and deployed. | FIXED |
+
 ## Found by auditing the new write queue, 2026-09-14
 
 Three, all in code written the same day, all found by driving the thing rather
