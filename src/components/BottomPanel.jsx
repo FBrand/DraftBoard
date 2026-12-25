@@ -34,7 +34,7 @@ const BottomPanel = ({ yourPicks, onInfoOpen }) => {
             <div className="bp-picks-row" onWheel={onWheel}>
                 {yourPicks.map(player => (
                     <div
-                        key={player.name}
+                        key={player.playerId ?? player.id ?? player.name}
                         className="player-card ours bp-pick"
                         onClick={() => onInfoOpen?.(player)}
                         onContextMenu={(e) => { e.preventDefault(); onInfoOpen?.(player); }}
