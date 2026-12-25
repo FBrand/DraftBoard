@@ -4,9 +4,8 @@
  * board. Kept per-board (Consensus/Dan/Ryan — the same three identities the
  * Draft/UDFA board-switcher already uses) so each analyst's evaluations are
  * independent: switching board in ScoutingView switches which analyst's
- * ranking/notes you're viewing or building for the same player. Entries are
- * joined to the loaded rankings by name at render time (see nameMatcher.js),
- * so reloading the rankings CSV never invalidates them.
+ * ranking/notes you're viewing or building for the same player. Each entry
+ * carries its player's id.
  *
  * `group` and `withinGroup` are OVERRIDES of the board's own parameters, not
  * separate fields that merely sit beside them. Everything downstream — card
@@ -25,7 +24,6 @@
  * re-ranks when you page between analysts.
  */
 import { parseCsvLine } from './csvUtils';
-import { buildNameIndex, findMatchingIndex } from './nameMatcher';
 import { parseTier } from './boardRanking';
 import { readEntries, writeEntries, hasEntries, openBoardEntries } from '../data/boardEntries';
 import { boardById, BOARDS_COLLECTION } from './boardRegistry';
@@ -124,30 +122,6 @@ export function loadState(boardId) {
 }
 
 export { openBoardEntries };
-
-/**
- * Stamps the registry id onto entries written before ids existed. Runs once
- * per board per load, against the pool that has just been resolved, so the
- * fuzzy match happens here and never again on the read path.
- */
-export function attachPlayerIds(board, players) {
-    const state = loadState(board);
-    if (!state.entries.some(e => !e.playerId)) return false;
-
-    const index = buildNameIndex(players);
-    let changed = false;
-    const entries = state.entries.map(e => {
-        if (e.playerId) return e;
-        const at = findMatchingIndex(e.name, index, e);
-        const id = at === -1 ? null : players[at]?.id;
-        if (!id) return e;
-        changed = true;
-        return { ...e, playerId: id };
-    });
-
-    if (changed) saveState(board, { ...state, entries });
-    return changed;
-}
 
 export function saveState(boardId, state) {
     // An archived season is a record, not a workspace. Guarded HERE rather than
