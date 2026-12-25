@@ -31,7 +31,7 @@ plan on 25 December unless it says otherwise.
 | D3 | (yes, 25 Dec; done) `CLAUDE.md` still describes matching by name and older seeding. May I update it? | yes |
 | D4 | GitHub reports vulnerable packages on `master`. Update them there? | yes, when `master` is next touched |
 | D5 | (25 Dec: decide again after looking at replacements for browser storage) Plan item I5, discarding cached remarks in the shared build. They are only in memory and small. Drop it? | drop |
-| D6 | (done 25 Dec: admin only; the user said no to changing SPEC §5, so it stays as written) Any expert may move or delete the show's season pointer, or change a season's year, which lifts the pick protection. | leave as is |
+| D6 | (done 25 Dec: admin only; SPEC §5 changed as approved) Any expert may move or delete the show's season pointer, or change a season's year, which lifts the pick protection. | leave as is |
 | D7 | The GitHub token given on 24 December lasts 30 days and is in this session's log. Revoke it when the work is done. | revoke |
 | D8 | (decided 25 Dec: build the selector; done) SPEC lets each personal roster be visible to its owner, experts or everybody, but no screen opens another person's roster. Build that screen, or drop the setting? | drop until wanted |
 
