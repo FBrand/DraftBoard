@@ -37,7 +37,7 @@ test('an expert looks at another\'s roster, read-only, until that one is made pr
     // Whoever was looking is back on their own, without an error.
     await expect(whose(second)).toHaveValue('', { timeout: 30_000 });
     await expect(choices(second)).toHaveCount(2);
-    await expect(second.locator('.toast')).toHaveCount(0);
+    await expect(second.locator('.app-toast')).toHaveCount(0);
     await second.reload();
     await loaded(second, 'second@example.com');
     await expect(choices(second)).toHaveCount(2, { timeout: 30_000 });
