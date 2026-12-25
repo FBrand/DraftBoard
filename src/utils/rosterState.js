@@ -298,22 +298,16 @@ export function resolvePosition(declaredPos, positionConfig, depthChart) {
         });
         return exactMatches[0].id;
     }
-    // Third: what he PLAYS against where the chart lets him STAND.
-    //
-    // Exact and major both compare LABELS, so an OT finds nothing when the
-    // chart offers LT and RT — reported as "no matching position row" for 132
-    // players. positionTaxonomy answers the actual question, and includes
-    // positions declared compatible with his, which is what placement is for
-    // and what identity must never use.
-    const allowed = new Set(rowsFor(declaredPos));
-    if (allowed.size) {
+    // Then what he PLAYS against where the chart lets him STAND. Exact compares
+    // LABELS, so an OT finds nothing where the chart offers LT and RT. His own
+    // rows first; a compatible position's only where the chart has none of his,
+    // or a neighbour's emptier row would take him.
+    for (const own of [true, false]) {
+        const allowed = new Set(rowsFor(declaredPos, { own }));
         const covered = allPositions.filter(p => allowed.has(p.label));
-        if (covered.length > 0) {
-            covered.sort((a, b) => {
-                const lenA = (depthChart[a.id] ?? []).filter(Boolean).length;
-                const lenB = (depthChart[b.id] ?? []).filter(Boolean).length;
-                return lenA - lenB;
-            });
+        if (covered.length) {
+            covered.sort((a, b) => (depthChart[a.id] ?? []).filter(Boolean).length
+                - (depthChart[b.id] ?? []).filter(Boolean).length);
             return covered[0].id;
         }
     }
@@ -321,11 +315,8 @@ export function resolvePosition(declaredPos, positionConfig, depthChart) {
     const major = declaredPos.split('.')[0];
     const majorMatches = allPositions.filter(p => p.label.split('.')[0] === major);
     if (majorMatches.length > 0) {
-        majorMatches.sort((a, b) => {
-            const lenA = (depthChart[a.id] ?? []).filter(Boolean).length;
-            const lenB = (depthChart[b.id] ?? []).filter(Boolean).length;
-            return lenA - lenB;
-        });
+        majorMatches.sort((a, b) => (depthChart[a.id] ?? []).filter(Boolean).length
+            - (depthChart[b.id] ?? []).filter(Boolean).length);
         return majorMatches[0].id;
     }
     return null;

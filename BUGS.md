@@ -17,6 +17,12 @@ a measurement has been wrong more than once here.
 |---|---|---|
 | F1 | At 1600px the cut panel's cards run past the right edge, which hides their tags. Probably older than the projected 53 change. Cards were 100% wide plus padding. Measured after the fix: the panel no longer scrolls sideways. The depth grid beside it was still 38px wider than its column at 1600px: **fixed 25 Dec**, slots narrow to fit, measured at 1600 and 1920. Below that it scrolls, as before. | FIXED |
 
+## Which row a position goes to, 2026-12-25
+
+| # | What | State |
+|---|---|---|
+| RW1 | An OT placed by the app (sync, and since the forms stopped asking, signing) could land at RG: a compatible position's emptier row beat his own. Found by the Reviewer. His own rows come first now. | FIXED |
+
 ## Importing a board file, 2026-12-25
 
 | # | What | State |

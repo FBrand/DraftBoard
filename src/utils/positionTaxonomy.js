@@ -336,13 +336,14 @@ export function compatiblePositions(a, b) {
 }
 
 /** Every row `label` may fill: those ticked for it, plus those of compatible positions. */
-export function rowsFor(label) {
+export function rowsFor(label, { own = false } = {}) {
     const position = canonicalPosition(label);
     if (!position) return [];
 
     const lineup = getLineup();
     const ticked = name => (SPECIAL.has(name) ? COVERS[name] : lineup[name] ?? COVERS[name] ?? []);
     const out = new Set(ticked(position));
+    if (own) return [...out];
 
     // A sub-type inherits its family's pairs: LB.O is a linebacker, so an OLB
     // reaches the edge rows the EDGE <-> LB pair opens up. Matching only the
