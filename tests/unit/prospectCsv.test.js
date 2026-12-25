@@ -52,4 +52,10 @@ describe('the Add Players CSV', () => {
     it('ignores the comment lines the template ships with', () => {
         expect(parseProspectCSV(CSV_TEMPLATE)).toEqual([]);
     });
+
+    it('takes the rank beside a round as the order inside it, as the export writes it', () => {
+        const [placed, moved] = parseProspectCSV('name,round,tier,rank\nIn Round Two,2,,1.5\nBy Total Rank,,,40');
+        expect(placed).toMatchObject({ round: '2', rank: '', withinGroup: 1.5 });
+        expect(moved).toMatchObject({ round: '', rank: '40' });
+    });
 });
