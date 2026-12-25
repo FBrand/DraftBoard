@@ -24,7 +24,7 @@ import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, followInvites, followBoards } from '../utils/boardRegistry';
+import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, followAdmins, followInvites, followBoards, isAdminEmail } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
 import { playerKey } from '../utils/playerKey';
 import { entriesPath } from '../data/boardEntries';
@@ -56,6 +56,8 @@ const TAG_FILTERS = [
 // takes on the same player without losing the current selection. "My
 // Board" (ScoutingLeftPanel) always reflects the currently active board's
 // in-progress personal order.
+const isAdmin = () => isAdminEmail(getCurrentUser()?.email);
+
 export default function ScoutingView({ players }) {
     // Which boards exist comes from the registry and is only known once it has
     // loaded, which happens alongside the pools.
@@ -156,14 +158,15 @@ export default function ScoutingView({ players }) {
     const [invitesLoaded, setInvitesLoaded] = useState(0);
     useEffect(() => {
         if (!repository.isLive() || !isExpert()) return undefined;
-        return followInvites(() => setInvitesLoaded(n => n + 1));
+        const stops = [followInvites, followAdmins].map(follow => follow(() => setInvitesLoaded(n => n + 1)));
+        return () => stops.forEach(stop => stop());
     }, [activeBoard]);
 
     // Whether the Claim control should be offered at all. Answered from the
     // cache above; the rules re-ask against live data when the claim is
     // actually attempted, and they are the ones that decide.
     const claimable = useMemo(
-        () => boardClaimableBy(boardById(activeBoard), getCurrentUser()?.id ?? null),
+        () => boardClaimableBy(boardById(activeBoard), getCurrentUser()?.id ?? null, { admin: isAdmin() }),
         // invitesLoaded: the list arrived, so the answer may have changed.
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [activeBoard, invitesLoaded],
@@ -675,7 +678,7 @@ export default function ScoutingView({ players }) {
      * only forces the re-render, same as renameBoard's own refresh above.
      */
     const handleClaimBoard = async () => {
-        const result = await claimBoard(activeBoard, getCurrentUser()?.id ?? null);
+        const result = await claimBoard(activeBoard, getCurrentUser()?.id ?? null, { admin: isAdmin() });
         if (!result.ok) return;
         setEveryBoard(listBoards(null, { all: true }));
     };
@@ -947,6 +950,7 @@ export default function ScoutingView({ players }) {
                     onClose={() => { setAddOpen(false); setPendingImport(null); }}
                     onSubmit={handleAddProspects}
                     initialRows={pendingImport}
+                    boardLocked={readOnly}
                 />
             )}
 

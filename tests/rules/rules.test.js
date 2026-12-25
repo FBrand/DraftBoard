@@ -1087,6 +1087,21 @@ describe('what only an admin may do', () => {
         await assertFails(deleteDoc(doc(expert('dan-uid'), `email2author/${dan}`)));
     });
 
+    it('take over a board whose owner nobody has a record of', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            const db = ctx.firestore();
+            await setDoc(doc(db, 'boards/b_lost'), { a: 'lost-uid', o: 'lost-uid', s: 's_1', v: 'public' });
+        });
+        const take = (uid, board) => updateDoc(doc(expert(uid), `boards/${board}`), { o: uid });
+        await assertFails(take('ryan-uid', 'b_lost'));
+        await assertSucceeds(take('dan-uid', 'b_lost'));
+        // An owner with a record is held, admin or not.
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'boards/b_held'), { a: 'ryan-uid', o: 'ryan-uid', s: 's_1' });
+        });
+        await assertFails(take('dan-uid', 'b_held'));
+    });
+
     it('release a lead who is away', async () => {
         await env.withSecurityRulesDisabled(async (ctx) => {
             await setDoc(doc(ctx.firestore(), 'draft_state/s_1'), { o: 'away-uid' });

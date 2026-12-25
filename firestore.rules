@@ -730,7 +730,13 @@ service cloud.firestore {
                             && request.resource.data.o == request.auth.uid)
                         || (isExpert()
                             && request.resource.data.o == request.auth.uid
-                            && ownerRevoked(resource.data.o)));
+                            && ownerRevoked(resource.data.o))
+                        // An owner nobody has a record of can never be seen
+                        // to be revoked, so an admin may take the board over.
+                        || (isAdmin()
+                            && request.resource.data.o == request.auth.uid
+                            && resource.data.o != null
+                            && !exists(/databases/$(database)/documents/authors/$(resource.data.o))));
       // Nobody may delete an orphaned board (ownsBoardData does not cover
       // it), which matches "written by nobody" — only claiming is exempted,
       // and deleting is not claiming.

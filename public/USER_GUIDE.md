@@ -312,6 +312,9 @@ the clock. Drop a card:
 
 It is off by default. Mid-draft, a stray drag is expensive.
 
+On a phone, the **−** and **+** at the bottom shrink the board to show more
+positions at once, on the Draft and UDFA tabs.
+
 Each pick records the year, the overall pick number and the team. The **round
 is never guessed from the pick number** — compensatory picks make that
 arithmetic wrong from the third round on, and a confidently wrong round is

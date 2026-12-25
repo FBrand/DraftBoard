@@ -19,6 +19,15 @@ test('one expert maintains the shared board and another cannot edit it', async (
     await second.locator('.sg-row').first().click();
     await expect(second.locator('.side-panel.right-panel').getByRole('button', { name: /Avoid/ })).toHaveCount(0);
 
+    // Nothing is offered that would be dropped without a word.
+    await addPlayers(second).click();
+    await expect(second.locator('.add-prospects')).toContainText('not stored on it');
+    await second.locator('.add-prospects .close-button').click();
+    await second.locator('.view-tabbar button', { hasText: 'Draft Board' }).click();
+    await second.getByRole('button', { name: /^More/ }).first().click();
+    await expect(second.getByRole('menuitem', { name: /Save Picks/ })).toBeVisible();
+    await expect(second.getByRole('menuitem', { name: /Edit Board/ })).toHaveCount(0);
+
     await first.locator('.sg-row').first().click();
     await expect(first.locator('.side-panel.right-panel').getByRole('button', { name: /Avoid/ }).first()).toBeVisible();
 });

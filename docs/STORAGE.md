@@ -101,12 +101,15 @@ this order:
 | `seasons/{seasonId}` | the season stack |
 | `boards/{boardId}` | board records: label, slug, season, owner |
 | `boards/{boardId}/entries/{playerId}` | one board's placements |
-| `evaluations/{playerId}/{kind}/{ownerId}/{seasonId}/{remarkId}` | one remark |
-| `seasons/{seasonId}/charts/{stage}/rows/{rowId}` | depth-chart rows |
-| `seasons/{seasonId}/charts/{stage}/bands/{band}` | reserve and cuts |
-| `seasons/{seasonId}/stages/{base}` | the prospect pool and its like |
+| `evaluations/{playerId}/remarks/{ownerId}` | one author's remarks on one player |
+| `seasons/{seasonId}/charts/{stage}/scopes/{whose}/rows/{rowId}` | depth-chart rows: one person's, or `official` |
+| `seasons/{seasonId}/charts/{stage}/scopes/{whose}/bands/{band}` | reserve and cuts |
 | `seasons/{seasonId}/setup/{season\|facts}` | the "already seeded" markers |
-| `draft_state/{seasonId}` | whose turn it is |
+| `draft_state/{seasonId}` | whose turn it is, and the draft lead |
+| `maintainers/{seasonId}_{what}` | who publishes the shared board and each official chart |
+| `settings/show` and other settings | the season the show is on, and shared settings |
+| `email2author/{email}`, `admins/{email}` | invites and admins |
+| `author_names/{authorId}` | the name anybody may read |
 | `seasons/{seasonId}/picks` | **no such thing** — see below |
 
 Every one of these is adopted. There are no composite document ids left: a
@@ -139,7 +142,9 @@ The registry. One document per player, keyed by an opaque permanent id.
 
 In the app that is `{ name, position, school, team, draftYear, draftRound,
 draftPick, isUdfa, createdAt, updatedAt }` — plus `aliases[]`, `hidden`,
-`previousTeam` and the two athletic-matrix scores when they have values.
+`previousTeam`, the two athletic-matrix scores, `mergedInto` (the record it was
+folded into), `usedIn` and `inPools` (the seasons that load him and can rank
+him) when they have values.
 Timestamps are epoch milliseconds; an ISO string spends 24 characters carrying
 13 of fact.
 
@@ -234,10 +239,8 @@ season; that was the last document in the app stating its own address.
 
 ### `seasons`, `boards`, `authors`, `setup`, `stages` — under 2KB together
 
-`setup` holds markers: that a season's stages were initialised, and that the
-shipped player facts were laid over it. Both live in the **target** store rather
-than in this browser, so the first client to arrive seeds and every client
-after it reads the marker and does nothing.
+`setup` holds a marker that a season's stages were initialised. Only the seed
+script fills a store; the app never seeds.
 
 ---
 
@@ -258,10 +261,8 @@ Three things this needed, all of them real bugs first:
 
 - A pick can be somebody no rankings file has heard of. He is **registered**
   rather than dropped; dropping them cost 300 players.
-- `applyPlayerFacts` refilled blanks on every load, so clearing a draft was
-  undone on the next boot. It seeds once per season now, and only lays the 2026
-  outcome over the season the app shipped with — a season started in the app
-  drafts its own class.
+- Player facts were refilled on every load, so clearing a draft was undone on
+  the next boot. Only the seed script writes them now.
 - `hasDraft` asked the registry whether anyone was drafted, which the facts
   file answered yes to before anything had been. It asks the state document.
 
