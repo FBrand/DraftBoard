@@ -27,7 +27,7 @@ const BOARDS = 'boards';
 // stored document, which is already in short form, so the renamer is not in
 // the path here.
 const ENTRIES_STAMP = 'u';
-import { byId, canonicalId, resolve as resolvePlayer } from '../utils/playerRegistry';
+import { byId, canonicalId } from '../utils/playerRegistry';
 import { entryFields } from './fieldNames';
 import { markSeason } from '../utils/seasonPlayers';
 
@@ -94,19 +94,11 @@ export function openBoardEntries(boardIds) {
 }
 
 /**
- * The document id for one player on one board.
- *
- * The registry id when there is one, because that is the app's answer to "who
- * is this" and survives a correction to his name. Falling back to the identity
- * key — name folded for punctuation and case, plus base position — which is
- * the same thing nameMatcher uses to decide two entries are the same man.
+ * The document id for one player on one board: his registry id. An entry from
+ * before ids keeps the "name|POS" key it was filed under.
  */
 export function entryDocId(boardId, entry) {
-    if (entry.playerId) return entry.playerId;
-    const found = entry.name
-        ? resolvePlayer({ name: entry.name, position: entry.position }, { create: false })
-        : null;
-    return found || identityKey(entry.name, entry.position);
+    return entry.playerId || identityKey(entry.name, entry.position);
 }
 
 /**
@@ -149,26 +141,18 @@ export function readEntries(boardId) {
         const entry = entryFields.fat(doc);
         delete entry.boardId;
         delete entry.order;
-        // An entry filed under "name|POS" predates the player's record.
-        let playerId = canonicalId(id);
-        let record = byId(playerId);
-        if (!record && playerId.includes('|')) {
-            const [name, position] = playerId.split('|');
-            const found = resolvePlayer({ name, position }, { create: false });
-            if (found) {
-                playerId = found;
-                record = byId(found);
-            } else {
-                entry.name = entry.name || name;
-                entry.position = entry.position || position;
-            }
+        // An entry filed under "name|POS" is from before ids and names nobody.
+        if (id.includes('|')) {
+            const [name, position] = id.split('|');
+            entry.name ||= name;
+            entry.position ||= position;
+            return entry;
         }
-        if (playerId) {
-            entry.playerId = playerId;
-            if (record) {
-                entry.name = record.name;
-                if (record.school) entry.school = record.school;
-            }
+        entry.playerId = canonicalId(id);
+        const record = byId(entry.playerId);
+        if (record) {
+            entry.name = record.name;
+            if (record.school) entry.school = record.school;
         }
         return entry;
     });

@@ -30,24 +30,18 @@ import { repository } from './repository';
 import { boardFields } from './fieldNames';
 
 /**
- * The registry is what says who somebody is.
- *
- * An entry is a reference: its document key IS the player id, and the name
- * lives on the record. Falling back to the entry's own fields covers rows
- * written before ids existed; an entry that can name nobody is dropped rather
- * than rendered as a blank card.
+ * The registry is what says who somebody is: an entry is a reference, and one
+ * that names no record is nobody.
  */
 function identify(entry, seasonId) {
     const record = entry.playerId ? byId(entry.playerId) : null;
-    if (removedFrom(record, seasonId)) return null;
-    const name = record?.name ?? entry.name;
-    if (!name) return null;
+    if (!record || removedFrom(record, seasonId)) return null;
     return {
-        name,
-        position: record?.position ?? entry.position ?? '',
-        school: record?.school ?? '',
+        name: record.name,
+        position: record.position ?? entry.position ?? '',
+        school: record.school ?? '',
         // A merged record answers to the one kept.
-        id: record?.id ?? entry.playerId ?? null,
+        id: record.id,
     };
 }
 

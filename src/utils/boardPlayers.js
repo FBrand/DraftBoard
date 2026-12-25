@@ -42,9 +42,9 @@ export function resolveBoardPlayers(players, boardSlug, {
     // Matched first, so the entries nobody in the pool claims are known.
     // (Cast members with no entry come out unplaced.)
     players.forEach(p => entryFor(p.name, p));
-    const added = entries.filter(e => !used.has(e) && e.name
+    const added = entries.filter(e => !used.has(e) && e.playerId && e.name
         && !removedFrom(getRecord(e.playerId), board.seasonId)).map(e => ({
-        id: e.playerId ?? null,
+        id: e.playerId,
         name: e.name,
         position: e.position || getRecord(e.playerId)?.position || '',
         school: e.school || getRecord(e.playerId)?.school || '',

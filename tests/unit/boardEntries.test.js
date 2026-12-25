@@ -271,7 +271,7 @@ describe('two analysts editing one board', () => {
         expect(after.entries.find(e => e.name === 'Caleb Downs').round).toBe(3);
     });
 
-    it('resolves playerId from registry when omitted from entry', () => {
+    it('takes nobody to be meant by a name alone', () => {
         const id = board();
         // Entry with NO playerId:
         const entryWithoutId = {
@@ -284,8 +284,7 @@ describe('two analysts editing one board', () => {
 
         const loaded = loadState(id).entries;
         expect(loaded).toHaveLength(1);
-        expect(loaded[0].playerId).toBe('p_mendoza');
-        expect(loaded[0].name).toBe('Fernando Mendoza');
+        expect(loaded[0].playerId).toBeUndefined();
         expect(loaded[0].round).toBe(1);
     });
 });

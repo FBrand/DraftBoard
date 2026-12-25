@@ -26,7 +26,8 @@ describe('Scouting to Draft workflow', () => {
         ];
 
         // Ensure players are in registry
-        consensusPlayers.forEach(p => resolvePlayer(p, { create: true }));
+        consensusPlayers.forEach(p => { p.id = resolvePlayer(p, { create: true }); });
+        const [hunterId, wardId, carterId] = consensusPlayers.map(p => p.id);
 
         // 2. User creates a new board
         const board = await createBoard({ label: 'Felix Board' });
@@ -45,9 +46,9 @@ describe('Scouting to Draft workflow', () => {
 
         // 4. User ranks 3 players in Scouting
         const entries = [
-            { ...makeEntry('Travis Hunter', 'CB', 'Colorado'), round: 1, tier: 1, withinGroup: 1 },
-            { ...makeEntry('Cam Ward', 'QB', 'Miami'), round: 1, tier: 2, withinGroup: 1 },
-            { ...makeEntry('Abdul Carter', 'EDGE', 'Penn State'), round: 2, tier: 1, withinGroup: 1 },
+            { ...makeEntry('Travis Hunter', 'CB', 'Colorado', hunterId), round: 1, tier: 1, withinGroup: 1 },
+            { ...makeEntry('Cam Ward', 'QB', 'Miami', wardId), round: 1, tier: 2, withinGroup: 1 },
+            { ...makeEntry('Abdul Carter', 'EDGE', 'Penn State', carterId), round: 2, tier: 1, withinGroup: 1 },
         ];
         saveState(board.id, { version: 1, entries });
 
@@ -67,9 +68,9 @@ describe('Scouting to Draft workflow', () => {
 
         // 6. User now EDITS the ranking in Scouting (e.g. moves Cam Ward to Round 1 Tier 1)
         const updatedEntries = [
-            { ...makeEntry('Travis Hunter', 'CB', 'Colorado'), round: 1, tier: 1, withinGroup: 1 },
-            { ...makeEntry('Cam Ward', 'QB', 'Miami'), round: 1, tier: 1, withinGroup: 2 },
-            { ...makeEntry('Abdul Carter', 'EDGE', 'Penn State'), round: 2, tier: 1, withinGroup: 1 },
+            { ...makeEntry('Travis Hunter', 'CB', 'Colorado', hunterId), round: 1, tier: 1, withinGroup: 1 },
+            { ...makeEntry('Cam Ward', 'QB', 'Miami', wardId), round: 1, tier: 1, withinGroup: 2 },
+            { ...makeEntry('Abdul Carter', 'EDGE', 'Penn State', carterId), round: 2, tier: 1, withinGroup: 1 },
         ];
         saveState(board.id, { version: 1, entries: updatedEntries });
 
