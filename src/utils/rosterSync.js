@@ -22,6 +22,7 @@
  * browser. It is a function of three values and a fourth out: it belongs here.
  */
 import { makeSlot, rowsByPreference, specialistSpot } from './rosterState';
+import { rowsFor } from './positionTaxonomy';
 import { isDraftPick, isUndraftedSigning } from './draftPhase';
 
 /** The name on a cut/reserve entry, which may be a slot or a bare name. */
@@ -83,7 +84,9 @@ export function syncFromStages({ state, fa = null, draftedPlayers = [] }) {
 
         // A free 53-man slot: in a row of his own, and only then in a compatible
         // one. Full all round, he is left out; nobody is overwritten.
-        for (const [nth, rows] of groups.entries()) {
+        const own = rowsFor(declaredPos, { own: true });
+        const borrowed = label => label !== declaredPos && !own.includes(label) && rowsFor(declaredPos).includes(label);
+        for (const rows of groups) {
             const open = rows.map((id) => {
                 const limit = allChips.find(p => p.id === id)?.slots53 ?? 2;
                 const on53 = (dc[id] ?? []).slice(0, limit).filter(Boolean).length;
@@ -96,7 +99,8 @@ export function syncFromStages({ state, fa = null, draftedPlayers = [] }) {
                 if (arr[i]) continue;
                 arr[i] = makeSlot(name, '53', null, playerId);
                 placed += 1;
-                if (nth) elsewhere.push(`${name} at ${allChips.find(p => p.id === id).label}`);
+                const { label } = allChips.find(p => p.id === id);
+                if (borrowed(label)) elsewhere.push(`${name} at ${label}`);
                 return;
             }
         }

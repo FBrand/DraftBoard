@@ -17,7 +17,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | # | What | Detail |
 |---|---|---|
 | A1 | Test run is over your limits (10 min in all, Playwright 5, unit 1) | Unit 15 s. Full run 6.9 min at best, browser part 6.5; 12.8 min when the machine swaps. |
-| A2 | Unreliable tests | One database test (more than one batch) failed once; two browser tests need internet for Google fonts; `openPage` (viewer follows the lead) has failed twice; two private-board tests timed out under load. |
+| A2 | Unreliable tests | One database test (more than one batch) failed once; two browser tests need internet for Google fonts; `openPage` (viewer follows the lead) has failed twice; two private-board tests timed out under load. The shared tests left their pages open until 25 Dec (fixed); not seen since whether that was the cause. |
 | A3 | Vulnerable packages on `firebase0.2` | 48 reported: 4 critical, 19 high. Without development packages: 1 critical, 5 high, all under `firebase`; the critical one belongs to a part the app does not import. The built bundle was not inspected. Separate, tested commit, as you asked. Clearing `vitest` needs a major upgrade. |
 | A4 | Stale documents | `ROADMAP.md` still lists rollover, duplicate merging and the draft board following the store as not started. The open parts of `BUGS.md` and the coverage summary are old pictures. |
 | A5 | A lead's pick once did not register (own draft) | Seen by the Reviewer, unexplained. |

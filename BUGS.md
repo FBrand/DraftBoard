@@ -22,6 +22,7 @@ a measurement has been wrong more than once here.
 | # | What | State |
 |---|---|---|
 | RW1 | An OT placed by the app (sync, and since the forms stopped asking, signing) could land at RG: a compatible position's emptier row beat his own. Found by the Reviewer. His own rows come first now. | FIXED |
+| RW2 | Sync put a free agent whose row was full on the same footing for every other row: a left tackle could go to guard with right tackle free. Found by the Reviewer. His row, then the other rows of his position, then compatible ones. | FIXED |
 
 ## Importing a board file, 2026-12-25
 

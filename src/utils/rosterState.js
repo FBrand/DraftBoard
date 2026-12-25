@@ -284,8 +284,8 @@ export { canPublish } from './officialVersion';
  * The row ids a position may go to, in groups, best first: the rows that are its
  * own, then a compatible position's. Empty when the chart has nowhere for it.
  *
- * Own means the label, or what the position tables tick for it; an OT has no row
- * called OT and two of its own, LT and RT. Only where the chart offers neither
+ * The row named comes first, as free agency files a man under one; then the other
+ * rows the position tables tick for it (OT: LT and RT). Only where the chart offers neither
  * kind does the major position (the part before the dot) count.
  */
 export function rowsByPreference(declaredPos, positionConfig) {
@@ -294,9 +294,9 @@ export function rowsByPreference(declaredPos, positionConfig) {
     const among = labels => ids(p => labels.includes(p.label));
 
     const exact = ids(p => p.label === declaredPos);
-    const own = exact.length ? exact : among(rowsFor(declaredPos, { own: true }));
-    const compatible = among(rowsFor(declaredPos)).filter(id => !own.includes(id));
-    const groups = [own, compatible].filter(g => g.length);
+    const kin = among(rowsFor(declaredPos, { own: true })).filter(id => !exact.includes(id));
+    const compatible = among(rowsFor(declaredPos)).filter(id => !exact.includes(id) && !kin.includes(id));
+    const groups = [exact, kin, compatible].filter(g => g.length);
     if (groups.length) return groups;
 
     const major = String(declaredPos).split('.')[0];
