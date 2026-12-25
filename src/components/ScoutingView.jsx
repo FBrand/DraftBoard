@@ -7,7 +7,6 @@ import BoardSwitcher from './BoardSwitcher';
 import { rowsFromBoardFile } from '../utils/boardImport';
 import CreateBoardModal from './CreateBoardModal';
 import * as scoutingState from '../utils/scoutingState';
-import { buildNameIndex, findMatchingIndex, resolvePlayerIndex } from '../utils/nameMatcher';
 import useScoutingLayout from '../hooks/useScoutingLayout';
 import Menu from './Menu';
 import { exportBoardCSV } from '../utils/boardCsv';
@@ -171,25 +170,11 @@ export default function ScoutingView({ players }) {
 
     const state = boards[activeBoard] ?? { version: 1, entries: [] };
 
-    const entryIndex = useMemo(() => buildNameIndex(state.entries), [state.entries]);
-
-    // Entries are joined to players by registry id. The name path below is a
-    // fallback for entries written before ids existed and for players who have
-    // left the pool — a name is not an identity on its own (two players can
-    // share one), which is why the qualifier is passed when there is no id.
     const entryById = useMemo(
         () => new Map(state.entries.filter(e => e.playerId).map(e => [e.playerId, e])),
         [state.entries],
     );
-
-    const entryFor = (name, qualifier) => {
-        if (qualifier?.id) {
-            const hit = entryById.get(qualifier.id);
-            if (hit) return hit;
-        }
-        const idx = findMatchingIndex(name, entryIndex, qualifier);
-        return idx !== -1 ? state.entries[idx] : null;
-    };
+    const entryFor = (name, qualifier) => entryById.get(qualifier?.id) ?? null;
 
     // Scouting's "Total Rank", "Position Rank" and "Round.Group" are not a
     // parallel set of fields — they ARE the board's own parameters, the ones
@@ -205,7 +190,7 @@ export default function ScoutingView({ players }) {
     const effectivePlayers = useMemo(
         () => rankBoard(boardPlayers, entryFor),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [boardPlayers, entryIndex],
+        [boardPlayers, entryById],
     );
 
     const selectedPlayer = selectedParam
@@ -276,7 +261,7 @@ export default function ScoutingView({ players }) {
             return entry?.tag === tagFilter;
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [effectivePlayers, tagFilter, entryIndex]);
+    }, [effectivePlayers, tagFilter, entryById]);
 
     // Already ordered by effective rank above.
     const orderedPlayers = effectivePlayers;
@@ -294,13 +279,11 @@ export default function ScoutingView({ players }) {
         const out = [...entries];
         const now = new Date().toISOString();
 
-        let idx = player.id ? out.findIndex(e => e.playerId === player.id) : -1;
-        if (idx === -1) idx = findMatchingIndex(player.name, buildNameIndex(out), player);
+        const idx = out.findIndex(e => e.playerId === player.id);
 
         if (idx !== -1) {
             out[idx] = {
                 ...out[idx],
-                playerId: out[idx].playerId ?? player.id ?? null,
                 ...placement,
                 updatedAt: now,
             };
@@ -351,26 +334,17 @@ export default function ScoutingView({ players }) {
     };
 
     const saveEntry = (updated) => {
-        const current = effectivePlayers.find(p => p.id && p.id === updated.playerId)
-            ?? (selectedPlayer?.name === updated.name ? selectedPlayer : effectivePlayers.find(p => p.name === updated.name));
+        if (!updated.playerId) return;
+        const current = effectivePlayers.find(p => p.id === updated.playerId) ?? null;
         const wantedRank = updated.personalRank;
         const wantedRound = updated.round;
 
         const boardState = boards[activeBoard];
         let entries = [...boardState.entries];
-        // `updated` now carries playerId (see ScoutingControls.commit()) for
-        // any card that had one to give — id-first, never re-deriving
-        // identity from a name this save already knows.
-        const idx = resolvePlayerIndex(
-            { id: updated.playerId, name: updated.name, position: updated.position },
-            entries,
-            'playerId',
-        );
+        const idx = entries.findIndex(e => e.playerId === updated.playerId);
         // personalRank is derived, never stored — strip it before persisting
         // so a stale copy can't start competing with the derivation.
         const { personalRank: _drop, ...persisted } = updated;
-        // Keep the entry tied to the player, whichever card saved it.
-        if (!persisted.playerId && current?.id) persisted.playerId = current.id;
         // Placing him again undoes a clear — otherwise the flag would keep
         // him unranked no matter where he was put.
         if (persisted.round != null) persisted.cleared = false;
@@ -506,29 +480,9 @@ export default function ScoutingView({ players }) {
             .filter(({ id }) => !boardPlayers.some(p => p.id === id))
             .map(({ row, id }) => ({ ...toPoolPlayer(row), id }))];
 
-        // rankBoard calls its resolver as entryFor(p.name, p) — the same
-        // shape as this file's own `entryFor` above — so `pool`'s existing,
-        // already-registered players carry a real id in that second argument
-        // and should be matched on it, same as everywhere else in this file.
-        // The bare fallback stays qualified-only for entries genuinely
-        // lacking one: a brand-new prospect typed into this very submission
-        // (see toPoolPlayer, which never sets an id — there is nothing to
-        // match by yet, so this is honest ingestion, not a missed id-first
-        // check) or a legacy entry written before ids existed. Previously
-        // this returned a one-argument closure that silently discarded
-        // whatever qualifier rankBoard passed it, so even the
-        // already-registered half of `pool` was never matched by id at all.
         const lookup = (list) => {
-            const i = buildNameIndex(list);
             const byId = new Map(list.filter(e => e.playerId).map(e => [e.playerId, e]));
-            return (name, qualifier) => {
-                if (qualifier?.id) {
-                    const hit = byId.get(qualifier.id);
-                    if (hit) return hit;
-                }
-                const at = findMatchingIndex(name, i, qualifier);
-                return at !== -1 ? list[at] : null;
-            };
+            return (name, player) => byId.get(player?.id) ?? null;
         };
 
         let ordering = rankBoard(pool, lookup(entries));
@@ -575,11 +529,7 @@ export default function ScoutingView({ players }) {
         const next = {};
         boardList.forEach(({ id: b }) => {
             const board = scoutingState.loadState(b);
-            // previous.id first — a rename propagates by IDENTITY, not by
-            // whatever name/position/school he happened to have a moment ago
-            // on THIS particular board. Qualified name match stays the
-            // fallback for a board written before ids existed.
-            const idx = resolvePlayerIndex(previous, board.entries, 'playerId');
+            const idx = board.entries.findIndex(e => e.playerId === previous.id);
             if (idx !== -1) {
                 // The position lands on the board being edited and nowhere
                 // else. Every other board keeps whatever its analyst thinks.
