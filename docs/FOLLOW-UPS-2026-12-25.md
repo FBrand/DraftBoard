@@ -27,14 +27,21 @@ plan on 25 December unless it says otherwise.
 
 | # | What | Suggestion |
 |---|---|---|
-| D1 | (25 Dec: withdrawn by review; nobody has checked such copies exist) Personal roster copies made before the "only looking" fix stay, and no longer follow the official one. Delete the copies identical to it? | delete |
-| D2 | (25 Dec: the user said no; it keeps asking) Importing an old session file asks about every name (519 in a full test). Add "take the first suggestion for all"? | leave as is |
-| D3 | (yes, 25 Dec; done) `CLAUDE.md` still describes matching by name and older seeding. May I update it? | yes |
 | D4 | GitHub reports vulnerable packages on `master`. Update them there? | yes, when `master` is next touched |
-| D5 | (25 Dec: decide again after looking at replacements for browser storage) Plan item I5, discarding cached remarks in the shared build. They are only in memory and small. Drop it? | drop |
-| D6 | (done 25 Dec: admin only; SPEC §5 changed as approved) Any expert may move or delete the show's season pointer, or change a season's year, which lifts the pick protection. | leave as is |
 | D7 | The GitHub token given on 24 December lasts 30 days and is in this session's log. Revoke it when the work is done. | revoke |
-| D8 | (decided 25 Dec: build the selector; done) SPEC lets each personal roster be visible to its owner, experts or everybody, but no screen opens another person's roster. Build that screen, or drop the setting? | drop until wanted |
+
+## Answered
+
+| # | Question | Your answer (25 Dec) |
+|---|---|---|
+| D2 | Take players from an old session file without asking when the name is unambiguous? | No, keep asking. |
+| D3 | May `CLAUDE.md` be updated? | Yes. Done. |
+| D5 | Drop plan item I5, discarding cached remarks? | Decide again after looking at replacements for browser storage. |
+| D6 | May any expert move the show's season? | Admin only. Done; SPEC §5 changed. |
+| D8 | Build a screen that shows other people's rosters, or drop the visibility setting? | Build it, for roster and free agency. Done. |
+
+D1 (deleting old roster copies) is not a question any more: review withdrew it,
+since nobody has checked that such copies exist. Nothing is built for it.
 
 ## Parked
 
