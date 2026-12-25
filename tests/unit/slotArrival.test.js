@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeSlot } from '../../src/utils/rosterState';
 import { formatRosterList, parseRosterList, placeRoster } from '../../src/utils/rosterList';
-import { parseRosterLayout } from '../../scripts/seed/rosterLayout';
 
 /** Out to the app's roster file and back onto the same rows. */
 const roundTrip = from => placeRoster(from.positionConfig, parseRosterList(formatRosterList(from, () => null))
@@ -17,19 +16,21 @@ const roundTrip = from => placeRoster(from.positionConfig, parseRosterList(forma
  * IR and any ordinary slot move. The file dropped it too, because cuts and IR
  * were written as bare names.
  */
+const layout = { offense: [{ id: 'wr', label: 'WR.Z', slots53: 2 }, { id: 'qb', label: 'QB', slots53: 2 }], defense: [] };
 const FILE = [
-    'Phase,pos,slots53,slot1,slot2,slot3',
-    'O,WR.Z,2,Tyquan Thornton,Andrew Armstrong:FA,R:Omari Evans:UDFA',
-    'O,QB,2,Patrick Mahomes:17/1,Justin Fields:FA',
-    'IR,IR,,Omarr Norman-Lott:IR',
-    'CUT,CUT,,Some Cut Guy:FA',
+    'name,spot,zone,arrival',
+    'Tyquan Thornton,WR.Z,53,', 'Andrew Armstrong,WR.Z,53,FA', 'Omari Evans,WR.Z,reserve,UDFA',
+    'Patrick Mahomes,QB,53,17/1', 'Justin Fields,QB,53,FA',
+    'Omarr Norman-Lott,,IR,IR', 'Some Cut Guy,,cut,FA',
 ].join('\n');
+const fromFile = () => placeRoster(layout, parseRosterList(FILE)
+    .map(r => ({ spot: r.spot, slot: makeSlot(r.name, r.zone, r.arrival || null) })));
 
 describe('a slot carries how the player arrived', () => {
     it('keeps arrival through a file round trip, including cuts and IR', () => {
-        const back = roundTrip(parseRosterLayout(FILE));
+        const back = roundTrip(fromFile());
 
-        const wr = back.depthChart[Object.keys(back.depthChart).find(k => k.includes('WR.Z'))];
+        const { wr } = back.depthChart;
         expect(wr.find(s => s?.name === 'Andrew Armstrong').arrival).toBe('FA');
         expect(wr.find(s => s?.name === 'Omari Evans').arrival).toBe('UDFA');
 

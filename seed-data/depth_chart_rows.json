@@ -1,0 +1,350 @@
+{
+  "roster": {
+    "offense": [
+      {
+        "id": "O-WR.Z-0",
+        "label": "WR.Z",
+        "slots53": 2
+      },
+      {
+        "id": "O-WR.X-0",
+        "label": "WR.X",
+        "slots53": 2
+      },
+      {
+        "id": "O-WR.S-0",
+        "label": "WR.S",
+        "slots53": 2
+      },
+      {
+        "id": "O-LT-0",
+        "label": "LT",
+        "slots53": 2
+      },
+      {
+        "id": "O-LG-0",
+        "label": "LG",
+        "slots53": 2
+      },
+      {
+        "id": "O-C-0",
+        "label": "C",
+        "slots53": 2
+      },
+      {
+        "id": "O-RG-0",
+        "label": "RG",
+        "slots53": 2
+      },
+      {
+        "id": "O-RT-0",
+        "label": "RT",
+        "slots53": 2
+      },
+      {
+        "id": "O-TE-0",
+        "label": "TE",
+        "slots53": 4
+      },
+      {
+        "id": "O-QB-0",
+        "label": "QB",
+        "slots53": 3
+      },
+      {
+        "id": "O-RB-0",
+        "label": "RB",
+        "slots53": 4
+      }
+    ],
+    "defense": [
+      {
+        "id": "D-LDE-0",
+        "label": "LDE",
+        "slots53": 3
+      },
+      {
+        "id": "D-DT.3T-0",
+        "label": "DT.3T",
+        "slots53": 2
+      },
+      {
+        "id": "D-DT.1T-0",
+        "label": "DT.1T",
+        "slots53": 2
+      },
+      {
+        "id": "D-RDE-0",
+        "label": "RDE",
+        "slots53": 2
+      },
+      {
+        "id": "D-LB.W-0",
+        "label": "LB.W",
+        "slots53": 2
+      },
+      {
+        "id": "D-LB.M-0",
+        "label": "LB.M",
+        "slots53": 3
+      },
+      {
+        "id": "D-CB.L-0",
+        "label": "CB.L",
+        "slots53": 2
+      },
+      {
+        "id": "D-S.S-0",
+        "label": "S.S",
+        "slots53": 2
+      },
+      {
+        "id": "D-S.F-0",
+        "label": "S.F",
+        "slots53": 2
+      },
+      {
+        "id": "D-CB.R-0",
+        "label": "CB.R",
+        "slots53": 2
+      },
+      {
+        "id": "D-CB.N-0",
+        "label": "CB.N",
+        "slots53": 2
+      }
+    ]
+  },
+  "roster_predraft": {
+    "offense": [
+      {
+        "id": "O-WR.Z-0",
+        "label": "WR.Z",
+        "slots53": 2
+      },
+      {
+        "id": "O-WR.X-0",
+        "label": "WR.X",
+        "slots53": 2
+      },
+      {
+        "id": "O-WR.S-0",
+        "label": "WR.S",
+        "slots53": 2
+      },
+      {
+        "id": "O-LT-0",
+        "label": "LT",
+        "slots53": 2
+      },
+      {
+        "id": "O-LG-0",
+        "label": "LG",
+        "slots53": 2
+      },
+      {
+        "id": "O-C-0",
+        "label": "C",
+        "slots53": 2
+      },
+      {
+        "id": "O-RG-0",
+        "label": "RG",
+        "slots53": 2
+      },
+      {
+        "id": "O-RT-0",
+        "label": "RT",
+        "slots53": 2
+      },
+      {
+        "id": "O-TE-0",
+        "label": "TE",
+        "slots53": 4
+      },
+      {
+        "id": "O-QB-0",
+        "label": "QB",
+        "slots53": 3
+      },
+      {
+        "id": "O-RB-0",
+        "label": "RB",
+        "slots53": 4
+      }
+    ],
+    "defense": [
+      {
+        "id": "D-LDE-0",
+        "label": "LDE",
+        "slots53": 3
+      },
+      {
+        "id": "D-DT.3T-0",
+        "label": "DT.3T",
+        "slots53": 2
+      },
+      {
+        "id": "D-DT.1T-0",
+        "label": "DT.1T",
+        "slots53": 2
+      },
+      {
+        "id": "D-RDE-0",
+        "label": "RDE",
+        "slots53": 2
+      },
+      {
+        "id": "D-LB.W-0",
+        "label": "LB.W",
+        "slots53": 2
+      },
+      {
+        "id": "D-LB.M-0",
+        "label": "LB.M",
+        "slots53": 3
+      },
+      {
+        "id": "D-CB.L-0",
+        "label": "CB.L",
+        "slots53": 2
+      },
+      {
+        "id": "D-S.S-0",
+        "label": "S.S",
+        "slots53": 2
+      },
+      {
+        "id": "D-S.F-0",
+        "label": "S.F",
+        "slots53": 2
+      },
+      {
+        "id": "D-CB.R-0",
+        "label": "CB.R",
+        "slots53": 2
+      },
+      {
+        "id": "D-CB.N-0",
+        "label": "CB.N",
+        "slots53": 2
+      }
+    ]
+  },
+  "roster_2025_end": {
+    "offense": [
+      {
+        "id": "O-WR.Z-0",
+        "label": "WR.Z",
+        "slots53": 2
+      },
+      {
+        "id": "O-WR.X-0",
+        "label": "WR.X",
+        "slots53": 2
+      },
+      {
+        "id": "O-WR.S-0",
+        "label": "WR.S",
+        "slots53": 2
+      },
+      {
+        "id": "O-LT-0",
+        "label": "LT",
+        "slots53": 2
+      },
+      {
+        "id": "O-LG-0",
+        "label": "LG",
+        "slots53": 2
+      },
+      {
+        "id": "O-C-0",
+        "label": "C",
+        "slots53": 2
+      },
+      {
+        "id": "O-RG-0",
+        "label": "RG",
+        "slots53": 2
+      },
+      {
+        "id": "O-RT-0",
+        "label": "RT",
+        "slots53": 2
+      },
+      {
+        "id": "O-TE-0",
+        "label": "TE",
+        "slots53": 4
+      },
+      {
+        "id": "O-QB-0",
+        "label": "QB",
+        "slots53": 3
+      },
+      {
+        "id": "O-RB-0",
+        "label": "RB",
+        "slots53": 4
+      }
+    ],
+    "defense": [
+      {
+        "id": "D-LDE-0",
+        "label": "LDE",
+        "slots53": 3
+      },
+      {
+        "id": "D-DT.3T-0",
+        "label": "DT.3T",
+        "slots53": 2
+      },
+      {
+        "id": "D-DT.1T-0",
+        "label": "DT.1T",
+        "slots53": 2
+      },
+      {
+        "id": "D-RDE-0",
+        "label": "RDE",
+        "slots53": 2
+      },
+      {
+        "id": "D-LB.W-0",
+        "label": "LB.W",
+        "slots53": 2
+      },
+      {
+        "id": "D-LB.M-0",
+        "label": "LB.M",
+        "slots53": 3
+      },
+      {
+        "id": "D-CB.L-0",
+        "label": "CB.L",
+        "slots53": 2
+      },
+      {
+        "id": "D-S.S-0",
+        "label": "S.S",
+        "slots53": 2
+      },
+      {
+        "id": "D-S.F-0",
+        "label": "S.F",
+        "slots53": 2
+      },
+      {
+        "id": "D-CB.R-0",
+        "label": "CB.R",
+        "slots53": 2
+      },
+      {
+        "id": "D-CB.N-0",
+        "label": "CB.N",
+        "slots53": 2
+      }
+    ]
+  }
+}

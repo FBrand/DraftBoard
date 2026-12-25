@@ -18,11 +18,17 @@
  * every player arrived, in the suffix on his name, and parseAcquisition reads
  * it on import — a second source for the same fact could only disagree with it.
  *
- *   node scripts/build-player-facts.mjs > public/player_facts_2026.csv
+ *   node scripts/build-player-facts.mjs > facts.tmp && mv facts.tmp seed-data/player_facts_2026.csv
+ *
+ * A player keeps the id the current file gives him; a new one gets a new id.
  *
  * Regenerate when a source updates; do not hand-edit the output.
  */
 import { readFileSync } from 'node:fs';
+import { prefixedId } from '../src/utils/ids.js';
+import { parseCsvLine } from '../src/utils/csvUtils.js';
+
+const HELD = new URL('../seed-data/player_facts_2026.csv', import.meta.url);
 
 const DRAFT = '/srv/dev/DraftBoard/Knowledgebase/draft2026.json';
 const STTM = '/srv/dev/DraftBoard/rankings/rankings_sttm_source.csv';
@@ -94,9 +100,16 @@ const csvField = (v) => {
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-const COLUMNS = ['name', 'position', 'school', 'draftYear', 'draftRound', 'draftPick', 'team'];
+const COLUMNS = ['id', 'name', 'position', 'school', 'draftYear', 'draftRound', 'draftPick', 'team'];
+const ids = new Map(readFileSync(HELD, 'utf8').split('\n').slice(1).filter(l => l.trim())
+    .map(parseCsvLine).map(([id, name]) => [norm(name), id]));
+const taken = new Set(ids.values());
 const out = [COLUMNS.join(',')];
-for (const row of rows.values()) out.push(COLUMNS.map(c => csvField(row[c])).join(','));
+for (const [key, row] of rows) {
+    const id = ids.get(key) ?? prefixedId('p', taken);
+    taken.add(id);
+    out.push(COLUMNS.map(c => csvField(c === 'id' ? id : row[c])).join(','));
+}
 process.stdout.write(out.join('\n') + '\n');
 
 const all = [...rows.values()];

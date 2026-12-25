@@ -317,14 +317,13 @@ async function build() {
     const { entriesPath } = await import(`${ROOT}/src/data/boardEntries.js`);
     const { seedInitialBoards, rankingsFileOf } = await import(`${ROOT}/scripts/seed/initialBoards.js`);
     const { seedFreeAgency } = await import(`${ROOT}/scripts/seed/freeAgency.js`);
-    const { readShippedRoster } = await import(`${ROOT}/scripts/seed/roster.js`);
+    const { readSeedChart } = await import(`${ROOT}/scripts/seed/chart.js`);
     const { applyPlayerFacts } = await import(`${ROOT}/scripts/seed/playerFacts.js`);
     const { seedExampleEvaluations } = await import(`${ROOT}/scripts/seed/exampleEvaluations.js`);
     const faState = await import(`${ROOT}/src/utils/faState.js`);
     const rosterState = await import(`${ROOT}/src/utils/rosterState.js`);
     const { writeDraft, DRAFT_STATE } = await import(`${ROOT}/src/data/draftStore.js`);
     const { deserializeDraftState } = await import(`${ROOT}/src/utils/sessionSerializer.js`);
-    const { reconcileDraft } = await import(`${ROOT}/src/utils/draftReconcile.js`);
     const { highestDraftPick } = await import(`${ROOT}/src/utils/draftPhase.js`);
 
     // seedInitialBoards() is the thing that knows what the shipped season IS:
@@ -368,45 +367,30 @@ async function build() {
         parsed.set(b.id, (parseRankings(readFileSync(file, 'utf8')) || []).filter(p => p?.name));
     }
 
-    // The union, joined on NAME — deliberately not on name+position. Analysts
-    // label the same player DL and EDGE all the time, and joining on position
-    // splits one man into two. This mirrors useBoardRankings.joinKeyFor; it is
-    // the one piece of logic restated here rather than imported, because that
-    // one lives inside a React hook.
+    // The union, joined on the id every row carries: an analyst's file may label
+    // a player differently, and it is still the same player.
     const union = new Map();
     for (const [, rows] of parsed) {
         for (const p of rows) {
-            const key = String(p.name).trim().toLowerCase();
-            if (!union.has(key)) union.set(key, { name: p.name, position: p.position ?? '', school: p.school ?? '' });
-            else {
-                const held = union.get(key);
-                if (!held.position && p.position) held.position = p.position;
-                if (!held.school && p.school) held.school = p.school;
-            }
+            if (!p.id) throw new Error(`A ranking row without an id: ${p.name}`);
+            if (!union.has(p.id)) union.set(p.id, { id: p.id, name: p.name, position: p.position ?? '', school: p.school ?? '' });
         }
     }
 
-    // One registry record per player, minted by the app's own resolver so the
-    // ids and the alias handling are the real ones.
-    const cast = [...union.values()];
     // They are this season's prospects, so each carries its class year.
-    const ids = resolveAll(cast.map(p => ({ ...p, draftYear: season.year })));
-    const idByName = new Map();
-    cast.forEach((p, i) => { if (ids[i]) idByName.set(String(p.name).trim().toLowerCase(), ids[i]); });
+    const cast = [...union.values()];
+    resolveAll(cast.map(p => ({ ...p, draftYear: season.year })));
 
     // Every board gets the whole cast, overlaid with its own file's placements.
     for (const b of boards) {
-        const own = new Map();
-        (parsed.get(b.id) ?? []).forEach(p => own.set(String(p.name).trim().toLowerCase(), p));
+        const own = new Map((parsed.get(b.id) ?? []).map(p => [p.id, p]));
 
         const pool = cast.map((p) => {
-            const key = String(p.name).trim().toLowerCase();
-            const mine = own.get(key);
+            const mine = own.get(p.id);
             return {
                 ...p,
                 // This analyst's reading of where he plays, where the file has one.
                 position: mine?.position || p.position,
-                id: idByName.get(key) ?? null,
                 // Absent from this analyst's file means unranked here, which is
                 // a null round rather than a bad one.
                 round: mine?.round ?? null,
@@ -447,51 +431,21 @@ async function build() {
     // bootstrap screen; there is no view here, so the two calls it makes are
     // made directly.
     if (rosterState.loadState() === null) {
-        rosterState.saveState(await readShippedRoster());
+        rosterState.saveState(readSeedChart('roster'));
     }
 
-    // The completed draft. This is the one piece of orchestration that is
-    // restated rather than imported, because in the app it lives inside
-    // useDraftState and a hook cannot be called here. It is the same three
-    // steps: deserialize the file, join it against the pool id-first, and
-    // set the next pick from the highest one recorded. UDFA rows carry the
-    // literal string rather than a number, which is why the pick counter
-    // comes from highestDraftPick and not from Math.max over the column.
+    // The completed draft. Its rows carry ids; a player no ranking file has (a
+    // UDFA, another class) is made here, because writeDraft only hangs picks on
+    // records. UDFA rows carry the literal string rather than a number, which is
+    // why the pick counter comes from highestDraftPick.
     const picksFile = `${ROOT}/seed-data/DraftBoard_Picks.csv`;
     if (existsSync(picksFile)) {
-        const imported = deserializeDraftState(readFileSync(picksFile, "utf8"));
-        if (imported.draftedPlayers.length || imported.ourPicksLeft.length) {
-            // The playerIds in the file are STALE and must be thrown away.
-            //
-            // DraftBoard_Picks.csv is an export, so it carries the ids the
-            // registry had when it was written. Seeding mints fresh ones, and
-            // nothing connects the two. Left in place they are worse than
-            // absent: writeDraft looks for records to hang the picks on with
-            // factsFor(id), gets nothing for an id that belongs to no player,
-            // and skips that pick without a word — all 257 of them. The draft
-            // then has a pick counter saying it finished and not one pick in
-            // it, which is exactly what the board showed.
-            //
-            // Dropped rather than remapped, so the join below resolves every
-            // pick by name against the registry that actually exists now.
-            const fromFile = imported.draftedPlayers.map(({ playerId, ...rest }) => rest);
-            const poolForDraft = cast.map((p, i) => ({ ...p, id: ids[i] ?? null }));
-            const { draftedPlayers } = reconcileDraft(poolForDraft, fromFile);
-            // Anybody the pool could not account for keeps no id, and
-            // writeDraft mints him — a UDFA or a player from another class is
-            // a real pick and has to end up in the registry, not dropped.
-            // A UDFA or a player from another class is a real pick and has to end
-            // up in the registry. Registering is the seeder's act: writeDraft
-            // hangs picks on records and never creates one.
-            const unresolved = draftedPlayers.filter(d => !d.playerId && !d.id);
-            if (unresolved.length) {
-                const minted = resolveAll(unresolved.map(d => ({ name: d.name, position: d.position, school: d.school })));
-                unresolved.forEach((d, i) => { d.playerId = minted[i]; });
-                console.log(`  ${unresolved.length} picks had no pool match; registered them.`);
-            }
+        const { draftedPlayers, ourPicksLeft } = deserializeDraftState(readFileSync(picksFile, "utf8"));
+        if (draftedPlayers.length || ourPicksLeft.length) {
+            resolveAll(draftedPlayers.map(d => ({ id: d.playerId, name: d.name, position: d.position, school: d.school })));
             writeDraft(season.id, {
                 draftedPlayers,
-                ourPicksLeft: imported.ourPicksLeft,
+                ourPicksLeft,
                 currentPick: (highestDraftPick(draftedPlayers) ?? 0) + 1,
                 remotePicks: [],
             });
