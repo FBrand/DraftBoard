@@ -82,6 +82,10 @@ Seed it with a service-account key (which bypasses the rules; never commit it):
 npm run seed:firestore -- --project <id> --key ./service-account.json --admin you@example.com
 ```
 
+The boards are the CSV files in `seed-data/<year>/boards`, one each, named by the
+file; `consensus` is the shared one. The year is `DRAFT_YEAR` in
+`scripts/seed/initialBoards.js` (2026), which the other season files describe too.
+
 `--admin <email>` also invites the first expert and makes him admin; without one
 nobody can invite anybody. The address must be exactly the one Google returns for
 the account.

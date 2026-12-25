@@ -12,7 +12,7 @@ export function boardsFromFolder(files) {
             const stem = file.replace(/\.csv$/i, '');
             const slug = stem.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
             const rows = (parseRankings(text) ?? []).filter(p => p?.name);
-            return { slug, label: stem.charAt(0).toUpperCase() + stem.slice(1), shared: slug === 'consensus', rows };
+            return { file, slug, label: stem.charAt(0).toUpperCase() + stem.slice(1), shared: slug === 'consensus', rows };
         })
         .sort((a, b) => b.shared - a.shared || a.slug.localeCompare(b.slug));
 }

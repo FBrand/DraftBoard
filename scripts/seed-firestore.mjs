@@ -415,7 +415,7 @@ async function build() {
     // pool built from board entries cannot contain a duplicate.
     const { reportRankingDuplicates } = await import(`${ROOT}/scripts/seed/checkRankings.mjs`);
     const files = seasonBoards(season.year);
-    reportRankingDuplicates(files.map(f => `${ROOT}/seed-data/${season.year}/boards/${f.slug}.csv`));
+    reportRankingDuplicates(files.map(f => `${ROOT}/seed-data/${season.year}/boards/${f.file}`));
 
     const boards = listBoards();
     if (!boards.length) throw new Error('seedInitialBoards() produced no boards.');

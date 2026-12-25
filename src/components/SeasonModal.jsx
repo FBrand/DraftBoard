@@ -5,7 +5,8 @@ import React, { useEffect, useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { listSeasons, currentSeason, viewedSeason, setViewedSeason, startSeason, scrapSeason, othersWorkingIn, showSeason, moveShow } from '../utils/seasons';
 import { listBoards } from '../utils/boardRegistry';
-import { amAdmin } from '../utils/people';
+import { followAdmins, isAdminEmail } from '../utils/people';
+import { currentUser } from '../utils/auth';
 
 /**
  * Seasons, and the two ways to move between them.
@@ -25,8 +26,11 @@ import { amAdmin } from '../utils/people';
 export default function SeasonModal({ isOpen, onClose, onChanged }) {
     const [confirmingRollback, setConfirmingRollback] = useState(false);
     const [moving, setMoving] = useState(null);
-    const [admin, setAdmin] = useState(false);
-    useEffect(() => { amAdmin().then(setAdmin, () => {}); }, []);
+    // Asked at every render: this is mounted before anybody is signed in.
+    const expert = isShared() && isExpert();
+    const [, setHeard] = useState(0);
+    useEffect(() => (isOpen && expert ? followAdmins(() => setHeard(n => n + 1)) : undefined), [isOpen, expert]);
+    const admin = expert && isAdminEmail(currentUser()?.email);
     // Null until typed in: the next year is what rolling over almost always means.
     const [typed, setYear] = useState(null);
     const [busy, setBusy] = useState(false);
