@@ -1001,6 +1001,53 @@ describe('the lead drafter', () => {
     });
 });
 
+describe('who may say who was picked', () => {
+    // s_1 is the 2026 season and the one the show points at.
+    const set = async (lead, player = { n: 'Love', y: 2026 }) => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            const db = ctx.firestore();
+            await setDoc(doc(db, 'settings/show'), { s: 's_1' });
+            await setDoc(doc(db, 'draft_state/s_1'), { o: lead });
+            await setDoc(doc(db, 'players/p_1'), player);
+        });
+    };
+    const as = uid => doc(expert(uid), 'players/p_1');
+    const picked = { n: 'Love', y: 2026, k: 3, t: 'ARI' };
+
+    it('is the lead', async () => {
+        await set('dan-uid');
+        await assertFails(updateDoc(as('ryan-uid'), { k: 3 }));
+        await assertSucceeds(updateDoc(as('dan-uid'), { k: 3 }));
+    });
+
+    it('is nobody while nobody leads, not even for a new record', async () => {
+        await set(null);
+        await assertFails(updateDoc(as('ryan-uid'), { k: 3 }));
+        await assertFails(setDoc(doc(expert('ryan-uid'), 'players/p_2'), picked));
+    });
+
+    it('leaves the rest of a drafted player to any expert', async () => {
+        await set('dan-uid', picked);
+        await assertSucceeds(updateDoc(as('ryan-uid'), { n: 'J. Love', t: 'KC', u: false }));
+        await assertFails(updateDoc(as('ryan-uid'), { k: 4 }));
+        await assertFails(updateDoc(as('ryan-uid'), { k: null }));
+        await assertFails(deleteDoc(as('ryan-uid')));
+    });
+
+    it('lets any expert clear a pick while nobody leads, as scrapping needs', async () => {
+        await set(null, picked);
+        await assertSucceeds(updateDoc(as('ryan-uid'), { k: null }));
+    });
+
+    it('cannot be got round by changing the year, and leaves other years alone', async () => {
+        await set('dan-uid', picked);
+        await assertFails(updateDoc(as('ryan-uid'), { k: 9, y: 2025 }));
+        await set('dan-uid', { n: 'Old', y: 2021, k: 30 });
+        await assertSucceeds(updateDoc(as('ryan-uid'), { k: 31 }));
+        await assertFails(updateDoc(as('ryan-uid'), { k: 1, y: 2026 }));
+    });
+});
+
 /**
  * A revoked lead does not freeze the draft.
  *

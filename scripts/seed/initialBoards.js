@@ -114,6 +114,9 @@ export async function seedInitialBoards() {
         repository.commit(BOARDS_COLLECTION, boards.map(({ id, ...rest }) => ({ id, doc: boardFields.lean(rest) }))),
         repository.commit(EMAIL2AUTHOR, invites),
         repository.commit(AUTHOR_NAMES, names),
+        // Which season the show is on. The rules read it to decide whose picks
+        // need the lead drafter.
+        repository.set('settings', 'show', { s: seasonId, f: seasonId, by: 'seed', at: createdAt }),
     ]);
 
     return { season, boards, authors };

@@ -354,9 +354,35 @@ service cloud.firestore {
     // school is true for everybody, which is exactly why a viewer must not be
     // able to do it.
 
+    // Who was taken at which pick is the show's lead drafter's to say. `k` is
+    // the pick number and `y` the draft year. Only the year of the season the
+    // show's pointer names is held this way; older picks stay correctable, and
+    // team, year, round and UDFA stay any expert's, because signing and import
+    // write them. A pick may also be cleared by any expert while nobody leads,
+    // which is what scrapping a season needs.
+    function leadOf(seasonId) {
+      return exists(/databases/$(database)/documents/draft_state/$(seasonId))
+          ? get(/databases/$(database)/documents/draft_state/$(seasonId)).data.get('o', null)
+          : null;
+    }
+
+    function pickAllowed(before, after) {
+      return before.get('k', null) == after.get('k', null)
+          || showPickAllowed(before, after, showSeasonId());
+    }
+
+    function showPickAllowed(before, after, show) {
+      return show == null
+          || (before.get('y', null) != seasonYear(show) && after.get('y', null) != seasonYear(show))
+          || leadOf(show) == request.auth.uid
+          || (after.get('k', null) == null && leadOf(show) == null);
+    }
+
     match /players/{playerId} {
       allow read: if true;
-      allow write: if isExpert();
+      allow create: if isExpert() && pickAllowed({}, request.resource.data);
+      allow update: if isExpert() && pickAllowed(resource.data, request.resource.data);
+      allow delete: if isExpert() && pickAllowed(resource.data, {});
     }
 
     // An author IS a person: the document key is his Firebase Auth uid, so
