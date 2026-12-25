@@ -1,10 +1,11 @@
 import { ConfirmDialog } from './Dialogs';
 import { isShared } from '../utils/session';
 import { isExpert } from '../utils/permissions';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { listSeasons, currentSeason, viewedSeason, setViewedSeason, startSeason, scrapSeason, othersWorkingIn, showSeason, moveShow } from '../utils/seasons';
 import { listBoards } from '../utils/boardRegistry';
+import { amAdmin } from '../utils/people';
 
 /**
  * Seasons, and the two ways to move between them.
@@ -24,6 +25,8 @@ import { listBoards } from '../utils/boardRegistry';
 export default function SeasonModal({ isOpen, onClose, onChanged }) {
     const [confirmingRollback, setConfirmingRollback] = useState(false);
     const [moving, setMoving] = useState(null);
+    const [admin, setAdmin] = useState(false);
+    useEffect(() => { amAdmin().then(setAdmin, () => {}); }, []);
     // Null until typed in: the next year is what rolling over almost always means.
     const [typed, setYear] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -89,6 +92,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
             if (!out.ok) {
                 setError({
                     'nothing-underneath': 'There is no earlier season to go back to.',
+                    'show-season': 'This is the season the show is in, so only an admin can remove it.',
                     'lead-held': 'Somebody else holds the draft lead for this season, so it cannot be scrapped.',
                     'maintainer-held': 'Somebody else maintains an official chart of this season, so it cannot be scrapped.',
                     unread: 'Could not read what is stored, so nothing was changed. Try again.',
@@ -148,7 +152,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                         <button type="button" className="ap-link" disabled={busy}
                                             onClick={() => enter(s.year)}>Work in {s.year}</button>
                                     )}
-                                    {isShared() && isExpert() && s.id !== show?.id && (
+                                    {isShared() && admin && s.id !== show?.id && (
                                         <button type="button" className="ap-link" disabled={busy}
                                             onClick={() => setMoving(s)}>Make it the show's</button>
                                     )}

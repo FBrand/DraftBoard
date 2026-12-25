@@ -9,6 +9,7 @@ import { initialiseSeason, openSetup } from './seasonInit';
 import { listBoards } from './boardRegistry';
 import { removeOwnDraft } from '../data/ownDraft';
 import { repository } from '../data/repository';
+import { amAdmin } from './people';
 import { setSeasonSource } from './appSettings';
 
 export function listSeasons({ all = false } = {}) {
@@ -145,7 +146,7 @@ export async function startSeason(year) {
     if (unread) throw new Error(UNREAD);
 
     // Written down before there is anything newer to mistake for it.
-    if (show && !repository.get(SETTINGS, 'show')) await moveShow(show.id);
+    if (show && !repository.get(SETTINGS, 'show') && await amAdmin()) await moveShow(show.id);
     if (!found || scrapped) await write(SEASONS, seasonFields, season);
 
     initialiseSeason(season.id, { carryRosterFrom: from?.id ?? null });
@@ -223,6 +224,10 @@ export async function scrapSeason() {
     const last = !othersIn(outgoing.id).length;
     const lead = draftLead(outgoing.id);
     if (last && lead && lead !== repository.identity()) return { ok: false, reason: 'lead-held' };
+    // Removing the season the show is in moves the show, which is an admin's to do.
+    if (last && repository.get(SETTINGS, 'show')?.s === outgoing.id && !await amAdmin()) {
+        return { ok: false, reason: 'show-season' };
+    }
     const stages = ['rosterState', 'fa_state_v1'];
     const kept = stage => holderOf(MAINTAINERS, roleId(outgoing.id, stage));
     if (last && stages.some(stage => kept(stage) && kept(stage) !== repository.identity())) {

@@ -87,3 +87,27 @@ describe('what must go on working', () => {
         await assertSucceeds(updateDoc(doc(db, 'authors/plain'), { x: true }));
     });
 });
+
+describe('which season the show is in', () => {
+    const at = (who, path) => doc(as(who), path);
+    it('is moved, made and removed by an admin only', async () => {
+        await assertFails(updateDoc(at('plain', 'settings/show'), { s: 's_2' }));
+        await assertFails(setDoc(at('plain', 'settings/show'), { s: 's_2' }));
+        await assertFails(deleteDoc(at('plain', 'settings/show')));
+        await assertSucceeds(updateDoc(at('boss', 'settings/show'), { s: 's_2' }));
+        await assertSucceeds(setDoc(at('plain', 'settings/app'), { x: 1 }));
+    });
+    it('cannot be shifted through the season itself', async () => {
+        await assertFails(updateDoc(at('plain', 'seasons/s_1'), { y: 2030 }));
+        await assertFails(updateDoc(at('plain', 'seasons/s_1'), { t: 'scrapped' }));
+        await assertFails(deleteDoc(at('plain', 'seasons/s_1')));
+        await assertSucceeds(updateDoc(at('boss', 'seasons/s_1'), { y: 2030 }));
+        await assertSucceeds(updateDoc(at('boss', 'seasons/s_1'), { t: 'scrapped' }));
+    });
+    it('leaves experts their seasons: making one, changing it, scrapping one the show is not in', async () => {
+        await assertSucceeds(setDoc(at('plain', 'seasons/s_3'), { y: 2028, t: 'open' }));
+        await assertSucceeds(updateDoc(at('plain', 'seasons/s_1'), { m: true }));
+        await assertSucceeds(updateDoc(at('plain', 'seasons/s_2'), { t: 'scrapped' }));
+        await assertSucceeds(updateDoc(at('plain', 'seasons/s_2'), { t: 'open' }));
+    });
+});

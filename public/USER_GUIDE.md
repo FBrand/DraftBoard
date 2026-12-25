@@ -73,6 +73,10 @@ earlier roster. Players and rankings stay. When the last expert leaves, the
 official roster and free agency and the draft picks are wiped too, and the
 season is hidden.
 
+On the shared version the **show** is in one season: what the live draft runs in
+and the audience sees. Only an admin moves it (**Make it the show's**), and only
+an admin can roll back in a way that removes the show's season.
+
 ---
 
 ## Is my work saved?
@@ -103,8 +107,8 @@ a show, export.
 
 On the shared version, **Manage → Manage Experts** lists who may publish. Some
 experts are **admins**: only they can invite or remove experts, make or unmake
-other admins, and release the draft lead of somebody who is away. Nobody can
-remove themselves, so one admin always remains.
+other admins, move the show to another season, and release the draft lead of
+somebody who is away. Nobody can remove themselves, so one admin always remains.
 
 The **shared board**, the **official roster** and the **official free agency
 board** each have one **maintainer**. Only the maintainer changes the shared

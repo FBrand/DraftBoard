@@ -544,12 +544,24 @@ service cloud.firestore {
     // App-wide settings: position tables, positional value, the matrix link.
     match /settings/{docId} {
       allow read: if true;
-      allow write: if isExpert();
+      // Which season the show is in is an admin's to say.
+      allow write: if isExpert() && (docId != 'show' || isAdmin());
     }
 
     match /seasons/{seasonId} {
+      function isShows() {
+        let show = /databases/$(database)/documents/settings/show;
+        return exists(show) && get(show).data.s == seasonId;
+      }
       allow read: if true;
-      allow write: if isExpert();
+      allow create: if isExpert();
+      // The year of the show's season decides whose picks are protected, and
+      // scrapping that season takes it off air: both are an admin's too.
+      allow update: if isExpert()
+                    && (isAdmin()
+                        || (request.resource.data.get('y', null) == resource.data.get('y', null)
+                            && (request.resource.data.get('t', null) != 'scrapped' || !isShows())));
+      allow delete: if isAdmin();
       // Everything a season owns USED to be one recursive rule:
       //
       //     match /{document=**} { allow write: if isExpert(); }

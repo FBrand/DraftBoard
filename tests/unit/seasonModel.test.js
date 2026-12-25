@@ -226,7 +226,17 @@ describe('a season everybody has left', () => {
         fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
         fake.db.settings.show.s = 's_2027';
         fake.db.authors = { me: { n: 'Me', e: 'me@example.com', w: 's_2027' }, a_dan: { n: 'Dan' } };
+        fake.db.admins = { 'me@example.com': { addedBy: 'x' } };
         fake.db.boards = { b_old: { g: 'c', l: 'Consensus', s: 's_2026', v: 'public' }, b_new: { g: 'c', l: 'Consensus', s: 's_2027', v: 'public' } };
+    });
+
+    it('is not removed by somebody who is no admin, being the show’s season', async () => {
+        fake.db.admins = {};
+        const app = await pageLoad();
+        expect(await app.scrapSeason()).toEqual({ ok: false, reason: 'show-season' });
+        await settle();
+        expect(fake.db.seasons.s_2027.t).toBe('open');
+        expect(fake.db.settings.show.s).toBe('s_2027');
     });
 
     it('is scrapped, whatever authors nobody ever signed in as are still listed', async () => {

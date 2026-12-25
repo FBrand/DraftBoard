@@ -18,7 +18,8 @@ interface offers, nothing more.
   stays in his browser, laid over what the database says.
 - **An expert** is signed in with Google, has a verified email, and has an
   invite at `email2author/{email}`. The invite is the permission.
-- **An admin** is an expert listed in `admins/{email}`. Only admins invite,
+- **An admin** is an expert listed in `admins/{email}`. Only admins move the show
+  to another season (or change a season's year, or remove the show's season), invite,
   revoke and reinstate experts and make other admins, never removing
   themselves, and they may release a role held by somebody who is away.
 - **Roles** held by one expert at a time: the **draft lead**

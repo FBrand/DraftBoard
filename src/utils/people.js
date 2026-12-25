@@ -121,6 +121,13 @@ export function ownerRevokedLocally(ownerId) {
     return !Object.prototype.hasOwnProperty.call(invites, String(email).trim().toLowerCase());
 }
 
+/** Whether the person at this screen is an admin. One person, locally, who may do everything. */
+export async function amAdmin() {
+    if (!repository.isLive()) return true;
+    await repository.ready(ADMINS);
+    return isAdminEmail(oneOf(AUTHORS, 'author', repository.identity())?.email);
+}
+
 /** Reads who is there and who is still invited, which only an expert may. */
 export const openPeople = () => Promise.all([repository.reread(AUTHORS), repository.ready(EMAIL2AUTHOR)]);
 

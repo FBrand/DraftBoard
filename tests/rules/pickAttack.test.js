@@ -13,7 +13,7 @@ const as = oneEach(uid => env.authenticatedContext(uid, {
 const START = {
     'email2author/lead@example.com': { invitedBy: 'x' }, 'email2author/other@example.com': { invitedBy: 'x' },
     'seasons/s_26': { y: 2026, t: 'open' }, 'seasons/s_27': { y: 2027, t: 'open' },
-    'settings/show': { s: 's_26', f: 's_26' }, 'draft_state/s_26': { o: 'lead', value: { currentPick: 4 } },
+    'settings/show': { s: 's_26', f: 's_26' }, 'admins/lead@example.com': { addedBy: 'x' }, 'draft_state/s_26': { o: 'lead', value: { currentPick: 4 } },
     'players/p_free': { n: 'Free', y: 2026 }, 'players/p_new': { n: 'No Year' },
     'players/p_taken': { n: 'Taken', y: 2026, k: 3, t: 'ARI' }, 'players/p_old': { n: 'Old', y: 2021, k: 30 },
 };
@@ -70,7 +70,8 @@ describe('what must go on working', () => {
         await assertSucceeds(updateDoc(p('other', 'p_old'), { k: 31, y: 2020 }));
     });
     it('once the show has moved on, last year\'s picks can be corrected', async () => {
-        await assertSucceeds(updateDoc(doc(as('other'), 'settings/show'), { s: 's_27' }));
+        await assertFails(updateDoc(doc(as('other'), 'settings/show'), { s: 's_27' }));
+        await assertSucceeds(updateDoc(doc(as('lead'), 'settings/show'), { s: 's_27' }));
         await assertSucceeds(updateDoc(p('other', 'p_taken'), { k: 5 }));
     });
 });
