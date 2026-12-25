@@ -7,7 +7,7 @@ import { getAthleticMatrixUrl } from '../utils/appLinks';
 import { PLAYER_TAGS } from '../utils/playerTags';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import { whoHasWorkedOn } from '../utils/playerWork';
-import { factsFor, setFacts, resolve as resolvePlayer, rename as renamePlayer, byId } from '../utils/playerRegistry';
+import { factsFor, setFacts, rename as renamePlayer, byId } from '../utils/playerRegistry';
 import { twinOf } from '../utils/matchPlayer';
 import MergeDuplicate from './MergeDuplicate';
 import { REMARK_KINDS, myVoice } from '../utils/evaluations';
@@ -211,10 +211,7 @@ function RemarkList({ label, symbol, cls, kind, remarks, seasons, onAdd, onRemov
 // remounts it on selection change rather than syncing state via an effect
 // (see https://react.dev/learn/you-might-not-need-an-effect).
 export default function ScoutingControls({ player, entry, onChange, onClose, boardLabel, onPrevBoard, onNextBoard, variant = 'panel', readOnly = false, allVoiceNotes, onPlayerSave, onPlayerDelete, onEntryChange, onBoardPosition, remarks = [], seasons = [], onAddRemark, onRemoveRemark }) {
-    // A roster slot carries a name, not an id, so it is resolved — without
-    // creating anything, because opening a card must not invent a player.
-    const playerId = player?.id
-        ?? (player?.name ? resolvePlayer({ name: player.name, position: player.position }, { create: false }) : null);
+    const playerId = player?.id ?? null;
     // Total Rank, Position Rank and Round.Group are the board's own
     // parameters, so they show the player's current values rather than blank
     // boxes — you're adjusting the real thing, not a field that merely sits
