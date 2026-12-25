@@ -17,5 +17,8 @@ for (const [view, open, submit] of [
         await expect(form).toHaveCount(0);
         await expect(page.getByText(/Kicker/).first()).toBeVisible();
         await expect(page.getByText(/no depth-chart row takes K\b/)).toHaveCount(0);
+        // The spot is taken in the shipped chart: he waits in the cut panel.
+        await expect(page.locator('.roster-cuts')).toContainText('Karl Kicker');
+        await expect(page.getByText(/in the cut panel: .+ has the K spot/)).toBeVisible();
     });
 }

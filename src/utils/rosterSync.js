@@ -21,7 +21,7 @@
  * It lived inside RosterView, where the only way to test it was to drive a
  * browser. It is a function of three values and a fourth out: it belongs here.
  */
-import { makeSlot, resolvePosition } from './rosterState';
+import { makeSlot, resolvePosition, specialistSpot } from './rosterState';
 import { isDraftPick, isUndraftedSigning } from './draftPhase';
 
 /** The name on a cut/reserve entry, which may be a slot or a bare name. */
@@ -69,6 +69,12 @@ export function syncFromStages({ state, fa = null, draftedPlayers = [] }) {
         // — an OT reaching LT and RT is handled there. Reaching this branch
         // means the chart genuinely has nowhere for what he plays.
         const rowId = resolvePosition(declaredPos, state.positionConfig, dc);
+        const special = rowId ? null : specialistSpot(declaredPos);
+        if (special && special in dc) {
+            if (dc[special]?.[0]) rowFull += 1;
+            else { dc[special] = [makeSlot(name, '53', null, playerId)]; placed += 1; }
+            return;
+        }
         if (!rowId) {
             // To cuts, not skipped. Still no guessing at a row: cuts is not a
             // position, it is the roster saying he arrived and has no place

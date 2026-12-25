@@ -10,7 +10,7 @@ import {
     loadState, saveState, defaultState, followState, followPath,
     loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
     canPublish,
-    makeSlot, resolvePosition, deletePositionRow, clearInjuryArrival,
+    makeSlot, resolvePosition, specialistSpot, formRows, deletePositionRow, clearInjuryArrival,
     SPECIALIST_IDS, hasRosterSourceAdapter, fetchAdapterRoster, parseHTMLToRoster
 } from '../utils/rosterState';
 import * as faState from '../utils/faState';
@@ -222,10 +222,24 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         // for the paths that do not ask — an import, a sync.
         const rowId = resolvePosition(rosterRow || position, state.positionConfig, next.depthChart);
 
-        // No row for what he plays: the cut panel, from where he can be dragged.
+        // A kicker, punter or snapper goes in his spot if it is free. No free
+        // spot, or no row for what he plays: the cut panel, from where he can be dragged.
+        const special = rowId ? null : specialistSpot(rosterRow || position);
+        if (special && !next.depthChart[special]?.[0]) {
+            next.depthChart[special] = [makeSlot(displayName, '53', arrival, signedId ?? null)];
+            setState(next);
+            setToast({ message: `Signed ${displayName} — ${special}.`, tone: 'success' });
+            return;
+        }
         if (!rowId) {
+            const holder = special && next.depthChart[special][0];
             setState({ ...next, cuts: [...(next.cuts ?? []), makeSlot(displayName, 'cut', arrival, signedId ?? null)] });
-            setToast({ message: `${displayName} is in the cut panel: no depth-chart row takes ${position}.`, tone: 'info' });
+            setToast({
+                message: `${displayName} is in the cut panel: ${holder
+                    ? `${holder.name ?? holder} has the ${special} spot`
+                    : `no depth-chart row takes ${position}`}.`,
+                tone: 'info',
+            });
             return;
         }
 
@@ -634,7 +648,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             />
 
             <UnrankedModal key={`sign-${isSignModalOpen}`} isOpen={isSignModalOpen} onClose={() => setIsSignModalOpen(false)} onDraft={handleSignPlayer} mode="roster"
-                rosterRows={[...state.positionConfig.offense, ...state.positionConfig.defense]} />
+                rosterRows={formRows(state.positionConfig)} />
 
             {addPositionPhase && (
                 <TextPromptDialog

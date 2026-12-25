@@ -32,6 +32,17 @@ export function slots53ForPos(posId) {
 
 export const SPECIALIST_IDS = ['P', 'K', 'LS'];
 
+/** The kicker, punter or long snapper spot a position means, or null. One man each, apart from the rows. */
+export function specialistSpot(position) {
+    const up = String(position ?? '').trim().toUpperCase();
+    const id = { PT: 'P', PK: 'K' }[up] ?? up;
+    return SPECIALIST_IDS.includes(id) ? id : null;
+}
+
+/** What a sign form's dropdown offers: the chart's rows, then the three spots. */
+export const formRows = ({ offense, defense }) =>
+    [...offense, ...defense, ...SPECIALIST_IDS.map(id => ({ id, label: id }))];
+
 export const POS_TRANSLATIONS = {
     'WR.Z': 'Z-Reciever',
     'WR.X': 'X-Reciever',

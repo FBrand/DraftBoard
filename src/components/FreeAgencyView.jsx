@@ -12,7 +12,7 @@ import { applyRosterRows, reviewRosterRows, rosterNote } from '../utils/rosterIm
 import ImportModal from './ImportModal';
 import { getSessionTeam } from '../utils/appSettings';
 import { SPECIALIST_IDS } from '../utils/rosterState';
-import { makeSlot, resolvePosition } from '../utils/rosterState';
+import { makeSlot, resolvePosition, specialistSpot, formRows } from '../utils/rosterState';
 import DepthChartGrid from './DepthChartGrid';
 import Toast from './Toast';
 import ChartSelector from './ChartSelector';
@@ -224,8 +224,20 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         // he plays — see UnrankedModal. No row for him: the cut panel.
         const wanted = rosterRow || position;
         if (!resolvePosition(wanted, state.positionConfig, state.depthChart)) {
+            // A kicker, punter or snapper goes in his spot if it is free.
+            const special = specialistSpot(wanted);
+            const holder = special && state.depthChart[special]?.[0];
+            if (special && !holder) {
+                setState(prev => ({ ...prev, depthChart: { ...prev.depthChart, [special]: [makeSlot(name, '53', null, candidateId ?? null)] } }));
+                return;
+            }
             setState(prev => ({ ...prev, cuts: [...(prev.cuts ?? []), makeSlot(name, 'cut', null, candidateId ?? null)] }));
-            setToast({ message: `${name} is in the cut panel: no depth-chart row takes ${position}.`, tone: 'info' });
+            setToast({
+                message: `${name} is in the cut panel: ${holder
+                    ? `${holder.name ?? holder} has the ${special} spot`
+                    : `no depth-chart row takes ${position}`}.`,
+                tone: 'info',
+            });
             return;
         }
 
@@ -426,7 +438,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 onClose={() => setIsAddOpen(false)}
                 onDraft={handleAddCandidate}
                 mode="candidate"
-                rosterRows={[...state.positionConfig.offense, ...state.positionConfig.defense]}
+                rosterRows={formRows(state.positionConfig)}
             />
 
             {addPositionPhase && (
