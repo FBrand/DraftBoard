@@ -20,5 +20,5 @@ test('the bulk form has three rows, and another as soon as the last is typed in'
     await expect(modal.locator('.ap-col-head').first()).toBeInViewport();
     await page.screenshot({ path: `dist-fast/rows-${test.info().project.name}.png` });
     await modal.getByRole('button', { name: /^Review/ }).click();
-    await expect(modal).toContainText('Player 29');
+    await expect(modal.locator('.ap-item')).toHaveCount(29);
 });

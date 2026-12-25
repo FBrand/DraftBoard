@@ -152,3 +152,9 @@ export function repeats(reviews) {
 
 /** Whether a row still holds its import back. */
 export const unresolved = (row, repeatOf) => !String(row.fields.name ?? '').trim() || statusOf(row) === 'open' || repeatOf >= 0;
+
+/** What heads a review: how much is left to decide. */
+export const reviewHeading = (open, ready) => {
+    if (open) return `${open} problem${open === 1 ? '' : 's'}`;
+    return ready ? 'All clear' : 'Checking…';
+};

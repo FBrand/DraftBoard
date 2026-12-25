@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
-import { refresh, repeats, statusOf, unresolved } from '../utils/reviewRow';
+import { refresh, repeats, statusOf, unresolved, reviewHeading } from '../utils/reviewRow';
 import { loadRegistry } from '../utils/playerRegistry';
 import ImportReview from './ImportReview';
 
@@ -15,8 +15,7 @@ const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
  * @param {boolean} [mayRepeat] two rows may be the same player
  */
 export default function ImportModal({ title, rows, review, note, spots, mayRepeat = false, onConfirm, onCancel }) {
-    const [reviewed, setReviewed] = useState(() => review(rows));
-    const [selected, setSelected] = useState(() => Math.max(0, reviewed.findIndex(r => statusOf(r.review) === 'open')));
+    const [reviewed, setReviewed] = useState(() => review(rows).map((r, key) => ({ ...r, key })));
     const [everyone, setEveryone] = useState(false);
     useEffect(() => {
         ensureAllPlayers().then(() => {
@@ -31,16 +30,13 @@ export default function ImportModal({ title, rows, review, note, spots, mayRepea
     const repeatOf = mayRepeat ? [] : repeats(reviews);
     const open = reviews.filter((r, i) => unresolved(r, repeatOf[i])).length;
     const fresh = reviews.filter(r => statusOf(r) === 'new').length;
-    const leaveOut = () => {
-        setReviewed(prev => prev.filter((_, j) => j !== selected));
-        setSelected(s => Math.max(0, Math.min(s, reviewed.length - 2)));
-    };
+    const leaveOut = i => setReviewed(prev => prev.filter((_, j) => j !== i));
 
     return (
         <div className="modal-overlay" onClick={onCancel}>
             <div className="modal-content add-prospects" onClick={e => e.stopPropagation()}>
                 <div className="modal-header">
-                    <h2>{title}</h2>
+                    <h2>{reviewHeading(open, everyone)}<span className="ap-title">{title}</span></h2>
                     <button className="close-button" onClick={onCancel}>&times;</button>
                 </div>
                 <p className="ap-hint">
@@ -48,14 +44,15 @@ export default function ImportModal({ title, rows, review, note, spots, mayRepea
                     {fresh > 0 && ` ${fresh} the app has never seen — importing adds them as new players.`}
                     {note && ` ${note(reviewed)}`}
                 </p>
-                <ImportReview reviews={reviews} selected={selected} onSelect={setSelected} spots={spots} mayRepeat={mayRepeat}
-                    onReview={(i, next) => setReviewed(prev => prev.map((r, j) => (j === i ? { ...r, review: next } : r)))}>
-                    <button type="button" className="ap-link" onClick={leaveOut}>Leave this line out</button>
-                </ImportReview>
+                <ImportReview reviews={reviews} ids={reviewed.map(r => r.key)} ready={everyone} spots={spots} mayRepeat={mayRepeat}
+                    onReview={(i, next) => setReviewed(prev => prev.map((r, j) => (j === i ? { ...r, review: next } : r)))}
+                    extras={i => ({ head: (
+                        <button type="button" className="ap-remove" title="Leave this line out" aria-label="Leave this line out"
+                            onClick={() => leaveOut(i)}>&times;</button>
+                    ) })} />
                 <div className="modal-actions ap-actions">
                     <button type="button" className="action-button secondary" onClick={onCancel}>Cancel</button>
                     <div style={{ flex: 1 }} />
-                    {open > 0 && <span className="ap-blocked-note">{count(open, 'row')} still to resolve</span>}
                     <button type="button" className="action-button primary" disabled={!everyone || open > 0 || !reviewed.length}
                         onClick={() => onConfirm(reviewed)}>Import</button>
                 </div>

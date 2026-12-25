@@ -4,7 +4,7 @@ import PositionInput from './PositionInput';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { parseProspectCSV, CSV_TEMPLATE } from '../utils/prospects';
 import { PLAYER_TAGS } from '../utils/playerTags';
-import { createRow, refresh, isPlayer, statusOf, repeats, unresolved } from '../utils/reviewRow';
+import { createRow, refresh, isPlayer, repeats, unresolved, reviewHeading } from '../utils/reviewRow';
 import { draftYear as classYear } from '../utils/appSettings';
 import ImportReview from './ImportReview';
 import { loadRegistry } from '../utils/playerRegistry';
@@ -42,7 +42,9 @@ const NUMBERS = [
     { key: 'matrixPosition', label: 'Matrix Pos' },
 ];
 
+let rowKeys = 0;
 const blankRow = (seed = {}) => ({
+    key: (rowKeys += 1),
     name: '', position: '', positionOverride: '', school: '',
     tag: null, round: '', tier: '', rank: '', matrixTotal: '', matrixPosition: '',
     strengths: [], weaknesses: [], notes: [],
@@ -87,7 +89,6 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
         const players = loadRegistry();
         return initialRows.map(r => reviewed(blankRow(r), players));
     });
-    const [selected, setSelected] = useState(() => Math.max(0, rows.findIndex(r => r.review && statusOf(r.review) === 'open')));
     const [error, setError] = useState('');
     const nameRefs = useRef([]);
 
@@ -132,7 +133,6 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
         const players = loadRegistry();
         const next = list.map(row => reviewed(row, players));
         setRows(next);
-        setSelected(Math.max(0, next.findIndex(r => statusOf(r.review) === 'open')));
         setStep('verify');
     };
 
@@ -173,10 +173,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
         ? reviews.filter((r, i) => r && unresolved(r, repeatOf[i])).length
         : 0;
 
-    const removeRow = (i) => {
-        setRows(prev => prev.filter((_, j) => j !== i));
-        setSelected(s => Math.max(0, s > i ? s - 1 : Math.min(s, rows.length - 2)));
-    };
+    const removeRow = i => setRows(prev => prev.filter((_, j) => j !== i));
 
     const addBullet = (i, key) => setRow(i, { [key]: [...rows[i][key], ''] });
     const setBullet = (i, key, j, value) =>
@@ -200,8 +197,6 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
         onClose();
     };
 
-    const current = step === 'verify' ? rows[selected] : null;
-
     // After every hook, so the hook order never changes with visibility.
     if (!isOpen) return null;
 
@@ -209,7 +204,9 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
         <div className="modal-overlay" onClick={onClose}>
             <div className="modal-content add-prospects" onClick={e => e.stopPropagation()}>
                 <div className="modal-header">
-                    <h2>{step === 'entry' ? 'Add Prospects' : `Verify ${rows.length} Player${rows.length === 1 ? '' : 's'}`}</h2>
+                    {step === 'entry' ? <h2>Add Prospects</h2> : (
+                        <h2>{reviewHeading(blockedCount, everyone)}<span className="ap-title">{rows.length} player{rows.length === 1 ? '' : 's'} to add</span></h2>
+                    )}
                     <button className="close-button" onClick={onClose}>&times;</button>
                 </div>
 
@@ -271,30 +268,35 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
                     </>
                 ) : (
                     <>
-                        <ImportReview reviews={reviews} selected={selected} onSelect={setSelected}
-                            onReview={(i, next) => setRows(prev => prev.map((r, j) => (j === i ? withReview(r, next) : r)))}>
-                            {current && (
-                                <>
-                                    <div className="ap-row">
+                        <ImportReview reviews={reviews} ids={rows.map(r => r.key)} ready={everyone}
+                            onReview={(i, next) => setRows(prev => prev.map((r, j) => (j === i ? withReview(r, next) : r)))}
+                            extras={(i) => {
+                                const r = rows[i];
+                                return {
+                                    head: (
+                                        <>
                                         <div className="ap-tags">
                                             {PLAYER_TAGS.map(t => (
                                                 <button
                                                     key={t.id} type="button" title={t.title}
-                                                    className={`ap-tag-btn ${current.tag === t.id ? 'active' : ''}`}
-                                                    onClick={() => setRow(selected, { tag: current.tag === t.id ? null : t.id })}
+                                                    className={`ap-tag-btn ${r.tag === t.id ? 'active' : ''}`}
+                                                    onClick={() => setRow(i, { tag: r.tag === t.id ? null : t.id })}
                                                 >{t.symbol}</button>
                                             ))}
                                         </div>
                                         <button type="button" className="ap-remove" title="Remove this player"
-                                            onClick={() => removeRow(selected)}>&times;</button>
-                                    </div>
+                                            onClick={() => removeRow(i)}>&times;</button>
+                                        </>
+                                    ),
+                                    body: (
+                                        <>
 
                                     <div className="ap-row ap-row-numbers">
                                         {NUMBERS.map(f => (
                                             <label key={f.key} className="ap-num">
                                                 <span>{f.label}</span>
-                                                <input type="number" min="1" className="text-input" value={current[f.key]}
-                                                    onChange={e => setRow(selected, { [f.key]: e.target.value })} />
+                                                <input type="number" min="1" className="text-input" value={r[f.key]}
+                                                    onChange={e => setRow(i, { [f.key]: e.target.value })} />
                                             </label>
                                         ))}
                                     </div>
@@ -303,41 +305,37 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
                                         {BULLETS.map(b => (
                                             <button key={b.key} type="button"
                                                 className={`ap-add-btn ${b.cls}`}
-                                                onClick={() => addBullet(selected, b.key)}>
+                                                onClick={() => addBullet(i, b.key)}>
                                                 <span className="ap-add-symbol" aria-hidden="true">{b.symbol}</span>
                                                 {b.label}
                                             </button>
                                         ))}
                                     </div>
 
-                                    {BULLETS.some(b => current[b.key].length > 0) && (
+                                    {BULLETS.some(b => r[b.key].length > 0) && (
                                         <div className="ap-bullets">
-                                            {BULLETS.map(b => current[b.key].map((text, j) => (
+                                            {BULLETS.map(b => r[b.key].map((text, j) => (
                                                 <div key={`${b.key}-${j}`} className={`ap-bullet ${b.cls}`}>
                                                     <span className="ap-bullet-symbol" aria-label={b.label}>{b.symbol}</span>
                                                     <input className="text-input" value={text} autoFocus
                                                         placeholder={b.label.replace('Add ', '')}
-                                                        onChange={e => setBullet(selected, b.key, j, e.target.value)} />
+                                                        onChange={e => setBullet(i, b.key, j, e.target.value)} />
                                                     <button type="button" className="ap-remove"
-                                                        onClick={() => removeBullet(selected, b.key, j)}>&times;</button>
+                                                        onClick={() => removeBullet(i, b.key, j)}>&times;</button>
                                                 </div>
                                             )))}
                                         </div>
                                     )}
-                                </>
-                            )}
-                        </ImportReview>
+                                        </>
+                                    ),
+                                };
+                            }} />
 
                         <div className="modal-actions ap-actions">
                             <button type="button" className="action-button secondary" onClick={toEntry}>
                                 Back
                             </button>
                             <div style={{ flex: 1 }} />
-                            {blockedCount > 0 && (
-                                <span className="ap-blocked-note">
-                                    {blockedCount} row{blockedCount === 1 ? '' : 's'} still to resolve
-                                </span>
-                            )}
                             <button type="button" className="action-button primary"
                                 disabled={!everyone || blockedCount > 0 || !rows.length} onClick={submit}>
                                 Add {rows.length} to board

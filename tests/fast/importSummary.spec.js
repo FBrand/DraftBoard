@@ -31,11 +31,11 @@ test('scouting: creating a board from a CSV reviews every row before writing', a
 
     // The two the class knows have to be said to be who they are.
     for (const name of ['Fernando Mendoza', 'Arvell Reese']) {
-        await dialog.locator('.ap-item', { hasText: name }).click();
         await dialog.locator('.review-candidate .up-match', { hasText: name }).click();
     }
-    await expect(dialog.getByLabel('Position', { exact: true })).toHaveValue('EDGE');
-    await expect(dialog.getByLabel('Position on this board')).toHaveValue('DL');
+    const reese = dialog.locator('.ap-item').filter({ has: page.locator('input[value="Arvell Reese"]') });
+    await expect(reese.getByLabel('Position', { exact: true })).toHaveValue('EDGE');
+    await expect(reese.getByLabel('Position on this board')).toHaveValue('DL');
     await dialog.getByRole('button', { name: /to board$/ }).click();
     await expect(dialog).toBeHidden();
 

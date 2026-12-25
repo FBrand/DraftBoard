@@ -176,6 +176,7 @@ test('scouting: menus, settings, adding a player and exporting the board', async
         // submit stays shut until somebody says which — rather than the board
         // quietly growing a duplicate.
         await expect(modal.locator('.ap-item.blocked')).toBeVisible();
+        await expect(modal.locator('h2')).toContainText('1 problem');
         await expect(modal.getByRole('button', { name: / to board$/ })).toBeDisabled();
 
         // Backing out leaves the board exactly as it was.
