@@ -109,10 +109,9 @@ function playersNotIn(from, to) {
  * @param {(state: object) => void} cfg.saveState
  * @param {(state: object) => object|null} cfg.migrate
  * @param {number} cfg.version
- * @param {(chart: object) => object} [cfg.stampIds]
  * @param {boolean} [cfg.isRoster]  it has a practice squad, and its reserve is injured reserve
  */
-export function createOfficialVersion({ stage, seasonId, loadState, saveState, migrate, version, stampIds = (x) => x, isRoster = false }) {
+export function createOfficialVersion({ stage, seasonId, loadState, saveState, migrate, version, isRoster = false }) {
     /** Official, except that whoever I have injured stays injured. */
     function around(official, mine) {
         const injured = isRoster ? (mine?.reserve ?? []).filter(Boolean) : [];
@@ -169,7 +168,7 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
         // Checked here as well as at the call site: this is the door, and a
         // second caller would otherwise inherit only the rules' refusal.
         if (!sid || !state || !canPublish()) return false;
-        writeChart(stage, sid, { ...state, version, depthChart: stampIds(state.depthChart) }, OFFICIAL);
+        writeChart(stage, sid, { ...state, version }, OFFICIAL);
         writeStamp(stage, sid);
         return true;
     }
