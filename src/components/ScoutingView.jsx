@@ -475,12 +475,14 @@ export default function ScoutingView({ players }) {
                 entries.push({ ...scoutingState.makeEntry(r.name, r.position, r.school, ids[i]), ...patch });
             } else {
                 // A blank field says nothing about him, and must not wipe what the
-                // board says. His position there is the board's own reading.
+                // board says. His position there is the board's own reading, so it
+                // changes only where the board position field was filled in.
                 const given = Object.fromEntries(Object.entries(patch).filter(([key, value]) =>
                     key !== 'position' && value != null && value !== '' && value.length !== 0));
                 // A place is a round and a tier together.
                 if (round == null) delete given.tier;
                 else given.tier = tier;
+                if (r.positionOverride) given.position = r.positionOverride;
                 entries[idx] = { ...entries[idx], ...given };
             }
 
