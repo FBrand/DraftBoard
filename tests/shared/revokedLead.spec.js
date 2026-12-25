@@ -1,4 +1,4 @@
-import { collection, doc, put } from './emulator.mjs';
+import { collection, doc, inviteExpert, put } from './emulator.mjs';
 import { test, expect, open } from './harness';
 
 /** A removed lead cannot release the draft, so another expert takes it. */
@@ -15,4 +15,26 @@ test('a lead who has lost his access can be replaced', async ({ browser }) => {
 
     await expect(page.locator('.lead-control')).toContainText('You are leading', { timeout: 30_000 });
     await expect.poll(async () => (await doc(`draft_state/${season}`)).o).toBe(uid);
+});
+
+/** The list of invites was read before this one was written. */
+test('a lead who was invited while the page was open is not called removed', async ({ browser }) => {
+    const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);
+    await put('settings/show', { s: season });
+    const draft = { currentPick: 1, ourPicksLeft: [], remotePicks: [] };
+    await inviteExpert('first@example.com');
+    await put('authors/first-uid', { n: 'First Lead', e: 'first@example.com' });
+    await put(`draft_state/${season}`, { o: 'first-uid', value: draft });
+    const { page } = await open(browser, { email: 'watching@example.com' });
+    const control = page.locator('.lead-control');
+    await expect(control).toContainText('Following First Lead', { timeout: 30_000 });
+
+    await inviteExpert('late@example.com');
+    await put('authors/late-uid', { n: 'Late Lead', e: 'late@example.com' });
+    await put(`draft_state/${season}`, { o: 'late-uid', value: draft });
+
+    await expect(control).toContainText('Late Lead', { timeout: 30_000 });
+    await page.waitForTimeout(2000);
+    await expect(control).toContainText('Following Late Lead');
+    await expect(page.getByRole('button', { name: 'Take the lead' })).toHaveCount(0);
 });
