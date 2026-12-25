@@ -362,6 +362,19 @@ overwrites a slot you have already filled and never removes anyone. Run it as
 often as you like — after the draft, again after UDFAs, again later — and your
 hand edits survive every time.
 
+### Looking at somebody else's
+
+With a shared database, the selector at the top of each of the two screens
+switches between **yours**, the **official** one and another expert's. Theirs and
+the official one are to look at: nothing there can be changed, and your own is
+untouched. To take the official one over, use the buttons on your own screen.
+
+Beside it an expert chooses who sees theirs, for each screen separately:
+**Experts only** (the default), **Just you**, or **Everyone**. Somebody appears
+in the selector once they have a version of their own. As with boards, the
+private version of an expert who has been removed becomes visible to the other
+experts.
+
 ### What he plays, and where he lines up
 
 Signing or adding somebody asks for two things side by side, and **either one

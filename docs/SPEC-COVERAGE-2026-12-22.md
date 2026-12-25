@@ -112,7 +112,7 @@ concern, and both position tables exist and are editable.
 | Reset says how many players it will clear | Met | `DraftView.jsx:217` |
 | A player already in a roster stays when his pick is undone | Met | By omission — additive sync never removes |
 | Roster built from own draft **unless following official** | Met | Built from the draft on screen, which is your own or the followed one: `rosterSync.js:36` |
-| Personal roster visibility, same as a board | **Absent** | Read `depthChartStore.js`: no visibility field. Waits for a decision (follow-up D8) |
+| Personal roster visibility, same as a board | Met | `firestore.rules` `chart_access` and `shownTo`; `ChartSelector.jsx`; `tests/shared/chartSelector.spec.js` |
 | Changes reach other screens without reloading | Met | Seasons and the show pointer too: `seasons.js:47` `followShow` |
 | Remarks do not stream; opening a card shows current | Met | `openEvaluations` |
 

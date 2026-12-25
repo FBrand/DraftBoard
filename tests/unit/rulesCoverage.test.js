@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { remarksPath } from '../../src/utils/evaluations';
 import { entriesPath } from '../../src/data/boardEntries';
-import { rowsPath, bandsPath } from '../../src/data/depthChartStore';
+import { rowsPath, bandsPath, accessPath } from '../../src/data/depthChartStore';
 import { stagesPath } from '../../src/data/stageStore';
 import { setupPath } from '../../src/utils/seasonInit';
 import { hiddenPath } from '../../src/data/prospectStore';
@@ -102,6 +102,7 @@ const WRITES = {
     'a board’s placements': doc(entriesPath('b_1')),
     'depth-chart rows': doc(rowsPath('rosterState', 's_1')),
     'depth-chart bands': doc(bandsPath('fa_state_v1', 's_1')),
+    'who may see a chart': doc(accessPath('s_1')),
     'stage blobs': doc(stagesPath('s_1')),
     'the setup markers': doc(setupPath('s_1')),
     'players removed from a season': doc(hiddenPath('s_1')),

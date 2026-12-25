@@ -602,6 +602,25 @@ service cloud.firestore {
         allow write: if isExpert();
       }
 
+      //   seasons/{id}/chart_access/{stage}_{uid}   who may see a person's chart
+      // A hidden chart is not listed either, its owner included, so the app
+      // lists by one query per branch below and `v` is read bare. Each person
+      // writes their own two.
+      match /chart_access/{key} {
+        function ownChartKey() {
+          return key == 'rosterState_' + request.auth.uid || key == 'fa_state_v1_' + request.auth.uid;
+        }
+        allow read: if resource == null
+                    || resource.data.v == 'public'
+                    || (request.auth != null && resource.data.o == request.auth.uid)
+                    || (isExpert() && (resource.data.v == 'expert' || ownerRevoked(resource.data.o)));
+        allow create, update: if isExpert() && ownChartKey()
+                              && request.resource.data.keys().hasOnly(['v', 'o'])
+                              && request.resource.data.o == request.auth.uid
+                              && request.resource.data.v in ['private', 'expert', 'public'];
+        allow delete: if isExpert() && ownChartKey();
+      }
+
       //   seasons/{id}/charts/{stage}/scopes/{whose}/rows|bands
       //
       // A chart belongs to one person, or to the show. His own is his alone —
@@ -611,29 +630,17 @@ service cloud.firestore {
       // confirmation and records who set it, and neither of those is something
       // this file can check.
       match /charts/{stage}/scopes/{scopeId}/{document=**} {
-        // A personal chart is not world-readable, and it was: measured, an
-        // anonymous viewer and an unauthenticated stranger both read another
-        // expert's roster. SPEC.md §6 says a personal roster is visible to its
-        // owner, to experts, or to everybody, "chosen the same way a board is
-        // and defaulting the same way so there is one model rather than two" —
-        // and the stage added to make the model uniform shipped with no
-        // visibility at all.
-        //
-        // OFFICIAL is public: it is what the show says, and a follower has to
-        // see it. A personal chart is its owner's and the other experts', which
-        // is a board's default (`expert`) applied here.
-        //
-        // Ordered by cost. Both token comparisons are free, so isExpert() — an
-        // exists() on email2author — is only evaluated for somebody who is
-        // neither the owner nor reading official.
-        //
-        // What is still missing, and is Phase 7's: a chart cannot yet be made
-        // PUBLIC or PRIVATE per chart, because that needs a stored visibility
-        // and a get() to read it on every row. The default is the safe end of
-        // that choice rather than a substitute for it.
+        // Official is what the show says, so anybody reads it. A person's chart
+        // is its owner's and whoever they chose: experts unless said otherwise.
+        function shownTo() {
+          let access = /databases/$(database)/documents/seasons/$(seasonId)/chart_access/$(stage + '_' + scopeId);
+          return exists(access) ? get(access).data.v : 'expert';
+        }
+        // Ordered by cost: the token comparisons are free.
         allow read: if scopeId == 'official'
                     || (request.auth != null && scopeId == request.auth.uid)
-                    || isExpert();
+                    || shownTo() == 'public'
+                    || (isExpert() && (shownTo() == 'expert' || ownerRevoked(scopeId)));
         // Official is its maintainer's to write. Rolling a season back removes
         // it, which any expert may while nobody holds it.
         allow write: if isExpert()

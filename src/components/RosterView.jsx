@@ -16,6 +16,8 @@ import {
 import * as faState from '../utils/faState';
 import UnrankedModal from './UnrankedModal';
 import DepthChartGrid from './DepthChartGrid';
+import ChartSelector from './ChartSelector';
+import ViewedChart from './ViewedChart';
 import { TextPromptDialog, ConfirmDialog } from './Dialogs';
 import Toast from './Toast';
 import Menu from './Menu';
@@ -41,7 +43,7 @@ function CounterBox({ label, val, max, status, isLast, maxLabel }) {
 // ── Main RosterView ────────────────────────────────────────────────────────
 // Owns roster state/persistence/CSV/bootstrap; the grid itself (drag-and-drop,
 // slots, specialists, IR, cuts) is DepthChartGrid.jsx, shared with Free Agency.
-export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }) {
+function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     // Roster initialises like every other phase — silently, with no screen of
     // its own to get past. Seeded mode loads the real post-offseason roster;
     // clean mode loads last season's position structure with the slots empty,
@@ -547,6 +549,7 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
                 </div>
 
                 <div className="top-actions">
+                    {selector}
                 {/* Zoom is a small-screen affordance: the depth chart is
                     desktop-wide by design, so on a phone it needs shrinking to
                     be navigable. On a desktop there is nothing to solve, and a
@@ -667,5 +670,17 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
 
             <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
         </div>
+    );
+}
+
+export default function RosterView(props) {
+    // Null is your own; otherwise whose is being looked at.
+    const [scope, setScope] = useState(null);
+    const selector = <ChartSelector stage="rosterState" label="roster" scope={scope} onChange={setScope} />;
+    if (!scope) return <OwnChart {...props} selector={selector} />;
+    return (
+        <ViewedChart key={scope} stage="rosterState" scope={scope} brand="CHIEFS" title="DEPTH CHART"
+            selector={selector} masterPlayers={props.masterPlayers} draftedPlayers={props.draftedPlayers}
+            onInfoOpen={props.onInfoOpen} />
     );
 }

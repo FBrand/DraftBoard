@@ -32,7 +32,7 @@ import { AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR, SEASONS, SETTIN
 import { MAINTAINERS } from '../data/holding';
 import { authorFields, boardFields } from '../data/fieldNames';
 import { currentSeason, listSeasons, showSeason, viewedSeason, workingSeason } from './seasons';
-import { ownerRevokedLocally, unknownOwner } from './people';
+import { openPeople, ownerRevokedLocally, revokedOwnerIds, unknownOwner } from './people';
 import { repository } from '../data/repository';
 
 /**
@@ -65,8 +65,7 @@ function boardQueries() {
     if (repository.isExpert()) {
         list.push([f.visibility, 'expert'], [f.ownerId, null]);
         // A removed expert's private boards are every expert's to see.
-        allOf(AUTHORS, 'author').filter(a => ownerRevokedLocally(a.id))
-            .forEach(a => list.push([f.ownerId, a.id]));
+        revokedOwnerIds().forEach(id => list.push([f.ownerId, id]));
     }
     return list;
 }
@@ -76,8 +75,7 @@ const byQueries = () => repository.adapter.queries?.(BOARDS_COLLECTION, boardQue
 
 /** Reads the boards again: who is asking, or who is still invited, has changed. */
 export async function refreshBoards() {
-    // Who has been removed is read from these, which only an expert may.
-    if (repository.isExpert()) await Promise.all([repository.reread(AUTHORS), repository.ready(EMAIL2AUTHOR)]);
+    if (repository.isExpert()) await openPeople();
     repository.adapter.requery?.(BOARDS_COLLECTION);
     await repository.reread(BOARDS_COLLECTION);
 }

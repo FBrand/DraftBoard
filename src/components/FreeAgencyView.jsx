@@ -14,6 +14,8 @@ import { getSessionTeam } from '../utils/appSettings';
 import { SPECIALIST_IDS } from '../utils/rosterState';
 import { makeSlot, resolvePosition } from '../utils/rosterState';
 import DepthChartGrid from './DepthChartGrid';
+import ChartSelector from './ChartSelector';
+import ViewedChart from './ViewedChart';
 import { TextPromptDialog } from './Dialogs';
 import Menu from './Menu';
 import OfficialBar from './OfficialBar';
@@ -28,7 +30,7 @@ import { setFacts } from '../utils/playerRegistry';
 // Renders the same DepthChartGrid Roster uses, against FA's own candidate
 // pool. Roster's real depth chart is read fresh on every render (cheap,
 // always current) purely to compute need indicators — never written to.
-export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOpen }) {
+function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     // Drawn again when the maintainer changes: publishing follows him.
     const [, setRoleHeard] = useState(0);
     const [isAddOpen, setIsAddOpen] = useState(false);
@@ -326,6 +328,7 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
                 )}
 
                 <div className="top-actions">
+                    {selector}
                     <button onClick={() => setIsAddOpen(true)} className="action-pill">+ Add Candidate</button>
                     <button
                         onClick={history.undo}
@@ -432,5 +435,17 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
                 />
             )}
         </div>
+    );
+}
+
+export default function FreeAgencyView(props) {
+    // Null is your own; otherwise whose is being looked at.
+    const [scope, setScope] = useState(null);
+    const selector = <ChartSelector stage="fa_state_v1" label="free agency" scope={scope} onChange={setScope} />;
+    if (!scope) return <OwnChart {...props} selector={selector} />;
+    return (
+        <ViewedChart key={scope} stage="fa_state_v1" scope={scope} brand="FREE AGENCY" title="NEEDS &amp; CANDIDATES" showPracticeSquad={false}
+            selector={selector} masterPlayers={props.masterPlayers} draftedPlayers={props.draftedPlayers}
+            onInfoOpen={props.onInfoOpen} />
     );
 }

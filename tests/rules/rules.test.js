@@ -2,7 +2,7 @@ import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
 import {
     initializeTestEnvironment, assertSucceeds, assertFails,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { startFrom, oneEach } from './start.js';
 
@@ -917,6 +917,74 @@ describe('depth charts, which belong to a person or to the show', () => {
 
     it('let an expert read a colleague’s, which is the default a board has', async () => {
         await assertSucceeds(getDoc(doc(expert('ryan-uid'), `${rows('s_1', 'rosterState', 'dan-uid')}/QB`)));
+    });
+
+    const access = (stage, uid) => `seasons/s_1/chart_access/${stage}_${uid}`;
+    const show = (v, stage = 'rosterState') => setDoc(doc(expert('dan-uid'), access(stage, 'dan-uid')), { v, o: 'dan-uid' });
+    const dansQB = db => getDoc(doc(db, `${rows('s_1', 'rosterState', 'dan-uid')}/QB`));
+
+    it('follow the owner’s choice of who may look', async () => {
+        await assertSucceeds(show('private'));
+        await assertFails(dansQB(expert('ryan-uid')));
+        await assertFails(dansQB(viewer()));
+        await assertSucceeds(dansQB(expert('dan-uid')));
+        await assertFails(getDocs(collection(expert('ryan-uid'), rows('s_1', 'rosterState', 'dan-uid'))));
+        await assertSucceeds(show('public'));
+        await assertSucceeds(dansQB(viewer()));
+        await assertSucceeds(dansQB(stranger()));
+        await assertSucceeds(getDocs(collection(viewer(), rows('s_1', 'rosterState', 'dan-uid'))));
+        await assertSucceeds(show('expert'));
+        await assertFails(dansQB(viewer()));
+        await assertSucceeds(dansQB(expert('ryan-uid')));
+    });
+
+    it('keep the choice of one stage from opening the other', async () => {
+        await assertSucceeds(show('public', 'fa_state_v1'));
+        await assertFails(dansQB(viewer()));
+    });
+
+    it('let nobody else choose, and only what exists', async () => {
+        await assertFails(setDoc(doc(expert('ryan-uid'), access('rosterState', 'dan-uid')), { v: 'public', o: 'ryan-uid' }));
+        await assertFails(setDoc(doc(expert('ryan-uid'), access('rosterState', 'dan-uid')), { v: 'public', o: 'dan-uid' }));
+        await assertFails(setDoc(doc(viewer(), access('rosterState', 'anon')), { v: 'public', o: 'anon' }));
+        await assertFails(show('friends'));
+        await assertFails(setDoc(doc(expert('dan-uid'), access('rosterState', 'dan-uid')), { v: 'public', o: 'ryan-uid' }));
+        await assertFails(setDoc(doc(expert('dan-uid'), access('rosterState', 'dan-uid')), { v: 'public', o: 'dan-uid', x: 1 }));
+        await assertSucceeds(show('public'));
+        await assertFails(deleteDoc(doc(expert('ryan-uid'), access('rosterState', 'dan-uid'))));
+        await assertSucceeds(deleteDoc(doc(expert('dan-uid'), access('rosterState', 'dan-uid'))));
+    });
+
+    it('let no expert write one for official or delete one that is not his', async () => {
+        await assertFails(setDoc(doc(expert('dan-uid'), access('rosterState', 'official')), { v: 'public', o: 'dan-uid' }));
+        await assertFails(deleteDoc(doc(expert('ryan-uid'), access('rosterState', 'dan-uid'))));
+        await assertFails(deleteDoc(doc(expert('dan-uid'), access('rosterState', 'official'))));
+    });
+
+    it('open a removed expert’s hidden chart to the other experts, as with boards', async () => {
+        await assertSucceeds(setDoc(doc(expert('ryan-uid'), access('rosterState', 'ryan-uid')), { v: 'private', o: 'ryan-uid' }));
+        const ryans = db => getDoc(doc(db, `${rows('s_1', 'rosterState', 'ryan-uid')}/QB`));
+        await assertFails(ryans(expert('dan-uid')));
+        await assertSucceeds(deleteDoc(doc(expert('dan-uid'), 'email2author/ryan-uid@example.com')));
+        await assertSucceeds(ryans(expert('dan-uid')));
+        await assertSucceeds(getDocs(query(collection(expert('dan-uid'), 'seasons/s_1/chart_access'), where('o', '==', 'ryan-uid'))));
+        await assertFails(ryans(viewer()));
+    });
+
+    it('do not even list a hidden one', async () => {
+        await assertSucceeds(show('private'));
+        const list = (db, ...clause) => {
+            const all = collection(db, 'seasons/s_1/chart_access');
+            return getDocs(clause.length ? query(all, where(...clause)) : all);
+        };
+        await assertFails(list(viewer()));
+        await assertFails(list(expert('ryan-uid')));
+        await assertFails(getDoc(doc(expert('ryan-uid'), access('rosterState', 'dan-uid'))));
+        await assertFails(list(expert('ryan-uid'), 'o', '==', 'dan-uid'));
+        await assertSucceeds(list(expert('dan-uid'), 'o', '==', 'dan-uid'));
+        await assertSucceeds(list(viewer(), 'v', '==', 'public'));
+        await assertFails(list(viewer(), 'v', '==', 'expert'));
+        await assertSucceeds(list(expert('ryan-uid'), 'v', '==', 'expert'));
     });
 
     it('let the owner read his own', async () => {

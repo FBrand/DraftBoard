@@ -28,6 +28,9 @@ interface offers, nothing more.
 - **Boards** are visible to their owner, to experts or to everybody. A private
   board is not even listed for others, so the app lists boards with one query
   per thing the asker may see.
+- **Personal rosters and free agency** work the same way, through
+  `seasons/{id}/chart_access/{stage}_{uid}` `{v, o}`. No document means
+  experts. Official is public.
 
 `authors/{uid}` is a profile (name, email, the season he works in). Its
 "removed" flag is for display; deleting the invite is what revokes. A removed

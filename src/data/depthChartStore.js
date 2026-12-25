@@ -118,6 +118,60 @@ export const bandsPath = (stage, seasonId, scopeId = myScope()) => `${chartAt(st
 export const legacyRowsPath = (stage, seasonId) => `seasons/${seasonId ?? '_'}/charts/${stage}/rows`;
 export const legacyBandsPath = (stage, seasonId) => `seasons/${seasonId ?? '_'}/charts/${stage}/bands`;
 
+/**
+ * Who may see a person's chart, chosen like a board (SPEC §6): 'expert' unless
+ * said otherwise, 'private' or 'public'. firestore.rules enforces it, on the
+ * chart and on this list of them: a hidden chart is not listed either. So the
+ * list is read by queries (utils/sharedCharts), never whole.
+ */
+export const accessPath = (seasonId) => `seasons/${seasonId ?? '_'}/chart_access`;
+const accessId = (stage, scopeId) => `${stage}_${scopeId}`;
+
+export const chartVisibility = (stage, seasonId, scopeId = myScope()) =>
+    repository.get(accessPath(seasonId), accessId(stage, scopeId))?.v ?? 'expert';
+
+export function setChartVisibility(stage, seasonId, visibility) {
+    const me = myScope();
+    if (me == null || !seasonId) return;
+    repository.set(accessPath(seasonId), accessId(stage, me), { v: visibility, o: me });
+}
+
+/** Lists a chart of this person's own, so that others can be offered it. */
+export function listOwnChart(stage, seasonId) {
+    const me = myScope();
+    const path = accessPath(seasonId);
+    // Unread is not absent: the choice already made must not be written over.
+    if (!repository.isLive() || me == null || !repository.hasRead(path)) return;
+    if (!repository.get(path, accessId(stage, me)) && hasOwnChart(stage, seasonId)) {
+        setChartVisibility(stage, seasonId, 'expert');
+    }
+}
+
+/** The other people's charts of this stage that are listed here. */
+export function listedCharts(stage, seasonId) {
+    const me = myScope();
+    const prefix = accessId(stage, '');
+    return Object.entries(repository.docs(accessPath(seasonId)) ?? {})
+        .filter(([id]) => id.startsWith(prefix) && id !== prefix + me)
+        .map(([id, doc]) => ({ ownerId: id.slice(prefix.length), visibility: doc.v }));
+}
+
+/** Loads one other person's chart, or the official one. */
+export const openChart = (stage, seasonId, scopeId) => Promise.all(
+    [rowsPath(stage, seasonId, scopeId), bandsPath(stage, seasonId, scopeId)].map(path => repository.ready(path)),
+);
+
+/** Hears of changes to that chart. Returns how to stop. */
+export function followChart(stage, seasonId, scopeId, onChange) {
+    if (!repository.isLive()) return () => {};
+    const stops = [rowsPath(stage, seasonId, scopeId), bandsPath(stage, seasonId, scopeId)]
+        .map(path => repository.follow(path, onChange));
+    return () => stops.forEach(stop => stop());
+}
+
+export const followChartList = (seasonId, onChange) =>
+    (repository.isLive() ? repository.follow(accessPath(seasonId), onChange) : () => {});
+
 // One docSet per chart, made once and kept. The scope it is given is a
 // formality now — the path already says which chart this is — so every call
 // passes the same constant.
@@ -338,6 +392,7 @@ export function writeChart(stage, seasonId, state, scopeId = myScope()) {
     });
 
     setAt(rows).write(SCOPE, list);
+    if (scopeId !== OFFICIAL && scopeId === myScope()) listOwnChart(stage, seasonId);
 
     // A band document is its slots. It used to also carry `id`, `scope` and
     // `band` — the whole key, its left half, and its right half — which was
@@ -417,10 +472,14 @@ export function removeChart(stage, seasonId, scopeId = myScope()) {
         targets.push({ rows: legacyRowsPath(stage, seasonId), bands: legacyBandsPath(stage, seasonId) });
     }
 
-    return Promise.all(targets.flatMap(({ rows, bands }) => [
+    const me = myScope();
+    const unlisted = repository.isLive() && me != null && (scopeId === ALL_SCOPES || scopeId === me)
+        ? [repository.remove(accessPath(seasonId), accessId(stage, me))] : [];
+
+    return Promise.all(unlisted.concat(targets.flatMap(({ rows, bands }) => [
         setAt(rows).removeAll(SCOPE),
         repository.remove(bands, 'reserve'),
         repository.remove(bands, 'cuts'),
         repository.remove(bands, 'meta'),
-    ]));
+    ])));
 }

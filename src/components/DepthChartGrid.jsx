@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback } from 'react';
 import {
     DndContext, DragOverlay, useDraggable, useDroppable,
     useSensor, useSensors, MouseSensor, TouchSensor
@@ -8,6 +8,9 @@ import { slotIdentity } from '../utils/formatName';
 import { isUndraftedSigning, roundForPick } from '../utils/draftPhase';
 
 const PS_SLOTS = 3;
+
+/** Looking only: nothing drags, and nothing that changes the chart is drawn. */
+const ReadOnly = createContext(false);
 
 function zoneClass(zone, isNeed) {
     if (zone) return `zone-${zone}`;
@@ -96,6 +99,7 @@ function SlotCardContent({ displayName, nameColor, topLabel, displayPos, small, 
 // slots. MouseSensor's 8px distance activation means a click without movement
 // never starts a drag, so the two don't collide.
 function SlotCell({ slot, zone, posId, slotIdx, targetZone, onInfoOpen, masterPlayers, draftedPlayers }) {
+    const readOnly = useContext(ReadOnly);
     const isNeed = !slot && zone === '53';
     const meta = slotMeta(slot, masterPlayers, draftedPlayers);
     const resolvedZone = targetZone ?? zone;
@@ -117,24 +121,24 @@ function SlotCell({ slot, zone, posId, slotIdx, targetZone, onInfoOpen, masterPl
     });
     const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
         id: `drag-${cellId}`,
-        disabled: !slot,
+        disabled: !slot || readOnly,
         data: { kind: 'item', posId, slotIdx, slot },
     });
 
     return (
         <div
             ref={node => { setDropRef(node); setDragRef(node); }}
-            {...(slot ? listeners : {})}
-            {...(slot ? attributes : {})}
+            {...(slot && !readOnly ? listeners : {})}
+            {...(slot && !readOnly ? attributes : {})}
             onClick={openInfo}
             onContextMenu={openInfo}
             className={`rv-slot ${slot ? 'filled' : 'empty-square'} ${zoneClass(slot?.zone ?? zone, isNeed)} ${isOver ? 'drag-over' : ''} ${isDragging ? 'dragging-source' : ''}`}
-            style={slot ? { cursor: 'grab' } : undefined}
+            style={slot ? { cursor: readOnly ? 'pointer' : 'grab' } : undefined}
         >
             {slot ? (
                 <SlotCardContent {...meta} />
             ) : (
-                <span className="rv-slot-add-icon">+</span>
+                !readOnly && <span className="rv-slot-add-icon">+</span>
             )}
         </div>
     );
@@ -153,6 +157,7 @@ function SlotCell({ slot, zone, posId, slotIdx, targetZone, onInfoOpen, masterPl
 // and "start dragging the row".
 function DepthRow({ posConfig, slots, idx, phase, onConfigChange, onDeletePosition, masterPlayers, draftedPlayers, onInfoOpen, showPracticeSquad = true }) {
     const { id, label, slots53 } = posConfig;
+    const readOnly = useContext(ReadOnly);
     const rowParity = idx % 2 === 0 ? 'odd' : '';
     const rowId = `${phase}::${idx}`;
 
@@ -163,6 +168,7 @@ function DepthRow({ posConfig, slots, idx, phase, onConfigChange, onDeletePositi
     const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
         id: `drag-row-${rowId}`,
         data: { kind: 'row', idx, phase, label },
+        disabled: readOnly,
     });
 
     // Build slot arrays for each zone.
@@ -221,25 +227,29 @@ function DepthRow({ posConfig, slots, idx, phase, onConfigChange, onDeletePositi
                 ref={setDropRef}
                 className={`rv-row-cell rv-pos-cell ${rowParity} ${isOver ? 'drag-over' : ''}`}
             >
-                <button
-                    className="rv-delete-pos"
-                    title={`Remove ${label}`}
-                    onClick={e => { e.stopPropagation(); onDeletePosition(); }}
-                >✕</button>
+                {!readOnly && (
+                    <button
+                        className="rv-delete-pos"
+                        title={`Remove ${label}`}
+                        onClick={e => { e.stopPropagation(); onDeletePosition(); }}
+                    >✕</button>
+                )}
                 <div
                     ref={setDragRef}
-                    {...listeners}
-                    {...attributes}
+                    {...(readOnly ? {} : listeners)}
+                    {...(readOnly ? {} : attributes)}
                     className={`rv-pos-label ${isDragging ? 'dragging-source' : ''}`}
-                    style={{ cursor: 'grab' }}
+                    style={{ cursor: readOnly ? 'default' : 'grab' }}
                 >
                     {label}
                 </div>
-                <div className="rv-pos-ctrl">
-                    <button onClick={e => { e.stopPropagation(); onConfigChange(Math.max(0, s53 - 1)); }} className="rv-ctrl-btn">-</button>
-                    <span className="rv-pos-count">{s53}</span>
-                    <button onClick={e => { e.stopPropagation(); onConfigChange(Math.min(6, s53 + 1)); }} className="rv-ctrl-btn">+</button>
-                </div>
+                {!readOnly && (
+                    <div className="rv-pos-ctrl">
+                        <button onClick={e => { e.stopPropagation(); onConfigChange(Math.max(0, s53 - 1)); }} className="rv-ctrl-btn">-</button>
+                        <span className="rv-pos-count">{s53}</span>
+                        <button onClick={e => { e.stopPropagation(); onConfigChange(Math.min(6, s53 + 1)); }} className="rv-ctrl-btn">+</button>
+                    </div>
+                )}
             </div>
 
             {/* Col 2: 53-Man */}
@@ -391,7 +401,7 @@ export default function DepthChartGrid({
     masterPlayers, draftedPlayers,
     onMove, onRowMove, onDeletePosition, onSlotsChange, onAddPosition,
     onSignClick, signButtonLabel = '+ SIGN PLAYER',
-    zoomLevel = 1, showNeeds = true, onInfoOpen, showPracticeSquad = true,
+    zoomLevel = 1, showNeeds = true, onInfoOpen, showPracticeSquad = true, readOnly = false,
 }) {
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -436,13 +446,14 @@ export default function DepthChartGrid({
     SPECIALIST_IDS.forEach(id => { if (!depthChart[id]?.[0]) needs++; });
 
     return (
+        <ReadOnly.Provider value={readOnly}>
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
             <div className="roster-body" style={{ zoom: zoomLevel }}>
                 <div className="roster-main">
                     <div className="roster-section-header">
                         <div className="roster-section-title">OFFENSE</div>
                         <div className="roster-section-count">{oCount}</div>
-                        <button onClick={() => onAddPosition('offense')} className="action-pill">+ Add Position</button>
+                        {!readOnly && <button onClick={() => onAddPosition('offense')} className="action-pill">+ Add Position</button>}
                     </div>
                     <div className={`roster-grid${showPracticeSquad ? '' : ' no-ps'}`}>
                         <DepthHeader showPracticeSquad={showPracticeSquad} />
@@ -454,7 +465,7 @@ export default function DepthChartGrid({
                     <div className="roster-section-header" style={{ marginTop: 60 }}>
                         <div className="roster-section-title">DEFENSE</div>
                         <div className="roster-section-count">{dCount}</div>
-                        <button onClick={() => onAddPosition('defense')} className="action-pill">+ Add Position</button>
+                        {!readOnly && <button onClick={() => onAddPosition('defense')} className="action-pill">+ Add Position</button>}
                     </div>
                     <div className={`roster-grid${showPracticeSquad ? '' : ' no-ps'}`}>
                         <DepthHeader showPracticeSquad={showPracticeSquad} />
@@ -496,5 +507,6 @@ export default function DepthChartGrid({
                 ) : null}
             </DragOverlay>
         </DndContext>
+        </ReadOnly.Provider>
     );
 }

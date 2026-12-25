@@ -1,5 +1,5 @@
 /** The people: author records, published names, invites and admins. */
-import { AUTHORS, AUTHOR_NAMES, EMAIL2AUTHOR, oneOf, write } from './records';
+import { AUTHORS, AUTHOR_NAMES, EMAIL2AUTHOR, allOf, oneOf, write } from './records';
 import { authorFields } from '../data/fieldNames';
 import { repository } from '../data/repository';
 
@@ -120,6 +120,11 @@ export function ownerRevokedLocally(ownerId) {
     if (!email) return false;
     return !Object.prototype.hasOwnProperty.call(invites, String(email).trim().toLowerCase());
 }
+
+/** Reads who is there and who is still invited, which only an expert may. */
+export const openPeople = () => Promise.all([repository.reread(AUTHORS), repository.ready(EMAIL2AUTHOR)]);
+
+export const revokedOwnerIds = () => allOf(AUTHORS, 'author').map(a => a.id).filter(ownerRevokedLocally);
 
 /** An owner with no author record, who can never be seen to be revoked. */
 export const unknownOwner = ownerId => !oneOf(AUTHORS, 'author', ownerId);

@@ -20,6 +20,7 @@ plan on 25 December unless it says otherwise.
 | U10 | A private board whose owner has no author record shows up for nobody, so no admin can claim it. The app cannot query for it. | Review, 25 Dec | note only |
 | U11 | Scouting has a "Rename board" dialog that no button opens. Remove it, or add the button (only for a board you may change). | seen 25 Dec | small |
 | U12 | SPEC §4: Add Players should offer a dropdown of depth-chart positions beside the free text, and hold the form open on a position that matches none. Only the free text exists, and no plan phase covers it. | coverage table, 25 Dec | small |
+| U13 | One browser test (`openPage`, a viewer following the lead) failed once: the page reloaded while the test was signing in. Passed three times after. | test run, 25 Dec | watch |
 
 ## Needs you
 
@@ -32,7 +33,7 @@ plan on 25 December unless it says otherwise.
 | D5 | Plan item I5, discarding cached remarks in the shared build. They are only in memory and small. Drop it? | drop |
 | D6 | Any expert may move or delete the show's season pointer, or change a season's year, which lifts the pick protection. | leave as is |
 | D7 | The GitHub token given on 24 December lasts 30 days and is in this session's log. Revoke it when the work is done. | revoke |
-| D8 | SPEC lets each personal roster be visible to its owner, experts or everybody, but no screen opens another person's roster. Build that screen, or drop the setting? | drop until wanted |
+| D8 | (decided 25 Dec: build the selector; done) SPEC lets each personal roster be visible to its owner, experts or everybody, but no screen opens another person's roster. Build that screen, or drop the setting? | drop until wanted |
 
 ## Parked
 
