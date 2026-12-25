@@ -55,10 +55,10 @@ describe('the season\'s pool', () => {
         const id = addProspect({ name: 'Pool Member', position: 'QB', school: 'Test' });
         expect(seasonCast(season).map(p => p.id)).toContain(id);
 
-        deletePlayer({ id, name: 'Pool Member', position: 'QB', school: 'Test' });
+        deletePlayer({ id });
         expect(seasonCast(season).map(p => p.id)).not.toContain(id);
 
-        restorePlayer({ name: 'Pool Member', position: 'QB', school: 'Test' });
+        restorePlayer(id);
         expect(seasonCast(season).map(p => p.id)).toContain(id);
     });
 });

@@ -11,11 +11,10 @@ import {
 } from '../data/boardPool';
 import { openDepthCharts } from '../data/depthChartStore';
 import { openSetup } from '../utils/seasonInit';
-import { applyProspects } from '../utils/prospects';
-import { identityKey, nameKey } from '../utils/nameMatcher';
-import { resolveAll, openRegistry, byId } from '../utils/playerRegistry';
+import { withoutRemoved } from '../utils/prospects';
+import { identityKey } from '../utils/nameMatcher';
+import { openRegistry, byId } from '../utils/playerRegistry';
 import { seasonCast } from '../utils/seasonPlayers';
-import { storedIdentities, storedIdFor } from '../utils/storedIdentity';
 
 
 import { openBoards, listBoards, viewedSeason } from '../utils/boardRegistry';
@@ -36,42 +35,16 @@ import { openEvaluations } from '../utils/evaluations';
  */
 
 /**
- * How a player is matched ACROSS analyst files, which is not the same question
- * as whether two players are the same person.
- *
- * Position tells two people apart when someone is entering players — that is
- * what stops two men called Chris Jones being merged. But across rankings
- * files it is not evidence of anything: analysts label the same man DL and
- * EDGE all the time, and joining on position turned one player into two, with
- * duplicate React keys that leaked rows on every board switch.
- *
- * So the join is by name, EXCEPT for a name that appears more than once inside
- * a single file — there the analyst has deliberately listed two people, and
- * position is doing real work.
+ * A player is the same across boards by his id. The name is what an entry from
+ * before ids has left.
  */
-function joinKeyFor(files) {
-    const ambiguous = new Set();
-    Object.values(files).forEach(file => {
-        const seenInFile = new Set();
-        (file ?? []).forEach(p => {
-            const n = nameKey(p.name);
-            if (seenInFile.has(n)) ambiguous.add(n);
-            seenInFile.add(n);
-        });
-    });
-    return (p) => (ambiguous.has(nameKey(p.name)) ? identityKey(p.name, p.position) : nameKey(p.name));
-}
-
-// duplicatesIn() was here. It found a rankings file rating one player twice.
-// Nothing reads those files now, and a pool built from board entries is one
-// document per player — so it is the seeder's check: scripts/seed/checkRankings.mjs.
-
+const keyOf = (p) => p.id ?? identityKey(p.name, p.position);
 
 /**
  * Every player any board knows about, in consensus order first so the biggest
  * file sets the baseline ordering and the others contribute their extras.
  */
-function unionOfFiles(files, keyOf) {
+function unionOfFiles(files) {
     const seen = new Map();
     Object.values(files).forEach(file => {
         (file ?? []).forEach(p => {
@@ -96,14 +69,11 @@ function unionOfFiles(files, keyOf) {
  * which is enough because of what the OTHER consumers actually need:
  *
  *   - the pool, which a seeded board rebuilds from its own entries;
- *   - storedIdentities, which reuses ids already written down so resolveAll
- *     does not have to fuzzy-match names again.
+ *   - nothing else: every entry carries the player id.
  *
  * Both are satisfied by one board, because seedBoard materialises a placement
  * for every player in the union rather than only the ones a file ranked — so
- * any single seeded board carries the whole cast. A board that somehow does
- * not simply contributes fewer known ids, and the names it misses fall
- * through to the matcher exactly as they did before any of this existed.
+ * any single seeded board carries the whole cast.
  */
 function boardsToOpen(all) {
     const boards = listBoards(null, { all: true });
@@ -129,50 +99,14 @@ function loadPools({ allBoards = false } = {}) {
         const placements = Object.fromEntries(
             listBoards(null, { all: true }).map(b => [b.id, boardFromEntries(b.id)])
         );
-        // Base data edited in-app — players added, corrected, or removed — is
-        // shared by every board, so it is applied before anything ranks,
-        // places, tags or exports. From here down there is no such thing as an
-        // "app-added" player: they are all just players.
-        // Recorded here because this is the only place the raw files are
-        // seen. Handed out with the pools so somebody can be told.
-
-        const keyOf = joinKeyFor(files);
-        const union = applyProspects(unionOfFiles(files, keyOf));
+        // Somebody removed from the season is on no board of it.
+        const union = withoutRemoved(unionOfFiles(files));
         // The season's cast, so a board with nothing placed still lists it.
-        const named = new Set(union.map(p => p.name.toLowerCase()));
+        const listed = new Set(union.map(p => p.id));
         seasonCast(viewedSeason()?.id).forEach((p) => {
-            if (!named.has(p.name.toLowerCase())) union.push(p);
+            if (!listed.has(p.id)) union.push(p);
         });
-
-        // Identity from what is already written down, not from matching names
-        // again.
-        //
-        // resolveAll below fuzzy-matches every name in the pool against the
-        // registry. Profiling a boot put getLevenshteinDistance at the top of
-        // the list by self time, with findMatchingIndex behind it — and almost
-        // all of that work re-derives an answer the app already has. A board
-        // entry IS the answer: its document key is the player's registry id,
-        // which is why the body deliberately stores no playerId of its own.
-        //
-        // So the entries are read first and the matcher only sees names none
-        // of them account for — a genuinely new prospect, or a first run where
-        // there are no entries yet and this map is empty. Nothing is
-        // persisted, so there is no stale mapping to invalidate: the map is
-        // rebuilt from storage on every load, and a name it does not answer
-        // for falls through to exactly the code that ran before.
-        const stored = storedIdentities();
-        const fromEntries = union.map(p => storedIdFor(stored, p));
-
-        const unresolved = [];
-        fromEntries.forEach((id, i) => { if (!id) unresolved.push(i); });
-        const ids = fromEntries;
-        if (unresolved.length) {
-            const found = resolveAll(unresolved.map(i => union[i]), { create: false });
-            unresolved.forEach((at, j) => { ids[at] = found[j] ?? null; });
-        }
-        if (globalThis.__DB_TRACE) {
-            console.log(`[trace] pool: ${union.length} players, ${unresolved.length} needed resolving by name`);
-        }
+        const ids = union.map(p => p.id ?? null);
 
         // Matrix scores used to have a store of their own. Now that every
         // player has a record to hang facts on, they move onto it — here,
@@ -189,9 +123,9 @@ function loadPools({ allBoards = false } = {}) {
         // on him, because the snapshot was built from the same file. An app that
         // re-applies it is an app deciding what a player is from a text file it
         // happens to ship, which is the whole class of thing being removed.
-        return Promise.resolve({ files, placements, keyOf, union, ids });
+        return Promise.resolve({ files, placements, union, ids });
     })
-        .then(({ files, placements, keyOf, union, ids }) => {
+        .then(({ files, placements, union, ids }) => {
         // Facts come off the record, not out of the rankings file, which
         // carries an ordering and nothing else. School in particular: it is
         // seeded onto the record (see playerFacts.js) and was never copied
@@ -246,11 +180,7 @@ function loadPools({ allBoards = false } = {}) {
             const own = new Map();
             file.forEach(p => { const k = keyOf(p); if (!own.has(k)) own.set(k, p); });
             return [boardId, everyone.map(p => {
-                // A corrected player is looked up by the identity his file
-                // gives him, not the corrected one, or his own board would
-                // stop recognising him the moment his name was fixed.
-                const origin = p.sourceIdentity ?? p;
-                const mine = own.get(keyOf(origin));
+                const mine = own.get(keyOf(p));
                 return mine
                     ? { ...p, round: mine.round, tier: mine.tier, overallRank: mine.overallRank, isFavorite: mine.isFavorite }
                     : { ...p, round: null, tier: null, overallRank: null, isFavorite: false };

@@ -46,7 +46,8 @@ function identify(entry, seasonId) {
         name,
         position: record?.position ?? entry.position ?? '',
         school: record?.school ?? '',
-        id: entry.playerId ?? null,
+        // A merged record answers to the one kept.
+        id: record?.id ?? entry.playerId ?? null,
     };
 }
 
