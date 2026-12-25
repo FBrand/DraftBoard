@@ -434,42 +434,33 @@ test.describe('undo', () => {
 });
 
 test.describe('what he plays and where he stands', () => {
-    test('a position no row is called asks, rather than guessing a row', async ({ page }) => {
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
+    // An OT has no row of his own name. Left to the app he goes to LT or RT; a
+    // row that was chosen is the one he gets. What he plays stays OT either way.
+    for (const [how, choice, row] of [['left open', null, /— (LT|RT),/], ['chosen', 'LT', /— LT,/]]) {
+        test(`an OT is signed to a tackle row, ${how}, and stays an OT`, async ({ page }) => {
+            await openWarm(page, 'roster');
+            await page.waitForSelector('.roster-grid', { timeout: 45_000 });
 
-        await page.getByRole('button', { name: /Sign Player|\+ Sign/i }).first().click();
-        const modal = page.locator('.modal-content');
-        await modal.waitFor({ timeout: 10_000 });
+            await page.getByRole('button', { name: /Sign Player|\+ Sign/i }).first().click();
+            const modal = page.locator('.modal-content');
+            await modal.waitFor({ timeout: 10_000 });
+            await modal.locator('input').nth(0).fill('Test Tackle');
+            await page.locator('.up-position-pair input').fill('OT');
+            if (choice) await page.locator('.up-position-pair select').selectOption(choice);
+            await page.getByRole('button', { name: /^Sign FA$/i }).click();
+            await expect(modal).toBeHidden();
+            await expect(page.locator('.app-toast')).toContainText(row);
 
-        // A board says a man is an OT. A depth chart has an LT and an RT and
-        // nothing called OT. The app could decide tackles play at tackle —
-        // a judgement dressed up as a lookup, and wrong the moment a row is
-        // named differently. It asks instead.
-        await modal.locator('input').nth(0).fill('Test Tackle');
-        await page.locator('.up-position-pair input').fill('OT');
-        await page.getByRole('button', { name: /^Sign FA$/i }).click();
-
-        await expect(page.locator('.up-position-pair .ap-error')).toContainText('OT');
-        await expect(modal, 'it closed and guessed').toBeVisible();
-
-        // Answer it, and he goes where you said — still an OT, because that is
-        // what he plays. Where he stands belongs to the depth chart.
-        await page.locator('.up-position-pair select').selectOption('LT');
-        await page.getByRole('button', { name: /^Sign FA$/i }).click();
-        await expect(modal).toBeHidden();
-
-        expect(await slotNames(page)).toContain('Test Tackle');
-        // This assertion has broken four times on storage alone — a flattened
-        // path key, a root tree, a plain map again, and now short field names —
-        // without the app ever being at fault. It reads through the same
-        // rename the store uses, so it cannot drift from it again.
-        const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('db_players') || '{}'));
-        const recorded = Object.values(stored)
-            .map(d => playerFields.fat(d))
-            .find(d => d.name === 'Test Tackle')?.position;
-        expect(recorded, 'the depth chart overwrote what he plays').toBe('OT');
-    });
+            expect(await slotNames(page)).toContain('Test Tackle');
+            await expect(page.locator('.roster-cuts')).not.toContainText('Test Tackle');
+            // Read through the rename the store uses, so it cannot drift from it.
+            const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('db_players') || '{}'));
+            const recorded = Object.values(stored)
+                .map(d => playerFields.fat(d))
+                .find(d => d.name === 'Test Tackle')?.position;
+            expect(recorded, 'the depth chart overwrote what he plays').toBe('OT');
+        });
+    }
 });
 
 test.describe('session and init', () => {
