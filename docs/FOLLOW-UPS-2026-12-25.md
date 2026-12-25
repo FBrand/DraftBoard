@@ -1,0 +1,40 @@
+# Follow-ups outside the plan
+
+Things raised in conversation, in `BUGS.md` or in review that
+`PLAN-2026-12-22.md` does not list. Each was checked against the code or the
+plan on 25 December unless it says otherwise.
+
+## Can be done without a decision
+
+| # | What | From | Size |
+|---|---|---|---|
+| U1 | Free Agency can stay empty until a reload when the official chart arrives late. A tested patch exists. | Review, 25 Dec | small, first |
+| U2 | Start your own draft again from the live one. "Draft on your own" always reopens your old one. | you, 29 Sep | small |
+| U3 | Show in the app how much browser storage is in use. | you, 16 Sep | small |
+| U4 | The seed reads three rankings files by fixed names. Read them from a folder per season instead. | you, 28 Sep | small |
+| U5 | Let an expert who changes account keep their remarks and boards (old ids listed on the author). | you, 21 Sep | medium |
+| U6 | "Your picks" keys its cards by name, so two picks with one name collide. | seen 25 Dec | small |
+| U7 | Free Agency at 1600px: the depth grid is slightly wider than its column. Not re-measured. | `BUGS.md` F1 | small |
+| U8 | One database test (writing more than one batch) failed once and passed on rerun. | test run, 25 Dec | small |
+| U9 | Two browser tests fail without internet access, because the fonts load from Google. | test runs | small |
+
+## Needs you
+
+| # | What | Suggestion |
+|---|---|---|
+| D1 | Personal roster copies made before the "only looking" fix stay, and no longer follow the official one. Delete the copies identical to it? | delete |
+| D2 | Importing an old session file asks about every name (519 in a full test). Add "take the first suggestion for all"? | leave as is |
+| D3 | `CLAUDE.md` still describes matching by name and older seeding. May I update it? | yes |
+| D4 | GitHub reports vulnerable packages on `master`. Update them there? | yes, when `master` is next touched |
+| D5 | Plan item I5, discarding cached remarks in the shared build. They are only in memory and small. Drop it? | drop |
+| D6 | Any expert may move or delete the show's season pointer, or change a season's year, which lifts the pick protection. | leave as is |
+| D7 | The GitHub token given on 24 December lasts 30 days and is in this session's log. Revoke it when the work is done. | revoke |
+
+## Parked
+
+Recorded so they are not lost. No work until you ask.
+
+- The local version that reads CSV files and keeps no database, once the shared
+  one works.
+- Other backends (MongoDB, Postgres, SQLite and others) behind the adapter.
+- Remarks on the Consensus board for plain facts such as combine results.
