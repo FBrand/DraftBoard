@@ -1,4 +1,6 @@
-import { currentSeason } from '../utils/boardRegistry';
+import { currentSeason, showSeason } from '../utils/boardRegistry';
+import { repository } from '../data/repository';
+import { iAmLead } from '../data/draftStore';
 import { activeSeason } from '../utils/appSettings';
 import React, { useRef, useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
@@ -278,6 +280,12 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
         ? entry?.position || player?.position || record?.position
         : record?.position || player?.position) || '';
     const shownSchool = player?.school || record?.school || '';
+
+    // Who was picked where is the lead drafter's to say (firestore.rules), so a
+    // pick of the show's draft is not offered to anybody else.
+    const show = showSeason();
+    const leadsPick = repository.isLive() && !!show && record?.draftYear === show.year && !iAmLead(show.id);
+    const held = key => leadsPick && (key === 'draftPick' || (key === 'draftYear' && record.draftPick != null));
 
     const commitFact = (key, raw) => {
         if (!playerId) return;
@@ -691,7 +699,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
                             return (
                                 <label key={f.key} className="scouting-fact-field">
                                     <span>{f.label}</span>
-                                    {factsLocked ? (
+                                    {factsLocked || held(f.key) ? (
                                         <span className={`scouting-fact-value${value == null || value === '' ? ' unset' : ''}`}>
                                             {value == null || value === '' ? f.placeholder : value}
                                         </span>
