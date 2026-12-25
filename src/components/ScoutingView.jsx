@@ -474,8 +474,18 @@ export default function ScoutingView({ players }) {
                 updatedAt: new Date().toISOString(),
             };
             const idx = entries.findIndex(e => e.playerId === ids[i]);
-            if (idx !== -1) entries[idx] = { ...entries[idx], ...patch };
-            else entries.push({ ...scoutingState.makeEntry(r.name, r.position, r.school, ids[i]), ...patch });
+            if (idx === -1) {
+                entries.push({ ...scoutingState.makeEntry(r.name, r.position, r.school, ids[i]), ...patch });
+            } else {
+                // A blank field says nothing about him, and must not wipe what the
+                // board says. His position there is the board's own reading.
+                const given = Object.fromEntries(Object.entries(patch).filter(([key, value]) =>
+                    key !== 'position' && value != null && value !== '' && value.length !== 0));
+                // A place is a round and a tier together.
+                if (round == null) delete given.tier;
+                else given.tier = tier;
+                entries[idx] = { ...entries[idx], ...given };
+            }
 
             if (r.matrixTotal !== '') athleticMatrix.setScore(ids[i], 'total', r.matrixTotal);
             if (r.matrixPosition !== '') athleticMatrix.setScore(ids[i], 'position', r.matrixPosition);
