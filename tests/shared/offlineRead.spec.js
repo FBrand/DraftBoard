@@ -1,4 +1,5 @@
 import { test, expect, open } from './harness';
+import { pickBoard } from '../support/header';
 
 /**
  * A read made with the connection down is not an answer. Firestore does not
@@ -63,7 +64,7 @@ test('a board first opened while the connection was down is there once it is bac
     await page.context().setOffline(false);
     await page.waitForTimeout(15_000);
 
-    await page.locator('.switcher-btn', { hasText: 'Dan' }).click();
+    await pickBoard(page, 'Dan');
     const him = page.locator('.sg-row', { hasText: 'Fernando Mendoza' }).first();
     await expect(him).toBeVisible({ timeout: 30_000 });
     await expect(him, 'Dan ranked him, and the board says nobody did').not.toContainText('???', { timeout: 20_000 });

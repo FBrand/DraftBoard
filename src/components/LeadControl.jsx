@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ConfirmDialog } from './Dialogs';
+import Menu from './Menu';
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending, hasOwnDraft } from '../utils/roles';
 import { isShared, myId } from '../utils/session';
 import { isExpert } from '../utils/permissions';
@@ -15,11 +16,11 @@ import { currentUser } from '../utils/auth';
  * is the default, because a draft in progress is what the show is about — or
  * chooses to work on a draft of his own that never leaves his machine.
  *
- * Only shown where there is a shared database to lead on. A local-only build has
- * one person and nothing to coordinate, and a control that says "claim the lead"
- * to somebody who is alone is noise.
+ * The header says who is leading; what can be done about it is in the More
+ * menu, above the items the panel passes in. A local-only build has one person
+ * and gets just the menu.
  */
-export default function LeadControl({ seasonId, onChange, independent = false, onIndependent }) {
+export default function LeadControl({ seasonId, onChange, independent = false, onIndependent, items = [] }) {
     const holder = seasonId ? draftLead(seasonId) : null;
     const mine = !!seasonId && iAmLead(seasonId);
     const me = myId();
@@ -33,47 +34,55 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     useEffect(() => (othersLead ? followInvites(() => setHeard(n => n + 1)) : undefined), [othersLead]);
     useEffect(() => (othersLead ? followAdmins(() => setHeard(n => n + 1)) : undefined), [othersLead]);
 
-    if (!isShared() || !seasonId) return null;
-    const gone = othersLead && ownerRevokedLocally(holder);
+    if (!isShared() || !seasonId) return <Menu items={items} />;
 
-    // A name where the holder has an author record, the raw id otherwise —
-    // never nothing, because "somebody else is leading" with no idea who is
-    // worse than a bare id.
+    // A name where the holder has an author record, the raw id otherwise.
     const holderName = holder ? (authorById(holder)?.name ?? holder) : null;
+    const act = fn => () => { fn(seasonId, () => onChange?.()); onChange?.(); };
+    const release = { label: 'Release lead', onClick: act(releaseLead), title: 'Your picks stay; whoever claims it next continues from there.' };
+    const claim = { label: 'Claim the lead', onClick: act(claimLead), title: 'Your picks reach everybody; nobody else\'s do.' };
 
-    const act = (fn) => () => { fn(seasonId, () => onChange?.()); onChange?.(); };
+    const kept = hasOwnDraft(seasonId);
+    const goAlone = [
+        { label: 'Draft on your own', onClick: () => onIndependent(true),
+            title: kept ? 'Back to your own draft, as you left it.' : 'Make your own picks from here. They stay on this machine.' },
+        kept && { label: 'Start yours again from here', onClick: () => setRestarting(true),
+            title: 'Replace your own draft with the live one and carry on from there.' },
+    ];
 
+    let status, actions = [];
     // Not shown as done until the store says so: a claim can be refused.
     const asked = leadPending(seasonId);
     if (asked) {
-        return <span className="lead-control">{asked === 'claim' ? 'Claiming the lead…' : 'Releasing the lead…'}</span>;
+        status = asked === 'claim' ? 'Claiming the lead…' : 'Releasing the lead…';
+    } else if (independent) {
+        status = 'Your own draft';
+        actions = [{ label: 'Follow the live draft', onClick: () => onIndependent(false), title: 'Yours is kept as it is.' }];
+    } else if (!canLead) {
+        status = holder ? `Following ${holderName}` : 'No live draft yet';
+        actions = goAlone;
+    } else if (mine) {
+        status = <strong>You are leading</strong>;
+        actions = [release];
+    } else if (othersLead && ownerRevokedLocally(holder)) {
+        status = `${holderName} no longer has access`;
+        actions = [{ label: 'Take the lead', onClick: () => {
+            claimLead(seasonId, () => onChange?.(), { revoked: ownerRevokedLocally });
+            onChange?.();
+        } }, ...goAlone];
+    } else if (holder) {
+        // No "take the lead": a draft does not change hands under the man running it.
+        status = <>Following <strong>{holderName}</strong></>;
+        actions = [isAdminEmail(currentUser()?.email) && { label: 'Release their lead', onClick: () => setReleasing(true),
+            title: 'For a lead who is away. Their picks stay where they are.' }, ...goAlone];
+    } else {
+        actions = [claim, ...goAlone];
     }
 
-    if (independent) {
-        return (
-            <span className="lead-control">
-                Your own draft
-                <button type="button" className="action-pill" onClick={() => onIndependent(false)}
-                    title="Show the live draft. Yours is kept as it is.">
-                    Follow the live draft
-                </button>
-            </span>
-        );
-    }
-
-    const kept = hasOwnDraft(seasonId);
-    const goAlone = (
+    return (
         <>
-            <button type="button" className="action-pill" onClick={() => onIndependent(true)}
-                title={kept ? 'Back to your own draft, as you left it.' : 'Make your own picks from here. They stay on this machine.'}>
-                Draft on your own
-            </button>
-            {kept && (
-                <button type="button" className="action-pill" onClick={() => setRestarting(true)}
-                    title="Replace your own draft with the live one and carry on from there.">
-                    Start yours again from here
-                </button>
-            )}
+            {status && <span className={`lead-control${mine ? ' lead-mine' : ''}`}>{status}</span>}
+            <Menu items={[...actions, ...items]} />
             {restarting && (
                 <ConfirmDialog
                     title="Start your own draft again?"
@@ -83,88 +92,19 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
                     onConfirm={() => { setRestarting(false); onIndependent(true, { fresh: true }); }}
                 />
             )}
+            {releasing && (
+                <ConfirmDialog
+                    title={`Release ${holderName}'s lead?`}
+                    message="Their picks stay where they are, and the draft has no lead until somebody claims it. Do this only if they are away."
+                    confirmLabel="Release their lead"
+                    onCancel={() => setReleasing(false)}
+                    onConfirm={() => {
+                        setReleasing(false);
+                        releaseLead(seasonId, () => onChange?.(), { asAdmin: true });
+                        onChange?.();
+                    }}
+                />
+            )}
         </>
-    );
-
-    if (!canLead) {
-        // A viewer. He follows by construction: he cannot write the shared draft
-        // whatever this says, so the only useful thing is who he is watching.
-        return (
-            <span className="lead-control lead-following" title="The live draft you are following">
-                {holder ? `Following ${holderName}` : 'No live draft yet'}
-                {goAlone}
-            </span>
-        );
-    }
-
-    if (mine) {
-        return (
-            <span className="lead-control lead-mine">
-                <strong>You are leading</strong>
-                <button type="button" className="action-pill" onClick={act(releaseLead)}
-                    title="Give up the lead. Your picks stay exactly where they are, and whoever claims it next continues from there.">
-                    Release lead
-                </button>
-            </span>
-        );
-    }
-
-    if (gone) {
-        const takeOver = () => {
-            claimLead(seasonId, () => onChange?.(), { revoked: ownerRevokedLocally });
-            onChange?.();
-        };
-        return (
-            <span className="lead-control">
-                {holderName} no longer has access
-                <button type="button" className="action-pill" onClick={takeOver}
-                    title="Run the live draft from where it stands.">
-                    Take the lead
-                </button>
-                {goAlone}
-            </span>
-        );
-    }
-
-    if (holder) {
-        // Deliberately no "take the lead" here. It is his to release — a draft
-        // changing hands under the man running it is precisely what should not
-        // happen live on air.
-        return (
-            <span className="lead-control lead-following" title="His picks are the live draft.">
-                Following <strong>{holderName}</strong>
-                {isAdminEmail(currentUser()?.email) && (
-                    <button type="button" className="action-pill"
-                        onClick={() => setReleasing(true)}
-                        title="For a lead who is away. Their picks stay where they are.">
-                        Release their lead
-                    </button>
-                )}
-                {goAlone}
-                {releasing && (
-                    <ConfirmDialog
-                        title={`Release ${holderName}'s lead?`}
-                        message="Their picks stay where they are, and the draft has no lead until somebody claims it. Do this only if they are away."
-                        confirmLabel="Release their lead"
-                        onCancel={() => setReleasing(false)}
-                        onConfirm={() => {
-                            setReleasing(false);
-                            releaseLead(seasonId, () => onChange?.(), { asAdmin: true });
-                            onChange?.();
-                        }}
-                    />
-                )}
-            </span>
-        );
-    }
-
-    return (
-        <span className="lead-control">
-            <button type="button" className="action-pill" onClick={act(claimLead)}
-                title="Run the live draft. Your picks reach everybody; nobody else's do.">
-                Claim the lead
-            </button>
-            {goAlone}
-        </span>
     );
 }

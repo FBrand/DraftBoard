@@ -1,3 +1,4 @@
+import { more } from '../support/header';
 import { test } from '@playwright/test';
 import { expect, openWarm, dragTo, depthChartDragReachable, steady } from './helpers';
 
@@ -27,9 +28,7 @@ const rosterState = (page) => page.evaluate(() => {
 });
 
 const sync = async (page) => {
-    const btn = page.locator('button').filter({ hasText: /Sync from/i }).first();
-    await btn.scrollIntoViewIfNeeded();
-    await btn.click();
+    await more(page, 'Sync from FA/Draft/UDFA');
     return steady(page, () => rosterState(page));
 };
 

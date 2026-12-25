@@ -1,5 +1,6 @@
 import { collection, doc, put, putAll } from './emulator.mjs';
 import { test, expect, open, pick, reloads } from './harness';
+import { more } from '../support/header';
 
 const onTheClock = page => page.locator('.pick-info');
 const takenIn2026 = async () => Object.values(await collection('players')).filter(p => p.y === 2026 && p.k != null).length;
@@ -15,7 +16,7 @@ test('a follower drafts only after going their own way, and both drafts are kept
 
     const { page: viewer } = await open(browser);
     const { page: lead } = await open(browser, { email: 'lead@example.com' });
-    await lead.getByRole('button', { name: 'Claim the lead' }).click();
+    await more(lead, 'Claim the lead');
     await pick(lead);
     await expect(onTheClock(viewer)).toContainText('#2');
 
@@ -23,7 +24,7 @@ test('a follower drafts only after going their own way, and both drafts are kept
     await viewer.waitForTimeout(1000);
     await expect(onTheClock(viewer)).toContainText('#2');
 
-    await reloads(viewer, null, () => viewer.getByRole('button', { name: 'Draft on your own' }).click());
+    await reloads(viewer, null, () => more(viewer, 'Draft on your own'));
     await expect(onTheClock(viewer)).toContainText('#2');
     await pick(viewer);
     await expect(onTheClock(viewer)).toContainText('#3');
@@ -36,14 +37,14 @@ test('a follower drafts only after going their own way, and both drafts are kept
     await expect(onTheClock(viewer)).toContainText('#3');
     expect(await takenIn2026()).toBe(3);
 
-    await reloads(viewer, null, () => viewer.getByRole('button', { name: 'Follow the live draft' }).click());
+    await reloads(viewer, null, () => more(viewer, 'Follow the live draft'));
     await expect(onTheClock(viewer)).toContainText('#4');
-    await reloads(viewer, null, () => viewer.getByRole('button', { name: 'Draft on your own' }).click());
+    await reloads(viewer, null, () => more(viewer, 'Draft on your own'));
     await expect(onTheClock(viewer)).toContainText('#3');
 
     // Or start it again from where the lead is now.
-    await reloads(viewer, null, () => viewer.getByRole('button', { name: 'Follow the live draft' }).click());
-    await viewer.getByRole('button', { name: 'Start yours again from here' }).click();
+    await reloads(viewer, null, () => more(viewer, 'Follow the live draft'));
+    await more(viewer, 'Start yours again from here');
     await reloads(viewer, null, () => viewer.getByRole('button', { name: 'Start again', exact: true }).click());
     await expect(onTheClock(viewer)).toContainText('#4');
     await pick(viewer);

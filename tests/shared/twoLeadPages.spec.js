@@ -1,5 +1,6 @@
 import { collection, doc, put, putAll } from './emulator.mjs';
 import { test, expect, open, loaded, pick } from './harness';
+import { more } from '../support/header';
 
 /** The lead has the board open twice, a laptop and a tablet. No pick may be lost or taken back by the other page. */
 test('picks made on one page of the lead stand while a second, slower one is open', async ({ browser }) => {
@@ -15,7 +16,7 @@ test('picks made on one page of the lead stand while a second, slower one is ope
     const stored = async () => (await doc(`draft_state/${season}`)).value.currentPick;
 
     const { page: laptop } = await open(browser, { email: 'lead@example.com' });
-    await laptop.getByRole('button', { name: 'Claim the lead' }).click();
+    await more(laptop, 'Claim the lead');
     await pick(laptop);
     await expect(clock(laptop)).toContainText('#2');
     const tablet = await laptop.context().newPage();

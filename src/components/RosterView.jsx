@@ -549,6 +549,10 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                     <span className="roster-brand-sub">DEPTH CHART</span>
                 </div>
 
+                <div style={{ width: '20px' }} />
+
+                {selector}
+
                 <div style={{ flex: 1 }} />
 
                 <div className="roster-counters">
@@ -562,7 +566,6 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 </div>
 
                 <div className="top-actions">
-                    {selector}
                 {/* Zoom is a small-screen affordance: the depth chart is
                     desktop-wide by design, so on a phone it needs shrinking to
                     be navigable. On a desktop there is nothing to solve, and a
@@ -583,7 +586,6 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                         </div>
                     )}
                     <button onClick={() => setIsSignModalOpen(true)} className="action-pill">+ Sign Player</button>
-                    <button onClick={handleSyncFromStages} className="action-pill" title="Fill empty slots from FA candidates, draft picks, and UDFA signings — never overwrites">Sync from FA/Draft/UDFA</button>
                     <button
                         onClick={history.undo}
                         disabled={!history.canUndo}
@@ -593,6 +595,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                     <Menu items={[
                         // The load/import options that used to be a blocking
                         // "initialize roster" screen.
+                        { label: 'Sync from FA/Draft/UDFA', onClick: handleSyncFromStages, title: 'Fill empty slots from FA candidates, draft picks, and UDFA signings — never overwrites' },
                         hasRosterSourceAdapter() && { label: 'Auto-Fetch Depth Chart', onClick: handleFetchAdapter },
                         { label: 'Paste Depth Chart Source…', onClick: () => setIsPasting(true) },
                         { label: 'Import Roster CSV…', file: { accept: '.csv', onFile: handleBootstrap } },

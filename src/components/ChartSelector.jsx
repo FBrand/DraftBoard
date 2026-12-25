@@ -31,22 +31,25 @@ export default function ChartSelector({ stage, label, scope, onChange }) {
 
     return (
         <>
-            <select className="rv-ctrl-btn chart-select" aria-label={`Whose ${label}`}
-                value={scope ?? ''} onChange={e => onChange(e.target.value || null)}>
-                <option value="">Your {label}</option>
-                {choices.map(c => (
-                    <option key={c.id} value={c.id}>{c.id === 'official' ? c.name : `${c.name}’s ${label}`}</option>
-                ))}
-            </select>
-            {!scope && expert && known && (
-                <select className="rv-ctrl-btn chart-select" aria-label={`Who can see your ${label}`}
-                    title={`Who can see your ${label}`}
-                    value={myVisibility(stage)}
-                    onChange={e => { setMyVisibility(stage, e.target.value); again(); }}>
-                    <option value="expert">Experts only</option>
-                    <option value="private">Just you</option>
-                    <option value="public">Everyone</option>
+            <label className="board-switcher">
+                <span className="switcher-label">{label.toUpperCase()}</span>
+                <select className="rv-ctrl-btn header-select" aria-label={`Whose ${label}`}
+                    value={scope ?? ''} onChange={e => onChange(e.target.value || null)}>
+                    <option value="">Yours</option>
+                    {choices.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
+            </label>
+            {!scope && expert && known && (
+                <label className="board-switcher">
+                    <span className="switcher-label">VISIBLE TO</span>
+                    <select className="rv-ctrl-btn header-select" aria-label={`Who can see your ${label}`}
+                        value={myVisibility(stage)}
+                        onChange={e => { setMyVisibility(stage, e.target.value); again(); }}>
+                        <option value="expert">Experts only</option>
+                        <option value="private">Just you</option>
+                        <option value="public">Everyone</option>
+                    </select>
+                </label>
             )}
         </>
     );

@@ -1,3 +1,4 @@
+import { pickBoard } from '../support/header';
 import { test } from '@playwright/test';
 import { expect, openWarm, closeCardModal } from './helpers';
 
@@ -45,7 +46,7 @@ test('scouting: two players of one name are two players', async ({ page }) => {
 
     // He was added on one board, and every board ranks both of them.
     await closeCardModal(page);
-    await page.locator('button').filter({ hasText: /^Dan$/ }).first().click();
+    await pickBoard(page, 'Dan');
     await expect(rows).toHaveCount(2);
 
     const tags = await page.evaluate((name) => {

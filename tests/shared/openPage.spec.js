@@ -1,5 +1,6 @@
 import { collection, doc, patch, put, putAll } from './emulator.mjs';
 import { test, expect, open, pick, signIn, heardOfPlayers } from './harness';
+import { more } from '../support/header';
 
 /**
  * A page that is only being watched. Whatever arrives from the show is shown,
@@ -36,7 +37,7 @@ for (const [name, turn] of [
             open(browser), open(browser, { email: 'lead@example.com' }),
         ]);
         await settled(viewer);
-        await lead.getByRole('button', { name: 'Claim the lead' }).click();
+        await more(lead, 'Claim the lead');
 
         for (let next = 2; next <= 4; next += 1) {
             await pick(lead);

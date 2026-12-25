@@ -1,5 +1,6 @@
 import { collection } from './emulator.mjs';
 import { test, expect, open } from './harness';
+import { pickBoard as choose, openMore, moreItem, more } from '../support/header';
 
 /** Who may change what, as the screen has it. The database's half is in tests/rules. */
 const entriesOf = async (slug) => {
@@ -12,7 +13,7 @@ const seasonsMenu = async (page) => {
     await expect(page.locator('.season-modal')).toBeVisible();
 };
 const pickBoard = async (page, name) => {
-    await page.locator('.switcher-btn', { hasText: name }).click();
+    await choose(page, name);
     await page.locator('.sg-row', { hasText: 'Fernando Mendoza' }).first().click({ timeout: 30_000 });
     await expect(page.locator('.side-panel.right-panel')).toContainText('Fernando Mendoza');
 };
@@ -39,8 +40,10 @@ test('an expert changes nothing on a board nobody holds, until claiming it', asy
     const own = await page.evaluate(() => localStorage.getItem('db_own_firebase_v1') ?? '');
     expect(own, 'kept privately, where it looks published').not.toContain('/entries');
 
-    await page.getByRole('button', { name: /Claim This Board/i }).click();
-    await expect(page.getByRole('button', { name: /Claim This Board/i })).toHaveCount(0, { timeout: 20_000 });
+    await more(page, /Claim This Board/i);
+    await openMore(page);
+    await expect(moreItem(page, /Claim This Board/i)).toHaveCount(0, { timeout: 20_000 });
+    await page.keyboard.press('Escape');
     await like.click();
     await expect.poll(async () => JSON.stringify(await entriesOf('dan')), { timeout: 20_000 }).not.toBe(before);
 });

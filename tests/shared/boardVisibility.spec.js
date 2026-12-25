@@ -1,3 +1,4 @@
+import { boardOption } from '../support/header';
 import { collection, patch } from './emulator.mjs';
 import { test, expect } from './harness';
 
@@ -7,9 +8,9 @@ test('a viewer is offered a private board nowhere', async ({ page }) => {
     await patch(`boards/${ryan}`, { v: 'private' });
     for (const view of ['scouting', 'draft', 'udfa']) {
         await page.goto(`/?view=${view}&board=ryan`, { waitUntil: 'domcontentloaded' });
-        await expect(page.getByRole('button', { name: 'Consensus', exact: true }).first()).toBeVisible({ timeout: 60_000 });
-        await expect(page.getByRole('button', { name: 'Dan', exact: true }).first()).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Ryan', exact: true })).toHaveCount(0);
+        await expect(boardOption(page, 'Consensus')).toHaveCount(1, { timeout: 60_000 });
+        await expect(boardOption(page, 'Dan')).toHaveCount(1);
+        await expect(boardOption(page, 'Ryan')).toHaveCount(0);
     }
     await page.goto('/?view=draft', { waitUntil: 'domcontentloaded' });
     await page.locator('.center-board-container .player-card').first().click({ button: 'right', timeout: 60_000 });

@@ -1,9 +1,10 @@
 import { collection, inviteExpert, patch, put, remove } from './emulator.mjs';
 import { test, expect, open, loaded, signIn } from './harness';
+import { boardOption, pickBoard, showing } from '../support/header';
 
 /** The same while everybody has their page open, which is how a show runs. */
 const boardId = async slug => Object.entries(await collection('boards')).find(([, b]) => b.g === slug)[0];
-const button = (page, name) => page.locator('.switcher-btn', { hasText: name });
+const button = boardOption;
 
 test('a board made private leaves open pages at once, and comes back when it is public again', async ({ browser }) => {
     const ryan = await boardId('ryan');
@@ -13,8 +14,8 @@ test('a board made private leaves open pages at once, and comes back when it is 
     const [{ page: viewer }, { page: expert }] = await Promise.all([
         open(browser, { view: 'scouting' }), open(browser, { view: 'scouting', email: 'other@example.com' }),
     ]);
-    for (const page of [viewer, expert]) await expect(button(page, 'Ryan')).toBeVisible({ timeout: 30_000 });
-    await button(viewer, 'Ryan').click();
+    for (const page of [viewer, expert]) await expect(button(page, 'Ryan')).toHaveCount(1, { timeout: 30_000 });
+    await pickBoard(viewer, 'Ryan');
 
     await patch(`boards/${ryan}`, { v: 'private' });
     for (const page of [viewer, expert]) await expect(button(page, 'Ryan')).toHaveCount(0, { timeout: 20_000 });
@@ -22,7 +23,7 @@ test('a board made private leaves open pages at once, and comes back when it is 
     await expect(viewer.locator('.sg-row').first()).toBeVisible();
 
     await patch(`boards/${ryan}`, { v: 'public' });
-    for (const page of [viewer, expert]) await expect(button(page, 'Ryan')).toBeVisible({ timeout: 20_000 });
+    for (const page of [viewer, expert]) await expect(button(page, 'Ryan')).toHaveCount(1, { timeout: 20_000 });
 });
 
 test('a removed expert\'s private board is there for the others, and hidden again once they are back', async ({ browser }) => {
@@ -31,15 +32,15 @@ test('a removed expert\'s private board is there for the others, and hidden agai
     await put('authors/leaving-uid', { n: 'Leaving', e: 'leaving@example.com' });
     await patch(`boards/${ryan}`, { o: 'leaving-uid', v: 'private' });
     const { page } = await open(browser, { view: 'scouting', email: 'stays@example.com' });
-    await expect(button(page, 'Dan')).toBeVisible({ timeout: 30_000 });
+    await expect(button(page, 'Dan')).toHaveCount(1, { timeout: 30_000 });
     await page.waitForTimeout(1500);
     await expect(button(page, 'Ryan')).toHaveCount(0);
 
     await remove('email2author/leaving@example.com');
-    await expect(button(page, 'Ryan')).toBeVisible({ timeout: 20_000 });
+    await expect(button(page, 'Ryan')).toHaveCount(1, { timeout: 20_000 });
     await inviteExpert('leaving@example.com');
     await expect(button(page, 'Ryan')).toHaveCount(0, { timeout: 20_000 });
-    await expect(button(page, 'Dan')).toBeVisible();
+    await expect(button(page, 'Dan')).toHaveCount(1);
 });
 
 test('signing in on an open page brings one\'s private board, and signing out takes it away', async ({ browser }) => {
@@ -49,13 +50,13 @@ test('signing in on an open page brings one\'s private board, and signing out ta
     await first.close();
 
     const { page } = await open(browser, { view: 'scouting' });
-    await expect(button(page, 'Dan')).toBeVisible({ timeout: 30_000 });
+    await expect(button(page, 'Dan')).toHaveCount(1, { timeout: 30_000 });
     await expect(button(page, 'Ryan')).toHaveCount(0);
     await signIn(page, 'mine@example.com');
-    await expect(button(page, 'Ryan')).toBeVisible({ timeout: 30_000 });
+    await expect(button(page, 'Ryan')).toHaveCount(1, { timeout: 30_000 });
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(button(page, 'Ryan')).toHaveCount(0, { timeout: 30_000 });
-    await expect(button(page, 'Dan')).toBeVisible();
+    await expect(button(page, 'Dan')).toHaveCount(1);
 });
 
 test('the draft opens on one\'s own private board from its link', async ({ browser }) => {
@@ -70,6 +71,6 @@ test('the draft opens on one\'s own private board from its link', async ({ brows
     await page.evaluate(() => localStorage.setItem('draft_board_focus', 'true'));
     await page.goto('/?view=draft&board=ryan', { waitUntil: 'commit' });
     await loaded(page, 'link@example.com');
-    await expect(button(page, 'Ryan')).toHaveClass(/active/, { timeout: 30_000 });
+    await showing(page, 'Ryan');
     await expect(page.locator('.player-card', { hasText: name.split(' ').at(-1) }).locator('.tag-injury').first()).toBeVisible({ timeout: 20_000 });
 });

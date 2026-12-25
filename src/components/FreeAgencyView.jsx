@@ -303,6 +303,10 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                     <span className="roster-brand-sub">NEEDS &amp; CANDIDATES</span>
                 </div>
 
+                <div style={{ width: '20px' }} />
+
+                {selector}
+
                 <div style={{ flex: 1 }} />
 
                 {/* Always rendered. A view named "needs" that shows nothing
@@ -342,7 +346,6 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 )}
 
                 <div className="top-actions">
-                    {selector}
                     <button onClick={() => setIsAddOpen(true)} className="action-pill">+ Add Candidate</button>
                     <button
                         onClick={history.undo}

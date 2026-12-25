@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
+import { boardOption } from '../support/header';
 
 /** A player only one board has is drafted once, and then shows as taken. */
 test('drafting a player added on another board takes him once', async ({ page }) => {
@@ -14,7 +15,7 @@ test('drafting a player added on another board takes him once', async ({ page })
         await page.locator('[role="menuitem"], .app-menu-item').filter({ hasText: /New Board/i }).first().click();
         await page.locator('.modal-overlay input.text-input, [role="dialog"] input').first().fill(name);
         await page.locator('button').filter({ hasText: /^Create Board$/ }).first().click();
-        await expect(page.locator('.switcher-btn', { hasText: name })).toBeVisible({ timeout: 20_000 });
+        await expect(boardOption(page, name)).toHaveCount(1, { timeout: 20_000 });
     };
 
     await page.locator('.view-tabbar-actions .app-menu-trigger').click();

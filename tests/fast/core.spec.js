@@ -18,6 +18,7 @@ import {
 // The store's own rename, so an assertion about a stored document cannot
 // drift from how the document is actually written.
 import { playerFields } from '../../src/data/fieldNames.js';
+import { board, pickBoard } from '../support/header';
 
 test.describe('rendering', () => {
     test('every tab renders and the guide opens, with no console errors and no native dialogs', async ({ page }) => {
@@ -407,11 +408,11 @@ test.describe('undo', () => {
         // Switch analyst. His board is untouched, so there is nothing for HIM
         // to undo — and the button says so. A shared history would offer to
         // undo a move made on somebody else's board.
-        await page.getByRole('button', { name: 'Dan', exact: true }).click();
+        await pickBoard(page, 'Dan');
         await expect(page.getByRole('button', { name: /Undo/i }).first()).toBeDisabled();
 
         // And Consensus still holds the move, waiting for its own undo.
-        await page.getByRole('button', { name: 'Consensus', exact: true }).click();
+        await pickBoard(page, 'Consensus');
         await expect(page.getByRole('button', { name: /Undo/i }).first()).toBeEnabled();
         await expect.poll(order).not.toEqual(consensusBefore);
         await page.getByRole('button', { name: /Undo/i }).first().click();
@@ -591,7 +592,7 @@ test.describe('seasons', () => {
         await openWarm(page, 'scouting');
         await page.waitForSelector('.sg-row', { timeout: 30_000 });
 
-        const boards = () => page.locator('.switcher-btn').allInnerTexts();
+        const boards = () => board(page).locator('option').allInnerTexts();
         const before = await boards();
         expect(before).toContain('Consensus');
 
@@ -608,7 +609,7 @@ test.describe('seasons', () => {
         const settle = async () => {
             await page.waitForLoadState('load');
             await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
-            await page.waitForSelector('.switcher-btn, .scouting-empty', { timeout: 45_000 });
+            await page.waitForSelector('.board-select, .scouting-empty', { timeout: 45_000 });
         };
 
         // Rolling over starts a season with only the shared board: last year's

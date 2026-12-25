@@ -22,8 +22,8 @@ export default function ViewedChart({ stage, scope, brand, title, selector, mast
                     <span className="roster-brand-name">{brand}</span>
                     <span className="roster-brand-sub">{title}</span>
                 </div>
-                <div style={{ flex: 1 }} />
-                <div className="top-actions">{selector}</div>
+                <div style={{ width: '20px' }} />
+                {selector}
             </div>
             <div className="official-bar" role="status">
                 <span className="official-bar-state">

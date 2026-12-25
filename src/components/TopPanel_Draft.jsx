@@ -1,7 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { exportBoardToImage } from '../utils/exportBoard';
 import Toast from './Toast';
-import Menu from './Menu';
 import LeadControl from './LeadControl';
 import BoardSwitcher from './BoardSwitcher';
 import { listBoards } from '../utils/boardRegistry';
@@ -148,12 +147,8 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                 <button className="action-pill" onClick={onDraftUnranked} disabled={!draftEditable}>+ Draft Unranked Player</button>
                 <button className="action-pill focus-pill" onClick={onToggleFocus}>⛶ Full Board</button>
                 <button className="action-pill undo-pill" onClick={onUndo} disabled={!draftEditable}>Undo</button>
-                {/* Out here with Undo rather than in the menu: who is running
-                    the draft is something you need to see at a glance while it
-                    is happening, not something you go looking for. */}
                 <LeadControl key={leadTick} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)}
-                    independent={independent} onIndependent={onIndependent} />
-                <Menu items={[
+                    independent={independent} onIndependent={onIndependent} items={[
                     draftEditable && boardOpen && { label: boardEditable ? '✓ Editing board — click to stop' : '✎ Edit Board', onClick: onToggleBoardEdit, title: 'Drag cards between tiers, and into other position columns' },
                     draftEditable && { label: 'Update Our Picks…', onClick: onUpdatePicks },
                     { label: 'Save Picks…', onClick: onSavePicks, title: 'This draft\'s picks and UDFA signings, as CSV' },

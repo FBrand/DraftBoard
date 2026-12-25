@@ -693,46 +693,6 @@ export default function ScoutingView({ players }) {
                     onSelect={(b) => setActiveBoard(b.id)}
                 />
 
-                {/* Only a personal board (has an authorId) has anything to
-                    claim or release — a shared board has no owner to set.
-                    Not shown to a viewer: claiming/orphaning is an expert
-                    action, same gate as everything else that writes.
-
-                    Release for the man holding it; Claim when it is up for
-                    grabs — unclaimed, released, or held by somebody whose
-                    access has been revoked. That last case is answered from
-                    the cached invite list (boardClaimableBy), which costs no
-                    read per board opened and keeps the rules' own three-read
-                    check for real attempts rather than speculative ones. It
-                    is display only: a stale cache showing the button too
-                    eagerly gets a clean permission error, and hiding it
-                    wrongly hides an option until the next load. */}
-                {isExpert() && boardById(activeBoard)?.authorId && (
-                    boardById(activeBoard)?.ownerId === getCurrentUser()?.id
-                        ? (
-                            <button
-                                type="button"
-                                className="action-pill"
-                                onClick={handleOrphanBoard}
-                                title="Release ownership — any expert can claim it again afterward"
-                            >Release Ownership</button>
-                        )
-                        : claimable && (
-                            <button
-                                type="button"
-                                className="action-pill"
-                                onClick={handleClaimBoard}
-                                title={boardById(activeBoard)?.ownerId
-                                    ? 'The expert who held this board no longer has access — claim it as your own'
-                                    : 'Nobody owns this board yet — claim it as your own'}
-                            >Claim This Board</button>
-                        )
-                )}
-
-                {(isExpert() || !isShared()) && !readOnly && boardById(activeBoard) && (
-                    <button type="button" className="action-pill" onClick={() => setRenaming(activeBoard)}>Rename Board</button>
-                )}
-
                 {boardById(activeBoard) && !boardById(activeBoard).authorId && (
                     <MaintainerControl seasonId={boardById(activeBoard).seasonId} role="consensus"
                         label="shared board" onChange={() => setRoleHeard(n => n + 1)} />
@@ -742,20 +702,19 @@ export default function ScoutingView({ players }) {
                     itself would accept for a write to this field. */}
                 {isExpert() && boardById(activeBoard)?.authorId
                     && boardById(activeBoard)?.ownerId === getCurrentUser()?.id && (
-                    <select
-                        value={boardById(activeBoard)?.visibility ?? 'expert'}
-                        onChange={(e) => {
-                            setBoardVisibility(activeBoard, e.target.value);
-                            rereadBoards();
-                        }}
-                        className="rv-ctrl-btn"
-                        style={{ width: 'auto' }}
-                        title="Who can see this board's rankings"
-                    >
-                        <option value="expert">Experts only</option>
-                        <option value="private">Just you</option>
-                        <option value="public">Everyone</option>
-                    </select>
+                    <label className="board-switcher">
+                        <span className="switcher-label">VISIBLE TO</span>
+                        <select className="rv-ctrl-btn header-select" aria-label="Who can see this board"
+                            value={boardById(activeBoard)?.visibility ?? 'expert'}
+                            onChange={(e) => {
+                                setBoardVisibility(activeBoard, e.target.value);
+                                rereadBoards();
+                            }}>
+                            <option value="expert">Experts only</option>
+                            <option value="private">Just you</option>
+                            <option value="public">Everyone</option>
+                        </select>
+                    </label>
                 )}
 
                 <div className="roster-zoom-ctrl" style={{ gap: 6 }}>
@@ -769,19 +728,13 @@ export default function ScoutingView({ players }) {
                     ))}
                 </div>
 
-                <div className="board-switcher">
+                <label className="board-switcher">
                     <span className="switcher-label">GROUP BY</span>
-                    <div className="switcher-buttons">
-                        {GROUPINGS.map(g => (
-                            <button
-                                key={g.id}
-                                onClick={() => setGroupBy(g.id)}
-                                className={`switcher-btn ${groupBy === g.id ? 'active' : ''}`}
-                                title={`Group the board by ${g.label.toLowerCase()}`}
-                            >{g.label}</button>
-                        ))}
-                    </div>
-                </div>
+                    <select className="rv-ctrl-btn header-select" aria-label="Group by" value={groupBy}
+                        onChange={e => setGroupBy(e.target.value)}>
+                        {GROUPINGS.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}
+                    </select>
+                </label>
 
                 <div style={{ flex: 1 }} />
 
@@ -798,6 +751,16 @@ export default function ScoutingView({ players }) {
                         title="Undo the last change on this board"
                     >Undo</button>
                     <Menu items={[
+                        // Only a personal board has an owner. Claim is offered when it is up
+                        // for grabs, from the cached invites; the rules decide.
+                        isExpert() && boardById(activeBoard)?.authorId && (
+                            boardById(activeBoard)?.ownerId === getCurrentUser()?.id
+                                ? { label: 'Release Ownership', onClick: handleOrphanBoard, title: 'Any expert can claim it again afterward' }
+                                : claimable && { label: 'Claim This Board', onClick: handleClaimBoard, title: boardById(activeBoard)?.ownerId
+                                    ? 'The expert who held this board no longer has access' : 'Nobody owns this board yet' }
+                        ),
+                        (isExpert() || !isShared()) && !readOnly && boardById(activeBoard)
+                            && { label: 'Rename Board…', onClick: () => setRenaming(activeBoard) },
                         { label: 'Export Board CSV…', onClick: handleExportSpreadsheet, title: 'The whole board, editable in Sheets and importable again' },
                         { label: 'New Board…', onClick: () => setNewBoardOpen(true), title: 'A board for another analyst — optionally seeded from a CSV' },
                         { label: 'Settings…', onClick: () => setSettingsOpen(true), title: 'Positional value and the Athletic Matrix link — shared by every board' },

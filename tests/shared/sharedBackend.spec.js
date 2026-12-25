@@ -1,5 +1,6 @@
 import { collection, collectionGroup, doc, patch } from './emulator.mjs';
 import { test, expect, signIn } from './harness';
+import { boardOption, pickBoard, openMore, moreItem, more } from '../support/header';
 
 /**
  * The thing this suite has never been able to prove: that a write reached the
@@ -32,9 +33,10 @@ test.describe('the shared backend', () => {
 
         // The shipped boards are public: signed out, they are there to read.
         await page.getByRole('button', { name: /Scouting/i }).click();
-        await expect(page.locator('.switcher-btn', { hasText: 'Consensus' })).toBeVisible({ timeout: 30_000 });
-        await expect(page.locator('.switcher-btn', { hasText: 'Dan' })).toBeVisible();
-        await expect(page.getByRole('button', { name: /Claim This Board/i })).toHaveCount(0);
+        await expect(boardOption(page, 'Consensus')).toHaveCount(1, { timeout: 30_000 });
+        await expect(boardOption(page, 'Dan')).toHaveCount(1);
+        await openMore(page);
+        await expect(moreItem(page, /Claim This Board/i)).toHaveCount(0);
 
         const uid = await signIn(page, 'harness@example.com');
 
@@ -45,11 +47,10 @@ test.describe('the shared backend', () => {
         await page.getByRole('button', { name: /Scouting/i }).click();
 
         // Now it is offered — the same rule, a different identity.
-        const danTab = page.locator('.switcher-btn', { hasText: 'Dan' });
-        await expect(danTab).toBeVisible({ timeout: 30_000 });
-        await danTab.click();
+        await expect(boardOption(page, 'Dan')).toHaveCount(1, { timeout: 30_000 });
+        await pickBoard(page, 'Dan');
 
-        await page.getByRole('button', { name: /Claim This Board/i }).click();
+        await more(page, /Claim This Board/i);
 
         // The assertion that matters. Not "the button changed" — the document.
         await expect.poll(async () => (await doc(`boards/${danId}`))?.o, { timeout: 20_000 })
@@ -64,12 +65,13 @@ test.describe('the shared backend', () => {
         await page.goto('/', { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
         await page.getByRole('button', { name: /Scouting/i }).click();
-        await expect(page.locator('.switcher-btn', { hasText: 'Consensus' })).toBeVisible({ timeout: 30_000 });
+        await expect(boardOption(page, 'Consensus')).toHaveCount(1, { timeout: 30_000 });
 
         // No Claim control exists for somebody who is not an expert, and the
         // stored document is untouched either way. The second half is the
         // point: the overlay would happily show a viewer his own version.
-        await expect(page.getByRole('button', { name: /Claim This Board/i })).toHaveCount(0);
+        await openMore(page);
+        await expect(moreItem(page, /Claim This Board/i)).toHaveCount(0);
         expect((await doc(`boards/${danId}`))?.o).toBe(before?.o ?? null);
     });
 
@@ -102,7 +104,7 @@ test.describe('the shared backend', () => {
         await page.goto('/', { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
         await page.getByRole('button', { name: /Scouting/i }).click();
-        await expect(page.locator('.switcher-btn', { hasText: 'Consensus' })).toBeVisible({ timeout: 30_000 });
+        await expect(boardOption(page, 'Consensus')).toHaveCount(1, { timeout: 30_000 });
 
         const uid = await signIn(page, 'remarks@example.com');
         expect(dan.a).not.toBe(uid);
@@ -114,9 +116,8 @@ test.describe('the shared backend', () => {
         await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
         await page.getByRole('button', { name: /Scouting/i }).click();
 
-        const danTab = page.locator('.switcher-btn', { hasText: 'Dan' });
-        await expect(danTab).toBeVisible({ timeout: 30_000 });
-        await danTab.click();
+        await expect(boardOption(page, 'Dan')).toHaveCount(1, { timeout: 30_000 });
+        await pickBoard(page, 'Dan');
 
         const card = page.locator('.player-card').first();
         await expect(card).toBeVisible({ timeout: 30_000 });
@@ -173,13 +174,12 @@ test.describe('the shared backend', () => {
         await page.goto('/', { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
         await page.getByRole('button', { name: /Scouting/i }).click();
-        await expect(page.locator('.switcher-btn', { hasText: 'Consensus' })).toBeVisible({ timeout: 30_000 });
-        await expect(page.locator('.switcher-btn', { hasText: 'Dan' })).toHaveCount(0);
+        await expect(boardOption(page, 'Consensus')).toHaveCount(1, { timeout: 30_000 });
+        await expect(boardOption(page, 'Dan')).toHaveCount(0);
 
         await signIn(page, 'noreload@example.com');
 
         // No reload. The app has to notice on its own.
-        await expect(page.locator('.switcher-btn', { hasText: 'Dan' }))
-            .toBeVisible({ timeout: 30_000 });
+        await expect(boardOption(page, 'Dan')).toHaveCount(1, { timeout: 30_000 });
     });
 });

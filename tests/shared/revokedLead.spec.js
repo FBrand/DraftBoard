@@ -1,5 +1,6 @@
 import { collection, doc, inviteExpert, put } from './emulator.mjs';
 import { test, expect, open } from './harness';
+import { more, openMore, moreItem } from '../support/header';
 
 /** A removed lead cannot release the draft, so another expert takes it. */
 test('a lead who has lost his access can be replaced', async ({ browser }) => {
@@ -11,7 +12,7 @@ test('a lead who has lost his access can be replaced', async ({ browser }) => {
 
     const { page, uid } = await open(browser, { email: 'next@example.com' });
     await expect(page.locator('.lead-control')).toContainText('Gone Lead no longer has access', { timeout: 30_000 });
-    await page.getByRole('button', { name: 'Take the lead' }).click();
+    await more(page, 'Take the lead');
 
     await expect(page.locator('.lead-control')).toContainText('You are leading', { timeout: 30_000 });
     await expect.poll(async () => (await doc(`draft_state/${season}`)).o).toBe(uid);
@@ -36,5 +37,6 @@ test('a lead who was invited while the page was open is not called removed', asy
     await expect(control).toContainText('Late Lead', { timeout: 30_000 });
     await page.waitForTimeout(2000);
     await expect(control).toContainText('Following Late Lead');
-    await expect(page.getByRole('button', { name: 'Take the lead' })).toHaveCount(0);
+    await openMore(page);
+    await expect(moreItem(page, 'Take the lead')).toHaveCount(0);
 });

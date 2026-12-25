@@ -154,7 +154,9 @@ Every player sits in a **round** and a **tier** inside it (shown as `2.1`,
 **Total Rank** and **Position Rank** are counted off the board itself, so they
 can never disagree with where a card actually sits.
 
-**Rename Board**, beside the board tabs, changes the name of the board on screen.
+The **board** and **group by** drop-downs are at the top. **More → Rename Board…**
+changes the name of the board on screen, and **Claim This Board** and **Release
+Ownership** are in the same menu.
 It is offered where you may change the board. Links to it keep working.
 
 ### Making a new board
@@ -295,7 +297,9 @@ instead.
 - With a shared board you **follow** the lead's picks as they are made.
   **Draft on your own** starts your own version from where the lead had got to;
   it stays on your machine. **Follow the live draft** switches back, and yours
-  is kept. To begin yours again instead, use **Start yours again from here**
+  is kept. All of these, and claiming or releasing the lead, are in the Draft
+  Board's **More** menu; the header says who is leading. To begin yours again
+  instead, use **Start yours again from here**
   while following.
 - **Undo** takes back the latest pick, as often as you press it.
 - **⇄** on a pick in the list swaps the player taken there, keeping the number.
@@ -366,7 +370,7 @@ it.
 which positions are still short-handed by reading your actual roster. It never
 writes to the roster on its own.
 
-**Roster** is the real thing. **Sync from FA/Draft/UDFA** pulls in your draft
+**Roster** is the real thing. **More → Sync from FA/Draft/UDFA** pulls in your draft
 picks, UDFA signings and FA choices, filling empty slots only: it never
 overwrites a slot you have already filled and never removes anyone. Run it as
 often as you like — after the draft, again after UDFAs, again later — and your
