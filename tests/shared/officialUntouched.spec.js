@@ -1,0 +1,20 @@
+import { collectionGroup } from './emulator.mjs';
+import { test, expect, open } from './harness';
+
+/** Looking at the official chart must not make a copy of it: a copy no longer follows it. */
+const ownCharts = page => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('db_own_firebase_v1') ?? '{}').mine ?? {})
+    .filter(k => k.includes('/charts/')));
+
+for (const email of [null, 'looking@example.com']) {
+    for (const view of ['roster', 'fa']) {
+        test(`${view}: ${email ? 'an expert' : 'a viewer'} who only looks keeps following the official one`, async ({ browser }) => {
+            const { page, uid } = await open(browser, { view, email });
+            await expect(page.locator('.rv-slot-name').first()).toBeVisible({ timeout: 30_000 });
+            await page.waitForTimeout(2500);
+
+            expect(await ownCharts(page)).toEqual([]);
+            if (uid) expect((await collectionGroup('rows')).filter(r => r.path.includes(uid))).toEqual([]);
+            await expect(page.locator('.official-bar-state')).toContainText('Showing the official');
+        });
+    }
+}
