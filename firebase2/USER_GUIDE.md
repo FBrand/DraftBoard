@@ -154,7 +154,9 @@ Every player sits in a **round** and a **tier** inside it (shown as `2.1`,
 **Total Rank** and **Position Rank** are counted off the board itself, so they
 can never disagree with where a card actually sits.
 
-**Rename Board**, beside the board tabs, changes the name of the board on screen.
+The **board** and **group by** drop-downs are at the top. **More → Rename Board…**
+changes the name of the board on screen, and **Claim This Board** and **Release
+Ownership** are in the same menu.
 It is offered where you may change the board. Links to it keep working.
 
 ### Making a new board
@@ -227,6 +229,8 @@ or paste a CSV; either way you land on the same verification step, and
 **nothing is saved until you submit it**. An import is a proposal, not a bulk
 write.
 
+The form starts with three rows and adds another as soon as you type in the last.
+
 An added player arrives **unranked** and is not marked as special in any way.
 From that point he is just a player: edit him, tag him, rank him, draft him
 like any other.
@@ -293,7 +297,9 @@ instead.
 - With a shared board you **follow** the lead's picks as they are made.
   **Draft on your own** starts your own version from where the lead had got to;
   it stays on your machine. **Follow the live draft** switches back, and yours
-  is kept. To begin yours again instead, use **Start yours again from here**
+  is kept. All of these, and claiming or releasing the lead, are in the Draft
+  Board's **More** menu; the header says who is leading. To begin yours again
+  instead, use **Start yours again from here**
   while following.
 - **Undo** takes back the latest pick, as often as you press it.
 - **⇄** on a pick in the list swaps the player taken there, keeping the number.
@@ -364,11 +370,16 @@ it.
 which positions are still short-handed by reading your actual roster. It never
 writes to the roster on its own.
 
-**Roster** is the real thing. **Sync from FA/Draft/UDFA** pulls in your draft
+**Roster** is the real thing. **More → Sync from FA/Draft/UDFA** pulls in your draft
 picks, UDFA signings and FA choices, filling empty slots only: it never
 overwrites a slot you have already filled and never removes anyone. Run it as
 often as you like — after the draft, again after UDFAs, again later — and your
 hand edits survive every time.
+
+Sync puts a player in a free 53-man slot of his own row. If those are full, he
+goes to a free slot in a compatible row (an **OT** to guard), and the notice
+names him. A kicker, punter or long snapper whose spot is taken goes to the cut
+panel.
 
 ### Looking at somebody else's
 
@@ -392,12 +403,10 @@ on its own is enough** — the empty one takes the other's value.
 - **Roster Position** is a dropdown of the rows your depth chart actually has,
   and it is where he stands: LT, WR.Z, DL.3T.
 
-Most of the time they are the same word and you fill in one. They come apart on
-the offensive line, where a board says a man is an **OT** and a depth chart has
-an **LT** and an **RT** and nothing called OT. The app will not decide that for
-you — it asks, because which side he plays is a judgement and guessing it
-silently is worse than asking. If you type a position no row answers to, the
-form stays open and tells you which word it could not place.
+Most of the time they are the same word and you fill in one. Where you leave the
+dropdown empty, the position tables pick the row: an **OT** goes to whichever of
+**LT** and **RT** has fewer players. Choose the row yourself when the side
+matters. A position no row takes puts him in the **cut panel**, with a notice.
 
 So signing an OT at left tackle leaves him an OT who is standing at LT, rather
 than quietly rewriting what he plays.
