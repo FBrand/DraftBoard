@@ -8,15 +8,17 @@ plan on 25 December unless it says otherwise.
 
 | # | What | From | Size |
 |---|---|---|---|
-| U1 | Free Agency can stay empty until a reload when the official chart arrives late. A tested patch exists. | Review, 25 Dec | small, first |
+| U1 | (done 25 Dec) Free Agency can stay empty until a reload when the official chart arrives late. A tested patch exists. | Review, 25 Dec | small, first |
 | U2 | Start your own draft again from the live one. "Draft on your own" always reopens your old one. | you, 29 Sep | small |
 | U3 | Show in the app how much browser storage is in use. | you, 16 Sep | small |
 | U4 | The seed reads three rankings files by fixed names. Read them from a folder per season instead. | you, 28 Sep | small |
 | U5 | Let an expert who changes account keep their remarks and boards (old ids listed on the author). | you, 21 Sep | medium |
-| U6 | "Your picks" keys its cards by name, so two picks with one name collide. | seen 25 Dec | small |
+| U6 | (done 25 Dec) "Your picks" keys its cards by name, so two picks with one name collide. | seen 25 Dec | small |
 | U7 | Free Agency at 1600px: the depth grid is slightly wider than its column. Not re-measured. | `BUGS.md` F1 | small |
 | U8 | One database test (writing more than one batch) failed once and passed on rerun. | test run, 25 Dec | small |
 | U9 | Two browser tests fail without internet access, because the fonts load from Google. | test runs | small |
+| U10 | A private board whose owner has no author record shows up for nobody, so no admin can claim it. The app cannot query for it. | Review, 25 Dec | note only |
+| U11 | Scouting has a "Rename board" dialog that no button opens. Remove it, or add the button (only for a board you may change). | seen 25 Dec | small |
 
 ## Needs you
 
