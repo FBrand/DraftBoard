@@ -2,6 +2,9 @@ import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import * as faState from '../utils/faState';
+import { openBoards, viewedSeason } from '../utils/boardRegistry';
+import { openDepthCharts } from '../data/depthChartStore';
+import { whenIdentityKnown } from '../data/identityReady';
 import * as rosterState from '../utils/rosterState';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
 import { applyRosterRows, reviewRosterRows, rosterNote } from '../utils/rosterImport';
@@ -68,8 +71,14 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
         if (!seeding) return;
         let cancelled = false;
         (async () => {
+            // The chart may arrive long after this page is drawn, and who is
+            // looking later still; nothing else says that the official one is in.
+            await openBoards();
+            await openDepthCharts(viewedSeason()?.id ?? null);
+            await whenIdentityKnown();
+            await openDepthCharts(viewedSeason()?.id ?? null);
             if (!cancelled) {
-                // It arrived after the first render; it is already stored.
+                // Already stored, so shown and not saved.
                 if (faState.hasSavedState()) history.adoptRemote(faState.loadState());
                 setSeeding(false);
             }
