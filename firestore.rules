@@ -148,6 +148,11 @@ service cloud.firestore {
           && (b.o == request.auth.uid || b.a == null);
     }
 
+    // The same, and a shared board also needs its season's maintainer.
+    function mayWriteBoard(b) {
+      return ownsBoardData(b) && (b.a != null || holdsRole(b.get('s', ''), 'consensus'));
+    }
+
     // The id-taking form, for `entries` and `ownsVoice` — the callers that
     // genuinely do not have the board document in hand. A board that does not
     // exist yet counts as writable so that `create` can function at all.
@@ -722,9 +727,12 @@ service cloud.firestore {
       // cannot change it. Authorship is also the answer to "whose opinion is
       // this", which is the question this whole app exists to keep straight —
       // it is set once by createBoard and nothing legitimately rewrites it.
+      // `s` is frozen as `a` is: the season says whose role a shared board needs,
+      // and moved to one whose role is free it would be anybody's.
       allow update: if request.resource.data.a == resource.data.a
+                    && request.resource.data.get('s', null) == resource.data.get('s', null)
                     && ownershipWouldBeSafe(request.resource.data.o, resource.data.a)
-                    && (ownsBoardData(resource.data)
+                    && (mayWriteBoard(resource.data)
                         || (isExpert()
                             && resource.data.o == null
                             && request.resource.data.o == request.auth.uid)
@@ -740,7 +748,7 @@ service cloud.firestore {
       // Nobody may delete an orphaned board (ownsBoardData does not cover
       // it), which matches "written by nobody" — only claiming is exempted,
       // and deleting is not claiming.
-      allow delete: if ownsBoardData(resource.data);
+      allow delete: if mayWriteBoard(resource.data);
 
       // The placements — one line about one board, where a flat collection
       // with a boardId field would need a predicate holding for every document
