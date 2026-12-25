@@ -3,11 +3,14 @@ import { collection, emulatorUp, reseed, signInAsExpert } from './emulator.mjs';
 
 /** A test with a freshly seeded project of its own. */
 export const test = base.extend({
-    seeded: [async ({}, use, testInfo) => { // eslint-disable-line no-empty-pattern
+    seeded: [async ({ browser }, use, testInfo) => {
         // The full suite starts the emulator, so there a slow answer must not pass as "nothing to test".
         testInfo.skip(!process.env.EMULATOR_HOST && !await emulatorUp(), 'Firestore emulator not running: npm run emulator');
         await reseed();
         await use();
+        // A worker keeps one browser. Pages left open go on listening, and those of one
+        // person go on leading, until the machine is out of memory and writes stall.
+        await Promise.all(browser.contexts().map(context => context.close().catch(() => {})));
     }, { auto: true }],
 });
 export { expect };
