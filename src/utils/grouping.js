@@ -14,7 +14,7 @@
  * go to `unmatched` rather than into a group called "" — they are exactly the
  * players whose data needs fixing, so they are worth a place of their own.
  */
-import { basePosition, tierLabel } from './boardRanking';
+import { basePosition, tierLabel, tierKey, compareTiers } from './boardRanking';
 
 export const GROUPINGS = [
     { id: 'position', label: 'Position' },
@@ -90,3 +90,51 @@ export function missingFor(player) {
 
 /** The player's placement as the board writes it — "1.2", or nothing. */
 export const placementLabel = (player) => tierLabel(player?.round, player?.tier);
+
+/** The row a player without a round sits in: after every round, never in round 1. */
+export const UNRANKED_ROUND = 99;
+export const roundOf = group => group?.round ?? UNRANKED_ROUND;
+
+const columnOf = p => p.position.split('.', 1)[0];
+
+/**
+ * What the board grid draws: position columns, tier rows and the round labels
+ * beside them.
+ *
+ * Normal view collapses a tier once everybody in it is taken; it does not drop
+ * taken players one at a time, or a thinned position would read as "nobody
+ * ranked one" rather than "he has gone". `showTaken` keeps their cards in place.
+ */
+export function gridLayout(players, { columnOrder, isTaken, showTaken = true, isFocusMode = false }) {
+    const left = players.filter(p => !isTaken(p));
+    const visiblePlayers = (showTaken || isFocusMode) ? players : left;
+    const liveTiers = new Set((isFocusMode ? players : left).map(p => tierKey(p.round, p.tier)));
+
+    const found = [...new Set(players.map(columnOf))];
+    const positions = [
+        ...columnOrder.filter(c => found.includes(c)),
+        ...found.filter(c => !columnOrder.includes(c)),
+    ];
+
+    // Rows are ordered by the tiers themselves, never by the order players arrive in.
+    const tiers = new Map();
+    players.forEach(p => {
+        const key = tierKey(p.round, p.tier);
+        if (!tiers.has(key)) tiers.set(key, { key, round: p.round, tier: p.tier });
+    });
+    const rows = [...tiers.values()].sort(compareTiers).filter(g => liveTiers.has(g.key));
+
+    const rounds = [];
+    let start = 2; // row 1 is the header
+    [1, 2, 3, 4, 5, 6, 7, 8, UNRANKED_ROUND].forEach(round => {
+        const span = rows.filter(g => roundOf(g) === round).length;
+        if (!span) return;
+        rounds.push({ round, start, span });
+        start += span;
+    });
+
+    const bestAvailable = {};
+    positions.forEach(pos => { bestAvailable[pos] = left.find(p => columnOf(p) === pos); });
+
+    return { positions, rows, rounds, visiblePlayers, bestAvailable };
+}

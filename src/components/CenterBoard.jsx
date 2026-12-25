@@ -2,7 +2,8 @@ import React from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import BoardZoom from './BoardZoom';
 import PlayerCard from './PlayerCard';
-import { tierKey, compareTiers } from '../utils/boardRanking';
+import { tierKey } from '../utils/boardRanking';
+import { gridLayout, roundOf, UNRANKED_ROUND } from '../utils/grouping';
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { DraggableCard, DroppableCell } from './BoardDnd';
 import { playerKey } from '../utils/playerKey';
@@ -58,78 +59,8 @@ const CenterBoard = ({ players, onAction, columnOrder = [], isFocusMode = false,
 
         onPlace(player, { ...target.tier, position: target.position, before });
     };
-    // Normal view collapses a TIER once everybody in it is gone. It does not
-    // remove players one at a time.
-    //
-    // It used to do exactly that — filter(!drafted) — and the difference shows
-    // up the moment a position thins out: Delane and Downs share tier 1.2, so
-    // taking Delane emptied the round-1 CB cell while the row itself stayed
-    // for Downs. What you saw was a blank column, which reads as "nobody
-    // ranked a corner" rather than "the corner went sixth". A drafted player
-    // is still information — he is where he was, struck through, and the run
-    // on a position is visible because his card is still sitting in it.
-    // The draft board keeps a drafted player in place — the run on a position
-    // is the information. The UDFA board is a list of who is LEFT to sign, and
-    // leaving the signed ones in it buried eleven available players under a
-    // hundred and forty-two who were already gone.
-    const visiblePlayers = (showTaken || isFocusMode) ? players : players.filter(p => !isTaken(p));
-
-    // Whether a ROW still earns its place: in normal view, only while somebody
-    // in it is undrafted.
-    const liveTiers = new Set(
-        (isFocusMode ? players : players.filter(p => !isTaken(p)))
-            .map(p => tierKey(p.round, p.tier)),
-    );
-
-    const rawPositions = [...new Set(players.map(p => p.position.split('.', 1)[0]))];
-
-    // Sort positions: defined order first, then any extras found in data
-    const positions = [
-        ...columnOrder.filter(cp => rawPositions.includes(cp)),
-        ...rawPositions.filter(rp => !columnOrder.includes(rp))
-    ];
-
-    // Row order comes from the tiers themselves, sorted by round then tier.
-    // This used to be first-appearance order in `players`, which silently
-    // depended on the caller handing players over in rankings-CSV order —
-    // Scouting sorts by rank instead, which scrambled the rows. Sorting the
-    // tiers is what was actually meant by "rows never swap positions", and is
-    // stable for every caller.
-    const tiers = new Map();
-    players.forEach(p => {
-        const key = tierKey(p.round, p.tier);
-        if (!tiers.has(key)) tiers.set(key, { key, round: p.round, tier: p.tier });
-    });
-    const masterGroups = [...tiers.values()].sort(compareTiers);
-
-    // Only rows that still have someone left to take.
-    const allGroups = masterGroups.filter(g => liveTiers.has(g.key));
-
-    // A player with no round is UNRANKED — nobody has placed him in a tier.
-    // He gets his own row after every round rather than falling into round 1.
-    const UNRANKED_ROUND = 99;
-    const getRoundFromGroup = (g) => g?.round ?? UNRANKED_ROUND;
-
-    // Group our rows (groups) into rounds for the sidebar labels
-    const roundConfig = [];
-    let currentRow = 2; // Row 1 is header
-    [1, 2, 3, 4, 5, 6, 7, 8, UNRANKED_ROUND].forEach(r => {
-        const groupsInRound = allGroups.filter(g => getRoundFromGroup(g) === r);
-        if (groupsInRound.length > 0) {
-            roundConfig.push({
-                round: r,
-                start: currentRow,
-                span: groupsInRound.length
-            });
-            currentRow += groupsInRound.length;
-        }
-    });
-
-    // For each position, find the best available player
-    const bestAvailable = {};
-    positions.forEach(pos => {
-        bestAvailable[pos] = players.find(p => p.position.split('.', 1)[0] === pos && !isTaken(p));
-    });
+    const { positions, rows, rounds, visiblePlayers, bestAvailable } =
+        gridLayout(players, { columnOrder, isTaken, showTaken, isFocusMode });
 
     const grid = (
         <div className="center-board-container" style={{ '--pos-count': positions.length }}>
@@ -153,7 +84,7 @@ const CenterBoard = ({ players, onAction, columnOrder = [], isFocusMode = false,
                 ))}
 
                 {/* Round Sidebar Labels (Sticky Left + Span Rows) */}
-                {roundConfig.map(rc => (
+                {rounds.map(rc => (
                     <div
                         key={rc.round}
                         className={`round-sidebar-label round-${rc.round}`}
@@ -170,9 +101,9 @@ const CenterBoard = ({ players, onAction, columnOrder = [], isFocusMode = false,
                 ))}
 
                 {/* Group Rows */}
-                {allGroups.map((group, groupIdx) => {
-                    const isLastInRound = groupIdx === allGroups.length - 1 ||
-                        getRoundFromGroup(allGroups[groupIdx + 1]) !== getRoundFromGroup(group);
+                {rows.map((group, groupIdx) => {
+                    const isLastInRound = groupIdx === rows.length - 1 ||
+                        roundOf(rows[groupIdx + 1]) !== roundOf(group);
 
                     return (
                         <div key={group.key} className={`board-row ${isLastInRound ? 'round-row-end' : 'subgroup-row-end'}`}>

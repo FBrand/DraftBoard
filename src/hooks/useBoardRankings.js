@@ -70,9 +70,8 @@ function unionOfFiles(files) {
  *   - the pool, which a seeded board rebuilds from its own entries;
  *   - nothing else: every entry carries the player id.
  *
- * Both are satisfied by one board, because seedBoard materialises a placement
- * for every player in the union rather than only the ones a file ranked — so
- * any single seeded board carries the whole cast.
+ * Both are satisfied by one board, because the seeder writes a placement for
+ * every player, not only the ranked ones, so one board carries the whole cast.
  */
 function boardsToOpen(all) {
     const boards = listBoards(null, { all: true });
@@ -186,19 +185,6 @@ function loadPools({ allBoards = false } = {}) {
             })];
         }));
 
-        // A board's placements used to be SEEDED here, from its rankings file:
-        // seedBoard materialised an entry per player, attachPlayerIds joined
-        // them, seedFavourites turned a `*` into a tag. All three are the
-        // seeder's now, and the entries arrive in the snapshot already joined.
-        //
-        // What this cost while it lived here: every board was handed the full
-        // union as its pool whether its own entries had loaded or not, so an
-        // unread board looked empty and got all 328 placements rewritten from
-        // the file. On a board somebody else owned every one of those writes was
-        // refused — 328 entries and the board's own stamp, 329 failures for the
-        // act of opening a board.
-        // The worked example was seeded here. It is in the snapshot now, filed
-        // under Dan by the seeder, so there is nothing for the app to write.
         return pools;
     });
 }
