@@ -33,7 +33,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | B2 | Merge `firebase0.2` into `master` (your go). It brings the newer packages, so `master` needs no update of its own. |
 | B3 | Protect `/firebase2/` in `master`'s deploy. You said later (23 Dec); after the merge it may not matter. |
 | B4 | Revoke the GitHub token given on 24 December. It lasts 30 days and is in this session's log. |
-| B5 | The two questions under "Needs you". |
+| B5 | Decide whether `warroomsuite` becomes the live project. |
 
 ## C. Later
 
@@ -41,7 +41,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 |---|---|---|
 | C1 | Replace `localStorage` (IndexedDB or other) | you |
 | C2 | Then: discard cached remarks (I5), show storage in use, keep unsaved changes when storage is full, and the limit of three to five seasons per browser | C1 |
-| C3 | Relay and snapshot host (K, and the reading half of O) | Q1 |
+| C3 | Relay and snapshot host (K, and the reading half of O). Not needed for going live (your answer, 25 Dec). | you |
 | C4 | Local version from CSV files: no database, no writebacks | the shared version working without bugs |
 | C5 | Other backends (Postgres, SQLite, MongoDB, Redis, S3, Supabase, own JSON store) | you |
 | C6 | Review screen: preselect by how good the match is, instead of always asking you to choose | you ("choose for now") |
@@ -57,25 +57,11 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 ## Needs you
 
-**Q1. Does the relay have to be there before you go live?**
-Every first visit reads the data from Firestore: about 1,770 documents on the
-seed data, against 50,000 free reads a day, so roughly 28 first visits a day.
+Nothing now.
 
-- Yes: going live waits for the relay, and a host for it has to be picked.
-- No: merge as it is. Past the free limit, reads fail until the next day unless
-  billing is on.
-- Checked: the figure comes from a test, not from the running app (A6).
-- Suggestion: measure first (A6), then decide.
+## Open until going live is closer
 
-**Q2. Is `warroomsuite` the live project after going live?**
-It is your test instance: it holds test entries, and its service-account key lies
-in the repo folder (not committed).
-
-- Yes: wipe and reseed once before going live, which deletes everything experts
-  have entered by then, and take the key out of the folder.
-- No: a new project needs sign-in domains, its configuration in GitHub, the rules
-  and a seed run.
-- Suggestion: yes.
+- Whether `warroomsuite` becomes the live project. Your answer (25 Dec): not there yet.
 
 ## Done or answered since the first list
 
