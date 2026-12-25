@@ -1,10 +1,11 @@
 import { defineConfig } from '@playwright/test';
 import fast from './playwright.fast.config.js';
+import phone from './playwright.phone.config.js';
 import shared from './playwright.shared.config.js';
 
 /**
- * Both browser suites from one pool of workers, so none stands idle while the
- * other suite finishes. The shared one first: its tests are the longest.
+ * The browser suites, the local one on a phone as well, from one pool of
+ * workers, so none stands idle. The shared one first: its tests are the longest.
  */
 const project = (name, config) => ({
     ...config.projects[0], name, testDir: config.testDir, timeout: config.timeout,
@@ -18,5 +19,9 @@ export default defineConfig({
     reporter: [['list']],
     expect: { timeout: 15_000 },
     outputDir: 'test-results',
-    projects: [project('shared', shared), project('local', fast)],
+    projects: [
+        project('shared', shared),
+        project('local', fast),
+        { ...phone.projects[0], testDir: fast.testDir, timeout: fast.timeout, use: { ...fast.use, ...phone.projects[0].use } },
+    ],
 });
