@@ -315,6 +315,12 @@ function newRecord({ id: given, name, position, school, draftYear = null }, take
     };
 }
 
+/** A new record as it is stored, for a session file that is not in the store yet. */
+export function recordFor(fields, taken) {
+    const record = newRecord(fields, taken);
+    return { id: record.id, doc: lean(record) };
+}
+
 /**
  * Resolves many players at once, creating records for the ones not seen
  * before. Batched on purpose: the name index is built once for the whole call

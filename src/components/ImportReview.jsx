@@ -8,8 +8,8 @@ const STATUS = { perfect: 'already known', chosen: 'picked', new: 'new', open: '
  * An import as a list of its rows with each one's status; the review element
  * edits the selected row. `children` sits under its fields.
  */
-export default function ImportReview({ reviews, selected, onSelect, onReview, spots, children }) {
-    const repeatOf = repeats(reviews);
+export default function ImportReview({ reviews, selected, onSelect, onReview, spots, mayRepeat = false, children }) {
+    const repeatOf = mayRepeat ? [] : repeats(reviews);
     const current = reviews[selected];
 
     return (

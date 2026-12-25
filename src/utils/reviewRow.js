@@ -15,6 +15,8 @@ export const PRESETS = {
     draft: { name: 'edit', position: 'edit', positionOverride: 'edit', school: 'edit', team: 'fixed', draftYear: 'fixed', draftRound: 'fixed', pickNumber: 'fixed' },
     // A loaded picks file writes no board, so it asks for no board's reading.
     picks: { name: 'edit', position: 'edit', school: 'edit', team: 'fixed', draftYear: 'fixed', draftRound: 'fixed', pickNumber: 'fixed' },
+    // A player named in an old full-session file (utils/sessionIds).
+    session: { name: 'edit', position: 'edit', school: 'edit', draftYear: 'fixed' },
     udfa: { name: 'edit', position: 'edit', school: 'edit', team: 'edit', draftYear: 'fixed' },
     roster: {
         name: 'edit', position: 'edit', school: 'edit', spot: 'edit', team: 'fixed',
@@ -30,6 +32,9 @@ const FROM_RECORD = {
 
 export const isPlayer = row => !!row.choice && row.choice !== NEW;
 
+// A row from a file with its own registry is matched against that one.
+const recordOf = (row, id) => row.pool?.find(p => p.id === id) ?? byId(id);
+
 function matching(row, players) {
     const f = row.fields;
     const signing = row.preset === 'roster';
@@ -41,7 +46,7 @@ function matching(row, players) {
         draftYear: f.draftYear,
         ...(signing && f.previousTeam ? { from: f.previousTeam } : {}),
         ...(signing ? { team: f.team } : {}),
-    }, { players });
+    }, { players: row.pool ?? players });
 }
 
 /** Selecting a player fills the fields a person could have typed. */
@@ -82,23 +87,25 @@ export function refresh(row, players = null) {
  * @param {keyof PRESETS} preset
  * @param {object} entered what was typed or imported; `id` if the source has one
  * @param {object} [fixed] what the screen determines, whatever was entered
+ * @param {object[]} [players] the registry, read once for many rows
+ * @param {object[]} [pool] a registry that is not the store's
  */
-export function createRow(preset, { id = null, ...entered } = {}, fixed = {}, players = null) {
+export function createRow(preset, { id = null, ...entered } = {}, fixed = {}, players = null, pool = null) {
     const fields = { ...entered, ...fixed };
-    return refresh({ preset, id, entered: fields, fields, choice: null, decided: false, locked: false, matches: [] }, players);
+    return refresh({ preset, id, pool, entered: fields, fields, choice: null, decided: false, locked: false, matches: [] }, players);
 }
 
 /** A candidate's id, or NEW. A perfect match cannot be unselected. */
 export function choose(row, choice) {
     if (row.locked) return row;
     if (choice === NEW) return { ...row, choice, decided: true, fields: { ...row.entered } };
-    return { ...row, choice, decided: true, fields: filled(row, byId(choice)) };
+    return { ...row, choice, decided: true, fields: filled(row, recordOf(row, choice)) };
 }
 
 export function edit(row, key, value) {
     const entered = { ...row.entered, [key]: value };
     // Filling in what his record leaves blank is not changing who he is.
-    if (IDENTITY.includes(key) && isPlayer(row) && byId(row.choice)?.[key]) {
+    if (IDENTITY.includes(key) && isPlayer(row) && recordOf(row, row.choice)?.[key]) {
         // Another name, position or school is another player.
         return refresh({ ...row, id: null, entered, fields: { ...entered }, choice: NEW, decided: true, locked: false });
     }

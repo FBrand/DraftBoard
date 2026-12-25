@@ -24,6 +24,9 @@ import Toast from './components/Toast';
 import { onDamaged } from './utils/readStored';
 import { ConfirmDialog } from './components/Dialogs';
 import { exportSession, importSession, sessionFilename } from './utils/appSession';
+import { unidentified, withIds } from './utils/sessionIds';
+import { createRow } from './utils/reviewRow';
+import ImportModal from './components/ImportModal';
 import { resetTo, INIT_SEEDED, INIT_CLEAN } from './utils/appInit';
 import useUrlParam from './hooks/useUrlParam';
 
@@ -221,7 +224,8 @@ function App() {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    setPendingImport({ name: file.name, text: await file.text() });
+    const text = await file.text();
+    setPendingImport({ name: file.name, text, old: unidentified(text) });
   };
 
   /**
@@ -240,11 +244,11 @@ function App() {
     setSeasonEpoch(n => n + 1);
   };
 
-  const applySessionImport = () => {
-    const { text } = pendingImport;
+  const applySessionImport = (reviewed) => {
+    const { text, old } = pendingImport;
     setPendingImport(null);
     try {
-      importSession(text);
+      importSession(old ? withIds(text, reviewed) : text);
       // Every stage keeps its state in its own hook/module, seeded from
       // localStorage at mount — a reload is the honest way to re-seed them
       // all rather than threading setters through five views.
@@ -411,12 +415,28 @@ function App() {
         />
       )}
 
-      {pendingImport && (
+      {pendingImport?.old && (
+        <ImportModal
+          title="Import full session?"
+          rows={pendingImport.old.rows}
+          review={rows => rows.map(r => ({
+            ...r,
+            review: createRow('session', { name: r.name, position: r.position, school: r.school },
+              { draftYear: r.draftYear ?? '' }, pendingImport.old.players, pendingImport.old.players),
+          }))}
+          note={() => 'These are the ones the file names without an id. Importing replaces your current draft, roster, free agency, and scouting data.'}
+          mayRepeat
+          onConfirm={applySessionImport}
+          onCancel={() => setPendingImport(null)}
+        />
+      )}
+
+      {pendingImport && !pendingImport.old && (
         <ConfirmDialog
           title="Import full session?"
           message={`Restoring "${pendingImport.name}" replaces your current draft, roster, free agency, and scouting data. This cannot be undone.`}
           confirmLabel="Replace everything"
-          onConfirm={applySessionImport}
+          onConfirm={() => applySessionImport()}
           onCancel={() => setPendingImport(null)}
         />
       )}
