@@ -10,6 +10,9 @@
 # another suite. Leaves only the login emulator (full-suite-auth) running.
 cd "$(dirname "$0")/.." || exit 1
 renice -n 19 $$ >/dev/null
+# One at a time on this machine, whichever worktree: they share ports and the database.
+exec 9>/tmp/draftboard-full-suite.lock
+flock -n 9 || { echo "Another full suite is running; waiting for it."; flock 9; }
 LOGS=dist-full-logs; rm -rf "$LOGS"; mkdir -p "$LOGS"
 export WORKERS="${WORKERS:-3}" EMULATOR_HOST=127.0.0.1:8081 AUTH_EMULATOR_HOST=127.0.0.1:9098
 IMAGE=mcr.microsoft.com/playwright:v1.55.1-noble
