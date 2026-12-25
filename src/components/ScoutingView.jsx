@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import MaintainerControl from './MaintainerControl';
 import ScoutingGroupedList, { UnmatchedList } from './ScoutingGroupedList';
 import { GROUPINGS } from '../utils/grouping';
 import ScoutingControls from './ScoutingControls';
@@ -102,6 +103,8 @@ export default function ScoutingView({ players }) {
     // An archived board is a record of what somebody thought at the time. The
     // store refuses the write either way; this is what stops the controls
     // offering a change that will not happen.
+    // Who holds the shared board decides what may be edited; heard, so drawn again.
+    const [, setRoleHeard] = useState(0);
     const readOnly = !canEdit({
         kind: 'placement', ownerId: boardById(activeBoard)?.ownerId, shared: !boardById(activeBoard)?.authorId,
     });
@@ -754,6 +757,11 @@ export default function ScoutingView({ players }) {
                                     : 'Nobody owns this board yet — claim it as your own'}
                             >Claim This Board</button>
                         )
+                )}
+
+                {boardById(activeBoard) && !boardById(activeBoard).authorId && (
+                    <MaintainerControl seasonId={boardById(activeBoard).seasonId} role="consensus"
+                        label="shared board" onChange={() => setRoleHeard(n => n + 1)} />
                 )}
 
                 {/* Only the actual owner — matches what firestore.rules

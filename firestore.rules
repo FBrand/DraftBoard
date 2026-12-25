@@ -72,6 +72,28 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
     }
 
+    // The draft lead and the maintainers (SPEC §6): one holder in `o`. Claiming
+    // is nobody -> yourself, releasing yourself -> nobody. A holder who has lost
+    // his access may be replaced, and an admin may release one who is away.
+    function mayHandOver(was, next) {
+      return (was == request.auth.uid && (next == request.auth.uid || next == null))
+          || (was == null && (next == request.auth.uid || next == null))
+          || (ownerRevoked(was) && next == request.auth.uid)
+          || (isAdmin() && next == null);
+    }
+
+    function maintainerOf(seasonId, key) {
+      return exists(/databases/$(database)/documents/maintainers/$(seasonId + '_' + key))
+          ? get(/databases/$(database)/documents/maintainers/$(seasonId + '_' + key)).data.get('o', null)
+          : null;
+    }
+
+    // One lookup rather than two: a write may make only ten, and a role nobody
+    // ever claimed has no document, which refuses just as well.
+    function holdsRole(seasonId, key) {
+      return get(/databases/$(database)/documents/maintainers/$(seasonId + '_' + key)).data.get('o', null) == request.auth.uid;
+    }
+
     // Documents are stored with SHORT FIELD NAMES — see src/data/fieldNames.js,
     // where field names were 40-45% of storage. A rule reads what is actually
     // written, so ownership is `o`, not `ownerId`. Reading the long name did
@@ -607,7 +629,13 @@ service cloud.firestore {
         allow read: if scopeId == 'official'
                     || (request.auth != null && scopeId == request.auth.uid)
                     || isExpert();
-        allow write: if isExpert() && (scopeId == request.auth.uid || scopeId == 'official');
+        // Official is its maintainer's to write. Rolling a season back removes
+        // it, which any expert may while nobody holds it.
+        allow write: if isExpert()
+                     && (scopeId == request.auth.uid
+                         || (scopeId == 'official'
+                             && (holdsRole(seasonId, stage)
+                                 || (request.resource == null && maintainerOf(seasonId, stage) == null))));
       }
 
     }
@@ -721,7 +749,10 @@ service cloud.firestore {
         // boardVisible() above for why this is where the gate lives instead
         // of on the board document itself.
         allow read: if boardVisible(boardId);
-        allow write: if boardExists(boardId) && ownsBoard(boardId) && boardOpen(boardId);
+        // A shared board is written by its season's maintainer.
+        allow write: if boardExists(boardId) && ownsBoard(boardId) && boardOpen(boardId)
+                     && (boardNow(boardId).a != null
+                         || holdsRole(boardNow(boardId).get('s', ''), 'consensus'));
       }
     }
 
@@ -781,6 +812,18 @@ service cloud.firestore {
     // facts his — that would mean a get() on this document for every player
     // write. An expert who is not the lead is kept off the shared draft by the
     // app, which keeps his picks in his local overlay (docs/SPEC.md §6).
+    // Who publishes the consensus board and each official chart, by
+    // "{season}_{what}". Only the holder writes them; unheld, nothing is published.
+    match /maintainers/{role} {
+      allow read: if true;
+      allow create: if isExpert()
+                    && (request.resource.data.get('o', null) == null
+                        || request.resource.data.get('o', null) == request.auth.uid);
+      allow update: if isExpert()
+                    && mayHandOver(resource.data.get('o', null), request.resource.data.get('o', null));
+      allow delete: if false;
+    }
+
     match /draft_state/{seasonId} {
       allow read: if true;
 
@@ -790,40 +833,8 @@ service cloud.firestore {
                     && (request.resource.data.get('o', null) == null
                         || request.resource.data.get('o', null) == request.auth.uid);
 
-      allow update: if isExpert() && (
-        // the holder running his draft, still holding it afterwards
-        (resource.data.get('o', null) == request.auth.uid
-          && request.resource.data.get('o', null) == request.auth.uid)
-        // claiming an unheld draft, for himself only
-        || (resource.data.get('o', null) == null
-            && request.resource.data.get('o', null) == request.auth.uid)
-        // giving up his own
-        || (resource.data.get('o', null) == request.auth.uid
-            && request.resource.data.get('o', null) == null)
-        // nobody holds it: any expert may write, as before the lead existed
-        || (resource.data.get('o', null) == null
-            && request.resource.data.get('o', null) == null)
-        // THE HOLDER HAS BEEN REVOKED, so somebody else may take it.
-        //
-        // Without this the live draft freezes permanently, and it was measured
-        // doing so: with the holder's email2author entry deleted, every route
-        // out was refused — another expert claiming it, another expert writing
-        // it while leaving `o` alone, another expert deleting it to start again,
-        // and the holder himself releasing it, because he is no longer an
-        // expert and isExpert() gates all four.
-        //
-        // The identical board state recovers, because /boards carries exactly
-        // this carve-out and explains at length the lockout it prevents. The
-        // draft was given the same field, the same shape and the same
-        // claim/release grammar, and not this clause.
-        //
-        // It costs the reads ownerRevoked() costs, and only on this branch:
-        // every clause above it answers from the token and the stored document.
-        || (ownerRevoked(resource.data.get('o', null))
-            && request.resource.data.get('o', null) == request.auth.uid)
-        // An admin may release a holder who is away.
-        || (isAdmin() && request.resource.data.get('o', null) == null)
-      );
+      allow update: if isExpert()
+                    && mayHandOver(resource.data.get('o', null), request.resource.data.get('o', null));
 
       // Scrapping a draft is the holder's, anybody's while it is unheld, and
       // anybody's once the holder has been revoked — the same three cases the

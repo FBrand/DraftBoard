@@ -140,10 +140,12 @@ describe('an expert', () => {
         await assertFails(setDoc(doc(db, 'boards/b_dan/entries/p_1'), { r: 7 }));
     });
 
-    it('may maintain the consensus board, which has no owner', async () => {
-        // Consensus is derived rather than written by a person, so it is
-        // unowned — and unowned means any expert, not nobody.
+    it('writes the consensus board, which has no owner, once maintaining it', async () => {
+        // Consensus is derived rather than written by a person, so no expert
+        // owns it: whoever holds its maintainer role writes it (SPEC §6).
         const db = expert('ryan-uid');
+        await assertFails(setDoc(doc(db, 'boards/b_consensus/entries/p_1'), { r: 2 }));
+        await assertSucceeds(setDoc(doc(db, 'maintainers/s_1_consensus'), { o: 'ryan-uid' }));
         await assertSucceeds(setDoc(doc(db, 'boards/b_consensus/entries/p_1'), { r: 2 }));
     });
 
@@ -151,6 +153,7 @@ describe('an expert', () => {
         const db = expert('dan-uid');
         await assertSucceeds(setDoc(doc(db, 'players/p_1'), { n: 'Fernando Mendoza' }));
         await assertSucceeds(setDoc(doc(db, 'seasons/s_1'), { y: 2026, t: 'current' }));
+        await assertSucceeds(setDoc(doc(db, 'maintainers/s_1_rosterState'), { o: 'dan-uid' }));
         await assertSucceeds(setDoc(doc(db, 'seasons/s_1/charts/rosterState/scopes/official/rows/qb'), { l: 'QB' }));
         await assertSucceeds(setDoc(doc(db, 'seasons/s_1/setup/season'), { at: 1 }));
         await assertSucceeds(setDoc(doc(db, 'draft_state/s_1'), { value: { currentPick: 1 } }));
@@ -881,11 +884,12 @@ describe('depth charts, which belong to a person or to the show', () => {
         await assertFails(setDoc(doc(expert('dan-uid'), `${rows('s_1', 'rosterState', 'ryan-uid')}/QB`), { l: 'QB' }));
     });
 
-    it('let any expert publish the official one', async () => {
-        // Deliberate: the confirmation and the who-set-it stamp are the app's
-        // job, and neither is something this file can check.
+    it('let only its maintainer publish the official one', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'maintainers/s_1_rosterState'), { o: 'dan-uid' });
+        });
         await assertSucceeds(setDoc(doc(expert('dan-uid'), `${rows('s_1', 'rosterState', 'official')}/QB`), { l: 'QB' }));
-        await assertSucceeds(setDoc(doc(expert('ryan-uid'), `${rows('s_1', 'rosterState', 'official')}/RB`), { l: 'RB' }));
+        await assertFails(setDoc(doc(expert('ryan-uid'), `${rows('s_1', 'rosterState', 'official')}/RB`), { l: 'RB' }));
     });
 
     it('refuse a viewer everywhere, his own scope included', async () => {

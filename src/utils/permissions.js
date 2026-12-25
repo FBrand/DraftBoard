@@ -24,6 +24,7 @@
  * whether an edit is allowed is a bug waiting for a Tuesday.
  */
 import { viewedSeason, workingSeason, showSeason } from './boardRegistry';
+import { maintains } from '../data/holding';
 
 /** The signed-in expert, or null. Auth lands here; nothing else changes. */
 let currentUser = null;
@@ -114,6 +115,11 @@ export function editRefusal(subject = {}) {
             reason: 'not-yours',
             message: 'This board belongs to somebody else. Copy it to make your own.',
         };
+    }
+
+    // The consensus board is its maintainer's to write (SPEC §6).
+    if (subject.kind === 'placement' && subject.shared && isExpert() && !maintains(season?.id, 'consensus')) {
+        return { reason: 'not-maintained', message: 'Only its maintainer edits this board. Claim it to edit it.' };
     }
 
     return null;

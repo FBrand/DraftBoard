@@ -21,6 +21,7 @@
  * "which pick are we on" has one answer.
  */
 import { repository } from './repository';
+import { claim, release, holderOf, iHold, pendingOn } from './holding';
 import { getSessionTeam } from '../utils/appSettings';
 import { seasonFields } from './fieldNames';
 import {
@@ -130,35 +131,17 @@ function draftedIn(seasonId) {
  * on every pick.
  */
 export function draftLead(seasonId) {
-    return repository.get(DRAFT_STATE, draftScope(seasonId))?.o ?? null;
+    return holderOf(DRAFT_STATE, draftScope(seasonId));
 }
 
 /** Whether this person holds it. False for a viewer, who has no identity. */
 export function iAmLead(seasonId) {
-    const me = repository.identity();
-    return !!me && draftLead(seasonId) === me;
+    return iHold(DRAFT_STATE, draftScope(seasonId));
 }
-
-// A claim or release the store has not answered yet, by draft.
-const waiting = new Map();
 
 /** 'claim', 'release' or null: what has been asked for and not yet confirmed. */
 export function leadPending(seasonId) {
-    return waiting.get(draftScope(seasonId)) ?? null;
-}
-
-function setLead(seasonId, holder, asked, onSettled) {
-    const scope = draftScope(seasonId);
-    waiting.set(scope, asked);
-    const done = () => { waiting.delete(scope); onSettled?.(); };
-    repository.commitMany([{ collection: DRAFT_STATE, id: scope, doc: { o: holder }, merge: true }])
-        .finally(() => {
-            if (!repository.isQueued(DRAFT_STATE, scope)) { done(); return; }
-            // Not reached yet, so still only asked for until the retry lands.
-            const stop = repository.onSyncChange(() => {
-                if (!repository.isQueued(DRAFT_STATE, scope)) { stop(); done(); }
-            });
-        });
+    return pendingOn(DRAFT_STATE, draftScope(seasonId));
 }
 
 /**
@@ -168,30 +151,17 @@ function setLead(seasonId, holder, asked, onSettled) {
  * release is his to make, and a draft that changes hands under the man running
  * it is the kind of thing that happens live on air.
  */
-export function claimLead(seasonId, onSettled, { revoked = () => false } = {}) {
-    const me = repository.identity();
-    if (!me) return false;
-    const held = draftLead(seasonId);
-    // A holder who has lost his access cannot release it, so it may be taken.
-    if (held && held !== me && !revoked(held)) return false;
-
-    // A private turn counter left from before would sit on top of the live one.
-    repository.dropPrivate(DRAFT_STATE, draftScope(seasonId));
-
-    // Naming `o` and nothing else. Reassembling the document from cache would
-    // carry a stale `value` back over picks made since it was read — and claiming
-    // the lead is exactly the moment somebody's cache is oldest.
-    setLead(seasonId, me, 'claim', onSettled);
-    return true;
+export function claimLead(seasonId, onSettled, opts) {
+    const scope = draftScope(seasonId);
+    // Before the claim is written: a private turn counter left from before
+    // would sit on top of the live one.
+    const drop = () => repository.dropPrivate(DRAFT_STATE, scope);
+    return claim(DRAFT_STATE, scope, onSettled, { ...opts, before: drop });
 }
 
-/** Gives it up. Only the holder can, and the picks stay exactly where they are. */
-export function releaseLead(seasonId, onSettled, { asAdmin = false } = {}) {
-    const me = repository.identity();
-    if (!me || (draftLead(seasonId) !== me && !asAdmin)) return false;
-
-    setLead(seasonId, null, 'release', onSettled);
-    return true;
+/** Gives it up, and the picks stay exactly where they are. */
+export function releaseLead(seasonId, onSettled, opts) {
+    return release(DRAFT_STATE, draftScope(seasonId), onSettled, opts);
 }
 
 export function hasDraft(seasonId) {

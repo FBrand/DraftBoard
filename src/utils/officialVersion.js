@@ -19,6 +19,7 @@
  * no season has nowhere to go — and none of that should be restated here.
  */
 import { readChart, writeChart, hasChart, hasOwnChart, readStamp, writeStamp, OFFICIAL } from '../data/depthChartStore';
+import { maintains } from '../data/holding';
 import { repository } from '../data/repository';
 import { slotIdentity } from './formatName';
 
@@ -167,7 +168,7 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
         const sid = seasonId();
         // Checked here as well as at the call site: this is the door, and a
         // second caller would otherwise inherit only the rules' refusal.
-        if (!sid || !state || !canPublish()) return false;
+        if (!sid || !state || !canPublish() || !maintains(sid, stage)) return false;
         writeChart(stage, sid, { ...state, version }, OFFICIAL);
         writeStamp(stage, sid);
         return true;

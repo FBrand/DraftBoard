@@ -106,6 +106,13 @@ experts are **admins**: only they can invite or remove experts, make or unmake
 other admins, and release the draft lead of somebody who is away. Nobody can
 remove themselves, so one admin always remains.
 
+The **shared board**, the **official roster** and the **official free agency
+board** each have one **maintainer**. Only the maintainer changes the shared
+board or publishes that official version; everybody else reads it. An expert
+takes the role with **Maintain it** and gives it up with **Release**. An admin
+can release somebody who is away. While nobody holds a role, nothing is
+published under it.
+
 ## 🔎 Scouting — building a board
 
 This is where most of the work happens. A **board** is one person's ranking of

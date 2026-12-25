@@ -29,6 +29,7 @@
  * make "who said this" a lie.
  */
 import { repository } from '../data/repository';
+import { MAINTAINERS, holderOf, roleId } from '../data/holding';
 
 /**
  * These three collections are tiny, and they were the last ones still writing
@@ -151,6 +152,8 @@ export async function openBoards() {
         // every player card reads "Unattributed" to anybody who is not an
         // expert — which is the audience.
         repository.ready(AUTHOR_NAMES),
+        // Who maintains the shared board and the official charts.
+        ...(repository.isLive() ? [repository.ready(MAINTAINERS)] : []),
     ]);
 }
 
@@ -527,12 +530,16 @@ export async function scrapSeason() {
     const last = !othersIn(outgoing.id).length;
     const lead = draftLead(outgoing.id);
     if (last && lead && lead !== repository.identity()) return { ok: false, reason: 'lead-held' };
+    const stages = ['rosterState', 'fa_state_v1'];
+    const kept = stage => holderOf(MAINTAINERS, roleId(outgoing.id, stage));
+    if (last && stages.some(stage => kept(stage) && kept(stage) !== repository.identity())) {
+        return { ok: false, reason: 'maintainer-held' };
+    }
 
     // Rosters and free agency build on the season before, so those made here go:
     // this person's on every rollback, the official ones with the last out.
     // Players and rankings stay.
     await openDepthCharts(outgoing.id);
-    const stages = ['rosterState', 'fa_state_v1'];
     if (stages.some(stage => repository.loadFailed(rowsPath(stage, outgoing.id)))) {
         return { ok: false, reason: 'unread' };
     }

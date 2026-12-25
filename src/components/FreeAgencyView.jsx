@@ -1,4 +1,6 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
+import MaintainerControl from './MaintainerControl';
+import { maintains } from '../data/holding';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import * as faState from '../utils/faState';
@@ -28,6 +30,8 @@ import { setFacts, byId } from '../utils/playerRegistry';
 // pool. Roster's real depth chart is read fresh on every render (cheap,
 // always current) purely to compute need indicators — never written to.
 export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOpen }) {
+    // Drawn again when the maintainer changes: publishing follows him.
+    const [, setRoleHeard] = useState(0);
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [pendingImport, setPendingImport] = useState(null);
     const [addPositionPhase, setAddPositionPhase] = useState(null);
@@ -357,13 +361,15 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
             {/* Every analyst wants to bring different players in, so a personal
                 board is the normal case here and official is what the show
                 settled on. Same three actions as the roster, same component. */}
+            <MaintainerControl seasonId={viewedSeason()?.id ?? null} role="fa_state_v1"
+                label="official free agency board" onChange={() => setRoleHeard(n => n + 1)} />
             <OfficialBar
                 stageLabel="free agency board"
                 isOwn={faState.isOwn()}
                 official={!!faState.loadOfficial()}
                 stamp={faState.officialStamp()}
                 stampName={authorById(faState.officialStamp()?.by)?.name ?? null}
-                canPublish={canEdit({ kind: 'stage' }) && canPublish()}
+                canPublish={canEdit({ kind: 'stage' }) && canPublish() && maintains(viewedSeason()?.id, 'fa_state_v1')}
                 onPublish={() => {
                     const ok = faState.publishOfficial(state);
                     setOfficialTick(t => t + 1);

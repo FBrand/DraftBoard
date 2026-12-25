@@ -1,4 +1,6 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
+import MaintainerControl from './MaintainerControl';
+import { maintains } from '../data/holding';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
@@ -50,6 +52,8 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
     // the blocking bootstrap screen are in this view's menu instead.
     const [seeding, setSeeding] = useState(() => loadState() === null);
     const [pendingImport, setPendingImport] = useState(null);
+    // Drawn again when the maintainer changes: publishing follows him.
+    const [, setRoleHeard] = useState(0);
     const [isSignModalOpen, setIsSignModalOpen] = useState(false);
     const [isPasting, setIsPasting] = useState(false);
     const [pastedHtml, setPastedHtml] = useState('');
@@ -629,13 +633,15 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
                 />
             )}
 
+            <MaintainerControl seasonId={viewedSeason()?.id ?? null} role="rosterState"
+                label="official roster" onChange={() => setRoleHeard(n => n + 1)} />
             <OfficialBar
                 stageLabel="roster"
                 isOwn={isOwn()}
                 official={!!loadOfficial()}
                 stamp={officialStamp()}
                 stampName={authorById(officialStamp()?.by)?.name ?? null}
-                canPublish={canEdit({ kind: 'stage' }) && canPublish()}
+                canPublish={canEdit({ kind: 'stage' }) && canPublish() && maintains(viewedSeason()?.id, 'rosterState')}
                 onPublish={handlePublish}
                 onAdopt={handleAdopt}
                 onFill={handleFill}

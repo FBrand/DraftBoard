@@ -37,6 +37,9 @@ beforeEach(async () => {
         'boards/own27': { a: 'dan', o: 'dan', s: 's27' },
         'boards/all26': { a: null, o: null, s: 's26' },
         'boards/all27': { a: null, o: null, s: 's27' },
+        // He maintains the shared board of both years, so only the freeze decides.
+        'maintainers/s26_consensus': { o: 'dan' },
+        'maintainers/s27_consensus': { o: 'dan' },
     });
 });
 

@@ -92,6 +92,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                 setError({
                     'nothing-underneath': 'There is no earlier season to go back to.',
                     'lead-held': 'Somebody else holds the draft lead for this season, so it cannot be scrapped.',
+                    'maintainer-held': 'Somebody else maintains an official chart of this season, so it cannot be scrapped.',
                     unread: 'Could not read what is stored, so nothing was changed. Try again.',
                 }[out.reason] ?? 'Could not roll back.');
                 return;
