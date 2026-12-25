@@ -78,16 +78,15 @@ id must be present, or every read fails.
 Seed it with a service-account key (which bypasses the rules; never commit it):
 
 ```sh
-npm run seed:firestore -- --project <id> --key ./service-account.json
+npm run seed:firestore -- --project <id> --key ./service-account.json --admin you@example.com
 ```
 
-Then write, outside the app, the first expert's invite
-(`email2author/{email, lowercase}` with `invitedBy` and `invitedAt`) and his
-admin entry (`admins/{email}` with `addedBy` and `addedAt`). The address must be
-exactly the one Google returns for the account.
+`--admin <email>` also invites the first expert and makes him admin; without one
+nobody can invite anybody. The address must be exactly the one Google returns for
+the account.
 
-`--wipe` on the seed script does not clear everything (settings, evaluations,
-charts and roles survive), so reseeding a used project needs those removed too.
+`--wipe` empties a used project first. It keeps invites, admins and the experts'
+own profiles, and deletes everything else they entered.
 
 ## Two things that will bite
 

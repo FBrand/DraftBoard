@@ -32,6 +32,9 @@
  *   # for real
  *   npm run seed:firestore -- --project warroomsuite --key ./service-account.json
  *
+ *   # a fresh project's first admin; --wipe first empties a used one
+ *   npm run seed:firestore -- --project <id> --key <file> --wipe --admin you@example.com
+ *
  * GETTING THE KEY: Firebase console -> Project settings -> Service accounts ->
  * Generate new private key. It bypasses security rules entirely, which is the
  * point and also why it must never be committed — add it to .gitignore or keep
@@ -49,11 +52,13 @@ const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 // ---------------------------------------------------------------------------
 
 function args(argv) {
-    const out = { dryRun: false, project: null, key: null, boards: 'faithful', wipe: false, host: null, chunk: 500, snapshot: null };
+    const out = { dryRun: false, project: null, key: null, boards: 'faithful', wipe: false, admin: null, host: null, chunk: 500, snapshot: null };
     for (let i = 0; i < argv.length; i += 1) {
         const a = argv[i];
         if (a === '--dry-run') out.dryRun = true;
         else if (a === '--wipe') out.wipe = true;
+        // The first expert, who is also the first admin. Nobody can be invited from the app without one.
+        else if (a === '--admin') out.admin = String(argv[++i] ?? '').trim().toLowerCase();
         else if (a === '--project') out.project = argv[++i];
         else if (a === '--key') out.key = argv[++i];
         else if (a === '--host') out.host = argv[++i];
@@ -64,6 +69,7 @@ function args(argv) {
         else if (a.startsWith('--')) throw new Error(`Unknown option ${a}`);
     }
     if (!out.project) throw new Error('--project is required (e.g. --project warroomsuite)');
+    if (out.admin !== null && !/^\S+@\S+$/.test(out.admin)) throw new Error('--admin takes the email Google signs that person in with');
     if (!['faithful', 'public'].includes(out.boards)) {
         throw new Error("--boards must be 'faithful' (consensus shared, the analysts' orphaned) or 'public' (all shared)");
     }
@@ -192,66 +198,86 @@ async function commitAll(project, token, writes, { dryRun, host, chunk: size = 5
 }
 
 /**
- * Empties the collections this script owns, including every board's entries.
+ * Empties the project, so a seed starts from nothing. The ids are fresh each
+ * run: without this a second seed sits beside the first.
  *
- * Needed because the ids are fresh each run: without it a second seeding sits
- * alongside the first and the registry ends up holding two records for every
- * player, which is the exact failure the registry was built to prevent.
- *
- * Only the collections listed here, and deliberately NOT email2author — the
- * real experts' invites live there, and deleting one revokes a person's
- * access. The two mock invites this script writes are upserted over instead.
+ * Kept, because a person has them and no seed can bring them back: invites,
+ * admins, and the profile and published name of everybody with a real address.
  */
-async function wipe(project, token, { dryRun, host }) {
-    // The emulator can empty a whole database in one call, and does it
-    // properly — subcollections included, which the document-by-document
-    // path below does not reach without listing every parent. Against the
-    // real service there is no such endpoint, so that path stays.
-    if (host) {
-        console.log('Wipe: clearing the emulator database.');
-        if (dryRun) return;
-        const res = await fetch(`http://${host}/emulator/v1/projects/${project}/databases/(default)/documents`, { method: 'DELETE' });
-        if (!res.ok) throw new Error(`Emulator wipe failed (HTTP ${res.status})`);
-        return;
-    }
-    const base = documentsBase(project, null);
-    const list = async (collection) => {
-        const names = [];
+async function wipe(project, token, { host }) {
+    const base = documentsBase(project, host);
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const call = async (url, init) => {
+        const res = await fetch(url, { headers, ...init });
+        if (!res.ok) throw new Error(`Wipe failed (HTTP ${res.status}): ${(await res.text()).slice(0, 300)}`);
+        return res.json();
+    };
+    const pages = async (read) => {
+        const out = [];
         let pageToken = '';
         do {
-            const url = `${base}/${collection}?pageSize=300&fields=documents.name,nextPageToken${pageToken ? `&pageToken=${pageToken}` : ''}`;
-            const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-            if (!res.ok) throw new Error(`Could not list ${collection} (HTTP ${res.status})`);
-            const j = await res.json();
-            (j.documents ?? []).forEach(d => names.push(d.name));
+            const j = await read(pageToken);
+            out.push(...(j.documents ?? j.collectionIds ?? []));
             pageToken = j.nextPageToken ?? '';
         } while (pageToken);
-        return names;
+        return out;
     };
 
-    // Boards first, so their entries can be reached while the board ids are
-    // still known.
-    const boardNames = await list('boards');
-    const targets = [...boardNames];
-    for (const n of boardNames) {
-        const id = n.split('/').pop();
-        targets.push(...await list(`boards/${id}/entries`));
-    }
-    for (const c of ['seasons', 'authors', 'players']) targets.push(...await list(c));
+    // Nothing is filed below these, so their documents are not asked.
+    const LEAVES = new Set(['players', 'authors', 'author_names', 'email2author', 'admins', 'settings', 'draft_state',
+        'maintainers', 'entries', 'rows', 'bands', 'remarks', 'stages', 'setup', 'prospects', 'prospect_edits',
+        'prospect_hidden', 'chart_access']);
+    const found = [];
+    const walk = async (parent) => {
+        const under = await pages(pageToken => call(`${base}${parent}:listCollectionIds`,
+            { method: 'POST', body: JSON.stringify({ pageSize: 100, pageToken }) }));
+        for (const id of under) {
+            // showMissing: a chart's parents are never written, only its rows.
+            const documents = await pages(pageToken => call(
+                `${base}${parent}/${id}?pageSize=300&showMissing=true${pageToken ? `&pageToken=${pageToken}` : ''}`));
+            for (const d of documents) {
+                const path = d.name.split('/documents/')[1];
+                if (d.fields) found.push({ name: d.name, path, fields: d.fields });
+                if (!LEAVES.has(id)) await walk(`/${path}`);
+            }
+        }
+    };
+    await walk('');
 
-    console.log(`Wipe: ${targets.length} documents (boards, their entries, seasons, authors, players).`);
-    console.log('       email2author is left alone — real invites live there.');
-    if (dryRun || !targets.length) return;
+    const people = new Set(found
+        .filter(d => d.path.startsWith('authors/') && !(d.fields.e?.stringValue ?? '.local').endsWith('.local'))
+        .map(d => d.path.split('/')[1]));
+    const kept = ({ path }) => {
+        const [collection, id] = path.split('/');
+        return collection === 'email2author' || collection === 'admins'
+            || ((collection === 'authors' || collection === 'author_names') && people.has(id));
+    };
+    const targets = found.filter(d => !kept(d)).map(d => d.name);
+    console.log(`Wipe: ${targets.length} documents; keeping ${found.length - targets.length} (invites, admins, experts' profiles).`);
 
     for (let i = 0; i < targets.length; i += 500) {
-        const chunk = targets.slice(i, i + 500);
-        const res = await fetch(`${base}:commit`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ writes: chunk.map(name => ({ delete: name })) }),
+        await call(`${base}:commit`, {
+            method: 'POST', body: JSON.stringify({ writes: targets.slice(i, i + 500).map(name => ({ delete: name })) }),
         });
-        if (!res.ok) throw new Error(`Delete failed (HTTP ${res.status}): ${(await res.text()).slice(0, 300)}`);
         process.stdout.write(`  deleted ${Math.min(i + 500, targets.length)}/${targets.length}\n`);
+    }
+}
+
+/** Invites `email` and makes him admin. What is already there is left as it is. */
+async function firstAdmin(project, token, { host }, email) {
+    const at = new Date().toISOString();
+    for (const [collection, doc] of [
+        ['email2author', { invitedBy: 'seed', invitedAt: at }],
+        ['admins', { addedBy: 'seed', addedAt: at }],
+    ]) {
+        const url = `${documentsBase(project, host)}/${collection}/${encodeURIComponent(email)}?currentDocument.exists=false`;
+        const res = await fetch(url, {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fields: toFields(doc) }),
+        });
+        if (!res.ok && res.status !== 409) throw new Error(`Admin not written (HTTP ${res.status}): ${(await res.text()).slice(0, 300)}`);
+        console.log(`  ${collection}/${email}${res.ok ? '' : ' was there already'}`);
     }
 }
 
@@ -600,7 +626,8 @@ if (opts.dryRun) {
 }
 
 const token = opts.host ? 'owner' : await accessToken(opts.key);
-if (opts.wipe) await wipe(opts.project, token, { dryRun: false, host: opts.host });
+if (opts.wipe) await wipe(opts.project, token, { host: opts.host });
 console.log(`Writing to ${opts.project}${opts.host ? ` (emulator at ${opts.host})` : ''}...`);
 await commitAll(opts.project, token, writes, { dryRun: false, host: opts.host, chunk: opts.chunk });
+if (opts.admin) await firstAdmin(opts.project, token, { host: opts.host }, opts.admin);
 console.log('Done.');
