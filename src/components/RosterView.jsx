@@ -177,7 +177,8 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
                 if (cancelled) return;
 
                 const already = loadState();
-                if (already) { history.reset(already); setSeeding(false); return; }
+                // Shown, not saved: saving what was merely read would make it his own.
+                if (already) { history.adoptRemote(already); setSeeding(false); return; }
 
                 // Nothing to fall back to, and nothing to seed. The roster is in
                 // the snapshot the seeder built; a store that holds none holds
