@@ -9,8 +9,8 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 | # | What |
 |---|---|
-| N1 | Push the commits on `firebase0.2` that are not yet served, once the full test run is in. No rules change in them. |
-| N2 | You retry "can't select official roster" on the pushed version. Not reproduced so far. |
+| N1 | (done 25 Dec) `firebase0.2` pushed up to `de1c075` and deployed. |
+| N2 | You retry "can't select official roster" on the version now served. Not reproduced so far. |
 
 ## A. Ready on your go, nothing to decide
 
