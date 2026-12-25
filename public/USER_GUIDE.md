@@ -154,6 +154,9 @@ Every player sits in a **round** and a **tier** inside it (shown as `2.1`,
 **Total Rank** and **Position Rank** are counted off the board itself, so they
 can never disagree with where a card actually sits.
 
+**Rename Board**, beside the board tabs, changes the name of the board on screen.
+It is offered where you may change the board. Links to it keep working.
+
 ### Making a new board
 
 **More → New Board…** takes a name, an author, and optionally a CSV to start

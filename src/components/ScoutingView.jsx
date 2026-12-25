@@ -729,6 +729,10 @@ export default function ScoutingView({ players }) {
                         )
                 )}
 
+                {(isExpert() || !isShared()) && !readOnly && boardById(activeBoard) && (
+                    <button type="button" className="action-pill" onClick={() => setRenaming(activeBoard)}>Rename Board</button>
+                )}
+
                 {boardById(activeBoard) && !boardById(activeBoard).authorId && (
                     <MaintainerControl seasonId={boardById(activeBoard).seasonId} role="consensus"
                         label="shared board" onChange={() => setRoleHeard(n => n + 1)} />
