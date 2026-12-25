@@ -4,7 +4,8 @@ import { collection, emulatorUp, reseed, signInAsExpert } from './emulator.mjs';
 /** A test with a freshly seeded project of its own. */
 export const test = base.extend({
     seeded: [async ({}, use, testInfo) => { // eslint-disable-line no-empty-pattern
-        testInfo.skip(!await emulatorUp(), 'Firestore emulator not running: npm run emulator');
+        // The full suite starts the emulator, so there a slow answer must not pass as "nothing to test".
+        testInfo.skip(!process.env.EMULATOR_HOST && !await emulatorUp(), 'Firestore emulator not running: npm run emulator');
         await reseed();
         await use();
     }, { auto: true }],
