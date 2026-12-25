@@ -33,9 +33,13 @@ describe('finding the player a pick is about', () => {
         expect(findJoin({ name: 'Arvell Reese' }, idx)).toBe(1);
     });
 
-    it('falls back when the id is one nothing in the pool carries', () => {
-        // A pick can be somebody the current rankings file has never heard of.
+    it('never lands on a namesake who has another id', () => {
         const idx = joinIndex(POOL);
+        expect(findJoin({ playerId: 'p_nobody', name: 'Fernando Mendoza' }, idx)).toBe(-1);
+    });
+
+    it('takes a row without an id by name, whatever the pick carries', () => {
+        const idx = joinIndex([{ name: 'Fernando Mendoza' }]);
         expect(findJoin({ playerId: 'p_nobody', name: 'Fernando Mendoza' }, idx)).toBe(0);
     });
 

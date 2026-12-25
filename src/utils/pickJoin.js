@@ -13,13 +13,11 @@
  *
  * So a pick records `playerId` now, and the join asks for that first.
  *
- * The name join stays as the fallback and is not going anywhere. Picks written
- * before this change have no id; a pick can be somebody the current rankings
- * file has never heard of, who therefore has no record to match against; and an
- * imported CSV carries names and not ids. Falling back is the normal path for
- * all three, not a legacy concession.
+ * The name join is only for a row without an id, on either side (Live Sync
+ * picks have none). Two different ids are two players, whatever their names.
  */
 import { buildNameIndex, findMatchingIndex } from './nameMatcher';
+import { canonicalId } from './playerRegistry';
 
 /**
  * Builds a lookup over `list` that can be asked by id or by name.
@@ -45,8 +43,11 @@ export function joinIndex(list) {
  * @param {ReturnType<typeof joinIndex>} index
  */
 export function findJoin(subject, index) {
-    const id = subject?.playerId ?? subject?.id;
+    const own = subject?.playerId ?? subject?.id;
+    const id = own && canonicalId(own);
     if (id && index.byId.has(id)) return index.byId.get(id);
     if (!subject?.name) return -1;
-    return findMatchingIndex(subject.name, index.byName);
+    const at = findMatchingIndex(subject.name, index.byName);
+    const row = index.rows[at];
+    return id && (row?.playerId ?? row?.id) ? -1 : at;
 }
