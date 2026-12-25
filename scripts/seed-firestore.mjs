@@ -273,7 +273,9 @@ async function wipe(project, token, { host, preview = false }) {
         .filter(d => d.path.startsWith('authors/') && !placeholders.has(d.path.split('/')[1]))
         .map(d => [d.path.split('/')[1], d.fields.n?.stringValue ?? d.path.split('/')[1]]));
     doomed.filter(d => d.path.split('/').length === 2 && d.path.startsWith('boards/')).forEach((d) => {
-        const owner = experts.get(d.fields.o?.stringValue) ?? experts.get(d.fields.a?.stringValue);
+        // Anybody's board with an owner, named or not: that one nobody would think of.
+        const uid = d.fields.o?.stringValue;
+        const owner = uid ? experts.get(uid) ?? uid : experts.get(d.fields.a?.stringValue);
         if (owner) console.log(`  an expert's board goes: ${d.fields.l?.stringValue ?? d.path} (${owner})`);
     });
 
