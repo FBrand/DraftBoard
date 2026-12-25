@@ -73,6 +73,10 @@ earlier roster. Players and rankings stay. When the last expert leaves, the
 official roster and free agency and the draft picks are wiped too, and the
 season is hidden.
 
+On the shared version the **show** is in one season: what the live draft runs in
+and the audience sees. Only an admin moves it (**Make it the show's**), and only
+an admin can roll back in a way that removes the show's season.
+
 ---
 
 ## Is my work saved?
@@ -103,8 +107,8 @@ a show, export.
 
 On the shared version, **Manage → Manage Experts** lists who may publish. Some
 experts are **admins**: only they can invite or remove experts, make or unmake
-other admins, and release the draft lead of somebody who is away. Nobody can
-remove themselves, so one admin always remains.
+other admins, move the show to another season, and release the draft lead of
+somebody who is away. Nobody can remove themselves, so one admin always remains.
 
 The **shared board**, the **official roster** and the **official free agency
 board** each have one **maintainer**. Only the maintainer changes the shared
@@ -149,6 +153,9 @@ Every player sits in a **round** and a **tier** inside it (shown as `2.1`,
 
 **Total Rank** and **Position Rank** are counted off the board itself, so they
 can never disagree with where a card actually sits.
+
+**Rename Board**, beside the board tabs, changes the name of the board on screen.
+It is offered where you may change the board. Links to it keep working.
 
 ### Making a new board
 
@@ -286,7 +293,8 @@ instead.
 - With a shared board you **follow** the lead's picks as they are made.
   **Draft on your own** starts your own version from where the lead had got to;
   it stays on your machine. **Follow the live draft** switches back, and yours
-  is kept.
+  is kept. To begin yours again instead, use **Start yours again from here**
+  while following.
 - **Undo** takes back the latest pick, as often as you press it.
 - **⇄** on a pick in the list swaps the player taken there, keeping the number.
 - **Reset Draft** (under More) clears every pick, after telling you how many.
