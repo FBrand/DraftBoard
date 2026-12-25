@@ -3598,6 +3598,8 @@ body.export-mode .card-glow {
 
 /* Free agency has no practice squad, so its grid is one column narrower. */
 .roster-grid.no-ps { grid-template-columns: 85px 1fr 1fr; }
+/* Full size from 1700px; narrower below, so the grid still fits at 1600. */
+.roster-grid.no-ps .rv-slot:not(.empty-square) { width: clamp(160px, 10.3vw, 175px); }
 
 /* ---- Scouting grouped list ----------------------------------------------
    A reading surface. The board grid was a table because a grid IS one; this

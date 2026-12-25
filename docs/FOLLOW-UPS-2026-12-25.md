@@ -14,7 +14,7 @@ plan on 25 December unless it says otherwise.
 | U4 | The seed reads three rankings files by fixed names. Read them from a folder per season instead. | you, 28 Sep | small |
 | U5 | Let an expert who changes account keep their remarks and boards (old ids listed on the author). | you, 21 Sep | medium |
 | U6 | (done 25 Dec) "Your picks" keys its cards by name, so two picks with one name collide. | seen 25 Dec | small |
-| U7 | Free Agency at 1600px: the depth grid is slightly wider than its column. Not re-measured. | `BUGS.md` F1 | small |
+| U7 | (done 25 Dec) Free Agency at 1600px: the depth grid is slightly wider than its column. Not re-measured. | `BUGS.md` F1 | small |
 | U8 | One database test (writing more than one batch) failed once and passed on rerun. | test run, 25 Dec | small |
 | U9 | Two browser tests fail without internet access, because the fonts load from Google. | test runs | small |
 | U10 | A private board whose owner has no author record shows up for nobody, so no admin can claim it. The app cannot query for it. | Review, 25 Dec | note only |
