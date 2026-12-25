@@ -15,7 +15,8 @@ describe('the kicker, punter and long snapper spots', () => {
         const { next, rowFull } = syncFromStages({ state: chart(), draftedPlayers: [pick('First', 'K'), pick('Second', 'PK')] });
         expect(next.depthChart.K).toHaveLength(1);
         expect(next.depthChart.K[0].name).toBe('First');
-        expect(next.cuts).toEqual([]);
-        expect(rowFull).toBe(1);
+        // The second has his spot taken: to cuts (the user, 25 Dec).
+        expect(next.cuts.map(c => c.name)).toEqual(['Second']);
+        expect(rowFull).toBe(0);
     });
 });

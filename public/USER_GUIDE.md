@@ -376,6 +376,11 @@ overwrites a slot you have already filled and never removes anyone. Run it as
 often as you like — after the draft, again after UDFAs, again later — and your
 hand edits survive every time.
 
+Sync puts a player in a free 53-man slot of his own row. If those are full, he
+goes to a free slot in a compatible row (an **OT** to guard), and the notice
+names him. A kicker, punter or long snapper whose spot is taken goes to the cut
+panel.
+
 ### Looking at somebody else's
 
 With a shared database, the selector at the top of each of the two screens

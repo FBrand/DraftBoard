@@ -281,45 +281,35 @@ export { canPublish } from './officialVersion';
 // ---------------------------------------------------------------------------
 
 /**
- * A starting file for somebody building a depth chart in a spreadsheet.
+ * The row ids a position may go to, in groups, best first: the rows that are its
+ * own, then a compatible position's. Empty when the chart has nowhere for it.
  *
- * Worked rows rather than a bare header: the header alone does not show that
- * `R:` marks a reserve slot or that `:24/1` records how a player arrived, and
- * those are exactly the two things nobody guesses.
+ * Own means the label, or what the position tables tick for it; an OT has no row
+ * called OT and two of its own, LT and RT. Only where the chart offers neither
+ * kind does the major position (the part before the dot) count.
  */
-export function resolvePosition(declaredPos, positionConfig, depthChart) {
-    const allPositions = [...positionConfig.offense, ...positionConfig.defense];
-    const exactMatches = allPositions.filter(p => p.label === declaredPos);
-    if (exactMatches.length > 0) {
-        exactMatches.sort((a, b) => {
-            const lenA = (depthChart[a.id] ?? []).filter(Boolean).length;
-            const lenB = (depthChart[b.id] ?? []).filter(Boolean).length;
-            return lenA - lenB;
-        });
-        return exactMatches[0].id;
-    }
-    // Then what he PLAYS against where the chart lets him STAND. Exact compares
-    // LABELS, so an OT finds nothing where the chart offers LT and RT. His own
-    // rows first; a compatible position's only where the chart has none of his,
-    // or a neighbour's emptier row would take him.
-    for (const own of [true, false]) {
-        const allowed = new Set(rowsFor(declaredPos, { own }));
-        const covered = allPositions.filter(p => allowed.has(p.label));
-        if (covered.length) {
-            covered.sort((a, b) => (depthChart[a.id] ?? []).filter(Boolean).length
-                - (depthChart[b.id] ?? []).filter(Boolean).length);
-            return covered[0].id;
-        }
-    }
+export function rowsByPreference(declaredPos, positionConfig) {
+    const all = [...positionConfig.offense, ...positionConfig.defense];
+    const ids = wanted => all.filter(wanted).map(p => p.id);
+    const among = labels => ids(p => labels.includes(p.label));
 
-    const major = declaredPos.split('.')[0];
-    const majorMatches = allPositions.filter(p => p.label.split('.')[0] === major);
-    if (majorMatches.length > 0) {
-        majorMatches.sort((a, b) => (depthChart[a.id] ?? []).filter(Boolean).length
-            - (depthChart[b.id] ?? []).filter(Boolean).length);
-        return majorMatches[0].id;
-    }
-    return null;
+    const exact = ids(p => p.label === declaredPos);
+    const own = exact.length ? exact : among(rowsFor(declaredPos, { own: true }));
+    const compatible = among(rowsFor(declaredPos)).filter(id => !own.includes(id));
+    const groups = [own, compatible].filter(g => g.length);
+    if (groups.length) return groups;
+
+    const major = String(declaredPos).split('.')[0];
+    const loose = ids(p => p.label.split('.')[0] === major);
+    return loose.length ? [loose] : [];
+}
+
+/** The row a player signed by hand goes to: the emptiest of his best group, or null. */
+export function resolvePosition(declaredPos, positionConfig, depthChart) {
+    const [best] = rowsByPreference(declaredPos, positionConfig);
+    if (!best) return null;
+    const held = id => (depthChart[id] ?? []).filter(Boolean).length;
+    return [...best].sort((a, b) => held(a) - held(b))[0];
 }
 
 // ---------------------------------------------------------------------------

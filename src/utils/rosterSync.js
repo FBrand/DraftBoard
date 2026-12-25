@@ -21,7 +21,7 @@
  * It lived inside RosterView, where the only way to test it was to drive a
  * browser. It is a function of three values and a fourth out: it belongs here.
  */
-import { makeSlot, resolvePosition, specialistSpot } from './rosterState';
+import { makeSlot, rowsByPreference, specialistSpot } from './rosterState';
 import { isDraftPick, isUndraftedSigning } from './draftPhase';
 
 /** The name on a cut/reserve entry, which may be a slot or a bare name. */
@@ -37,7 +37,8 @@ export function syncFromStages({ state, fa = null, draftedPlayers = [] }) {
     const ourPicks = (draftedPlayers || []).filter(p => p.draftedByUs && isDraftPick(p));
     const udfaSignings = (draftedPlayers || []).filter(isUndraftedSigning);
 
-    let placed = 0, noRow = 0, rowFull = 0, alreadyPresent = 0;
+    let placed = 0, noRow = 0, rowFull = 0, alreadyPresent = 0, spotTaken = 0;
+    const elsewhere = [];
 
     // cuts is copied, because unplaced arrivals are appended to it below.
     const next = { ...state, depthChart: { ...state.depthChart }, cuts: [...(state.cuts ?? [])] };
@@ -64,32 +65,42 @@ export function syncFromStages({ state, fa = null, draftedPlayers = [] }) {
         if (!name || !declaredPos) return;
         if (isAlreadyOnRoster(name, playerId)) { alreadyPresent++; return; }
 
-        // resolvePosition already tries the exact label, the major, and then
-        // every row a compatible position may fill (positionTaxonomy.rowsFor)
-        // — an OT reaching LT and RT is handled there. Reaching this branch
-        // means the chart genuinely has nowhere for what he plays.
-        const rowId = resolvePosition(declaredPos, state.positionConfig, dc);
-        const special = rowId ? null : specialistSpot(declaredPos);
-        if (special && special in dc) {
-            if (dc[special]?.[0]) rowFull += 1;
-            else { dc[special] = [makeSlot(name, '53', null, playerId)]; placed += 1; }
-            return;
-        }
-        if (!rowId) {
+        const groups = rowsByPreference(declaredPos, state.positionConfig);
+        if (!groups.length) {
+            const special = specialistSpot(declaredPos);
+            if (special && special in dc && !dc[special]?.[0]) {
+                dc[special] = [makeSlot(name, '53', null, playerId)];
+                placed += 1;
+                return;
+            }
             // To cuts, not skipped. Still no guessing at a row: cuts is not a
             // position, it is the roster saying he arrived and has no place
             // yet, which is exactly true and is visible.
             next.cuts.push(makeSlot(name, 'cut', null, playerId));
-            noRow++;
+            if (special && special in dc) spotTaken += 1; else noRow += 1;
             return;
         }
 
-        const limit53 = allChips.find(p => p.id === rowId)?.slots53 ?? 2;
-        const arr = dc[rowId] = [...(dc[rowId] ?? [])];
-        for (let i = 0; i < limit53; i += 1) {
-            if (!arr[i]) { arr[i] = makeSlot(name, '53', null, playerId); placed += 1; return; }
+        // A free 53-man slot: in a row of his own, and only then in a compatible
+        // one. Full all round, he is left out; nobody is overwritten.
+        for (const [nth, rows] of groups.entries()) {
+            const open = rows.map((id) => {
+                const limit = allChips.find(p => p.id === id)?.slots53 ?? 2;
+                const on53 = (dc[id] ?? []).slice(0, limit).filter(Boolean).length;
+                return { id, limit, on53 };
+            }).filter(r => r.on53 < r.limit).sort((a, b) => a.on53 - b.on53);
+            if (!open.length) continue;
+            const { id, limit } = open[0];
+            const arr = dc[id] = [...(dc[id] ?? [])];
+            for (let i = 0; i < limit; i += 1) {
+                if (arr[i]) continue;
+                arr[i] = makeSlot(name, '53', null, playerId);
+                placed += 1;
+                if (nth) elsewhere.push(`${name} at ${allChips.find(p => p.id === id).label}`);
+                return;
+            }
         }
-        rowFull += 1; // full — don't overflow into the practice squad, don't overwrite
+        rowFull += 1;
     };
 
     if (fa?.depthChart) {
@@ -105,21 +116,24 @@ export function syncFromStages({ state, fa = null, draftedPlayers = [] }) {
     // Moving somebody to cuts is a change just as placing him is: the new
     // state has to be returned or the arrival is lost, which is what the old
     // behaviour did to him.
-    const moved = placed > 0 || noRow > 0;
+    const moved = placed > 0 || noRow > 0 || spotTaken > 0;
     return {
         next: moved ? next : state,
         changed: moved,
-        placed, noRow, rowFull, alreadyPresent,
+        placed, noRow, rowFull, alreadyPresent, spotTaken, elsewhere,
     };
 }
 
 /** What to show after a run. Separate from the work so the wording is testable. */
-export function describeSync({ placed, noRow, rowFull, alreadyPresent }) {
+export function describeSync({ placed, noRow, rowFull, alreadyPresent, spotTaken = 0, elsewhere = [] }) {
+    // Said by name: a tackle standing at guard should not go unnoticed.
+    const moved = elsewhere.length ? ` In a row that is not their own: ${elsewhere.join(', ')}.` : '';
     const skips = [
         // Says where they went. The old wording was wrong even before they
         // went to cuts: BUGS.md #22 — it named the POSITION when the thing
         // missing was a row for it.
         noRow && `${noRow} had no position row and went to cuts`,
+        spotTaken && `${spotTaken} found the spot taken and went to cuts`,
         rowFull && `${rowFull} had no free 53-man slot`,
         alreadyPresent && `${alreadyPresent} already on the roster`,
     ].filter(Boolean);
@@ -127,7 +141,7 @@ export function describeSync({ placed, noRow, rowFull, alreadyPresent }) {
     if (placed > 0) {
         return {
             message: `Placed ${placed} player${placed === 1 ? '' : 's'}`
-                + (skips.length ? ` — skipped: ${skips.join(', ')}.` : '.'),
+                + (skips.length ? ` — skipped: ${skips.join(', ')}.` : '.') + moved,
             tone: 'success',
         };
     }
