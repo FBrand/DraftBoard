@@ -38,7 +38,9 @@ export function resolveBoardPlayers(players, boardSlug, {
         let entry = player?.id ? byPlayer.get(player.id) : null;
         if (!entry) {
             const at = findMatchingIndex(name, index, player);
-            entry = at !== -1 ? entries[at] : null;
+            // An entry with another id is another player, whatever he is called.
+            const named = at !== -1 ? entries[at] : null;
+            entry = named && !(player?.id && named.playerId) ? named : null;
         }
         if (!entry) return { cleared: true, round: null, tier: null };
         used.add(entry);

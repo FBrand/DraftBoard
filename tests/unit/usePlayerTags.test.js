@@ -33,3 +33,10 @@ describe('usePlayerTags — id-first lookup for a render-loop path', () => {
         expect(tagFor('Diego Pounds', { id: 'p1' }, loadTagIndex([]))).toBeNull();
     });
 });
+
+describe('a namesake with no entry on the board', () => {
+    it('does not show the other one\'s tag', () => {
+        const loaded = loadTagIndex([{ playerId: 'p1', name: 'Mike Williams', tag: 'like' }]);
+        expect(tagFor('Mike Williams', { id: 'p9' }, loaded)).toBeNull();
+    });
+});

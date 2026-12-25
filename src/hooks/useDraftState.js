@@ -24,7 +24,7 @@ import { getColumnOrder } from '../utils/appSettings';
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
 import { highestDraftPick, latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick, enteredElsewhen } from '../utils/draftPhase';
 import { TEAM_CONFIG } from '../constants';
-import { resolve as resolvePlayer, resolveAll, setFacts, setFactsMany, byId } from '../utils/playerRegistry';
+import { resolveAll, setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 
@@ -392,6 +392,13 @@ export const useDraftState = () => {
         [draftedPlayers],
     );
 
+    // Every card and form hands over a player with an id. One without is an
+    // entry from before ids, and a pick must not be stored on a name.
+    const idOf = useCallback((player) => {
+        if (!player.id) setRefusal({ message: `${player.name} has no player record. Add them in Scouting first.` });
+        return player.id ?? null;
+    }, []);
+
     const tooLate = useCallback((playerId) => {
         const him = playerId ? byId(playerId) : null;
         const year = loadedSeason.current?.year ?? draftYear();
@@ -403,9 +410,8 @@ export const useDraftState = () => {
     const draftPlayer = useCallback((player) => {
         if (player.drafted || !editable()) return;
         // A typed name has no id yet, and the pick must carry one.
-        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school, draftYear: seasonYear() });
-        if (alreadyTaken({ id: playerId })) return;
-        if (tooLate(playerId)) return;
+        const playerId = idOf(player);
+        if (!playerId || alreadyTaken({ id: playerId }) || tooLate(playerId)) return;
         // A pick is undone by its number, so nothing older is left to restore.
         acted.current = true;
         setHistory(null);
@@ -471,15 +477,14 @@ export const useDraftState = () => {
 
         triggerChime();
         setCurrentPick(prev => prev + 1);
-    }, [currentPick, ourPicksLeft, remotePicks, players, triggerChime, privatePick, alreadyTaken, editable, tooLate]);
+    }, [currentPick, ourPicksLeft, remotePicks, players, triggerChime, privatePick, alreadyTaken, editable, tooLate, idOf]);
 
     /** The same pick, a different player. The number, club and whose pick it was stay. */
     const swapPick = useCallback((pickNumber, player) => {
         const old = draftedPlayers.find(p => isDraftPick(p) && pickNumberOf(p) === pickNumber);
         if (!old || !editable()) return;
-        const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school, draftYear: seasonYear() });
-        if (alreadyTaken({ id: playerId })) return;
-        if (tooLate(playerId)) return;
+        const playerId = idOf(player);
+        if (!playerId || alreadyTaken({ id: playerId }) || tooLate(playerId)) return;
         saveHistory();
 
         const taken = { drafted: true, pickNumber, draftedByUs: old.draftedByUs, team: old.team };
@@ -493,7 +498,7 @@ export const useDraftState = () => {
         const replace = list => list.map(p => (p === old || (isDraftPick(p) && pickNumberOf(p) === pickNumber) ? next : p));
         setDraftedPlayers(replace);
         setYourPicks(replace);
-    }, [draftedPlayers, players, saveHistory, alreadyTaken, editable, tooLate]);
+    }, [draftedPlayers, players, saveHistory, alreadyTaken, editable, tooLate, idOf]);
 
     /**
      * Signs an undrafted free agent. Deliberately NOT draftPlayer: that stamps
@@ -520,8 +525,8 @@ export const useDraftState = () => {
         const onBoard = new Map();
         [input].flat().forEach(player => {
             if (player.drafted) return;
-            const playerId = player.id ?? resolvePlayer({ name: player.name, position: player.position, school: player.school, draftYear: seasonYear() });
-            if (alreadyTaken({ id: playerId }) || signed.some(s => s.playerId === playerId)) return;
+            const playerId = idOf(player);
+            if (!playerId || alreadyTaken({ id: playerId }) || signed.some(s => s.playerId === playerId)) return;
             if (tooLate(playerId)) return;
             pickNumber += 1;
             // An explicitly empty team is "signed, no club yet" and must survive;
@@ -548,7 +553,7 @@ export const useDraftState = () => {
                 patch: { isUdfa: true, draftYear: seasonYear(), draftPick: null, draftRound: null, team: s.team },
             })), privatePick());
         }
-    }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken, editable, tooLate]);
+    }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken, editable, tooLate, idOf]);
 
     const undoAction = useCallback(() => {
         if (!history || !editable()) return;

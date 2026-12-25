@@ -45,8 +45,12 @@ export function loadTagIndex(entries) {
 export function tagFor(name, qualifier, loaded) {
     if (!loaded.entries.length) return null;
     const idHit = qualifier?.id != null ? loaded.byId.get(qualifier.id) : undefined;
-    const i = idHit !== undefined ? idHit : findMatchingIndex(name, loaded.index, qualifier);
-    return i !== -1 && i !== undefined ? loaded.entries[i].tag ?? null : null;
+    if (idHit !== undefined) return loaded.entries[idHit].tag ?? null;
+    const entry = loaded.entries[findMatchingIndex(name, loaded.index, qualifier)];
+    // By name only where neither side can say who: an entry with another id is
+    // another player, whatever he is called.
+    if (!entry || (qualifier?.id != null && entry.playerId)) return null;
+    return entry.tag ?? null;
 }
 
 /**

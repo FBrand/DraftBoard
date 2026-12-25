@@ -26,9 +26,11 @@ function entryOn(board, player) {
         if (hit) return hit;
     }
     if (!player?.name) return null;
-    // Name only: a board may record a different position for the same man.
-    const at = findMatchingIndex(player.name, buildNameIndex(entries));
-    return at === -1 ? null : entries[at];
+    // Name only: a board may record a different position for the same man. A
+    // known player is looked for by name only among entries from before ids.
+    const open = player.id ? entries.filter(e => !e.playerId) : entries;
+    const at = findMatchingIndex(player.name, buildNameIndex(open));
+    return at === -1 ? null : open[at];
 }
 
 /**
