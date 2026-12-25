@@ -2,7 +2,7 @@
 
 Two suites, split by what the test actually needs.
 
-**`tests/unit/` — Vitest, ~33 seconds, 635 tests.** Everything that is a
+**`tests/unit/` — Vitest.** Everything that is a
 function of values: ranking, identity and name matching, CSV in both directions, draft
 phases, the session bundle, board and author records, evaluations, the roster
 sync. No DOM. `setup.js` supplies a twenty-line `localStorage` — not jsdom,
@@ -56,7 +56,7 @@ the emulator refused the commit. That had shipped and nothing noticed.
 
 The remaining specs are NOT yet moved onto this — see The budget.
 
-**`tests/fast/` — Playwright, 37 tests, ~8 minutes.** What only a browser can
+**`tests/fast/` — Playwright.** What only a browser can
 prove: drag-and-drop, clipping and stacking, a modal opening off-screen, a link
 restoring what it says, a layout collapsing at the wrong width — and **wiring**,
 which is the category that keeps costing real bugs. A rollover carried nothing
@@ -64,7 +64,7 @@ into a new season while fifteen unit tests passed over it, because they read
 and wrote a store the app does not use. Unit tests cannot tell you that two
 modules disagree about where the data lives; only driving the app can.
 
-That is also why this suite is over its target — see The budget.
+Its time limit is under The budget.
 
 **`tests/audit/` — the sweep. Not part of `npm test`.** It LOOKS for problems
 rather than asserting their absence: content escaping the viewport, controls
