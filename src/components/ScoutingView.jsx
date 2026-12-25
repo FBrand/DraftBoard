@@ -18,13 +18,13 @@ import { PLAYER_TAGS } from '../utils/playerTags';
 import AddProspectsModal from './AddProspectsModal';
 import SettingsModal from './SettingsModal';
 import { TextPromptDialog } from './Dialogs';
-import { ensureAllPlayers, markSeason } from '../utils/seasonPlayers';
-import { addProspect, deletePlayer, restorePlayer, hiddenPlayers, toPoolPlayer } from '../utils/prospects';
+import { ensureAllPlayers } from '../utils/seasonPlayers';
+import { addProspect, deletePlayer, restorePlayers, hiddenPlayers, toPoolPlayer } from '../utils/prospects';
 import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, openInvites, followBoards, viewedSeason } from '../utils/boardRegistry';
+import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, openInvites, followBoards } from '../utils/boardRegistry';
 import { repository } from '../data/repository';
 import { playerKey } from '../utils/playerKey';
 import { entriesPath } from '../data/boardEntries';
@@ -454,7 +454,8 @@ export default function ScoutingView({ players }) {
     const handleAddProspects = (rows) => {
         // Each row says who it is: a known player joins this season, anybody else is new.
         const known = rows.filter(r => r.playerId);
-        markSeason(known.map(r => r.playerId), viewedSeason()?.id, { cast: true });
+        restorePlayers(known.map(r => r.playerId));
+        setHidden(hiddenPlayers());
         playerRegistry.fillBlanksMany(known.map(r => ({ id: r.playerId, position: r.position, school: r.school })));
         const ids = rows.map(r => r.playerId ?? addProspect({ name: r.name, position: r.position, school: r.school }));
 
@@ -605,7 +606,7 @@ export default function ScoutingView({ players }) {
     };
 
     const handleRestoreAll = () => {
-        hidden.forEach(restorePlayer);
+        restorePlayers(hidden);
         setHidden(hiddenPlayers());
         invalidatePools();
     };

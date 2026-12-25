@@ -5,7 +5,7 @@
  * (utils/seasonPlayers). Removing him also files him, by id, in the season's
  * removed list, so "restore" has something to restore from.
  */
-import { createPlayer } from './playerRegistry';
+import { byId, createPlayer } from './playerRegistry';
 import { markSeason, leaveSeason } from './seasonPlayers';
 import { readHidden, removeHidden, writeHidden } from '../data/prospectStore';
 import { viewedSeason } from './boardRegistry';
@@ -49,15 +49,20 @@ export function deletePlayer({ id }) {
     writeHidden(seasonId(), id);
 }
 
-export function restorePlayer(id) {
+/** Puts known players into this season's pool, back again if they were removed. */
+export function restorePlayers(ids) {
     if (!seasonId()) return;
-    markSeason([id], seasonId(), { cast: true });
-    removeHidden(seasonId(), id);
+    markSeason(ids, seasonId(), { cast: true });
+    const removed = new Set(readHidden(seasonId()));
+    ids.filter(id => removed.has(id)).forEach(id => removeHidden(seasonId(), id));
 }
 
-/** The ids removed from this season. */
+/**
+ * The ids removed from this season. Entries from before ids name nobody, and
+ * restoring them would only delete them.
+ */
 export function hiddenPlayers() {
-    return readHidden(seasonId());
+    return readHidden(seasonId()).filter(id => byId(id));
 }
 
 export function withoutRemoved(players) {

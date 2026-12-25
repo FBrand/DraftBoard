@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
 import {
-    addProspect, deletePlayer, restorePlayer, hiddenPlayers, withoutRemoved,
+    addProspect, deletePlayer, restorePlayers, hiddenPlayers, withoutRemoved,
 } from '../../src/utils/prospects';
 import { openProspects, hiddenPath } from '../../src/data/prospectStore';
 import { store } from '../../src/data/appStore';
@@ -52,9 +52,14 @@ describe('removing a player', () => {
     it('can be undone', () => {
         const id = addProspect({ name: 'Back Again', position: 'QB', school: 'T' });
         deletePlayer({ id });
-        restorePlayer(id);
+        restorePlayers([id]);
 
         expect(removed()).toEqual([]);
         expect(cast()).toContain(id);
+    });
+
+    it('offers nobody for an entry that names no player', () => {
+        store.write([{ collection: hiddenPath(sid()), id: 'old_name|QB', doc: { name: 'Old Name' } }]);
+        expect(hiddenPlayers()).toEqual([]);
     });
 });
