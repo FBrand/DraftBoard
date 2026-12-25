@@ -13,7 +13,7 @@
 import { defaultState } from './rosterState';
 import { readChart, writeChart, hasChart, chartVersion, rowsPath, bandsPath } from '../data/depthChartStore';
 import { repository } from '../data/repository';
-import { viewedSeason } from './boardRegistry';
+import { viewedSeason } from './seasons';
 import { canEdit } from './permissions';
 import { createOfficialVersion } from './officialVersion';
 

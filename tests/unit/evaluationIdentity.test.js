@@ -4,7 +4,9 @@ import {
     myVoice, voicesFor, openEvaluations, remarksFor, addRemark,
     updateRemarkText, removeRemark, REMARK_KINDS,
 } from '../../src/utils/evaluations';
-import { allBoards, renameBoard, renameAuthor, authorOf, currentSeason } from '../../src/utils/boardRegistry';
+import { allBoards, renameBoard } from '../../src/utils/boardRegistry';
+import { renameAuthor, authorOf } from '../../src/utils/people';
+import { currentSeason } from '../../src/utils/seasons';
 import { repository } from '../../src/data/repository';
 // Evaluations moved to the layered store; this is where they live now.
 import { store } from '../../src/data/appStore';

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { seedApp } from './seedForTests';
 import { repository } from '../../src/data/repository';
-import { currentSeason } from '../../src/utils/boardRegistry';
+import { currentSeason } from '../../src/utils/seasons';
 import { claimLead, releaseLead, openDraft } from '../../src/data/draftStore';
 import { setFacts, resolve as resolvePlayer, openRegistry } from '../../src/utils/playerRegistry';
 

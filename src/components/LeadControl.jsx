@@ -3,7 +3,7 @@ import { ConfirmDialog } from './Dialogs';
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../utils/roles';
 import { isShared, myId } from '../utils/session';
 import { isExpert } from '../utils/permissions';
-import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/boardRegistry';
+import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/people';
 import { currentUser } from '../utils/auth';
 
 /**

@@ -16,7 +16,8 @@ import { openRegistry, byId } from '../utils/playerRegistry';
 import { seasonCast } from '../utils/seasonPlayers';
 
 
-import { openBoards, listBoards, viewedSeason } from '../utils/boardRegistry';
+import { openBoards, listBoards } from '../utils/boardRegistry';
+import { viewedSeason } from '../utils/seasons';
 import { openEvaluations } from '../utils/evaluations';
 
 

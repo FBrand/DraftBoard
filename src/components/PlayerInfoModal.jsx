@@ -4,7 +4,9 @@ import * as scoutingState from '../utils/scoutingState';
 import { rankBoard } from '../utils/boardRanking';
 import useBoardRankings from '../hooks/useBoardRankings';
 
-import { allBoards, voiceName, boardById, boardBySlug, currentSeason, listSeasons } from '../utils/boardRegistry';
+import { allBoards, boardById, boardBySlug } from '../utils/boardRegistry';
+import { voiceName } from '../utils/people';
+import { currentSeason, listSeasons } from '../utils/seasons';
 import { myVoice, remarksFor, voicesFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
 
 // The player card, opened by right-click / long-press on a player anywhere

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { repository } from '../../src/data/repository';
-import { openBoards, allBoards, listSeasons } from '../../src/utils/boardRegistry';
+import { openBoards, allBoards } from '../../src/utils/boardRegistry';
+import { listSeasons } from '../../src/utils/seasons';
 
 /**
  * The app does not seed. Not on a shared backend, not on a local one, not at all.

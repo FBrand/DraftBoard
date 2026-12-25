@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { repository } from '../../src/data/repository';
 import { seedApp } from './seedForTests';
-import { openBoards, createBoard, boardBySlug, listBoards, BOARDS_COLLECTION } from '../../src/utils/boardRegistry';
+import { openBoards, createBoard, boardBySlug, listBoards } from '../../src/utils/boardRegistry';
+import { BOARDS_COLLECTION } from '../../src/utils/records';
 import { openRegistry, resolve as resolvePlayer } from '../../src/utils/playerRegistry';
 import { saveState, loadState, makeEntry } from '../../src/utils/scoutingState';
 import { resolveBoardPlayers } from '../../src/utils/boardPlayers';

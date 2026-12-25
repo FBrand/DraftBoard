@@ -23,7 +23,7 @@
  * arriving with nowhere obvious to go. Two functions that can disagree about
  * whether an edit is allowed is a bug waiting for a Tuesday.
  */
-import { viewedSeason, workingSeason, showSeason } from './boardRegistry';
+import { viewedSeason, workingSeason, showSeason } from './seasons';
 import { maintains } from '../data/holding';
 
 /** The signed-in expert, or null. Auth lands here; nothing else changes. */

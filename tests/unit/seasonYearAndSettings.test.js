@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
 import { repository } from '../../src/data/repository';
-import { startSeason, listSeasons, setViewedSeason } from '../../src/utils/boardRegistry';
+import { startSeason, listSeasons, setViewedSeason } from '../../src/utils/seasons';
 import { draftYear, getRoundSizes, setRoundSizes, getPositionValue, setPositionValue } from '../../src/utils/appSettings';
 import { bindSharedSettings } from '../../src/data/settingsBinding';
 

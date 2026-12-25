@@ -11,7 +11,8 @@
  * YOUR OWN opinions of him, which is the thing somebody actually wants when
  * they reach for delete on a player who turns out to be someone else's.
  */
-import { allBoards, voiceName } from './boardRegistry';
+import { allBoards } from './boardRegistry';
+import { voiceName } from './people';
 import * as scoutingState from './scoutingState';
 import { voicesFor } from './evaluations';
 

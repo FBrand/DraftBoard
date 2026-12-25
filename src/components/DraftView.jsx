@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import Toast from './Toast';
-import { viewedSeason } from '../utils/boardRegistry';
+import { viewedSeason } from '../utils/seasons';
 import { serializeDraftState, deserializeDraftState, getExportFilename } from '../utils/sessionSerializer';
 import TopPanelDraft from './TopPanel_Draft';
 import LeftPanel from './LeftPanel';

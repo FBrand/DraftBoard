@@ -29,7 +29,7 @@ import { parseRankings } from '../../src/utils/dataParser';
 import { byId } from '../../src/utils/playerRegistry';
 import { listBoards } from '../../src/utils/boardRegistry';
 import { remarksFor, addRemark, openEvaluations } from '../../src/utils/evaluations';
-import { currentSeason } from '../../src/utils/boardRegistry';
+import { currentSeason } from '../../src/utils/seasons';
 import { repository } from '../../src/data/repository';
 
 const FILE = 'evaluations_kc_2026.csv';

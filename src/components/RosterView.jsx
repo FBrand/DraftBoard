@@ -21,11 +21,11 @@ import Toast from './Toast';
 import Menu from './Menu';
 import OfficialBar from './OfficialBar';
 import { openMyCharts } from '../utils/openCharts';
-import { viewedSeason } from '../utils/boardRegistry';
+import { viewedSeason } from '../utils/seasons';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
 import { recordArrival } from '../utils/playerRegistry';
 import { getSessionTeam } from '../utils/appSettings';
-import { authorById } from '../utils/boardRegistry';
+import { authorById } from '../utils/people';
 import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
 

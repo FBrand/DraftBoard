@@ -3,10 +3,8 @@ import { isShared } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import React, { useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
-import {
-    listSeasons, currentSeason, viewedSeason, setViewedSeason,
-    startSeason, scrapSeason, listBoards, othersWorkingIn, showSeason, moveShow,
-} from '../utils/boardRegistry';
+import { listSeasons, currentSeason, viewedSeason, setViewedSeason, startSeason, scrapSeason, othersWorkingIn, showSeason, moveShow } from '../utils/seasons';
+import { listBoards } from '../utils/boardRegistry';
 
 /**
  * Seasons, and the two ways to move between them.

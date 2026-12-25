@@ -8,7 +8,7 @@
 import { parseCsvLine } from '../../src/utils/csvUtils';
 import { loadRegistry, fillMany } from '../../src/utils/playerRegistry';
 import { repository } from '../../src/data/repository';
-import { viewedSeason } from '../../src/utils/boardRegistry';
+import { viewedSeason } from '../../src/utils/seasons';
 import { setupPath } from '../../src/utils/seasonInit';
 
 const FILE = 'player_facts_2026.csv';

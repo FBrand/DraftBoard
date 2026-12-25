@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
 import { repository } from '../../src/data/repository';
-import { currentSeason } from '../../src/utils/boardRegistry';
+import { currentSeason } from '../../src/utils/seasons';
 import { addRemark, openEvaluations, remarksPath } from '../../src/utils/evaluations';
 import { store } from '../../src/data/appStore';
 import { measureDump, familiesOf, human, BUDGET } from '../../src/utils/storageBudget';

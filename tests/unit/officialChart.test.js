@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
 import { repository } from '../../src/data/repository';
-import { currentSeason } from '../../src/utils/boardRegistry';
+import { currentSeason } from '../../src/utils/seasons';
 import { openDepthCharts } from '../../src/data/depthChartStore';
 import {
     saveState, loadState, loadOfficial, publishOfficial, adoptOfficial,

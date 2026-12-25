@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { repository } from '../../src/data/repository';
-import { openBoards, allBoards, viewedSeason } from '../../src/utils/boardRegistry';
+import { openBoards, allBoards } from '../../src/utils/boardRegistry';
+import { viewedSeason } from '../../src/utils/seasons';
 import { openBoardEntries } from '../../src/data/boardEntries';
 import { openDepthCharts } from '../../src/data/depthChartStore';
 import { openProspects } from '../../src/data/prospectStore';

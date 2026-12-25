@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { seedApp } from './seedForTests';
 import { repository } from '../../src/data/repository';
-import { allBoards, currentSeason } from '../../src/utils/boardRegistry';
+import { allBoards } from '../../src/utils/boardRegistry';
+import { currentSeason } from '../../src/utils/seasons';
 import { openBoardEntries } from '../../src/data/boardEntries';
 import { openDepthCharts } from '../../src/data/depthChartStore';
 import { openProspects } from '../../src/data/prospectStore';

@@ -310,7 +310,8 @@ async function build() {
             + 'Run this through "npm run seed:firestore", which sets VITE_BACKEND=memory.',
         );
     }
-    const { openBoards, listBoards, currentSeason } = await import(`${ROOT}/src/utils/boardRegistry.js`);
+    const { openBoards, listBoards } = await import(`${ROOT}/src/utils/boardRegistry.js`);
+    const { currentSeason } = await import(`${ROOT}/src/utils/seasons.js`);
     const { parseRankings } = await import(`${ROOT}/src/utils/dataParser.js`);
     const { resolveAll, openRegistry, PLAYERS } = await import(`${ROOT}/src/utils/playerRegistry.js`);
     const { seedBoard } = await import(`${ROOT}/scripts/seed/seedBoard.js`);

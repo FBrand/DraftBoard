@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { readShow, followShow } from '../utils/boardRegistry';
+import { readShow, followShow } from '../utils/seasons';
 import { followSync, followWriteErrors, hasUnread } from '../utils/sync';
 import { onDamaged } from '../utils/readStored';
 

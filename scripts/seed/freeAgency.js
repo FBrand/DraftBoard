@@ -15,7 +15,7 @@
 import { saveState } from '../../src/utils/faState.js';
 import { readSeedChart } from './chart.js';
 import { openDepthCharts } from '../../src/data/depthChartStore.js';
-import { viewedSeason } from '../../src/utils/boardRegistry.js';
+import { viewedSeason } from '../../src/utils/seasons.js';
 
 export async function seedFreeAgency() {
     // The chart collections have to be OPEN before writeChart decides whether a

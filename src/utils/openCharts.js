@@ -1,7 +1,8 @@
 /** Loads the season's depth charts as far as the person at the screen can see them. */
 import { openDepthCharts } from '../data/depthChartStore';
 import { whenIdentityKnown } from '../data/identityReady';
-import { openBoards, viewedSeason } from './boardRegistry';
+import { openBoards } from './boardRegistry';
+import { viewedSeason } from './seasons';
 import { isShared } from './session';
 
 /** False on a shared store where nobody could be named: only the official charts are in. */

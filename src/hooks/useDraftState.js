@@ -14,7 +14,7 @@ import { canEdit } from '../utils/permissions';
 import { PLAYERS } from '../utils/playerRegistry';
 import { reconcileDraft } from '../utils/draftReconcile';
 import { openSetup } from '../utils/seasonInit';
-import { viewedSeason } from '../utils/boardRegistry';
+import { viewedSeason } from '../utils/seasons';
 import { getColumnOrder } from '../utils/appSettings';
 
 // Which season's copy of this stage. Read at call time, never cached: the

@@ -1,10 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
-import {
-    openBoards, listBoards, allBoards, boardById, boardBySlug,
-    authorOf, renameBoard, renameAuthor, createBoard, currentSeason, listSeasons,
-    startSeason, scrapSeason, viewedSeason, setViewedSeason, isFrozen,
-} from '../../src/utils/boardRegistry';
+import { openBoards, listBoards, allBoards, boardById, boardBySlug, renameBoard, createBoard, isFrozen } from '../../src/utils/boardRegistry';
+import { authorOf, renameAuthor } from '../../src/utils/people';
+import { currentSeason, listSeasons, startSeason, scrapSeason, viewedSeason, setViewedSeason } from '../../src/utils/seasons';
 import { repository } from '../../src/data/repository';
 
 /**

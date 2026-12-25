@@ -8,7 +8,7 @@ import { store } from '../../src/data/appStore';
 import { repository } from '../../src/data/repository';
 import { byId } from '../../src/utils/playerRegistry';
 import { seasonCast } from '../../src/utils/seasonPlayers';
-import { viewedSeason } from '../../src/utils/boardRegistry';
+import { viewedSeason } from '../../src/utils/seasons';
 
 /** Adding a player, and taking one out of a season or back in — all by id. */
 const sid = () => viewedSeason().id;

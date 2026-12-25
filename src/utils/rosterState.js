@@ -4,7 +4,7 @@
  */
 import { readChart, writeChart, hasChart, chartVersion, rowsPath, bandsPath } from '../data/depthChartStore';
 import { repository } from '../data/repository';
-import { viewedSeason } from './boardRegistry';
+import { viewedSeason } from './seasons';
 import { canEdit } from './permissions';
 
 // Which season's copy of this stage. Read at call time, never cached: the

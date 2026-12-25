@@ -8,7 +8,7 @@
 import { byId, createPlayer } from './playerRegistry';
 import { markSeason, leaveSeason } from './seasonPlayers';
 import { readHidden, removeHidden, writeHidden } from '../data/prospectStore';
-import { viewedSeason } from './boardRegistry';
+import { viewedSeason } from './seasons';
 import { parseRemarksCell, splitRecords, BOARD_CSV_COLUMNS } from './boardCsv';
 import { parseCsvLine } from './csvUtils';
 

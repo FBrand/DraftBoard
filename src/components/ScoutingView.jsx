@@ -24,7 +24,9 @@ import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, followAdmins, followInvites, followBoards, isAdminEmail } from '../utils/boardRegistry';
+import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, followBoards } from '../utils/boardRegistry';
+import { listSeasons, currentSeason } from '../utils/seasons';
+import { followAdmins, followInvites, isAdminEmail } from '../utils/people';
 import { isShared } from '../utils/session';
 import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';

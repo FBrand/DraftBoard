@@ -50,7 +50,7 @@ describe('the season\'s pool', () => {
     it('drops a removed player and takes him back on restore', async () => {
         const { addProspect, deletePlayer, restorePlayers } = await import('../../src/utils/prospects');
         const { seasonCast } = await import('../../src/utils/seasonPlayers');
-        const { currentSeason } = await import('../../src/utils/boardRegistry');
+        const { currentSeason } = await import('../../src/utils/seasons');
         const season = currentSeason().id;
         const id = addProspect({ name: 'Pool Member', position: 'QB', school: 'Test' });
         expect(seasonCast(season).map(p => p.id)).toContain(id);
@@ -65,7 +65,7 @@ describe('the season\'s pool', () => {
 
 describe('a season started in the app', () => {
     it('is flagged, with whoever it carried over already marked', async () => {
-        const { startSeason, currentSeason } = await import('../../src/utils/boardRegistry');
+        const { startSeason, currentSeason } = await import('../../src/utils/seasons');
         const veteran = resolve({ name: 'Carried Veteran', position: 'LT', school: 'Test' });
         writeChart('rosterState', currentSeason().id, {
             positionConfig: { offense: [{ id: 'LT', label: 'LT', slots53: 1 }], defense: [] },

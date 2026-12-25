@@ -1,4 +1,4 @@
-import { currentSeason, showSeason } from '../utils/boardRegistry';
+import { currentSeason, showSeason } from '../utils/seasons';
 import { pickIsLeads as heldByLead } from '../utils/roles';
 import { activeSeason } from '../utils/appSettings';
 import React, { useRef, useState } from 'react';

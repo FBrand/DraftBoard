@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { followInvites, refreshBoards } from '../utils/boardRegistry';
+import { followInvites } from '../utils/people';
+import { refreshBoards } from '../utils/boardRegistry';
 import { isShared } from '../utils/session';
 
 /** Which boards may be listed depends on who is asking and who is still invited. */

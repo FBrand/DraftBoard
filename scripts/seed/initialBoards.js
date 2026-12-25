@@ -20,7 +20,7 @@ import { seasonFields, boardFields, authorFields } from '../../src/data/fieldNam
 const DRAFT_YEAR = 2026;
 import {
     SEASONS, AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR,
-} from '../../src/utils/boardRegistry.js';
+} from '../../src/utils/records.js';
 
 /**
  * The boards the app shipped with. `slug` is what old links and old storage keys

@@ -388,7 +388,7 @@ export async function revokeExpert(email) {
     //
     // Only the flag is written, and only because the interface wants to say
     // "revoked" rather than infer it.
-    const { markAuthorDeactivated } = await import('./boardRegistry');
+    const { markAuthorDeactivated } = await import('./people');
     await markAuthorDeactivated(authorId, true);
     return { email: normalized, authorId };
 }
@@ -420,7 +420,7 @@ export async function reinstateExpert(email, authorId = null) {
     }
     if (!id) return { email: normalized, authorId: null };
 
-    const { markAuthorDeactivated } = await import('./boardRegistry');
+    const { markAuthorDeactivated } = await import('./people');
     await markAuthorDeactivated(id, false);
     return { email: normalized, authorId: id };
 }

@@ -26,7 +26,8 @@
 import { parseCsvLine } from './csvUtils';
 import { parseTier } from './boardRanking';
 import { readEntries, writeEntries, hasEntries, openBoardEntries } from '../data/boardEntries';
-import { boardById, BOARDS_COLLECTION } from './boardRegistry';
+import { boardById } from './boardRegistry';
+import { BOARDS_COLLECTION } from './records';
 import { canEdit } from './permissions';
 import { repository } from '../data/repository';
 import { entriesPath } from '../data/boardEntries';
