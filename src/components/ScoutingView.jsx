@@ -25,9 +25,8 @@ import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
 import { createBoard, listBoards, mayViewBoard, boardBySlug, boardById, renameBoard, listSeasons, currentSeason, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, followAdmins, followInvites, followBoards, isAdminEmail } from '../utils/boardRegistry';
-import { repository } from '../data/repository';
+import { isShared } from '../utils/session';
 import { playerKey } from '../utils/playerKey';
-import { entriesPath } from '../data/boardEntries';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
 import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
 
@@ -143,10 +142,9 @@ export default function ScoutingView({ players }) {
     // subscription would cost a re-read of 328 entries on every edit to learn
     // what the app already knew.
     useEffect(() => {
-        if (!pools || !activeBoard || !repository.isLive()) return undefined;
-        return repository.follow(entriesPath(activeBoard), () => {
-            setBoards(prev => ({ ...prev, [activeBoard]: scoutingState.loadState(activeBoard) }));
-        });
+        if (!pools || !activeBoard || !isShared()) return undefined;
+        return scoutingState.followBoardState(activeBoard,
+            state => setBoards(prev => ({ ...prev, [activeBoard]: state })));
     }, [pools, activeBoard]);
 
     // The invite list, so the Claim control knows whether a board's owner
@@ -157,7 +155,7 @@ export default function ScoutingView({ players }) {
     // rather than offering one that would fail. See ownerRevokedLocally.
     const [invitesLoaded, setInvitesLoaded] = useState(0);
     useEffect(() => {
-        if (!repository.isLive() || !isExpert()) return undefined;
+        if (!isShared() || !isExpert()) return undefined;
         const stops = [followInvites, followAdmins].map(follow => follow(() => setInvitesLoaded(n => n + 1)));
         return () => stops.forEach(stop => stop());
     }, [activeBoard]);
@@ -620,7 +618,7 @@ export default function ScoutingView({ players }) {
         // no uid to strand it against. Only on a live backend, and imported
         // dynamically, so a local build never pulls the Firebase SDK in for
         // a check that has nothing to check.
-        if (isPersonal && repository.isLive()) {
+        if (isPersonal && isShared()) {
             const { ensureAuthorRecordNow } = await import('../utils/auth');
             if (!await ensureAuthorRecordNow()) {
                 // Thrown rather than returned: CreateBoardModal keeps itself

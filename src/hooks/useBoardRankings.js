@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { openProspects } from '../data/prospectStore';
-import { openStages } from '../data/stageStore';
 import { openBoardEntries } from '../data/boardEntries';
 // One derivation of "who is in this class", shared with the draft — which
 // used to parse the rankings CSV instead and rendered nothing the day the
@@ -88,7 +87,7 @@ function boardsToOpen(all) {
 
 function loadPools({ allBoards = false } = {}) {
     return openBoards()
-        .then(() => Promise.all([openRegistry(), openEvaluations(), openStages(viewedSeason()?.id ?? null), openProspects(viewedSeason()?.id ?? null), openBoardEntries(boardsToOpen(allBoards)), openDepthCharts(viewedSeason()?.id ?? null), openSetup(viewedSeason()?.id ?? null)]))
+        .then(() => Promise.all([openRegistry(), openEvaluations(), openProspects(viewedSeason()?.id ?? null), openBoardEntries(boardsToOpen(allBoards)), openDepthCharts(viewedSeason()?.id ?? null), openSetup(viewedSeason()?.id ?? null)]))
         .then(() => {
         // Each board's pool, from its own entries. Every entry carries the
         // player id, so nothing here matches a name.

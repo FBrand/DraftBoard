@@ -29,6 +29,7 @@ import { readEntries, writeEntries, hasEntries, openBoardEntries } from '../data
 import { boardById, BOARDS_COLLECTION } from './boardRegistry';
 import { canEdit } from './permissions';
 import { repository } from '../data/repository';
+import { entriesPath } from '../data/boardEntries';
 import { boardFields } from '../data/fieldNames';
 import { REMARK_KINDS } from './evaluations';
 
@@ -182,3 +183,8 @@ export function parseCSV(csvText) {
 // overlay entries alone: the exported board is then exactly the board on
 // screen, including every player the analyst never explicitly touched. An
 // entries-only export silently dropped those.
+
+export const openBoardStates = boardIds => openBoardEntries(boardIds);
+
+/** Hears of other people's changes to one board. Returns how to stop. */
+export const followBoardState = (boardId, fn) => repository.follow(entriesPath(boardId), () => fn(loadState(boardId)));

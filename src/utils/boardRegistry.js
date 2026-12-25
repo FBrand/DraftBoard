@@ -189,6 +189,9 @@ export function moveShow(seasonId) {
     }]);
 }
 
+/** The show's season once the pointer has been read; only then can it be seen to move. */
+export const readShow = () => (repository.hasRead(SETTINGS) ? showSeason() : null);
+
 export function followShow(onChange) {
     if (!repository.isLive()) return () => {};
     const stops = [repository.follow(SETTINGS, onChange), repository.follow(SEASONS, onChange)];

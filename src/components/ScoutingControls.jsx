@@ -1,6 +1,5 @@
 import { currentSeason, showSeason } from '../utils/boardRegistry';
-import { repository } from '../data/repository';
-import { iAmLead } from '../data/draftStore';
+import { pickIsLeads as heldByLead } from '../utils/roles';
 import { activeSeason } from '../utils/appSettings';
 import React, { useRef, useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
@@ -9,7 +8,7 @@ import { getAthleticMatrixUrl } from '../utils/appLinks';
 import { PLAYER_TAGS } from '../utils/playerTags';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import { whoHasWorkedOn } from '../utils/playerWork';
-import { factsFor, setFacts, rename as renamePlayer, byId } from '../utils/playerRegistry';
+import { factsFor, setFacts, rename as renamePlayer, playerOf } from '../utils/playerRegistry';
 import { twinOf } from '../utils/matchPlayer';
 import MergeDuplicate from './MergeDuplicate';
 import { REMARK_KINDS, myVoice } from '../utils/evaluations';
@@ -272,7 +271,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // A roster slot knows a name and not much else — no school, and a position
     // that is the depth-chart row rather than the player's own. The record
     // fills in what the caller couldn't say.
-    const record = playerId ? byId(playerId) : null;
+    const record = playerOf(playerId);
     // A veteran on a roster is in no draft class: his position is a fact about
     // him, not a board's reading of a prospect.
     const prospect = !!entry || !!record?.inPools?.includes(activeSeason()?.id);
@@ -284,7 +283,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // Who was picked where is the lead drafter's to say (firestore.rules), so a
     // pick of the show's draft is not offered to anybody else.
     const show = showSeason();
-    const pickIsLeads = repository.isLive() && !!show && record?.draftYear === show.year && !iAmLead(show.id);
+    const pickIsLeads = heldByLead(record, show);
     const held = key => pickIsLeads && (key === 'draftPick' || (key === 'draftYear' && record.draftPick != null));
 
     const commitFact = (key, raw) => {

@@ -1,12 +1,11 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import MaintainerControl from './MaintainerControl';
-import { maintains } from '../data/holding';
+import { mayPublish } from '../utils/roles';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import * as faState from '../utils/faState';
-import { openBoards, viewedSeason } from '../utils/boardRegistry';
-import { openDepthCharts } from '../data/depthChartStore';
-import { whenIdentityKnown } from '../data/identityReady';
+import { viewedSeason } from '../utils/boardRegistry';
+import { openMyCharts } from '../utils/openCharts';
 import * as rosterState from '../utils/rosterState';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
 import { applyRosterRows, reviewRosterRows, rosterNote } from '../utils/rosterImport';
@@ -23,7 +22,7 @@ import { canEdit } from '../utils/permissions';
 import { canPublish } from '../utils/officialVersion';
 import useUndoableState from '../hooks/useUndoableState';
 import UnrankedModal from './UnrankedModal';
-import { setFacts, byId } from '../utils/playerRegistry';
+import { setFacts } from '../utils/playerRegistry';
 
 // Needs + candidates snapshot — not a signing tracker (see faState.js).
 // Renders the same DepthChartGrid Roster uses, against FA's own candidate
@@ -77,10 +76,7 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
         (async () => {
             // The chart may arrive long after this page is drawn, and who is
             // looking later still; nothing else says that the official one is in.
-            await openBoards();
-            await openDepthCharts(viewedSeason()?.id ?? null);
-            await whenIdentityKnown();
-            await openDepthCharts(viewedSeason()?.id ?? null);
+            await openMyCharts();
             if (!cancelled) {
                 // Already stored, so shown and not saved.
                 if (faState.hasSavedState()) history.adoptRemote(faState.loadState());
@@ -245,7 +241,7 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
     };
 
     const handleExport = () => {
-        const csv = formatRosterList(state, byId);
+        const csv = formatRosterList(state);
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -369,7 +365,7 @@ export default function FreeAgencyView({ masterPlayers, draftedPlayers, onInfoOp
                 official={!!faState.loadOfficial()}
                 stamp={faState.officialStamp()}
                 stampName={authorById(faState.officialStamp()?.by)?.name ?? null}
-                canPublish={canEdit({ kind: 'stage' }) && canPublish() && maintains(viewedSeason()?.id, 'fa_state_v1')}
+                canPublish={canEdit({ kind: 'stage' }) && canPublish() && mayPublish(viewedSeason()?.id, 'fa_state_v1')}
                 onPublish={() => {
                     const ok = faState.publishOfficial(state);
                     setOfficialTick(t => t + 1);

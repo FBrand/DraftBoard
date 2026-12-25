@@ -1,5 +1,5 @@
 import { ConfirmDialog } from './Dialogs';
-import { repository } from '../data/repository';
+import { isShared } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import React, { useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
@@ -40,7 +40,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
     const show = showSeason();
     const viewing = viewedSeason();
     // A viewer looks at seasons. Starting or leaving one is an expert's act.
-    const mayChange = !repository.isLive() || isExpert();
+    const mayChange = !isShared() || isExpert();
     const previous = seasons.find(s => current && s.year < current.year) ?? null;
 
     // Reload rather than re-render. A season change swaps the roster, the
@@ -150,7 +150,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                         <button type="button" className="ap-link" disabled={busy}
                                             onClick={() => enter(s.year)}>Work in {s.year}</button>
                                     )}
-                                    {repository.isLive() && isExpert() && s.id !== show?.id && (
+                                    {isShared() && isExpert() && s.id !== show?.id && (
                                         <button type="button" className="ap-link" disabled={busy}
                                             onClick={() => setMoving(s)}>Make it the show's</button>
                                     )}

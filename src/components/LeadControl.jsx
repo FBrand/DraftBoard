@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { ConfirmDialog } from './Dialogs';
-import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../data/draftStore';
+import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../utils/roles';
+import { isShared, myId } from '../utils/session';
+import { isExpert } from '../utils/permissions';
 import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/boardRegistry';
 import { currentUser } from '../utils/auth';
-import { repository } from '../data/repository';
 
 /**
  * Who is running the live draft, and whether you are watching him.
@@ -21,17 +22,17 @@ import { repository } from '../data/repository';
 export default function LeadControl({ seasonId, onChange, independent = false, onIndependent }) {
     const holder = seasonId ? draftLead(seasonId) : null;
     const mine = !!seasonId && iAmLead(seasonId);
-    const me = repository.identity();
-    const canLead = !!me && repository.isExpert?.();
+    const me = myId();
+    const canLead = !!me && isExpert();
 
     // Whether the holder still has his invite, which only an expert may read.
-    const othersLead = repository.isLive() && canLead && !!holder && !mine;
+    const othersLead = isShared() && canLead && !!holder && !mine;
     const [, setHeard] = useState(0);
     const [releasing, setReleasing] = useState(false);
     useEffect(() => (othersLead ? followInvites(() => setHeard(n => n + 1)) : undefined), [othersLead]);
     useEffect(() => (othersLead ? followAdmins(() => setHeard(n => n + 1)) : undefined), [othersLead]);
 
-    if (!repository.isLive() || !seasonId) return null;
+    if (!isShared() || !seasonId) return null;
     const gone = othersLead && ownerRevokedLocally(holder);
 
     // A name where the holder has an author record, the raw id otherwise —

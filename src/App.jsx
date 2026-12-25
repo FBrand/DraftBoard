@@ -14,14 +14,14 @@ import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import ManageExpertsModal from './components/ManageExpertsModal';
 import { followSignedInSeason } from './utils/playerRegistry';
-import { currentSeason, viewedSeason, setViewedSeason, createBoard, hasSharedBoard, showSeason, followShow, followInvites, refreshBoards } from './utils/boardRegistry';
+import { currentSeason, viewedSeason, setViewedSeason, createBoard, hasSharedBoard } from './utils/boardRegistry';
 import { invalidateBoards } from './hooks/useBoardRankings';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
-import { backendName } from './data/backend';
-import { repository } from './data/repository';
+import { isSharedBuild } from './utils/session';
+import useStoreNotices from './hooks/useStoreNotices';
+import useBoardAccess from './hooks/useBoardAccess';
 import Toast from './components/Toast';
-import { onDamaged } from './utils/readStored';
 import { ConfirmDialog } from './components/Dialogs';
 import { exportSession, importSession, sessionFilename } from './utils/appSession';
 import { unidentified, withIds } from './utils/sessionIds';
@@ -81,7 +81,7 @@ function App() {
   // as SessionUser's own subscription — onAuthChange never touches the SDK.
   const [authUser, setAuthUser] = useState(null);
   React.useEffect(() => onAuthChange(setAuthUser), []);
-  const isExpertNow = backendName() === 'firebase' && !!authUser?.isAllowed;
+  const isExpertNow = isSharedBuild() && !!authUser?.isAllowed;
 
   const activeTabRef = React.useRef(null);
 
@@ -108,30 +108,7 @@ function App() {
     }).catch(() => {});
   }, [loading, authUser, loadedSeasonId]);
 
-  // Which boards may be listed depends on who is asking and who is still invited.
-  React.useEffect(() => {
-    if (loading || !authUser || !repository.isLive()) return undefined;
-    const again = () => { refreshBoards().catch(() => {}); };
-    again();
-    return isExpertNow ? followInvites(again) : undefined;
-  }, [loading, authUser, isExpertNow]);
-
-  // Somebody else moving the show on does not move you; you are told.
-  const shownRef = React.useRef(null);
-  React.useEffect(() => {
-    if (loading) return undefined;
-    // Only a pointer that has been read can be seen to move.
-    const known = () => (repository.hasRead('settings') ? showSeason() : null);
-    shownRef.current ??= known()?.id ?? null;
-    return followShow(() => {
-      const now = known();
-      if (!now || now.id === shownRef.current) return;
-      const first = shownRef.current == null;
-      shownRef.current = now.id;
-      if (first) return;
-      setToast({ message: `The show moved to ${now.year}. Open Seasons to follow it.`, tone: 'info' });
-    });
-  }, [loading]);
+  useBoardAccess(loading, authUser, isExpertNow);
 
   // Cross-cutting info card (right-click / long-press on a card) outside
   // Scouting — Scouting has its own always-visible info panel, opened via
@@ -154,68 +131,7 @@ function App() {
     localStorage.setItem('draft_board_view', view);
   }, [view]);
 
-  // Free agency starts from last season's roster. Seeded here rather than
-  // inside its own view because Roster's "Sync from FA/Draft/UDFA" reads free
-  // agency out of storage — waiting for someone to open the tab meant the
-  // pipeline had nothing to pull from until they did.
-  // Free agency used to seed itself here, from the shipped pre-draft roster.
-  // It is in the snapshot now — the seeder builds it from the same file.
-
-  // A write that did not land.
-  //
-  // The repository shows a change immediately and reaches the store after,
-  // which is right for a UI that must not wait and a lie if the store then
-  // refuses. It puts the change back — so the screen is correct again — but
-  // silently, and a player sliding back to where he was with no explanation
-  // reads as the app being broken rather than as a failed save.
-  //
-  // Against localStorage this fires on a full quota and almost never
-  // otherwise. Over a network it is offline, a rule, a timeout: ordinary.
-  // The toast fires once, when the queue gives up. Everything before that —
-  // one failure, a retry, three more waiting — is the sync indicator's job,
-  // because a message per failed attempt while offline is a machine gun.
-  // The toast is for a refusal that will not come good on its own. Everything
-  // transient — one failure, a retry, three more waiting — is the sync
-  // indicator's job, because a message per failed attempt while offline is a
-  // machine gun.
-  // A DEAD LISTENER is not a transient write, and was silently dropped here.
-  //
-  // When a subscription fails the repository reports it through this same
-  // channel with op: 'watch' and permanent: false — and the guard below, which
-  // exists to stop a message per retry while offline, threw it away. So a
-  // board that had stopped receiving another expert's changes said nothing at
-  // all, and what was on screen quietly became the last thing the store sent.
-  // On a broadcast that is the worst failure the app has: not wrong, not
-  // blank, just silently behind.
-  //
-  // It is shown whatever its permanence, because there is no retry coming to
-  // make it good — the watcher is gone until something re-subscribes.
-  const [unread, setUnread] = useState(false);
-  React.useEffect(() => repository.onSyncChange(() => setUnread(repository.hasUnread())), []);
-
-  React.useEffect(() => onDamaged((key) => setToast({
-    message: `Some saved data could not be read (${key}). A copy was kept; it has not been deleted.`,
-    tone: 'error',
-  })), []);
-
-  React.useEffect(() => repository.onWriteError(({ permanent, advice, error, op }) => {
-    if (op === 'read') {
-      setToast({ message: advice, tone: 'error' });
-      return;
-    }
-    if (op === 'watch') {
-      setToast({
-        message: `${advice ?? 'Live updates stopped.'} Reload to catch up.`,
-        tone: 'error',
-      });
-      return;
-    }
-    if (!permanent) return;
-    setToast({
-      message: `${advice ?? 'Could not save.'} Your work is still on screen. (${error?.message ?? 'write refused'})`,
-      tone: 'error',
-    });
-  }), []);
+  const unread = useStoreNotices(loading, setToast);
 
   const handleSessionExport = () => {
     const blob = new Blob([exportSession()], { type: 'application/json' });

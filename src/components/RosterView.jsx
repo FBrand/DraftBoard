@@ -1,6 +1,6 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import MaintainerControl from './MaintainerControl';
-import { maintains } from '../data/holding';
+import { mayPublish } from '../utils/roles';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
@@ -20,12 +20,10 @@ import { TextPromptDialog, ConfirmDialog } from './Dialogs';
 import Toast from './Toast';
 import Menu from './Menu';
 import OfficialBar from './OfficialBar';
-import { openDepthCharts } from '../data/depthChartStore';
-import { whenIdentityKnown } from '../data/identityReady';
-import { repository } from '../data/repository';
-import { viewedSeason, openBoards } from '../utils/boardRegistry';
+import { openMyCharts } from '../utils/openCharts';
+import { viewedSeason } from '../utils/boardRegistry';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
-import { setFacts, byId } from '../utils/playerRegistry';
+import { recordArrival } from '../utils/playerRegistry';
 import { getSessionTeam } from '../utils/appSettings';
 import { authorById } from '../utils/boardRegistry';
 import { canEdit } from '../utils/permissions';
@@ -143,30 +141,11 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
         let cancelled = false;
         (async () => {
             try {
-                // Nothing is missing until the store has been asked. Against a
-                // remote store the chart has not arrived at mount, so the
-                // synchronous read behind `seeding` says "no roster" for one
-                // that is sitting there — and seeding on that answer replaces
-                // the shared roster with the file this app ships with.
-                // The season first: viewedSeason() reads the repository, and
-                // against a remote store the seasons have not arrived when this
-                // view mounts. Asking for the chart of season `null` loads
-                // nothing, which looks exactly like an empty roster.
-                await openBoards();
-                await openDepthCharts(viewedSeason()?.id ?? null);
+                // Seeding before the chart has arrived would take an unread roster for an empty one.
+                const named = await openMyCharts();
                 if (cancelled) return;
-
-                // And WHO, which arrives later still. A chart is filed under the
-                // person whose it is, and Firebase restores a session a moment
-                // after the page loads — so on a shared build this ran with
-                // nobody named, found nothing of "his", seeded from the shipped
-                // file, and then wrote that over his real roster the moment the
-                // session arrived. Every step looked ordinary.
-                const named = await whenIdentityKnown();
-                if (cancelled) return;
-                if (!named && repository.isLive()) {
-                    // Still nobody, so still nothing that can be decided. Better
-                    // an empty grid and a reason than a roster invented for a
+                if (!named) {
+                    // Better an empty grid and a reason than a roster invented for a
                     // person the app cannot identify.
                     setToast({
                         message: 'Waiting for your session — sign in, or reload if this persists. Nothing has been changed.',
@@ -175,10 +154,6 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
                     setSeeding(false);
                     return;
                 }
-                // Re-opened for the scope that is now known: the first open
-                // could only have loaded official.
-                await openDepthCharts(viewedSeason()?.id ?? null);
-                if (cancelled) return;
 
                 const already = loadState();
                 // Shown, not saved: saving what was merely read would make it his own.
@@ -234,16 +209,7 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
             // the old one without keeping it lost where he came from: Diego
             // Pounds arrived from Baltimore and his card then showed no
             // previous team at all. An explicitly typed one still wins.
-            const before = id ? byId(id) : null;
-            const cameFrom = previousTeam
-                || (team && before?.team && before.team !== team ? before.team : null);
-
-            if (id) setFacts(id, {
-                ...(team ? { team } : {}),
-                ...(cameFrom ? { previousTeam: cameFrom } : {}),
-                ...(draftYear ? { draftYear } : {}),
-                ...(draftRound ? { draftRound, isUdfa: false } : {}),
-            });
+            recordArrival(id, { team, previousTeam, draftYear, draftRound });
         }
 
         // Computed outside setState: an updater is deferred to the render
@@ -425,7 +391,7 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
 
 
     const handleExport = () => {
-        const csv = formatRosterList(state, byId);
+        const csv = formatRosterList(state);
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -641,7 +607,7 @@ export default function RosterView({ masterPlayers, draftedPlayers, onInfoOpen }
                 official={!!loadOfficial()}
                 stamp={officialStamp()}
                 stampName={authorById(officialStamp()?.by)?.name ?? null}
-                canPublish={canEdit({ kind: 'stage' }) && canPublish() && maintains(viewedSeason()?.id, 'rosterState')}
+                canPublish={canEdit({ kind: 'stage' }) && canPublish() && mayPublish(viewedSeason()?.id, 'rosterState')}
                 onPublish={handlePublish}
                 onAdopt={handleAdopt}
                 onFill={handleFill}

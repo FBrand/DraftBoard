@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ConfirmDialog } from './Dialogs';
-import { repository } from '../data/repository';
-import { MAINTAINERS, roleId, holderOf, iHold, pendingOn, claim, release, followMaintainers } from '../data/holding';
+import { maintainerOf, followMaintainers } from '../utils/roles';
+import { isShared } from '../utils/session';
+import { isExpert } from '../utils/permissions';
 import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/boardRegistry';
 import { currentUser } from '../utils/auth';
 
@@ -10,7 +11,7 @@ import { currentUser } from '../utils/auth';
  * or give up that role. Experts on the shared build only.
  */
 export default function MaintainerControl({ seasonId, role, label, onChange }) {
-    const shown = repository.isLive() && !!repository.isExpert?.() && !!seasonId;
+    const shown = isShared() && isExpert() && !!seasonId;
     const [, setHeard] = useState(0);
     const [releasing, setReleasing] = useState(false);
     const again = () => { setHeard(n => n + 1); onChange?.(); };
@@ -25,12 +26,10 @@ export default function MaintainerControl({ seasonId, role, label, onChange }) {
 
     if (!shown) return null;
 
-    const id = roleId(seasonId, role);
-    const holder = holderOf(MAINTAINERS, id);
-    const mine = iHold(MAINTAINERS, id);
+    const held = maintainerOf(seasonId, role);
+    const { holder, mine, pending: asked } = held;
     const name = holder ? (authorById(holder)?.name ?? holder) : null;
-    const act = (fn, opts) => () => { fn(MAINTAINERS, id, again, opts); again(); };
-    const asked = pendingOn(MAINTAINERS, id);
+    const act = (fn, opts) => () => { fn(again, opts); again(); };
 
     if (asked) return <span className="lead-control">{asked === 'claim' ? 'Claiming…' : 'Releasing…'}</span>;
 
@@ -38,7 +37,7 @@ export default function MaintainerControl({ seasonId, role, label, onChange }) {
         return (
             <span className="lead-control lead-mine">
                 <strong>You maintain the {label}</strong>
-                <button type="button" className="action-pill" onClick={act(release)}>Release</button>
+                <button type="button" className="action-pill" onClick={act(held.release)}>Release</button>
             </span>
         );
     }
@@ -48,7 +47,7 @@ export default function MaintainerControl({ seasonId, role, label, onChange }) {
             <span className="lead-control">
                 {holder ? `${name} no longer has access` : `Nobody maintains the ${label}`}
                 <button type="button" className="action-pill"
-                    onClick={act(claim, { revoked: ownerRevokedLocally })}>Maintain it</button>
+                    onClick={act(held.claim, { revoked: ownerRevokedLocally })}>Maintain it</button>
             </span>
         );
     }
@@ -65,7 +64,7 @@ export default function MaintainerControl({ seasonId, role, label, onChange }) {
                     message="Nothing changes until somebody else takes it over. Do this only if they are away."
                     confirmLabel="Release their role"
                     onCancel={() => setReleasing(false)}
-                    onConfirm={() => { setReleasing(false); act(release, { asAdmin: true })(); }}
+                    onConfirm={() => { setReleasing(false); act(held.release, { asAdmin: true })(); }}
                 />
             )}
         </span>

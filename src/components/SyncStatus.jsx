@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { repository } from '../data/repository';
+import { syncState, followSync, sendStranded, discardStranded, retryNow, discardRefused } from '../utils/sync';
 import { ConfirmDialog } from './Dialogs';
 
 /**
@@ -21,10 +21,10 @@ import { ConfirmDialog } from './Dialogs';
  *             machine without the backend being involved at all
  */
 export default function SyncStatus({ onExport }) {
-    const [sync, setSync] = useState(() => repository.syncState());
+    const [sync, setSync] = useState(syncState);
     const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
-    useEffect(() => repository.onSyncChange(setSync), []);
+    useEffect(() => followSync(setSync), []);
 
     if (sync.state === 'saved') return null;
 
@@ -40,7 +40,7 @@ export default function SyncStatus({ onExport }) {
                 <span className="sync-label">
                     {sync.stranded} change{sync.stranded === 1 ? '' : 's'} from an earlier version never saved
                 </span>
-                <button type="button" className="ap-link" onClick={() => repository.sendStranded()}>
+                <button type="button" className="ap-link" onClick={() => sendStranded()}>
                     Send them
                 </button>
                 <button type="button" className="ap-link" onClick={onExport}>Save to a file</button>
@@ -52,7 +52,7 @@ export default function SyncStatus({ onExport }) {
                         title="Discard these changes?"
                         message="They were never saved to the database, and newer work may have replaced what they changed. This cannot be undone."
                         confirmLabel="Discard"
-                        onConfirm={() => { repository.discardStranded(); setConfirmingDiscard(false); }}
+                        onConfirm={() => { discardStranded(); setConfirmingDiscard(false); }}
                         onCancel={() => setConfirmingDiscard(false)}
                     />
                 )}
@@ -87,7 +87,7 @@ export default function SyncStatus({ onExport }) {
                         should not have to sit out a backoff, and somebody who
                         wants their work in a file should not have to wait for
                         the app to despair first. */}
-                    <button type="button" className="ap-link" onClick={() => repository.retryNow()}>
+                    <button type="button" className="ap-link" onClick={() => retryNow()}>
                         Try again
                     </button>
                     <button type="button" className="ap-link" onClick={onExport}>
@@ -112,7 +112,7 @@ export default function SyncStatus({ onExport }) {
                     title="Discard these changes?"
                     message={`${refusedCount} change${refusedCount === 1 ? '' : 's'} the database refused to accept will be thrown away. The board already shows what the database holds — these are being kept only so you can retry them or take a copy. This cannot be undone; to keep them, cancel and use "Save to a file" first.`}
                     confirmLabel="Discard and reload"
-                    onConfirm={() => { repository.discardRefused(); window.location.reload(); }}
+                    onConfirm={() => { discardRefused(); window.location.reload(); }}
                     onCancel={() => setConfirmingDiscard(false)}
                 />
             )}

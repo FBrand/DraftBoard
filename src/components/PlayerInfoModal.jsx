@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import ScoutingControls from './ScoutingControls';
 import * as scoutingState from '../utils/scoutingState';
-import { openBoardEntries } from '../data/boardEntries';
 import { rankBoard } from '../utils/boardRanking';
 import useBoardRankings from '../hooks/useBoardRankings';
 
@@ -56,7 +55,7 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     // Nothing may be saved over a board that was never read.
     useEffect(() => {
         if (!player) return;
-        openBoardEntries(boardList.map(b => b.id)).then(() => setBoards(
+        scoutingState.openBoardStates(boardList.map(b => b.id)).then(() => setBoards(
             Object.fromEntries(boardList.map(b => [b.id, scoutingState.loadState(b.id)])),
         ));
     }, [player, boardList]);

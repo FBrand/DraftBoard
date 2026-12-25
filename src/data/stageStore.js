@@ -37,9 +37,6 @@ import { store } from './appStore';
  */
 export const stagesPath = (seasonId) => `seasons/${seasonId ?? '_'}/stages`;
 
-/** Every stage that lives here, by the storage key it used to have. */
-export const STAGE_KEYS = ['rosterState', 'fa_state_v1', 'nfl_draft_board_state', 'prospects_v1'];
-
 /**
  * Loads a season's stages, so a synchronous read can answer for them.
  *
@@ -77,9 +74,4 @@ export function writeStage(base, seasonId, value) {
 
 export function removeStage(base, seasonId) {
     return store.write([{ collection: stagesPath(seasonId), id: base, doc: null }]);
-}
-
-/** Everything belonging to one season — what a rollback has to take with it. */
-export function removeSeasonStages(seasonId) {
-    return Promise.all(STAGE_KEYS.map(base => removeStage(base, seasonId)));
 }

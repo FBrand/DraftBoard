@@ -4,6 +4,7 @@
  */
 import { csvField } from './csvUtils';
 import { parseNamedRows } from './boardCsv';
+import { playerOf } from './playerRegistry';
 
 export const ROSTER_COLUMNS = [
     'id', 'name', 'position', 'school', 'spot', 'zone', 'arrival',
@@ -33,7 +34,7 @@ export function parseRosterList(text) {
 }
 
 /** @param {(id: string) => object|null} recordOf the player behind a slot */
-export function formatRosterList(state, recordOf) {
+export function formatRosterList(state, recordOf = playerOf) {
     const lines = [ROSTER_COLUMNS.join(',')];
     const add = (slot, spot, zone) => {
         if (!slot) return;

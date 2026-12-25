@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { ConfirmDialog } from './Dialogs';
-import { byId, merge } from '../utils/playerRegistry';
+import { playerOf, merge } from '../utils/playerRegistry';
 import { match } from '../utils/matchPlayer';
 
 /**
@@ -13,7 +13,7 @@ export default function MergeDuplicate({ playerId }) {
     const [other, setOther] = useState(null);
     // A duplicate may well be outside this season's pool.
     useEffect(() => { ensureAllPlayers().catch(() => {}); }, []);
-    const self = byId(playerId);
+    const self = playerOf(playerId);
     const found = match({ name: term, position: self?.position, school: self?.school }).matches
         .map(x => x.player).filter(p => p.id !== playerId).slice(0, 6);
 

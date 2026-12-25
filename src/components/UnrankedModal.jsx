@@ -1,7 +1,7 @@
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import React, { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
-import { byId, createPlayer, fillBlanks } from '../utils/playerRegistry';
+import { playerOf, createPlayer, fillBlanks } from '../utils/playerRegistry';
 import { draftYear as classYear, getSessionTeam } from '../utils/appSettings';
 import { createRow, refresh, edit, isPlayer, statusOf } from '../utils/reviewRow';
 import PlayerReview from './PlayerReview';
@@ -28,7 +28,7 @@ const MOVED_CLUBS = new Set(['FA', 'TR']);
 
 function openRow(mode, player) {
     const preset = PRESET[mode];
-    const own = player?.id ? byId(player.id) : null;
+    const own = playerOf(player?.id);
     const entered = {
         id: player?.id ?? null,
         name: player?.name || '',
@@ -95,7 +95,7 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
         // A free agency target has not moved: his club stays what it is.
         const target = mode === 'candidate';
         const moved = MOVED_CLUBS.has(suffix) && previousTeam
-            && !(target && previousTeam === byId(row.choice)?.team);
+            && !(target && previousTeam === playerOf(row.choice)?.team);
         // The record this is about: the one picked, or a new one.
         const id = isPlayer(row) ? row.choice : createPlayer({ name, position: playsAs, school, draftYear });
         onDraft({

@@ -1,6 +1,6 @@
 import React from 'react';
 import { onAuthChange, signInExpert, signOutExpert, recheckAccess } from '../utils/auth';
-import { backendName } from '../data/backend';
+import { isSharedBuild } from '../utils/session';
 
 /**
  * Who you are signed in as, and the way to change it.
@@ -28,7 +28,7 @@ export default function SessionUser() {
     // conditionally is not allowed. The render below is what goes quiet.
     React.useEffect(() => onAuthChange(setUser), []);
 
-    if (backendName() !== 'firebase') return null;
+    if (!isSharedBuild()) return null;
 
     // `isAllowed` rather than `!isAnonymous` — a Google sign-in that failed
     // the email2author check is not an expert, and auth.js never sets this

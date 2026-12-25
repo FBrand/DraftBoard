@@ -275,6 +275,23 @@ export function byId(id) {
     return doc ? { ...playerFields.fat(doc), id: held } : null;
 }
 
+/** The player an id stands for, or null. What a screen reads. */
+export const playerOf = id => (id ? byId(id) : null);
+
+/** Records how a player arrived. Keeps the club he left, which a new team would overwrite. */
+export function recordArrival(id, { team, previousTeam, draftYear, draftRound }) {
+    if (!id) return;
+    const before = byId(id);
+    const cameFrom = previousTeam
+        || (team && before?.team && before.team !== team ? before.team : null);
+    setFacts(id, {
+        ...(team ? { team } : {}),
+        ...(cameFrom ? { previousTeam: cameFrom } : {}),
+        ...(draftYear ? { draftYear } : {}),
+        ...(draftRound ? { draftRound, isUdfa: false } : {}),
+    });
+}
+
 /**
  * The record an id stands for. A merged record stays, pointing at the one kept,
  * so boards, charts and remarks written under its id still find the man.
