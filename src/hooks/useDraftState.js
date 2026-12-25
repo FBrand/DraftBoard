@@ -409,7 +409,6 @@ export const useDraftState = () => {
 
     const draftPlayer = useCallback((player) => {
         if (player.drafted || !editable()) return;
-        // A typed name has no id yet, and the pick must carry one.
         const playerId = idOf(player);
         if (!playerId || alreadyTaken({ id: playerId }) || tooLate(playerId)) return;
         // A pick is undone by its number, so nothing older is left to restore.
