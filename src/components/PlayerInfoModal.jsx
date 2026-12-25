@@ -95,7 +95,7 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     const asked = player?.id ?? player?.playerId ?? null;
     const resolved = useMemo(() => {
         if (!player) return null;
-        return (asked && ranked.find(p => p.id === asked)) || player;
+        return (asked && ranked.find(p => p.id === asked)) || { ...player, id: asked };
     }, [player, asked, ranked]);
     const playerId = asked;
 
