@@ -15,9 +15,11 @@ and can mock along locally. When prioritizing work, the guiding question is:
 **"does this help RGR put on a better show?"** — broadcast stability and
 expert-facing polish outrank general cleanup.
 
-The app runs entirely client-side (no backend), is deployed statically to
-GitHub Pages via `.github/workflows/deploy.yml`, and is fully static —
-`npm run build` output in `dist/` can be hosted anywhere with SPA fallback.
+There are two builds. The **local** one runs entirely in the browser with no
+backend. The **shared** one adds Firebase: experts sign in, viewers follow along
+(`docs/FIREBASE.md`). Both are static sites deployed to GitHub Pages by
+`.github/workflows/deploy.yml`; a push to `firebase0.2` deploys the shared build
+to `/firebase2/` (not the database rules).
 
 ## The 5-stage roadmap (see `ROADMAP.md`)
 
@@ -34,11 +36,10 @@ sequential-but-revisitable stages.
 
 ### Actual build status (verify against code before trusting any doc, including this one)
 
-> **The `firebase0.2` branch has moved a long way past the rest of this file.**
-> Every stage is now per person with an official version, the live draft has one
-> writer, remarks are keyed by author, and the app neither seeds nor ships data
-> files. Read `docs/REBUILD-STATUS-2026-09-30.md` first — it states what is done,
-> what is open, and which claims below are stale.
+> **On `firebase0.2`** every stage is per person with an official version, the
+> live draft has one writer, remarks are keyed by author, and the app neither
+> seeds nor ships data files. `docs/SPEC.md` says what the app must do,
+> `docs/PLAN-2026-12-22.md` what was built and what is open.
 
 **All five stages now exist as their own tab** in `App.jsx`
 (`fa | scouting | draft | udfa | roster`). Two shared primitives do the heavy
@@ -69,35 +70,26 @@ Stage notes:
   `utils/scoutingState.js` + `utils/boardRanking.js`. See the ranking model
   below — it's the part most easily broken by a well-meaning change.
 
-### Boards, authors and seasons (`utils/boardRegistry.js`)
+### Boards, authors and seasons (`utils/boardRegistry.js`, `seasons.js`, `people.js`)
 
-A board used to BE its name — `BOARDS = ['consensus','dan','ryan']`, keyed in
-storage as `scouting_overlay_v1__dan`. Rename an analyst or replace one and
-the work is stranded under a dead key, or reattributed to whoever inherits the
-name. The player-identity mistake, one level up.
+A board used to BE its name, so renaming an analyst stranded or reattributed the
+work. Now:
 
-    seasons/{id}   { id, year, status: 'current' | 'archived' }
-    authors/{id}   { id, name }
-    boards/{id}    { id, slug, label, authorId|null, seasonId, order }
+    seasons/{id}   { id, year, status }
+    authors/{id}   { id, name, email }          keyed by uid in the shared build
+    boards/{id}    { id, slug, label, authorId|null, ownerId, seasonId, visibility, order }
 
-An **author** is a person and persists across seasons. A **board** belongs to
-one season and usually one author; its `label` renames freely because nothing
-keys on it, while its `slug` is stable purely so `?board=dan` survives the
-rename. Storage keys on the board id; the old per-name key is migrated on first
-read.
+An **author** is a person and persists across seasons. A **board** belongs to one
+season; its `label` renames freely because nothing keys on it, its `slug` is
+stable so `?board=dan` survives. `utils/records.js` reads and writes all three.
 
-**Consensus has no author** — it is derived rather than written by a person,
-and inventing somebody called Consensus to own it would make "who said this" a
-lie. Anything reading `board.authorId` must handle null.
+**Consensus has no author** — it belongs to the show, and in the shared build
+only its maintainer writes it. Anything reading `board.authorId` must handle null.
 
-**A season makes a board an artifact.** `startSeason()` archives the outgoing
-season and gives each author a fresh, EMPTY board: a draft class is entirely
-new players, so carrying placements forward would assert judgements about
-people nobody has watched. Archived boards freeze their **placements** —
-`isFrozen()` — but not their **evaluations**: what you know about a player
-keeps growing after the board that ranked him is done. The player card reads
-`allBoards()` rather than the current season, so it reaches back into past
-scouting.
+**A season makes a board an artifact.** Each person moves to a new season when
+they choose and gets their own EMPTY board there: a draft class is new players.
+Older boards freeze their **placements** (`isFrozen()`) but not the
+**evaluations**, and the player card reads `allBoards()` to reach back.
 
 ### Pick numbers, rounds and the session team
 
@@ -147,89 +139,53 @@ should publish. Same path, two kinds of write, and the rules cannot tell them
 apart. `canWrite` does the same for somebody with no write access at all, which
 is every viewer — he does not write to the shared store, he writes OVER it.
 
-`localAdapter.loadSync` is the one local-only affordance: the roster import
-resolves players *while parsing*. **A shared adapter must not implement it** —
-its absence is what forces callers onto `ready()` instead of silently reading
-nothing.
+`localAdapter.loadSync` is the one local-only affordance. **A shared adapter
+must not implement it** — its absence is what forces callers onto `ready()`
+instead of silently reading nothing.
 
 Collections live under `db_<name>` in localStorage; this person's own layers
 under `db_own_<backend>_v1`. Anything added to `OWNED_KEYS` for a wipe must also
 call `repository.invalidate()`, or the in-memory copy restores what was deleted.
 ### The player registry (`utils/playerRegistry.js`) — start here
 
-**A player is a record with a stable id, not a name.** Until recently a player
-*was* his name: every store keyed on it and every read re-derived identity by
-fuzzy-matching. The same bug kept returning in new disguises — two men sharing
-a name, a rename that had to be hand-migrated across three boards and the
-matrix store, two analysts labelling one player at different positions. Each
-was the same missing thing: nothing to point at.
+**A player is a record with a stable id, not a name.** The `players` collection
+holds one document per player: name, position, school, draft year, aliases, facts.
+Everything stored that refers to a player holds that id — board entries, chart
+slots, picks, remarks, session files — and views look him up by id.
 
-The `players` collection holds **one document per player**: `{ id, name, position,
-school, aliases[], hidden }`. Ids are opaque and permanent — they survive a
-rename, which any key derived from the name cannot.
+Records are made in one place (`newRecord`), in the app through `createPlayer` and
+`createPlayers`. `resolveAll`, which joins by name, is for the setup script and,
+with `{ create: false }`, for data from before ids. A merged record stays and
+points at the one kept. A rename records the old name as an alias.
 
-Fuzzy matching still happens, because the data arrives as names, but it happens
-**once**, in `resolveAll()`, when `useBoardRankings` loads the pool — never
-again on the read path. Downstream stores key on `playerId`
-(`scoutingState` entries, `athleticMatrix` rows), with the qualified name
-match kept only as a fallback for rows written before ids existed.
+### Matching incoming players (`utils/matchPlayer.js`)
 
-A rename records the old identity as an **alias**, which is what stops the next
-load — where the rankings file still supplies the old name — from creating a
-second record. The registry is fully re-derivable from the files, so a clean
-slate clears it and it rebuilds.
+Names still arrive from forms and files. `match()` is the one matcher, used when a
+player comes IN and never on a read path. It scores name (100), school (40),
+position (20), team (10) and previous team (5), discounts a draft year one off
+and rejects a larger gap; a completely different name is never a candidate.
 
-This is also the shape a backend needs: a document store keys on ids and cannot
-fuzzy-match server-side, so keying on `playerId` is what makes that move a
-change of adapter rather than a rewrite.
+Exactly one perfect match — same name, base position, school and draft year — is
+taken without asking. Otherwise **a person decides** in the review step
+(`utils/reviewRow.js`, one preset per screen), and nothing is written until that
+step is submitted. `twinOf()` stops a rename or repositioning from making two
+players nobody could tell apart.
 
-### Player identity: name + position + school (`utils/nameMatcher.js`)
-
-**A name is not an identity.** Two players really do turn up in one draft class
-with the same name, and a board that merged them would put one man's tape under
-the other man's tier. Identity is name, position and school **together** — any
-one of the three differing makes it a different player.
-
-`findMatchingIndex(name, index, qualifier)` takes an optional third argument —
-a player-ish `{ position, school }`, or a bare position string. When given, the
-search only matches players it cannot tell apart from this one, and returns
-"not found" rather than merging two people. **Only fields both sides declare
-can discriminate**: rankings files carry no school column and some sources
-spell positions their own way, so a field missing on either side is not
-evidence of a difference.
-
-Callers that know nothing beyond the name (scraped roster data, ESPN sync) pass
-nothing and get the original name-only behaviour — do not "fix" those by
-forcing a qualifier through, or legitimate matches across inconsistent sources
-will start failing. The scouting/prospect/matrix paths all pass the player.
-
-**But joining the rankings files is a different question**, and reusing the
-identity rule there was a real bug. "Are these two different people?" is not
-"is this the same man in two analysts' files": analysts label the same player
-DL and EDGE all the time, so joining on position split one player into two,
-which then collided as duplicate React keys and leaked list rows on every board
-switch. `useBoardRankings.joinKeyFor()` joins on the **name**, except for a
-name that appears more than once inside a *single* file — there the analyst
-deliberately listed two people and position is doing real work.
-
-Anything rendering a player list keys on name **and** position, never name
-alone, since two players may legitimately share one.
+`utils/nameMatcher.js` holds the string helpers. Its name matching is still used
+by the setup script, by Live Sync (which has no ids) and as `pickJoin`'s fallback
+for a side without one.
 
 ### Every board carries every player
 
-A player one analyst has ranked and another hasn't is **unranked** on the
-second board, not missing from it — otherwise there is nowhere to disagree.
-`useBoardRankings` builds the union of all three files (plus in-app additions)
-and gives each board that whole pool, overlaying only its own file's `group`,
-`overallRank` and favourite flag.
+A player one analyst has ranked and another hasn't is **unranked** on the second
+board, not missing from it — otherwise there is nowhere to disagree. A board's
+pool comes from its entries (`data/boardPool.castFromEntries`), and which players
+a season uses is marked on the player (`utils/seasonPlayers.js`).
 
-An unranked player has **no rank at all**, not the worst one. `rankBoard`
-returns `overallRank: null` / `positionRank: null` for anyone with no tier, and
-the UI shows `???`. Numbering him last would assert a judgement nobody made,
-and would renumber the whole board the moment a name was jotted down mid-game.
-`CenterBoard` gives them a `UR` row after the numbered rounds, and Scouting has
-an `Unranked` filter (a separate axis from the tag filters — a player can be
-liked *and* unplaced).
+An unranked player has **no rank at all**, not the worst one. `rankBoard` returns
+`overallRank: null` / `positionRank: null` and the UI shows `???`. `CenterBoard`
+gives them a `UR` row after the numbered rounds, and Scouting has an `Unranked`
+filter. Lists key on the player's id: two players may share a name.
 
 ### Pick numbers are not always numbers (`utils/draftPhase.js`)
 
@@ -245,31 +201,15 @@ stage and counting zero UDFAs. Nothing outside `draftPhase.js` compares a raw
 
 ### Adding and editing players (`utils/prospects.js` + `AddProspectsModal.jsx`)
 
-The rankings CSVs are a snapshot; players declare late, rise late, or get
-missed. `+ Add Players` in Scouting is the only in-app way to add a player who
-isn't in any rankings file — every other "unranked player" button *disposes* of
-a player (drafts/signs/rosters him) rather than creating one.
+`+ Add Players` in Scouting takes typed rows or a board file; both go through the
+same review, and nothing is written until it is submitted. A row taken to be a
+known player places him; anybody else is created, *unranked* unless the row says
+where he goes. In a file, `rank` beside a `round` is the order inside that tier.
 
-The split that matters: **name, position and school are base data**, stored in
-`prospects_v1` and applied to every board's pool by `useBoardRankings` via
-`applyProspects()`. Tier, tag, remarks and within-tier order stay per board in
-`scoutingState`. The athletic matrix is global, because it measures the player
-rather than an opinion of him.
-
-**An added player is not a special kind of player.** He arrives *unranked*
-(`group: null`, so he sorts last until someone places him) and carries no flag
-marking his origin. Edit and delete work on every player, whoever he came from:
-an in-app player is changed in place, while a rankings-file player gets an
-**override** (`edits`) or a **hide** (`hidden`) recorded instead — the file is
-re-read on every load and is not ours to rewrite. Corrected file players keep a
-`sourceIdentity` pointing at the file's own identity, so a second correction
-updates the same override rather than stacking a new one.
-
-Both entry paths (typed rows, CSV import) land in the same verification step,
-and **nothing is written until that step is submitted** — an import is a
-proposal, not a bulk write. Collisions block submit and always offer the
-already-existing player's card rather than dead-ending; filling in a different
-position or school is itself a resolution.
+Name, position and school are the player's and correcting them writes his record.
+Tier, tag, order and the position override are the board's. Removing a player is
+per season and filed by id (`prospect_hidden`), so it can be undone. The athletic
+matrix is global, because it measures the player.
 
 ### Player facts vs. board opinions
 
@@ -303,28 +243,14 @@ written by the draft itself, by import, and by the sign/trade modal.
 worse than a blank one. The live draft records year + overall pick and leaves
 the round for import or hand entry.
 
-### The name is the identity — nothing else goes in it
+### Nothing goes in a name but the name
 
-`roster.csv` records how a player arrived inside his own name:
-`Xavier Worthy:24/1`, `Andrew Armstrong:FA`, `Omari Evans:UDFA`. That put
-facts inside the identity key, and the name is what everything matches on — so
-`Trey Smith` and `Trey Smith:24/3` were two different players, one of them
-fiction.
-
-The file keeps its format; it is hand-edited and it is the import format.
-`parseAcquisition()` splits it on the way in: the league-entry facts go on the
-player's registry record, and the app stores a **plain name** plus an
-`arrival` tag on the roster slot. The tag stays on the slot rather than the
-player because it describes a roster, not a person — the same player arrives at
-different clubs by different routes. `exportCSV` rejoins them, so a round trip
-through the file is lossless.
-
-`slotIdentity()` reads either shape, so slots saved by an older build still
-render. The `R:`/`PS:`/`IR:` **prefixes** are a separate thing and were
-already parsed into zones.
-
-The registry therefore holds more players than any one board's pool — roster
-veterans are registered too. A board is a subset of the registry.
+Every CSV starts `id, name, position, school`, then that screen's columns; a file
+without ids still imports. How a player arrived is the `arrival` column, and it
+stays on the roster slot rather than the player, because it describes a roster.
+Older files wrote it into the name (`Xavier Worthy:24/1`), which made `Trey
+Smith` and `Trey Smith:24/3` two players; `draftPhase.parseAcquisition()` reads
+that form and nothing should write it.
 
 ### The app does not seed, and does not ship data files
 
@@ -344,13 +270,13 @@ storage adapter**. An adapter may copy documents in; it may not parse a CSV,
 decide what a default board is, or match a name. Anything else holding seeding
 logic is a defect to report, not a thing to thread another condition through.
 
-`scoutingState.seedBoard()` survives because "create board from CSV" is an
-IMPORT — a file somebody chooses — not seeding.
+"Create board from CSV" is an IMPORT — a file somebody chooses
+(`utils/boardImport.js`) — not seeding. The setup script also makes the first
+admin (`--admin`) and empties a used project (`--wipe`, which lists what goes and
+asks).
 
 A board's pool therefore comes from its **entries**, never from a file: one
-document per player, each carrying the player id, so nothing matches a name at
-boot. `data/boardPool.castFromEntries` is the one derivation, shared by Scouting
-and the draft.
+document per player, filed under the player id.
 
 Verify a change here by booting, not by inspection: a cold load fetches no data
 files, and writes only what hydration writes. See
@@ -415,74 +341,37 @@ null rather than the worst number:
   but the Normal-view filtering has historically been incomplete/partial —
   check current behavior in `CenterBoard.jsx` rather than assuming it's done.
 
-## Long-term vision: Phase 6, collaborative sync (not started)
+## The shared build
 
-Beyond the 5 local-only stages, the long-term plan is to layer authentication
-and real-time sync on top:
+Experts are invited accounts; everybody else is a viewer who writes nothing to
+the database and can work over it locally. The draft lead records picks, and a
+maintainer publishes the consensus board and each official chart.
+`firestore.rules` is the only boundary. Who may do what, and how to deploy, is in
+`docs/FIREBASE.md`.
 
-- **Two user types:** ~10 authenticated "expert" accounts (RGR and similar
-  creators) who can host public boards and "run" a live draft that broadcasts
-  state to followers; unauthenticated viewers who can watch/follow an expert's
-  live board in real time, or build their own local-only mock.
-- **Follow = real-time sync:** when an expert drafts a player, all followers'
-  boards update instantly (WebSocket / Firebase Realtime DB style).
-- **Needs a backend for the first time:** persistent DB for user profiles,
-  board/roster definitions, pick history, session metadata; a real-time
-  messaging layer; optionally an API for board CRUD and auth tokens.
-- **No production ESPN live sync planned.** The existing `ESPNProvider.js` is
-  explicitly a proof-of-concept and considered unsuitable for public/YouTube
-  use — experts are expected to input picks manually to keep data-liability
-  and governance simple.
-- This phase is nested *on top of* Stages 1–5, not a replacement for them.
-  When prioritizing: (1) anything that unblocks Stages 1–5 or improves the
-  broadcast experience is high priority, (2) anything that lays groundwork for
-  Phase 6 (board CRUD abstractions, player-card data shape, session
-  serialization robustness) is medium priority, (3) pure cleanup/lint is low
-  priority unless it threatens broadcast stability.
+**No production ESPN live sync planned.** `ESPNProvider.js` is a proof of concept
+and unsuitable for public/YouTube use — experts input picks by hand, which keeps
+data liability and governance simple.
 
 ### Seed data: one offseason, as it actually happened
 
 The files in `seed-data/` are the input of the setup script
-(`scripts/seed-firestore.mjs`); the app reads none of them. Three are
-**derived**, because separately maintained lists drift and then disagree about
-who was on the team:
+(`scripts/seed-firestore.mjs`); the app reads none of them.
 
-    rankings_*.csv        the player pool: each analyst's board (consensus, dan, ryan)
-    player_facts_2026.csv school + draft outcome per player      <- built, see below
-    roster.csv            the roster the day before cutdown (91)  <- hand-edited source
-    roster_predraft.csv   the day before the draft (64)           <- derived
-    roster_2025_end.csv   last season's roster, holdovers (50)    <- derived
-    DraftBoard_Picks.csv  the completed draft: 257 picks + UDFAs + MCIs
+    rankings_*.csv         each analyst's board (consensus, dan, ryan)
+    player_facts_2026.csv  school + draft outcome per player
+    roster.csv             the roster the day before cutdown, hand-edited
+    roster_predraft.csv    the club's own depth chart before the draft
+    roster_2025_end.csv    last season's holdovers, derived from roster.csv
+    DraftBoard_Picks.csv   the completed draft: picks, UDFAs, MCIs
 
-`roster.csv` is the one hand-edited roster, and it already records how every
-player arrived in the suffix on his name. `scripts/build-roster-snapshots.mjs`
-reads those suffixes backwards to produce the two earlier states — strip 2026
-draft picks and UDFAs for the pre-draft roster, strip `:FA` as well for last
-season's. The chain reconciles: 50 holdovers + 14 FA = 64 pre-draft, + 7 KC
-picks + 20 UDFAs = 91. Free Agency seeds from `roster_predraft.csv` (free
-agency is *done* by the day before the draft), Roster from `roster.csv`.
+`scripts/build-roster-snapshots.mjs` derives the holdovers from the `arrival`
+column; `scripts/build-player-facts.mjs` builds the facts file. Free Agency is
+seeded from `roster_predraft.csv`, Roster from `roster.csv`.
 
-`scripts/build-player-facts.mjs` builds the facts file from two sources,
-because neither alone is enough: `Knowledgebase/draft2026.json` has the draft
-outcome but a school for only ~71% of players, while
-`rankings/rankings_sttm_source.csv` carries a school for every ranked player.
-The result is 348 players, **100% with a school**, 257 with a draft outcome.
-
-`utils/playerFacts.js` applies it on load and **fills blanks only** — anything
-corrected in the app outranks a seed. It commits **once** for the whole file:
-the per-player `rename()`/`setFacts()` calls each rewrite the entire
-collection, so seeding this way was up to 514 full-collection writes per page
-load and crashed the renderer. Use `playerRegistry.fillMany()` for anything
-bulk.
-
-The same trap caught the roster import, which cannot use a bulk call at all:
-it needs an id back while it is still parsing the line the name came from, so
-it resolves one player per slot — and every resolve that created somebody
-rewrote the whole collection. 83 rewrites of an 89KB key at boot, for 91
-players. For that shape, `playerRegistry.beginBatch()` / `endBatch()` keeps
-the lookups one at a time and batches the WRITES: a record minted inside the
-batch is visible to every later lookup in it, which is what stops the import
-minting the same man twice.
+The seeder applies the facts (`scripts/seed/playerFacts.js`), filling blanks
+only. For anything bulk use `playerRegistry.fillMany()`: per-player writes
+rewrite the whole collection and once crashed the renderer.
 
 ### The user guide
 
@@ -540,6 +429,8 @@ Traps, all of which have cost real runs here:
   routing library, no state management library — state lives in
   `useDraftState.js` (draft) and `utils/rosterState.js` (roster), passed down
   via props.
+- **Layering:** components reach the data layer through `utils/` and `hooks/`,
+  never by importing `data/` (`tests/unit/layering.test.js`).
 - **The app reads no data files.** Seeding is the setup script's. Which board you
   are looking at is chosen with `?board=<slug>`; our picks and the column order
   are entered in the app. The older `?rankings=<url>` override is retired and
@@ -562,8 +453,7 @@ Traps, all of which have cost real runs here:
   rounds on that shelf.
 - **Roster (`RosterView.jsx` + `utils/rosterState.js`):** 53-man / practice
   squad / IR / cuts management with drag-and-drop, CSV import/export
-  (format roughly `Phase,pos,slot1,slot2,...`, e.g. `O,QB,P Mahomes,J Fields,B Gray`
-  — see `ROSTER_VIEW_SPEC.md`), Ourlads auto-fetch, depth-chart slot
+  (one line per player, `utils/rosterList.js`), Ourlads auto-fetch, depth-chart slot
   normalization (recent fix prevented reserve players from disappearing on
   reload — watch for regressions here since this area moves fast).
 

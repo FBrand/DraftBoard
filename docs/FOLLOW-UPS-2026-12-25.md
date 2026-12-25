@@ -28,9 +28,9 @@ plan on 25 December unless it says otherwise.
 |---|---|---|
 | D1 | Personal roster copies made before the "only looking" fix stay, and no longer follow the official one. Delete the copies identical to it? | delete |
 | D2 | Importing an old session file asks about every name (519 in a full test). Add "take the first suggestion for all"? | leave as is |
-| D3 | `CLAUDE.md` still describes matching by name and older seeding. May I update it? | yes |
+| D3 | (yes, 25 Dec; done) `CLAUDE.md` still describes matching by name and older seeding. May I update it? | yes |
 | D4 | GitHub reports vulnerable packages on `master`. Update them there? | yes, when `master` is next touched |
-| D5 | Plan item I5, discarding cached remarks in the shared build. They are only in memory and small. Drop it? | drop |
+| D5 | (25 Dec: decide again after looking at replacements for browser storage) Plan item I5, discarding cached remarks in the shared build. They are only in memory and small. Drop it? | drop |
 | D6 | Any expert may move or delete the show's season pointer, or change a season's year, which lifts the pick protection. | leave as is |
 | D7 | The GitHub token given on 24 December lasts 30 days and is in this session's log. Revoke it when the work is done. | revoke |
 | D8 | (decided 25 Dec: build the selector; done) SPEC lets each personal roster be visible to its owner, experts or everybody, but no screen opens another person's roster. Build that screen, or drop the setting? | drop until wanted |
@@ -39,6 +39,8 @@ plan on 25 December unless it says otherwise.
 
 Recorded so they are not lost. No work until you ask.
 
+- Look at replacements for browser storage (`localStorage`); then decide plan I5
+  again.
 - The local version that reads CSV files and keeps no database, once the shared
   one works.
 - Other backends (MongoDB, Postgres, SQLite and others) behind the adapter.
