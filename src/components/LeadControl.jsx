@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ConfirmDialog } from './Dialogs';
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../data/draftStore';
 import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/boardRegistry';
 import { currentUser } from '../utils/auth';
@@ -26,6 +27,7 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     // Whether the holder still has his invite, which only an expert may read.
     const othersLead = repository.isLive() && canLead && !!holder && !mine;
     const [, setHeard] = useState(0);
+    const [releasing, setReleasing] = useState(false);
     useEffect(() => (othersLead ? followInvites(() => setHeard(n => n + 1)) : undefined), [othersLead]);
     useEffect(() => (othersLead ? followAdmins(() => setHeard(n => n + 1)) : undefined), [othersLead]);
 
@@ -113,12 +115,25 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
                 Following <strong>{holderName}</strong>
                 {isAdminEmail(currentUser()?.email) && (
                     <button type="button" className="action-pill"
-                        onClick={() => { releaseLead(seasonId, () => onChange?.(), { asAdmin: true }); onChange?.(); }}
+                        onClick={() => setReleasing(true)}
                         title="For a lead who is away. Their picks stay where they are.">
                         Release their lead
                     </button>
                 )}
                 {goAlone}
+                {releasing && (
+                    <ConfirmDialog
+                        title={`Release ${holderName}'s lead?`}
+                        message="Their picks stay where they are, and the draft has no lead until somebody claims it. Do this only if they are away."
+                        confirmLabel="Release their lead"
+                        onCancel={() => setReleasing(false)}
+                        onConfirm={() => {
+                            setReleasing(false);
+                            releaseLead(seasonId, () => onChange?.(), { asAdmin: true });
+                            onChange?.();
+                        }}
+                    />
+                )}
             </span>
         );
     }

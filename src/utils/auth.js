@@ -314,16 +314,13 @@ export async function inviteExpert(email) {
         throw new Error('Please provide a valid email address.');
     }
     const normalized = lower(email);
-    const { db, doc, getDoc, setDoc } = await store();
+    const { db, doc, getDoc } = await store();
     // Writing over an invite is refused, and there is nothing to change.
     const held = await getDoc(doc(db, 'email2author', normalized));
     if (held.exists()) return { email: normalized, ...held.data() };
-    const record = {
-        invitedBy: lower(current?.email) || 'an expert',
-        invitedAt: new Date().toISOString(),
-    };
-    await setDoc(doc(db, 'email2author', normalized), record);
-    return { email: normalized, ...record };
+    // Writes the invite, and reactivates somebody who was removed earlier.
+    await reinstateExpert(normalized);
+    return { email: normalized };
 }
 
 export async function setAdmin(email, admin) {

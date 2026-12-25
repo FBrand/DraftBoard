@@ -156,7 +156,7 @@ export default function ManageExpertsModal({ isOpen, onClose }) {
 
                         {loading ? (
                             <p className="expert-empty">Loading…</p>
-                        ) : experts.length === 0 ? (
+                        ) : error && experts.length === 0 ? null : experts.length === 0 ? (
                             <p className="expert-empty">Nobody has been invited yet.</p>
                         ) : (
                             <ul className="season-list expert-list">
@@ -199,7 +199,7 @@ export default function ManageExpertsModal({ isOpen, onClose }) {
                         )}
                     </div>
 
-                    {!loading && !iAmAdmin && (
+                    {!loading && !iAmAdmin && experts.length > 0 && (
                         <p className="settings-hint">Only an admin can invite or remove experts.</p>
                     )}
 
