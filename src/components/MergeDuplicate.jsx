@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { ConfirmDialog } from './Dialogs';
-import { searchPlayers, merge } from '../utils/playerRegistry';
+import { byId, merge } from '../utils/playerRegistry';
+import { match } from '../utils/matchPlayer';
 
 /**
  * Folds a second record for the same man into the one whose card is open.
@@ -12,7 +13,9 @@ export default function MergeDuplicate({ playerId }) {
     const [other, setOther] = useState(null);
     // A duplicate may well be outside this season's pool.
     useEffect(() => { ensureAllPlayers().catch(() => {}); }, []);
-    const found = (searchPlayers(term) ?? []).filter(p => p.id !== playerId);
+    const self = byId(playerId);
+    const found = match({ name: term, position: self?.position, school: self?.school }).matches
+        .map(x => x.player).filter(p => p.id !== playerId).slice(0, 6);
 
     return (
         <div className="scouting-base-edit">
