@@ -513,13 +513,17 @@ describe('board/author ownership: claim and orphan', () => {
         }));
     });
 
-    it('the consensus board (no author at all) is still writable by any expert, unaffected', async () => {
-        await assertSucceeds(setDoc(doc(expert('ryan-uid'), 'boards/b_consensus'), {
-            l: 'Consensus', a: null, o: null, s: 's_1',
-        }));
+    const maintain = uid => setDoc(doc(expert(uid), 'maintainers/s_1_consensus'), { o: uid });
+
+    it('the consensus board (no author at all) is its maintainer\'s to change, and nobody else\'s', async () => {
+        await maintain('ryan-uid');
+        const renamed = { l: 'The Board', a: null, o: null, s: 's_1' };
+        await assertFails(setDoc(doc(expert('dan-uid'), 'boards/b_consensus'), renamed));
+        await assertSucceeds(setDoc(doc(expert('ryan-uid'), 'boards/b_consensus'), renamed));
     });
 
     it('the consensus board can never be claimed - no authorId means no owner, ever', async () => {
+        await maintain('ryan-uid');
         await assertFails(setDoc(doc(expert('ryan-uid'), 'boards/b_consensus'), {
             l: 'Consensus', a: null, o: 'ryan-uid', s: 's_1',
         }));
@@ -533,6 +537,7 @@ describe('board/author ownership: claim and orphan', () => {
 
     it('deleting the consensus board and recreating it solely owned is refused too - not just editing it in place', async () => {
         const db = expert('ryan-uid');
+        await maintain('ryan-uid');
         await assertSucceeds(deleteDoc(doc(db, 'boards/b_consensus')));
         await assertFails(setDoc(doc(db, 'boards/b_consensus'), {
             l: 'Consensus', a: null, o: 'ryan-uid', s: 's_1',
