@@ -35,11 +35,14 @@ const STTM = '/srv/dev/DraftBoard/rankings/rankings_sttm_source.csv';
 const LEAGUE = new URL('../data/nfl_schools.json', import.meta.url);
 
 // Names arrive from three sources that punctuate and capitalise differently.
-const norm = (s) => String(s ?? '').toLowerCase()
+// The sources that disagree about a first name.
+const ALIASES = { 'kc concepcion': 'kevin concepcion' };
+const fold = (s) => String(s ?? '').toLowerCase()
     .replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, '')
     .replace(/[.,'`’-]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+const norm = (s) => ALIASES[fold(s)] ?? fold(s);
 
 const rows = new Map();   // normalised name -> row
 const put = (name, patch) => {
