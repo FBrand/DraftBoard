@@ -11,6 +11,7 @@
 cd "$(dirname "$0")/.." || exit 1
 renice -n 19 $$ >/dev/null
 # One at a time on this machine, whichever worktree: they share ports and the database.
+# What it starts in the background does not hold the lock, so nothing left over can.
 exec 9>/tmp/draftboard-full-suite.lock
 flock -n 9 || { echo "Another full suite is running; waiting for it."; flock 9; }
 LOGS=dist-full-logs; rm -rf "$LOGS"; mkdir -p "$LOGS"
@@ -33,10 +34,14 @@ if ! docker image inspect "$EMULATOR_IMAGE" >/dev/null 2>&1; then
 fi
 # The database: a new one every run, because it slows down the longer it lives,
 # until tests time out. Started without firebase-tools, which logs every request.
-docker rm -f full-suite-emu >/dev/null 2>&1
+docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1
+# Servers of a run that was killed: they would serve this one an old build.
+pkill -f '^node tests/support/serve.mjs dist-full'
 docker run -d --rm --name full-suite-emu --network host "$EMULATOR_IMAGE" \
   nice -n 19 sh -c 'exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
-trap 'docker rm -f full-suite-emu >/dev/null 2>&1; kill $S1 $S2 2>/dev/null' EXIT
+trap 'docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1; kill $S1 $S2 2>/dev/null' EXIT
+# Cut off from outside, it still clears up after itself.
+trap 'exit 1' INT TERM HUP
 # Logins: left running. It takes two minutes to start and does not slow down.
 if ! docker ps --format '{{.Names}}' | grep -qx full-suite-auth; then
   docker run -d --rm --name full-suite-auth --network host -v "$PWD":/work -v "$ROOT":"$ROOT":ro -w /work "$EMULATOR_IMAGE" \
@@ -52,11 +57,11 @@ T=$(date +%s)
 { env VITE_ENABLE_SYNC=true VITE_BACKEND=local VITE_FIREBASE_EMULATOR= VITE_FIREBASE_PROJECT_ID= VITE_FIREBASE_API_KEY= \
   VITE_FIREBASE_AUTH_DOMAIN= VITE_FIREBASE_APP_ID= VITE_FIREBASE_STORAGE_BUCKET= \
   VITE_FIREBASE_MESSAGING_SENDER_ID= npx vite build --outDir dist-full >"$LOGS/build-local.log" 2>&1 || { echo "local build FAILED"; tail -20 "$LOGS/build-local.log"; exit 1; }
-sh scripts/build-firebase.sh dist-full-fb >"$LOGS/build-shared.log" 2>&1 || { echo "shared build FAILED"; tail -20 "$LOGS/build-shared.log"; exit 1; }; } & A=$!
+sh scripts/build-firebase.sh dist-full-fb >"$LOGS/build-shared.log" 2>&1 || { echo "shared build FAILED"; tail -20 "$LOGS/build-shared.log"; exit 1; }; } 9>&- & A=$!
 C=; D=
 if [ $# -eq 0 ]; then
-  npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 & C=$!
-  npx vitest run >"$LOGS/unit.log" 2>&1 & D=$!
+  npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 9>&- & C=$!
+  npx vitest run >"$LOGS/unit.log" 2>&1 9>&- & D=$!
 fi
 STATUS=0
 [ -z "$D" ] || wait $D || STATUS=1
@@ -65,14 +70,16 @@ wait $A || exit 1
 # The rules finish first: beside the browser tests they time out on each other's locks.
 took "builds, unit and rules" "$T"
 
-node tests/support/serve.mjs dist-full 4183 >"$LOGS/serve-local.log" 2>&1 & S1=$!
-node tests/support/serve.mjs dist-full-fb 4184 >"$LOGS/serve-shared.log" 2>&1 & S2=$!
+node tests/support/serve.mjs dist-full 4183 >"$LOGS/serve-local.log" 2>&1 9>&- & S1=$!
+node tests/support/serve.mjs dist-full-fb 4184 >"$LOGS/serve-shared.log" 2>&1 9>&- & S2=$!
 
 T=$(date +%s)
 docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e NO_UPDATE_NOTIFIER=1 --name full-suite-pw \
   -v "$PWD":"$PWD" $([ "$ROOT" = "$PWD" ] || echo "-v $ROOT:$ROOT:ro") -w "$PWD" \
   -e NO_WEBSERVER=1 -e PORT=4183 -e SHARED_PORT=4184 -e WORKERS -e EMULATOR_HOST "$IMAGE" \
-  nice -n 19 node node_modules/playwright/cli.js test --config playwright.full.config.js "$@" >"$LOGS/browser.log" 2>&1 || STATUS=1
+  nice -n 19 node node_modules/playwright/cli.js test --config playwright.full.config.js "$@" >"$LOGS/browser.log" 2>&1 9>&- & P=$!
+# Waited for, not run in front: a signal is only heard while waiting.
+wait $P || STATUS=1
 took "browser" "$T"
 
 grep -shE "^ +(Tests|[0-9]+ (passed|failed|skipped|flaky))" "$LOGS/unit.log" "$LOGS/rules.log" "$LOGS/browser.log"
