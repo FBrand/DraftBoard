@@ -65,7 +65,7 @@ const withReview = (row, review) => ({
 const reviewed = (row, players) => withReview(row, createRow('scouting',
     { id: row.id, name: row.name, position: row.position, school: row.school }, { draftYear: classYear() }, players));
 
-export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRows = null }) {
+export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRows = null, boardLocked = false }) {
     // Somebody outside this season's pool must be found, not added twice.
     // Nothing is submitted until the search covers every player.
     const [everyone, setEveryone] = useState(false);
@@ -208,6 +208,12 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
                 </div>
 
                 {error && <div className="ap-error">{error}</div>}
+                {boardLocked && (
+                    <div className="ap-error">
+                        You cannot change this board: the players join the season, but their round,
+                        tier, tag and order are not stored on it.
+                    </div>
+                )}
 
                 {step === 'entry' ? (
                     <>

@@ -29,7 +29,7 @@
  * make "who said this" a lie.
  */
 import { repository } from '../data/repository';
-import { MAINTAINERS, holderOf, roleId } from '../data/holding';
+import { MAINTAINERS, holderOf, release, roleId } from '../data/holding';
 
 /**
  * These three collections are tiny, and they were the last ones still writing
@@ -552,6 +552,8 @@ export async function scrapSeason() {
     if (last) {
         await removeDraft(outgoing.id);
         await write(SEASONS, seasonFields, { ...outgoing, status: 'scrapped' });
+        // His roles go with it, or a season started again would stay held.
+        ['consensus', ...stages].forEach(key => release(MAINTAINERS, roleId(outgoing.id, key)));
         if (repository.get(SETTINGS, 'show')?.s === outgoing.id) await moveShow(previous.id);
     }
 
@@ -663,7 +665,7 @@ const leaned = (collection, fields, record) => {
  * a non-null owner on a SHARED (no-author) board outright, structurally, not
  * just via the `!board.authorId` check below.
  */
-export async function claimBoard(id, ownerId) {
+export async function claimBoard(id, ownerId, { admin = false } = {}) {
     if (!ownerId) return { ok: false, reason: 'not-signed-in' };
     const board = boardById(id);
     if (!board) return { ok: false, reason: 'not-found' };
@@ -674,7 +676,9 @@ export async function claimBoard(id, ownerId) {
     // from cache, like everything else here; the rules re-derive it against
     // live data and refuse independently. Somebody's own board answers
     // 'owned' too: he cannot be revoked and be asking.
-    if (board.ownerId && !ownerRevokedLocally(board.ownerId)) return { ok: false, reason: 'owned' };
+    if (board.ownerId && !ownerRevokedLocally(board.ownerId) && !(admin && unknownOwner(board.ownerId))) {
+        return { ok: false, reason: 'owned' };
+    }
     await repository.commitMany([
         leaned(BOARDS_COLLECTION, boardFields, { ...board, ownerId }),
     ]);
@@ -789,6 +793,9 @@ export function ownerRevokedLocally(ownerId) {
     return !Object.prototype.hasOwnProperty.call(invites, String(email).trim().toLowerCase());
 }
 
+/** An owner with no author record, who can never be seen to be revoked. */
+const unknownOwner = ownerId => !oneOf(AUTHORS, 'author', ownerId);
+
 /**
  * Whether `byOwnerId` may claim this board — for the interface only.
  *
@@ -798,11 +805,11 @@ export function ownerRevokedLocally(ownerId) {
  * claimable — there is no owner to be, which the rules enforce structurally
  * via ownershipWouldBeSafe rather than trusting this.
  */
-export function boardClaimableBy(board, byOwnerId) {
+export function boardClaimableBy(board, byOwnerId, { admin = false } = {}) {
     if (!byOwnerId || !board?.authorId) return false;
     if (!board.ownerId) return true;
     if (board.ownerId === byOwnerId) return false;
-    return ownerRevokedLocally(board.ownerId);
+    return ownerRevokedLocally(board.ownerId) || (admin && unknownOwner(board.ownerId));
 }
 
 /**

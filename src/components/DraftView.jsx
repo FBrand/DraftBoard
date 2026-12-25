@@ -108,6 +108,7 @@ export default function DraftView({
                 onSavePicks={handleSavePicks}
                 onLoadPicks={handleLoadPicks}
                 boardEditable={boardEditable}
+                boardOpen={!!readAs}
                 draftEditable={draftEditable}
                 independent={independent}
                 onIndependent={setIndependent}
@@ -162,7 +163,7 @@ export default function DraftView({
                     isFocusMode={isFocusMode}
                     onInfoOpen={onInfoOpen}
                     tagFor={tagFor}
-                    editable={boardEditable && draftEditable}
+                    editable={boardEditable && draftEditable && !!readAs}
                     onPlace={placePlayer}
                     // Drafted means drafted. A player signed as a UDFA went
                     // undrafted, so he stays available here.

@@ -25,7 +25,7 @@ const PickHeadline = ({ currentPick, currentPickStatus, draftComplete }) => (
     </div>
 );
 
-const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isLiveSync, canLiveSync, toggleLiveSync, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit, draftEditable = true, independent, onIndependent }) => {
+const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isLiveSync, canLiveSync, toggleLiveSync, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit, draftEditable = true, independent, onIndependent, boardOpen = true }) => {
     const [isExporting, setIsExporting] = useState(false);
     const [toast, setToast] = useState(null);
     // Claiming or releasing the lead changes a document this panel reads
@@ -154,7 +154,7 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                 <LeadControl key={leadTick} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)}
                     independent={independent} onIndependent={onIndependent} />
                 <Menu items={[
-                    draftEditable && { label: boardEditable ? '✓ Editing board — click to stop' : '✎ Edit Board', onClick: onToggleBoardEdit, title: 'Drag cards between tiers, and into other position columns' },
+                    draftEditable && boardOpen && { label: boardEditable ? '✓ Editing board — click to stop' : '✎ Edit Board', onClick: onToggleBoardEdit, title: 'Drag cards between tiers, and into other position columns' },
                     draftEditable && { label: 'Update Our Picks…', onClick: onUpdatePicks },
                     { label: 'Save Picks…', onClick: onSavePicks, title: 'This draft\'s picks and UDFA signings, as CSV' },
                     draftEditable && { label: 'Load Picks…', onClick: onLoadPicks, title: 'Replaces the picks made so far' },
