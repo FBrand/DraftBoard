@@ -65,6 +65,13 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/email2author/$(request.auth.token.email.lower()));
     }
 
+    // An admin is an expert listed in `admins`: inviting and removing experts is
+    // his alone (SPEC §6). The first one is written from outside the app.
+    function isAdmin() {
+      return isExpert()
+          && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+    }
+
     // Documents are stored with SHORT FIELD NAMES — see src/data/fieldNames.js,
     // where field names were 40-45% of storage. A rule reads what is actually
     // written, so ownership is `o`, not `ownerId`. Reading the long name did
@@ -335,13 +342,20 @@ service cloud.firestore {
       // Who invited whom stays answerable from the data: invitedBy is the
       // caller's own address, and there is no update rule at all, so it can
       // never be rewritten afterwards.
-      allow create: if isExpert()
+      allow create: if isAdmin()
                     && request.resource.data.invitedBy == request.auth.token.email.lower();
       allow update: if false;
       // Revocation. Any expert may revoke any other; the app refuses to
       // target your OWN entry (self-lockout), which the rule does not need
       // to enforce because either direction is fine for somebody else's.
-      allow delete: if isExpert();
+      // Never your own, or the last admin could leave nobody able to invite.
+      allow delete: if isAdmin() && email != request.auth.token.email.lower();
+    }
+
+    match /admins/{email} {
+      allow read: if isExpert();
+      allow create: if isAdmin();
+      allow delete: if isAdmin() && email != request.auth.token.email.lower();
     }
 
     // --- the shared record ------------------------------------------------
@@ -494,8 +508,10 @@ service cloud.firestore {
                     && request.resource.data.e == request.auth.token.email.lower();
       allow update: if isExpert()
                     && ((authorId == request.auth.uid
-                         && request.resource.data.e == resource.data.e)
-                        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x']));
+                         && request.resource.data.e == resource.data.e
+                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['x']))
+                        || (isAdmin()
+                            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x'])));
       // An author is permanent. Deleting one would strand every evaluation
       // written in that voice and every board that names him.
       allow delete: if false;
@@ -817,6 +833,8 @@ service cloud.firestore {
         // every clause above it answers from the token and the stored document.
         || (ownerRevoked(resource.data.get('o', null))
             && request.resource.data.get('o', null) == request.auth.uid)
+        // An admin may release a holder who is away.
+        || (isAdmin() && request.resource.data.get('o', null) == null)
       );
 
       // Scrapping a draft is the holder's, anybody's while it is unheld, and

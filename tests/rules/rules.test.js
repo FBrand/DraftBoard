@@ -80,6 +80,8 @@ const START = {
     // permission; there is nothing inside to read.
     'email2author/dan-uid@example.com': { invitedBy: 'system', invitedAt: '2026-01-01' },
     'email2author/ryan-uid@example.com': { invitedBy: 'system', invitedAt: '2026-01-01' },
+    // Dan is the admin; Ryan is an expert and no more.
+    'admins/dan-uid@example.com': { addedBy: 'system' },
 };
 
 beforeEach(() => startFrom(PROJECT, START));
@@ -431,12 +433,12 @@ describe('board/author ownership: claim and orphan', () => {
         }));
     });
 
-    it('another expert may set the deactivated flag, and ONLY that flag', async () => {
+    it('an admin may set the deactivated flag, and ONLY that flag', async () => {
         // Informational, not a permission — deleting the invite is what
         // revokes. Revoking somebody must not also be a licence to rename
         // him, which is why the not-me branch is a one-key diff.
-        await assertSucceeds(updateDoc(doc(expert('ryan-uid'), 'authors/dan-uid'), { x: true }));
-        await assertFails(updateDoc(doc(expert('ryan-uid'), 'authors/dan-uid'), {
+        await assertSucceeds(updateDoc(doc(expert('dan-uid'), 'authors/ryan-uid'), { x: true }));
+        await assertFails(updateDoc(doc(expert('dan-uid'), 'authors/ryan-uid'), {
             x: true, n: 'Renamed While Revoking',
         }));
     });
@@ -1045,6 +1047,46 @@ describe('who may say who was picked', () => {
         await set('dan-uid', { n: 'Old', y: 2021, k: 30 });
         await assertSucceeds(updateDoc(as('ryan-uid'), { k: 31 }));
         await assertFails(updateDoc(as('ryan-uid'), { k: 1, y: 2026 }));
+    });
+});
+
+describe('what only an admin may do', () => {
+    const dan = 'dan-uid@example.com', ryan = 'ryan-uid@example.com';
+    const invite = (uid, who) => setDoc(doc(expert(uid), `email2author/${who}`), { invitedBy: `${uid}@example.com` });
+    const flag = (uid, on) => updateDoc(doc(expert(uid), `authors/${on}`), { x: true });
+
+    it('invite and revoke', async () => {
+        await assertFails(invite('ryan-uid', 'new@example.com'));
+        await assertFails(deleteDoc(doc(expert('ryan-uid'), `email2author/${dan}`)));
+        await assertSucceeds(invite('dan-uid', 'new@example.com'));
+        await assertSucceeds(deleteDoc(doc(expert('dan-uid'), `email2author/${ryan}`)));
+    });
+
+    it('mark somebody removed, their own record included', async () => {
+        await assertFails(flag('ryan-uid', 'dan-uid'));
+        await assertFails(flag('ryan-uid', 'ryan-uid'));
+        await assertSucceeds(flag('dan-uid', 'ryan-uid'));
+    });
+
+    it('say who else is an admin', async () => {
+        await assertFails(setDoc(doc(expert('ryan-uid'), `admins/${ryan}`), { addedBy: ryan }));
+        await assertFails(setDoc(doc(viewer(), 'admins/anon@example.com'), { addedBy: 'anon' }));
+        await assertSucceeds(setDoc(doc(expert('dan-uid'), `admins/${ryan}`), { addedBy: dan }));
+        await assertSucceeds(deleteDoc(doc(expert('ryan-uid'), `admins/${dan}`)));
+    });
+
+    it('never remove themselves, so one admin always remains', async () => {
+        await assertFails(deleteDoc(doc(expert('dan-uid'), `admins/${dan}`)));
+        await assertFails(deleteDoc(doc(expert('dan-uid'), `email2author/${dan}`)));
+    });
+
+    it('release a lead who is away', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'draft_state/s_1'), { o: 'away-uid' });
+        });
+        await assertFails(updateDoc(doc(expert('ryan-uid'), 'draft_state/s_1'), { o: null }));
+        await assertFails(updateDoc(doc(expert('dan-uid'), 'draft_state/s_1'), { o: 'dan-uid' }));
+        await assertSucceeds(updateDoc(doc(expert('dan-uid'), 'draft_state/s_1'), { o: null }));
     });
 });
 

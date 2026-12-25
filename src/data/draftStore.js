@@ -186,9 +186,9 @@ export function claimLead(seasonId, onSettled, { revoked = () => false } = {}) {
 }
 
 /** Gives it up. Only the holder can, and the picks stay exactly where they are. */
-export function releaseLead(seasonId, onSettled) {
+export function releaseLead(seasonId, onSettled, { asAdmin = false } = {}) {
     const me = repository.identity();
-    if (!me || draftLead(seasonId) !== me) return false;
+    if (!me || (draftLead(seasonId) !== me && !asAdmin)) return false;
 
     setLead(seasonId, null, 'release', onSettled);
     return true;

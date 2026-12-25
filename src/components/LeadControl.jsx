@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../data/draftStore';
-import { authorById, followInvites, ownerRevokedLocally } from '../utils/boardRegistry';
+import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/boardRegistry';
+import { currentUser } from '../utils/auth';
 import { repository } from '../data/repository';
 
 /**
@@ -26,6 +27,7 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     const othersLead = repository.isLive() && canLead && !!holder && !mine;
     const [, setHeard] = useState(0);
     useEffect(() => (othersLead ? followInvites(() => setHeard(n => n + 1)) : undefined), [othersLead]);
+    useEffect(() => (othersLead ? followAdmins(() => setHeard(n => n + 1)) : undefined), [othersLead]);
 
     if (!repository.isLive() || !seasonId) return null;
     const gone = othersLead && ownerRevokedLocally(holder);
@@ -109,6 +111,13 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
         return (
             <span className="lead-control lead-following" title="His picks are the live draft.">
                 Following <strong>{holderName}</strong>
+                {isAdminEmail(currentUser()?.email) && (
+                    <button type="button" className="action-pill"
+                        onClick={() => { releaseLead(seasonId, () => onChange?.(), { asAdmin: true }); onChange?.(); }}
+                        title="For a lead who is away. Their picks stay where they are.">
+                        Release their lead
+                    </button>
+                )}
                 {goAlone}
             </span>
         );

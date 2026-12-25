@@ -254,9 +254,10 @@ export async function ensureAuthorRecordNow(attempts = 3) {
  */
 export async function listExperts() {
     const { db, collection, getDocs } = await store();
-    const [invites, authors] = await Promise.all([
+    const [invites, authors, admins] = await Promise.all([
         getDocs(collection(db, 'email2author')),
         getDocs(collection(db, 'authors')),
+        getDocs(collection(db, 'admins')),
     ]);
 
     const byEmail = new Map();
@@ -297,7 +298,10 @@ export async function listExperts() {
         });
     });
 
-    return [...byEmail.values()].sort((a, b) => a.email.localeCompare(b.email));
+    const listed = new Set(admins.docs.map(d => d.id));
+    return [...byEmail.values()]
+        .map(x => ({ ...x, admin: listed.has(x.email) }))
+        .sort((a, b) => a.email.localeCompare(b.email));
 }
 
 /**
@@ -310,13 +314,24 @@ export async function inviteExpert(email) {
         throw new Error('Please provide a valid email address.');
     }
     const normalized = lower(email);
-    const { db, doc, setDoc } = await store();
+    const { db, doc, getDoc, setDoc } = await store();
+    // Writing over an invite is refused, and there is nothing to change.
+    const held = await getDoc(doc(db, 'email2author', normalized));
+    if (held.exists()) return { email: normalized, ...held.data() };
     const record = {
         invitedBy: lower(current?.email) || 'an expert',
         invitedAt: new Date().toISOString(),
     };
     await setDoc(doc(db, 'email2author', normalized), record);
     return { email: normalized, ...record };
+}
+
+export async function setAdmin(email, admin) {
+    const normalized = lower(email);
+    const { db, doc, setDoc, deleteDoc } = await store();
+    const ref = doc(db, 'admins', normalized);
+    if (!admin) return deleteDoc(ref);
+    return setDoc(ref, { addedBy: lower(current?.email), addedAt: new Date().toISOString() });
 }
 
 /**
@@ -340,8 +355,12 @@ export async function revokeExpert(email) {
         throw new Error('You cannot revoke your own access.');
     }
 
-    const { db, doc, deleteDoc, getDocs, collection } = await store();
-    await deleteDoc(doc(db, 'email2author', normalized));
+    const { db, doc, writeBatch, getDocs, collection } = await store();
+    // His admin entry goes with the invite, so a later invite does not restore it.
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'email2author', normalized));
+    batch.delete(doc(db, 'admins', normalized));
+    await batch.commit();
 
     // Find his author by the email stored on it. Nothing else links the two:
     // the invite is keyed by address and the author by uid, which is exactly

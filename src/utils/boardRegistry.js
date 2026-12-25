@@ -699,6 +699,17 @@ export function openInvites() {
     return repository.ready(EMAIL2AUTHOR);
 }
 
+const ADMINS = 'admins';
+
+/** Hears of every admin made or unmade while it listens. */
+export function followAdmins(fn) {
+    let stop = null, left = false;
+    repository.ready(ADMINS).then(() => { if (!left) { stop = repository.follow(ADMINS, fn); fn(); } }, () => {});
+    return () => { left = true; stop?.(); };
+}
+
+export const isAdminEmail = email => !!repository.get(ADMINS, String(email ?? '').trim().toLowerCase());
+
 /** Hears of every invite written or taken back while it listens. */
 export function followInvites(fn) {
     // Followed only once read: a snapshot of an unread collection is dropped.

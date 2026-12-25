@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
-import { listExperts, inviteExpert, revokeExpert, reinstateExpert, currentUser } from '../utils/auth';
+import { listExperts, inviteExpert, revokeExpert, reinstateExpert, setAdmin, currentUser } from '../utils/auth';
 
 /**
  * Who may act as an expert, and the two buttons that change it.
@@ -111,6 +111,23 @@ export default function ManageExpertsModal({ isOpen, onClose }) {
         }
     };
 
+    const handleAdmin = async (target) => {
+        setError(null);
+        setNotice(null);
+        setBusyEmail(target.email);
+        try {
+            await setAdmin(target.email, !target.admin);
+            await load();
+        } catch (err) {
+            setError(err.message ?? 'Could not change who is an admin.');
+        } finally {
+            setBusyEmail(null);
+        }
+    };
+
+    // Only an admin may change who is in the list (firestore.rules).
+    const iAmAdmin = experts.some(x => x.email === myEmail && x.admin);
+
     const statusOf = (x) => {
         if (!x.active) return { label: 'Revoked', tone: 'revoked' };
         if (!x.signedIn) return { label: 'Invited', tone: 'invited' };
@@ -153,10 +170,16 @@ export default function ManageExpertsModal({ isOpen, onClose }) {
                                                 <span className="expert-name">{x.name ?? x.email}</span>
                                                 {x.name && <span className="expert-email">{x.email}</span>}
                                             </span>
+                                            {x.admin && <span className="expert-status active">Admin</span>}
                                             <span className={`expert-status ${status.tone}`}>{status.label}</span>
-                                            {isSelf ? (
-                                                <span className="expert-self">you</span>
-                                            ) : (
+                                            {isSelf && <span className="expert-self">you</span>}
+                                            {!isSelf && iAmAdmin && x.active && (
+                                                <button type="button" className="action-pill" disabled={busy}
+                                                    onClick={() => handleAdmin(x)}>
+                                                    {x.admin ? 'Remove admin' : 'Make admin'}
+                                                </button>
+                                            )}
+                                            {!isSelf && iAmAdmin && (
                                                 <button
                                                     type="button"
                                                     className="action-pill"
@@ -176,7 +199,11 @@ export default function ManageExpertsModal({ isOpen, onClose }) {
                         )}
                     </div>
 
-                    <form className="settings-field" onSubmit={handleInvite}>
+                    {!loading && !iAmAdmin && (
+                        <p className="settings-hint">Only an admin can invite or remove experts.</p>
+                    )}
+
+                    {iAmAdmin && <form className="settings-field" onSubmit={handleInvite}>
                         <span className="settings-label">Invite an expert</span>
                         <span className="settings-hint">
                             The address they sign in to Google with. Nothing is created for
@@ -200,7 +227,7 @@ export default function ManageExpertsModal({ isOpen, onClose }) {
                             >{inviting ? 'Inviting…' : 'Invite'}</button>
                         </div>
                         {notice && <span className="expert-notice">{notice}</span>}
-                    </form>
+                    </form>}
                 </div>
 
                 <div className="modal-actions ap-actions">
