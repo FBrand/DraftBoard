@@ -30,6 +30,29 @@ export function reviewRosterRows(rows, team) {
     }));
 }
 
+/**
+ * A parsed depth chart (pasted source, plug-in) as the rows of a file. Its names
+ * carry how each arrived after a colon.
+ */
+export function rowsFromChart({ positionConfig, depthChart, reserve = [] }) {
+    const rows = [];
+    const add = (slot, spot, zone) => {
+        if (!slot) return;
+        const raw = typeof slot === 'string' ? slot : slot.name;
+        const at = raw.lastIndexOf(':');
+        rows.push({
+            id: null, name: at > 0 ? raw.slice(0, at).trim() : raw, arrival: at > 0 ? raw.slice(at + 1).trim() : '',
+            position: '', school: '', spot, zone: zone ?? slot.zone ?? '53',
+            previousTeam: '', draftYear: '', draftRound: '',
+        });
+    };
+    [...(positionConfig.offense ?? []), ...(positionConfig.defense ?? [])]
+        .forEach(row => (depthChart[row.id] ?? []).forEach(slot => add(slot, row.label)));
+    ['P', 'K', 'LS'].forEach(id => add(depthChart[id]?.[0], id));
+    reserve.forEach(slot => add(slot, '', 'ir'));
+    return rows;
+}
+
 /** A line without a spot stands where his position is called. */
 const spotOf = row => row.review.fields.spot || row.review.fields.position;
 
