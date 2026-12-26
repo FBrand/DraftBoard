@@ -6,6 +6,7 @@ import { authorFields, boardFields, seasonFields } from '../data/fieldNames';
 import { draftLead, removeDraft } from '../data/draftStore';
 import { ensureAllPlayers } from './seasonPlayers';
 import { initialiseSeason, openSetup } from './seasonInit';
+import { createOfficialBoards } from './officialBoards';
 import { listBoards } from './boardRegistry';
 import { listSeasons, moveShow, setOwnSeason, setViewedSeason, showSeason, workingSeason } from './seasons';
 import { removeOwnDraft } from '../data/ownDraft';
@@ -60,6 +61,8 @@ export async function startSeason(year) {
     if (!found || scrapped) await write(SEASONS, seasonFields, season);
 
     initialiseSeason(season.id, { carryRosterFrom: from?.id ?? null });
+    // Before the flag below, as for whoever the creator carried over.
+    if (expert && (!found || scrapped)) await createOfficialBoards(season.id, from?.id);
     if (!found && expert) {
         // Flagged last: from here on clients load only the players it uses, so
         // whoever it carried over has to be marked first.

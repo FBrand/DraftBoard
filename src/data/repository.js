@@ -804,6 +804,11 @@ export function createRepository(adapter = localAdapter) {
         return pending.has(keyOf(collection, id));
     }
 
+    /** Whether nothing written to these collections is on its way, waiting or refused. */
+    function isLanded(paths) {
+        return [sending, pending, refused].every(queue => ![...queue.values()].some(w => paths.includes(w.collection)));
+    }
+
     function announce() {
         const snapshot = syncState();
         syncListeners.forEach(fn => {
@@ -1258,7 +1263,7 @@ export function createRepository(adapter = localAdapter) {
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, adapter,
-        identity, newAuthorId, isExpert, isQueued, hasUnread,
+        identity, newAuthorId, isExpert, isQueued, isLanded, hasUnread,
     };
 }
 

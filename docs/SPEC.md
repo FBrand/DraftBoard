@@ -195,7 +195,9 @@ season: the experts' work, with the viewer's own changes on top.
 **The first rollover into a season also creates the consensus board.** It has no
 author, so nobody's arrival would otherwise produce it, and a season without one
 has nowhere to put a shared ranking. Whoever rolls over first creates it
-alongside his own; everyone after him finds it already there.
+alongside his own; everyone after him finds it already there. It also creates
+the official free agency board from the official roster of the season left, and
+the official roster with the same position rows and no players.
 
 Two things therefore answer "which season", and they are different questions:
 

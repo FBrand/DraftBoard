@@ -101,7 +101,7 @@ const EMPTY_ROSTER = () => ({
 });
 
 /** The same depth chart with nobody standing in it. */
-function emptied(state) {
+export function emptied(state) {
     const depthChart = {};
     Object.keys(state.depthChart ?? {}).forEach(id => { depthChart[id] = []; });
     return { ...state, depthChart, reserve: [], cuts: [] };
