@@ -12,7 +12,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | N3 | No sign-in means everybody is a viewer (`PLAN-NOLOGIN-2026-12-26.md`): live since 26 Dec (`90e7044`), includes season rollover on the CSV build. |
 | N4 | (live 26 Dec, `e684e60`) The switcher stays put when viewing another roster or free agency. |
 | N5 | (live 26 Dec, `e684e60`) Who can see something is gold, whose it is stays white. |
-| N6 | A new season gets its official free agency (from the last official roster) and roster (empty): built (`b271f68`), not pushed. |
+| N6 | A new season gets its official free agency (from the last official roster) and roster (empty): live 26 Dec (`9fa3a86`). Existing seasons get nothing afterwards. |
 | N1 | (done 25 Dec) `firebase0.2` pushed up to `de1c075` and deployed. |
 | N2 | (explained 26 Dec, no fault) "Can only select my own roster while maintaining official": the 2027 official roster has never been published, and "Official" is offered only once something is. The show's 2026 season has both official charts. To get it: claim the 2027 official roster and press `Make official`. |
 
