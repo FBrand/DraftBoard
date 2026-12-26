@@ -1,6 +1,7 @@
 /** What somebody who is not signed in does, on any build. */
 import { expect } from '@playwright/test';
 import { board, boardOption, more } from './header';
+import { inStore } from './kept';
 
 export async function settled(page) {
     await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
@@ -154,6 +155,6 @@ export async function renamesOnlyOwn(page) {
 }
 
 /** What this browser holds over the published data, where a build keeps that apart. */
-export const ownLayer = (page, store) => page.evaluate(
-    name => JSON.parse(window.localStorage.getItem(`db_own_${name}_v1`) ?? '{}').mine ?? {}, store,
+export const ownLayer = (page, store) => inStore(page, 
+    name => JSON.parse(localStorage.getItem(`db_own_${name}_v1`) ?? '{}').mine ?? {}, store,
 );

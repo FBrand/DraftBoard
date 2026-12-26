@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm, gotoTab } from './helpers';
+import { inStore } from '../support/kept';
 
 test('loading the app and walking its stages creates no player record', async ({ page }) => {
     await page.addInitScript(() => {
@@ -12,7 +13,7 @@ test('loading the app and walking its stages creates no player record', async ({
     });
     await openWarm(page, 'scouting');
     await page.waitForSelector('.sg-row', { timeout: 30_000 });
-    const count = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('db_players'))).length);
+    const count = () => inStore(page, () => Object.keys(JSON.parse(localStorage.getItem('db_players'))).length);
     const before = await count();
 
     for (const tab of ['draft', 'udfa', 'roster', 'fa', 'scouting']) {

@@ -6,6 +6,15 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { createFirebaseAdapter } from '../../src/data/firebaseAdapter';
 import { createLayeredAdapter } from '../../src/data/layeredAdapter';
 import { createRepository } from '../../src/data/repository';
+import { device } from '../../src/data/device';
+import { emptyDisk } from '../support/memoryBacking';
+
+// Node has no IndexedDB.
+vi.mock('../../src/data/device', async () => {
+    const { createDeviceStore } = await import('../../src/data/deviceStore');
+    const { memoryBacking } = await import('../support/memoryBacking');
+    return { device: (globalThis.__device ??= createDeviceStore(memoryBacking)) };
+});
 
 /**
  * The shared build's write chain against the emulator and the real rules:
@@ -37,6 +46,7 @@ async function client(uid, db = database(uid)) {
         createFirebaseAdapter({ identity: () => uid }),
         { canWrite: () => true },
     ));
+    await repository.start();
     // The adapter takes its connection on first use.
     await repository.ready('seasons');
     return repository;
@@ -71,6 +81,7 @@ afterAll(async () => { await env?.cleanup(); });
 
 beforeEach(async () => {
     storage.clear();
+    emptyDisk();
     await env.clearFirestore();
     await seed({
         'email2author/dan@example.com': { invitedBy: 'x' },
@@ -94,6 +105,7 @@ describe('the shared write path, against the rules', () => {
         expect(dan.syncState()).toMatchObject({ state: 'failed', refused: 1 });
         expect(await stored('draft_state', 's1')).toEqual({ o: 'ryan' });
 
+        await device.settled();
         const reloaded = await client('dan', db);
         expect(reloaded.syncState()).toMatchObject({ state: 'failed', refused: 1 });
     });

@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
+import { inStore } from '../support/kept';
 
 /** Adding somebody again is bringing him back, so there is nothing left to restore. */
 test('scouting: a removed player who is added again is back, and not still listed as removed', async ({ page }) => {
@@ -34,7 +35,7 @@ test('scouting: a removed player who is added again is back, and not still liste
     expect(await removedCount()).toBe(1);
 
     await add();
-    expect(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('db_players'))).filter(p => p.n === 'Oswin Trebeck').length), 'the same record').toBe(1);
+    expect(await inStore(page, () => Object.values(JSON.parse(localStorage.getItem('db_players'))).filter(p => p.n === 'Oswin Trebeck').length), 'the same record').toBe(1);
     await page.reload();
     await expect(row.first()).toBeVisible({ timeout: 45_000 });
     expect(await removedCount(), 'he is back').toBe(0);

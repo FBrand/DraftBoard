@@ -1,12 +1,13 @@
 import { test } from '@playwright/test';
 import { expect, openWarm, gotoTab } from './helpers';
+import { inStore } from '../support/kept';
 
-const smith = page => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('db_players'))).find(p => p.n === 'Trey Smith'));
+const smith = page => inStore(page, () => Object.values(JSON.parse(localStorage.getItem('db_players'))).find(p => p.n === 'Trey Smith'));
 
 test('free agency: a target stays at his club, and what his record lacked is kept', async ({ page }) => {
     await openWarm(page);
     // Somebody else's player, whose position and school nobody has entered.
-    await page.evaluate(() => {
+    await inStore(page, () => {
         const players = JSON.parse(localStorage.getItem('db_players'));
         Object.assign(Object.values(players).find(p => p.n === 'Trey Smith'), { t: 'LV', p: '', s: '' });
         localStorage.setItem('db_players', JSON.stringify(players));

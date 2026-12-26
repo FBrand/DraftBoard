@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openWarm, dragTo } from './helpers';
 import { draftAlone } from '../support/ownDraft';
+import { inStore } from '../support/kept';
 
 const firstRow = page => page.locator('.board-row').first();
 
@@ -24,7 +25,7 @@ test('a card moved on the Draft board stays on that board, and only there', asyn
     await page.waitForSelector('.board-row', { timeout: 30_000 });
     await draftAlone(page);
 
-    const stored = () => page.evaluate(() => {
+    const stored = () => inStore(page, () => {
         const read = key => JSON.parse(localStorage.getItem(key) || '{}');
         const [id, record] = Object.entries(read('db_players')).find(([, p]) => p.n === 'Jeremiyah Love');
         const onBoard = slug => {
@@ -60,7 +61,7 @@ test('a card moved on the Draft board stays on that board, and only there', asyn
     await expect(row).not.toContainText('Love');
 });
 
-const read = (page, name) => page.evaluate((who) => {
+const read = (page, name) => inStore(page, (who) => {
     const get = key => JSON.parse(localStorage.getItem(key) || '{}');
     const players = get('db_players');
     const [id, record] = Object.entries(players).find(([, p]) => p.n === who);

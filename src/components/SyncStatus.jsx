@@ -63,9 +63,9 @@ export default function SyncStatus({ onExport }) {
                     <button type="button" className="ap-link" onClick={() => retryNow()}>
                         Try again
                     </button>
-                    {/* The file is written from the browser's storage, which
-                        is what did not take these. */}
-                    {!sync.unsaved && (
+                    {/* The file holds what is in this page. Where the storage
+                        could not be read that is not the person's saved work. */}
+                    {!sync.unread && (
                         <button type="button" className="ap-link" onClick={onExport}>
                             Save to a file
                         </button>

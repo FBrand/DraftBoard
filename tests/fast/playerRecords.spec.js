@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
 import { draftAlone, ownPicks } from '../support/ownDraft';
+import { inStore } from '../support/kept';
 
-const records = page => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('db_players')))
+const records = page => inStore(page, () => Object.entries(JSON.parse(localStorage.getItem('db_players')))
     .map(([id, p]) => ({ id, ...p })));
 
 test('loading picks keeps a name nobody has seen', async ({ page }) => {

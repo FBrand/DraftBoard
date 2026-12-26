@@ -43,6 +43,19 @@ describe('the retry queue', () => {
         expect(repo.syncState().state).toBe('saved');
     });
 
+    it('does not send a waiting value after a newer one written while the retry looks it up', async () => {
+        const { stored, state, adapter } = fake();
+        const repo = createRepository(adapter);
+        state.down = true;
+        await repo.set('boards', 'b1', { n: 'older' });
+        state.down = false;
+        const retried = repo.retryNow();
+        await repo.set('boards', 'b1', { n: 'newer' });
+        await retried;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(stored['boards/b1']).toEqual({ n: 'newer' });
+    });
+
     it('keeps the other fields of a waiting write under a newer patch', async () => {
         const { stored, state, adapter } = fake();
         const repo = createRepository(adapter);

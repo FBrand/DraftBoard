@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
 import { draftAlone, ownPicks } from '../support/ownDraft';
+import { inStore } from '../support/kept';
 
 /** Load Picks replaces the draft with what a file says. */
 const more = async (page, item) => {
@@ -21,7 +22,7 @@ test('draft: Load Picks names everybody it leaves out, and changes none of them'
     await openWarm(page, 'draft');
     await draftAlone(page);
     await expect(headlineOf(page)).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
-    const veterans = () => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('db_players')))
+    const veterans = () => inStore(page, () => Object.entries(JSON.parse(localStorage.getItem('db_players')))
         .filter(([, p]) => ['Trey Smith', 'Rashee Rice', 'Fernando Mendoza'].includes(p.n))
         .sort((a, b) => a[1].n.localeCompare(b[1].n)));
     const before = await veterans();

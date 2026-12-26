@@ -1,6 +1,7 @@
 import { collection, doc, patch, put, putAll } from './emulator.mjs';
 import { test, expect, open, pick, signIn, heardOfPlayers } from './harness';
 import { more } from '../support/header';
+import { inStore } from '../support/kept';
 
 /**
  * A page that is only being watched. Whatever arrives from the show is shown,
@@ -10,7 +11,7 @@ import { more } from '../support/header';
 const PICK = ['y', 'k', 't', 'u', 'd'];
 
 /** What this browser holds as its own work on the draft. */
-const ownPicks = page => page.evaluate(() => {
+const ownPicks = page => inStore(page, () => {
     const mine = JSON.parse(localStorage.getItem('db_own_firebase_v1') ?? '{}').mine ?? {};
     return { players: Object.keys(mine.players ?? {}).length, turns: Object.keys(mine.draft_state ?? {}).length };
 });

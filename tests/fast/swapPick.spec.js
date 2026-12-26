@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
 import { draftAlone, ownPicks } from '../support/ownDraft';
+import { inStore } from '../support/kept';
 
 const holder = async (page, pick) => (await ownPicks(page)).filter(p => p.pickNumber === pick).map(p => p.name);
 
@@ -25,7 +26,7 @@ test('swapping a pick changes who was taken there, and nothing else', async ({ p
     await expect.poll(() => holder(page, 3)).toEqual(['Swapped Inman']);
     expect(await picked()).toBe(count);
     // What this board reads him as is the board's; his own position stays.
-    const [his, onBoards] = await page.evaluate(() => {
+    const [his, onBoards] = await inStore(page, () => {
         const [id, record] = Object.entries(JSON.parse(localStorage.getItem('db_players')))
             .find(([, p]) => p.n === 'Swapped Inman');
         return [record.p, Object.keys(localStorage).filter(k => /^db_boards\/.+\/entries$/.test(k))

@@ -1,10 +1,11 @@
 import { pickBoard } from '../support/header';
 import { test } from '@playwright/test';
 import { expect, openWarm, closeCardModal } from './helpers';
+import { inStore } from '../support/kept';
 
 /** Two men may share a name. Whatever is done to one must not reach the other. */
 const NAME = 'Fernando Mendoza';
-const records = page => page.evaluate(name => Object.entries(JSON.parse(localStorage.getItem('db_players')))
+const records = page => inStore(page, name => Object.entries(JSON.parse(localStorage.getItem('db_players')))
     .filter(([, p]) => p.n === name).map(([id, p]) => ({ id, position: p.p, school: p.s ?? null })), NAME);
 
 test('scouting: two players of one name are two players', async ({ page }) => {
@@ -49,7 +50,7 @@ test('scouting: two players of one name are two players', async ({ page }) => {
     await pickBoard(page, 'Dan');
     await expect(rows).toHaveCount(2);
 
-    const tags = await page.evaluate((name) => {
+    const tags = await inStore(page, (name) => {
         const players = JSON.parse(localStorage.getItem('db_players'));
         const board = Object.entries(JSON.parse(localStorage.getItem('db_boards'))).find(([, b]) => b.g === 'consensus')[0];
         const entries = JSON.parse(localStorage.getItem(`db_boards/${board}/entries`));

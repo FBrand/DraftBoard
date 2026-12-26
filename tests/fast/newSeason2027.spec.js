@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm, gotoTab, closeCardModal } from './helpers';
+import { inStore } from '../support/kept';
 
 /**
  * The report of 28 October: roll over, make a board, add players, rank two,
@@ -62,7 +63,7 @@ test('a new season lists what was added to it, placed and unplaced, in Scouting 
         await expect(page.locator('.center-board-container .player-card', { hasText: name.split(' ')[1] }).first())
             .toBeVisible({ timeout: 20_000 });
     }
-    const counts = await page.evaluate(() => {
+    const counts = await inStore(page, () => {
         const players = Object.values(JSON.parse(localStorage.getItem('db_players')));
         return players.filter(p => ['Aldo Quimby', 'Brice Harrowgate', 'Cyrus Vantreight'].includes(p.n)).length;
     });

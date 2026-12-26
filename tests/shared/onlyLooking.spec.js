@@ -1,4 +1,5 @@
 import { collection, collectionGroup } from './emulator.mjs';
+import { inStore } from '../support/kept';
 import { test, expect, open, loaded } from './harness';
 
 /** Everything stored that a visit could touch, as it stands. */
@@ -22,7 +23,7 @@ for (const email of [null, 'around@example.com']) {
             await page.waitForTimeout(1500);
         }
         expect(await everything()).toEqual(before);
-        const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('db_own_firebase_v1') ?? '{}'));
+        const kept = await inStore(page, () => JSON.parse(localStorage.getItem('db_own_firebase_v1') ?? '{}'));
         expect(Object.keys(kept.mine ?? {}), 'kept as this person\'s own').toEqual([]);
         expect(kept.unsent ?? []).toEqual([]);
     });

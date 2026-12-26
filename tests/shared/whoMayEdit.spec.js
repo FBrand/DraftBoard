@@ -1,6 +1,7 @@
 import { collection } from './emulator.mjs';
 import { test, expect, open } from './harness';
 import { pickBoard as choose, openMore, moreItem, more } from '../support/header';
+import { inStore } from '../support/kept';
 
 /** Who may change what, as the screen has it. The database's half is in tests/rules. */
 const entriesOf = async (slug) => {
@@ -37,7 +38,7 @@ test('an expert changes nothing on a board nobody holds, until claiming it', asy
     if (await like.count() && await like.isEnabled()) await like.click();
     await page.waitForTimeout(1500);
     expect(JSON.stringify(await entriesOf('dan'))).toBe(before);
-    const own = await page.evaluate(() => localStorage.getItem('db_own_firebase_v1') ?? '');
+    const own = await inStore(page, () => localStorage.getItem('db_own_firebase_v1') ?? '');
     expect(own, 'kept privately, where it looks published').not.toContain('/entries');
 
     await more(page, /Claim This Board/i);

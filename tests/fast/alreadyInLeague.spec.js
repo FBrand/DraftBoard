@@ -1,6 +1,7 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
 import { draftAlone } from '../support/ownDraft';
+import { inStore } from '../support/kept';
 
 /** Drafting him again would overwrite when he really came into the league. */
 test('draft: somebody long in the league is not offered, and a namesake leaves his draft alone', async ({ page }) => {
@@ -8,7 +9,7 @@ test('draft: somebody long in the league is not offered, and a namesake leaves h
     await draftAlone(page);
     const headline = page.locator('.pick-info:visible').first();
     await expect(headline).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
-    const veterans = () => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('db_players')))
+    const veterans = () => inStore(page, () => Object.entries(JSON.parse(localStorage.getItem('db_players')))
         .filter(([, p]) => p.n === 'Trey Smith'));
     const before = await veterans();
     expect(before.map(([, p]) => p.y), 'the seed has him in the 2021 draft').toEqual([2021]);

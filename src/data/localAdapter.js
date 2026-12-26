@@ -6,6 +6,7 @@
  * and holds the change for another try.
  */
 import { prefixedId } from '../utils/ids';
+import './storagePrefix';
 import { device } from './device';
 import { hydrateIfEmpty } from './hydrate';
 

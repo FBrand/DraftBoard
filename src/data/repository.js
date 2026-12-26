@@ -735,6 +735,8 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
     // Set while the browser cannot keep this person's changes.
     let unkept = false;
     const UNSAVED = 'This browser\'s storage is full or blocked, so your changes are not being kept. Free some space, then try again.';
+    // No button reloads for them: what was changed on this page would go with it.
+    const UNREAD_HERE = 'This browser\'s storage could not be read, so your saved work is not shown. What you change now is not kept: reloading the page, which tries the storage again, loses it.';
     device.onProblem((error) => {
         unkept = !!error;
         announce();
@@ -743,7 +745,8 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
     /** What the UI shows: are we saved, saving, behind, or beaten. */
     function syncState() {
         if (unkept) {
-            return { state: 'failed', unsaved: true, pending: pending.size, refused: 0, error: null, advice: UNSAVED };
+            const advice = device.readable() ? UNSAVED : UNREAD_HERE;
+            return { state: 'failed', unsaved: true, unread: !device.readable(), pending: pending.size, refused: 0, error: null, advice };
         }
         if (refused.size) {
             return {
@@ -945,6 +948,8 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
                 noted.delete(key);
                 continue;
             }
+            // A newer write of this page may have taken its place in that moment.
+            if (pending.get(key) !== write) continue;
             try {
                 if (write.doc === null) await adapter.remove(write.collection, write.id);
                 else if (write.merge && adapter.commit) {

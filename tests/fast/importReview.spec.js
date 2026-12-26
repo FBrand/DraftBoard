@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
+import { inStore } from '../support/kept';
 
 /**
  * An import is a proposal, not a bulk write.
@@ -14,7 +15,7 @@ import { expect, openWarm } from './helpers';
  * written while the question is open**: the dry-run parse resolves without
  * creating, so the registry must not move until Import is pressed.
  */
-const registrySize = (page) => page.evaluate(() =>
+const registrySize = (page) => inStore(page, () =>
     Object.keys(JSON.parse(localStorage.getItem('db_players') || '{}')).length);
 
 const csv = ['name,spot', 'Totally New Person,QB', 'Second New Person,RB'].join('\n');

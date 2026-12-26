@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
+import { inStore } from '../support/kept';
 
 const table = rows => `<table class="table-bordered"><tr><th>Pos</th><th>No</th><th>Player 1</th></tr>${rows}</table>`;
 const row = (pos, name, cls = '') => `<tr><td>${pos}</td><td>1</td><td><a class="${cls}">${name}</a></td></tr>`;
@@ -8,7 +9,7 @@ const HTML = table(row('QB', 'Quimby, Aldo', 'lc_gold')) + table(row('LB', 'Harr
 test('roster: a pasted depth chart is reviewed before anybody is stored', async ({ page }) => {
     await openWarm(page, 'roster');
     await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-    const made = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('db_players')))
+    const made = () => inStore(page, () => Object.values(JSON.parse(localStorage.getItem('db_players')))
         .filter(p => ['Aldo Quimby', 'Brice Harrowgate'].includes(p.n)).length);
 
     await page.locator('.top-actions button').last().click();

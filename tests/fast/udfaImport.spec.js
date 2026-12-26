@@ -1,12 +1,13 @@
 import { test } from '@playwright/test';
 import { expect, openWarm, gotoTab } from './helpers';
 import { draftAlone, ownPicks } from '../support/ownDraft';
+import { inStore } from '../support/kept';
 
 test('udfa: a file is reviewed, then everybody in it is signed', async ({ page }) => {
     await openWarm(page, 'draft');
     await draftAlone(page);
     await gotoTab(page, 'udfa');
-    const players = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('db_players')))
+    const players = () => inStore(page, () => Object.values(JSON.parse(localStorage.getItem('db_players')))
         .filter(p => ['Aldo Quimby', 'Brice Harrowgate'].includes(p.n)));
 
     await page.locator('button').filter({ hasText: /^More/ }).first().click();

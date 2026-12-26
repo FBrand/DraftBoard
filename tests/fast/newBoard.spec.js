@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
+import { inStore } from '../support/kept';
 
 /**
  * A board created in the app is its own board.
@@ -21,7 +22,7 @@ const rows = (page) => page.evaluate(() => ({
     unranked: [...document.querySelectorAll('.sg-row')].filter(r => r.innerText.includes('???')).length,
 }));
 
-const entriesPerBoard = (page) => page.evaluate(() => {
+const entriesPerBoard = (page) => inStore(page, () => {
     const out = {};
     for (let i = 0; i < localStorage.length; i += 1) {
         const k = localStorage.key(i);
@@ -37,7 +38,7 @@ test('scouting: a new empty board carries every player, unranked, without a relo
 
     const before = await rows(page);
     const boardsBefore = await entriesPerBoard(page);
-    const registryBefore = await page.evaluate(() =>
+    const registryBefore = await inStore(page, () =>
         Object.keys(JSON.parse(localStorage.getItem('db_players') ?? '{}')).length);
     expect(before.total).toBeGreaterThan(100);
 
@@ -61,7 +62,7 @@ test('scouting: a new empty board carries every player, unranked, without a relo
     for (const [id, count] of Object.entries(boardsBefore)) {
         expect(boardsAfter[id]).toBe(count);
     }
-    expect(await page.evaluate(() =>
+    expect(await inStore(page, () =>
         Object.keys(JSON.parse(localStorage.getItem('db_players') ?? '{}')).length)).toBe(registryBefore);
 
     // And it is still itself after a reload.

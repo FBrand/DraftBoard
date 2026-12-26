@@ -1,12 +1,13 @@
 import { test } from '@playwright/test';
 import { expect, openWarm, gotoTab } from './helpers';
 import { draftAlone, ownPicks } from '../support/ownDraft';
+import { inStore } from '../support/kept';
 
 /**
  * A finished draft is a record. Once you work in the next season it is there to
  * look at, and nothing on the screen may take a pick off it.
  */
-const picks = page => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('db_players')))
+const picks = page => inStore(page, () => Object.values(JSON.parse(localStorage.getItem('db_players')))
     .filter(p => p.y === 2026 && (p.k != null || p.u === true)).length);
 
 test('last season\'s draft cannot be undone, added to or reset from the next one', async ({ page }) => {

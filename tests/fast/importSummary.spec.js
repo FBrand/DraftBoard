@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
+import { inStore } from '../support/kept';
 
 /**
  * A board started from a CSV is a proposal: every row is reviewed, and nobody is
@@ -16,7 +17,7 @@ test('scouting: creating a board from a CSV reviews every row before writing', a
         '1.2,Arvell Reese,DL',
         '2.1,Completely Unknown Person,WR',
     ].join('\n');
-    const known = () => page.evaluate(() => (localStorage.getItem('db_players') || '').includes('Completely Unknown Person'));
+    const known = () => inStore(page, () => (localStorage.getItem('db_players') || '').includes('Completely Unknown Person'));
 
     await page.locator('button').filter({ hasText: /^More/ }).first().click();
     await page.locator('[role="menuitem"], .app-menu-item').filter({ hasText: /New Board/i }).first().click();
@@ -40,7 +41,7 @@ test('scouting: creating a board from a CSV reviews every row before writing', a
     await expect(dialog).toBeHidden();
 
     await expect.poll(known).toBe(true);
-    const placed = await page.evaluate(() => {
+    const placed = await inStore(page, () => {
         const [board] = Object.entries(JSON.parse(localStorage.getItem('db_boards'))).find(([, b]) => b.l === 'Summary Test');
         return Object.keys(JSON.parse(localStorage.getItem(`db_boards/${board}/entries`))).length;
     });

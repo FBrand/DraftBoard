@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { errorsOf, example, loaded, manage, open, serve } from './helpers';
 import { board, pickBoard, more, switcher } from '../support/header';
+import { inStore } from '../support/kept';
 
 /** The CSV version as somebody sees it: docs/PLAN-CSV-2026-12-25.md. */
 test('the folder is what a visitor sees, and nobody signs in', async ({ page }) => {
@@ -178,11 +179,16 @@ test('a visitor\x27s tag stays in this browser', async ({ page }) => {
 });
 
 test('a draft that cannot be read is not written over', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('csv:own_draft_s_2026',
-        JSON.stringify({ on: true, draftedPlayers: [null], ourPicksLeft: [1], currentPick: 1 })));
+    // As a page leaves a change the database had not confirmed: it is taken up at the next start.
+    await page.addInitScript(() => {
+        if (sessionStorage.getItem('seeded')) return;
+        sessionStorage.setItem('seeded', '1');
+        localStorage.setItem('csv:note_seed', JSON.stringify([{ key: ['draft', 's_2026', ''], v: 1,
+            doc: { on: true, draftedPlayers: [null], ourPicksLeft: [1], currentPick: 1 } }]));
+    });
     await open(page, 'draft');
     await expect(page.getByText('The draft could not be read')).toBeVisible();
-    const held = () => page.evaluate(() => window.localStorage.getItem('own_draft_s_2026'));
+    const held = () => inStore(page, () => localStorage.getItem('own_draft_s_2026'));
     const before = await held();
     expect(before).toContain('[null]');
     await page.locator('.left-panel .player-card').first().click();

@@ -1,8 +1,9 @@
 import { collectionGroup } from './emulator.mjs';
 import { test, expect, open } from './harness';
+import { inStore } from '../support/kept';
 
 /** Looking at the official chart must not make a copy of it: a copy no longer follows it. */
-const ownCharts = page => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('db_own_firebase_v1') ?? '{}').mine ?? {})
+const ownCharts = page => inStore(page, () => Object.keys(JSON.parse(localStorage.getItem('db_own_firebase_v1') ?? '{}').mine ?? {})
     .filter(k => k.includes('/charts/')));
 
 for (const email of [null, 'looking@example.com']) {

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
+import { inStore } from '../support/kept';
 
 /** A full-session file from before ids is reviewed, and comes back with them. */
 test('an old session file asks who is meant and stores his id', async ({ page }) => {
@@ -7,7 +8,7 @@ test('an old session file asks who is meant and stores his id', async ({ page })
     await page.waitForSelector('.rv-slot-name', { timeout: 30_000 });
 
     // Today's storage with one slot's id taken out, which is what an old file holds.
-    const { text, key, name, id } = await page.evaluate(() => {
+    const { text, key, name, id } = await inStore(page, () => {
         const data = Object.fromEntries(Object.keys(localStorage)
             .filter(k => k.startsWith('db_')).map(k => [k, localStorage.getItem(k)]));
         const rows = Object.keys(data).find(k => /\/charts\/rosterState\/.*rows$/.test(k));

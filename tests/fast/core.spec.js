@@ -19,6 +19,7 @@ import {
 // drift from how the document is actually written.
 import { playerFields } from '../../src/data/fieldNames.js';
 import { board, pickBoard } from '../support/header';
+import { inStore } from '../support/kept';
 
 test.describe('rendering', () => {
     test('every tab renders and the guide opens, with no console errors and no native dialogs', async ({ page }) => {
@@ -455,7 +456,7 @@ test.describe('what he plays and where he stands', () => {
             expect(await slotNames(page)).toContain('Test Tackle');
             await expect(page.locator('.roster-cuts')).not.toContainText('Test Tackle');
             // Read through the rename the store uses, so it cannot drift from it.
-            const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('db_players') || '{}'));
+            const stored = await inStore(page, () => JSON.parse(localStorage.getItem('db_players') || '{}'));
             const recorded = Object.values(stored)
                 .map(d => playerFields.fat(d))
                 .find(d => d.name === 'Test Tackle')?.position;
@@ -518,7 +519,7 @@ test.describe('the draft board in normal view', () => {
         // read {}, wound the draft back to nothing, and went on asserting about
         // a board with no drafted players on it.
         const FACTS = ['draftPick', 'draftYear', 'team', 'isUdfa'].map(f => playerFields.map[f]);
-        await page.evaluate(({ facts }) => {
+        await inStore(page, ({ facts }) => {
             // A pick is a FACT ON THE PLAYER — draftPick, team, draftYear on his
             // registry record — so winding the draft back to pick nine means
             // clearing those facts.
@@ -618,7 +619,7 @@ test.describe('when the store refuses', () => {
 
         // An unreachable store. Locally the only real way to fail is a full
         // quota; this is what offline looks like from in here.
-        await page.evaluate(() => {
+        await inStore(page, () => {
             window.__realSet = Storage.prototype.setItem;
             Storage.prototype.setItem = function (k, v) {
                 // Anything the depth chart writes, wherever it lives.
@@ -682,7 +683,7 @@ test.describe('when the store refuses', () => {
         await page.waitForSelector('.roster-grid', { timeout: 45_000 });
         const before = await slotNames(page);
 
-        await page.evaluate(() => {
+        await inStore(page, () => {
             window.__realSet = Storage.prototype.setItem;
             Storage.prototype.setItem = function (k, v) {
                 // Anything the depth chart writes, wherever it lives.

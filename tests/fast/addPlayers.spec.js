@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
+import { inStore } from '../support/kept';
 
 test('submitting Add Players adds each player, with a record of his own', async ({ page }) => {
     const errors = [];
@@ -19,7 +20,7 @@ test('submitting Add Players adds each player, with a record of his own', async 
     await modal.getByRole('button', { name: /to board$/ }).click();
     await expect(modal).toBeHidden({ timeout: 20_000 });
 
-    await expect.poll(() => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('db_players')))
+    await expect.poll(() => inStore(page, () => Object.values(JSON.parse(localStorage.getItem('db_players')))
         .filter(p => ['Aldo Quimby', 'Brice Harrowgate'].includes(p.n)).length), { timeout: 20_000 }).toBe(2);
     expect(errors).toEqual([]);
 });

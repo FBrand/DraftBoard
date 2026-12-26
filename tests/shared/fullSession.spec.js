@@ -77,10 +77,11 @@ for (const [build, base] of Object.entries(BUILDS)) {
 
         // Everything kept goes, as a new storage does. Who the viewer is stays: a
         // session file does not carry that, so it restores in the same browser.
-        await reloading(page, () => page.evaluate(() => {
-            const keys = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i));
-            keys.filter(k => k.startsWith('db_') || k.startsWith('own_draft_') || k === 'pending_writes_v1')
-                .forEach(k => window.localStorage.removeItem(k));
+        await reloading(page, () => page.evaluate(async () => {
+            const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+            const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_'));
+            const db = await request(indexedDB.open(name));
+            await request(db.transaction('records', 'readwrite').objectStore('records').clear());
             window.location.reload();
         }));
         await tab(page, 'roster');

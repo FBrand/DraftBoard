@@ -15,7 +15,7 @@ import { openWarm } from './helpers.js';
  * whether the next 71-byte write happens to fit, and a test that passes
  * because the write SUCCEEDED proves nothing at all.
  */
-test('a refused write is visible and explained', async ({ page }) => {
+test('a change the browser cannot keep is said, and stays on screen', async ({ page }) => {
     await openWarm(page, 'scouting');
     await page.locator('.sg-row').first().click();
     await expect(page.locator('.side-panel.right-panel')).toBeVisible();
@@ -25,11 +25,7 @@ test('a refused write is visible and explained', async ({ page }) => {
     await expect(page.locator('.sync-status')).toHaveCount(0);
 
     await page.evaluate(() => {
-        const real = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (k, v) {
-            if (String(k).startsWith('db_')) throw new DOMException('quota', 'QuotaExceededError');
-            return real.call(this, k, v);
-        };
+        IDBObjectStore.prototype.put = () => { throw new DOMException('quota', 'QuotaExceededError'); };
     });
 
     await page.locator('.side-panel.right-panel button').filter({ hasText: /Avoid/i }).first().click();
@@ -37,12 +33,11 @@ test('a refused write is visible and explained', async ({ page }) => {
     const widget = page.locator('.sync-status');
     await expect(widget).toBeVisible({ timeout: 10_000 });
     await expect(widget).toHaveClass(/sync-status--failed/);
-    // The advice is the useful half: "could not save" says to worry, "there is
-    // no room left, save to a file" says what to do.
-    await expect(widget).toContainText(/no room left/i);
+    // The advice is the useful half: it says what is wrong and what to do.
+    await expect(widget).toContainText(/not being kept/i);
     await expect(widget.getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(widget.getByRole('button', { name: 'Save to a file' })).toBeVisible();
 
-    // A quota failure is permanent, so it also gets said once, loudly.
-    await expect(page.locator('.app-toast')).toContainText(/still on screen/i);
+    // And the edit stays on screen: losing it silently is the worst outcome.
+    await expect(page.locator('.scouting-tag-btn.active, .scouting-tag-btn[aria-pressed=true]')).toHaveCount(1);
 });

@@ -15,6 +15,7 @@ import { chromium } from '@playwright/test';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { offline } from '../support/offline.js';
+import { inStore } from '../support/kept.js';
 import { smallClass } from '../support/smallClass.js';
 
 export const SNAPSHOT_PATH = 'test-results/.state-snapshot.json';
@@ -25,6 +26,17 @@ function shrink(state) {
     const stored = Object.keys(state).filter(k => k.startsWith('db_') && !k.startsWith('db_own_'));
     const small = smallClass(Object.fromEntries(stored.map(k => [k.slice(3), JSON.parse(state[k])])));
     return { ...state, ...Object.fromEntries(Object.entries(small).map(([p, docs]) => [`db_${p}`, JSON.stringify(docs)])) };
+}
+
+/**
+ * The data goes into a test's page as a note of changes the database has not
+ * confirmed, which the app takes up at its start (data/deviceStore.js).
+ */
+function asNote(state) {
+    const settings = Object.fromEntries(Object.entries(state).filter(([k]) => !k.startsWith('db_')));
+    const changes = Object.entries(state).filter(([k]) => k.startsWith('db_')).flatMap(([k, v]) => Object.entries(JSON.parse(v))
+        .map(([id, doc]) => ({ key: ['local', k.slice('db_'.length), id], v: 1, doc })));
+    return { ...settings, note_warm: JSON.stringify(changes) };
 }
 
 export default async function globalSetup(config) {
@@ -47,14 +59,14 @@ export default async function globalSetup(config) {
     await page.getByRole('button', { name: '🔎 Scouting', exact: true }).click();
     await page.waitForSelector('.sg-row', { timeout: 60_000 });
 
-    const state = await page.evaluate(() => Object.fromEntries(
+    const state = await inStore(page, () => Object.fromEntries(
         Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]),
     ));
 
     mkdirSync(dirname(SNAPSHOT_PATH), { recursive: true });
-    writeFileSync(SNAPSHOT_PATH, JSON.stringify(state));
+    writeFileSync(SNAPSHOT_PATH, JSON.stringify(asNote(state)));
     const small = shrink(state);
-    writeFileSync(SMALL_PATH, JSON.stringify(small));
+    writeFileSync(SMALL_PATH, JSON.stringify(asNote(small)));
     const count = s => Object.keys(JSON.parse(s.db_players)).length;
     console.log(`[globalSetup] players: ${count(state)} full, ${count(small)} small`);
     console.log(`[globalSetup] snapshot: ${Object.keys(state).length} keys`);

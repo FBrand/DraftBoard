@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from '@playwright/test';
 import { expect, openWarm, slotNames, dragTo, gotoTab } from './helpers';
+import { inStore } from '../support/kept';
 
 /**
  * A session file is somebody's whole offseason. What the app writes it has to
@@ -13,7 +14,7 @@ const bring = async (page, name, text) => {
         .setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
     await page.locator('.modal-overlay button, [role="dialog"] button').filter({ hasText: /Restore|Replace|Import/i }).last().click();
 };
-const stored = page => page.evaluate(() => Object.fromEntries(Object.keys(localStorage)
+const stored = page => inStore(page, () => Object.fromEntries(Object.keys(localStorage)
     .filter(k => k.startsWith('db_')).map(k => [k, localStorage.getItem(k)])));
 
 test('a session file brings everything back, and a damaged one changes nothing', async ({ page, isMobile }) => {

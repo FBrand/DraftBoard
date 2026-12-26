@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm, gotoTab } from './helpers';
+import { inStore } from '../support/kept';
 
 test('an undrafted signing imported into 2027 is recorded as 2027', async ({ page }) => {
     await openWarm(page, 'scouting');
@@ -19,7 +20,7 @@ test('an undrafted signing imported into 2027 is recorded as 2027', async ({ pag
         .setInputFiles({ name: 'roster.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await page.getByRole('button', { name: 'Import', exact: true }).click();
 
-    await expect.poll(() => page.evaluate(() => Object.values(
+    await expect.poll(() => inStore(page, () => Object.values(
         JSON.parse(localStorage.getItem('db_players') || '{}'),
     ).find(p => p.n === 'Gate Rookie')?.y), { timeout: 20_000 }).toBe(2027);
 });

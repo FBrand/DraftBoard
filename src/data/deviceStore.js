@@ -9,13 +9,13 @@
  * two tabs would overwrite each other's.
  *
  * A version on every record decides between an old note and a newer record.
+ *
+ * A database that could not be read is not an empty one. Until it has been read,
+ * what is written stays in memory: it was made over nothing, and must not reach
+ * the database or a note that the next page would lay over what is there.
  */
 const NOTE = 'note_';
 const keyOf = key => JSON.stringify(key);
-
-let counter = 0;
-/** Later is larger, across tabs as far as their clock can say. */
-const nextVersion = () => { counter = (counter + 1) % 1000; return Date.now() * 1000 + counter; };
 const copy = doc => (doc && typeof doc === 'object' ? structuredClone(doc) : doc);
 
 /**
@@ -32,9 +32,10 @@ export function createDeviceStore(backing, {
     const records = new Map();      // area + collection -> Map id -> { key, v, doc }
     const unconfirmed = new Map();  // key -> the change not yet confirmed
     let queued = [];
-    let sending = null;
+    let chain = Promise.resolve();   // one write after another
     let problem = null;
-    let usable = true;
+    let read = true;
+    let highest = 0;   // the latest version seen, so that a clock set back changes nothing
     let page = 0;   // a send begun before the last open() answers to nobody
     const listeners = new Set();
     const noteKey = `${NOTE}${tab}`;
@@ -43,6 +44,12 @@ export function createDeviceStore(backing, {
         if (!error && !problem) return;
         problem = error;
         listeners.forEach(fn => fn(error));
+    };
+
+    /** Later is larger, across tabs as far as their clock can say. */
+    const nextVersion = () => {
+        highest = Math.max(Date.now() * 1000, highest + 1);
+        return highest;
     };
 
     const at = ([area, collection]) => keyOf([area, collection]);
@@ -58,6 +65,7 @@ export function createDeviceStore(backing, {
 
     /** `ifV`: remove only if nobody has written it since that version. */
     const apply = ({ key, v, doc, gone, ifV }) => {
+        highest = Math.max(highest, v ?? 0);
         if (gone && ifV != null && record(key)?.v !== ifV) return;
         const place = at(key);
         if (gone) {
@@ -69,13 +77,13 @@ export function createDeviceStore(backing, {
         }
     };
 
-    const send = () => {
-        const mine = page;
-        sending ??= Promise.resolve().then(async () => {
-            const batch = queued;
-            queued = [];
-            if (!batch.length) return;
-            if (!usable) throw new Error('This browser gives no storage.');
+    /** Writes what is waiting. Resolves once that has been stored, or has failed. */
+    const flush = async (mine) => {
+        if (mine !== page) return;
+        const batch = queued;
+        queued = [];
+        if (!batch.length) return;
+        try {
             await backing.write(batch);
             if (mine !== page) return;
             batch.forEach((change) => {
@@ -83,17 +91,19 @@ export function createDeviceStore(backing, {
             });
             writeNote();
             report(null);
-        }).catch((error) => {
+        } catch (error) {
             if (mine !== page) return;
             // Still noted and in memory; tried again with the next change.
             queued = [...unconfirmed.values()];
             report(error);
-        }).finally(() => {
-            if (mine !== page) return;
-            sending = null;
-            if (queued.length && !problem) send();
-        });
-        return sending;
+        }
+    };
+
+    // The first link after a turn takes everything written in it.
+    const send = () => {
+        const mine = page;
+        chain = chain.then(() => flush(mine));
+        return chain;
     };
 
     /** Applies `changes` ({ key, doc } or { key, gone: true, ifV? }) as one. */
@@ -102,9 +112,11 @@ export function createDeviceStore(backing, {
         changes.forEach((change) => {
             const stamped = { ...change, doc: copy(change.doc), v: nextVersion() };
             apply(stamped);
+            if (!read) return;
             unconfirmed.set(keyOf(stamped.key), stamped);
             queued.push(stamped);
         });
+        if (!read) return Promise.resolve();
         writeNote();
         return send();
     }
@@ -131,8 +143,9 @@ export function createDeviceStore(backing, {
         try {
             (await backing.readAll()).forEach(r => apply(r));
         } catch (error) {
-            usable = false;
+            read = false;
             report(error);
+            return;
         }
         const left = leftNotes();
         left.flatMap(note => note.changes)
@@ -152,12 +165,12 @@ export function createDeviceStore(backing, {
 
     function reset() {
         page += 1;
-        sending = null;
+        chain = Promise.resolve();
         records.clear();
         unconfirmed.clear();
         queued = [];
         problem = null;
-        usable = true;
+        read = true;
     }
 
     const all = () => [...records.values()].flatMap(byId => [...byId.values()]);
@@ -180,9 +193,11 @@ export function createDeviceStore(backing, {
         /** The version another tab may have written since: the database's, or ours while unconfirmed. */
         async storedVersion(area, collection, id) {
             const key = [area, collection, id];
-            if (unconfirmed.has(keyOf(key)) || !usable) return record(key)?.v ?? null;
+            if (unconfirmed.has(keyOf(key)) || !read) return record(key)?.v ?? null;
             try { return (await backing.read(key))?.v ?? null; } catch { return record(key)?.v ?? null; }
         },
+        /** Whether the database has been read: without that, what is here is not what is kept. */
+        readable: () => read,
         /** What stops changes being kept, or null. */
         problem: () => problem,
         /** Hears when the changes cannot be kept (the error), and when they can again (null). */
@@ -191,11 +206,9 @@ export function createDeviceStore(backing, {
             if (problem) fn(problem);
             return () => listeners.delete(fn);
         },
-        /** Tries again what could not be kept. */
+        /** Tries again what could not be kept. A database never read needs a new page, not this. */
         retry() {
-            if (!problem) return send();
-            usable = true;
-            queued = [...unconfirmed.values()];
+            if (problem) queued = [...unconfirmed.values()];
             return send();
         },
         /** Resolves once everything written so far has been tried. */
