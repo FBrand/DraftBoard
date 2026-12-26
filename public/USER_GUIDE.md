@@ -122,7 +122,7 @@ published under it.
 This is where most of the work happens. A **board** is one person's ranking of
 the class. The app ships with **Consensus** and one per analyst, and you can
 make more — they are genuinely different boards, not different views of one
-list. Switch between them with **BOARD** in the top bar; past three boards the
+list. Switch between them with **BOARD** beside the title; past three boards the
 personal ones move into a dropdown so the bar stays readable.
 
 The screen reads left to right: your **ranking** in order, the same players
@@ -154,7 +154,7 @@ Every player sits in a **round** and a **tier** inside it (shown as `2.1`,
 **Total Rank** and **Position Rank** are counted off the board itself, so they
 can never disagree with where a card actually sits.
 
-The **board** and **group by** drop-downs are at the top. **More → Rename Board…**
+The **board** buttons and the **group by** drop-down are at the top. **More → Rename Board…**
 changes the name of the board on screen, and **Claim This Board** and **Release
 Ownership** are in the same menu.
 It is offered where you may change the board. Links to it keep working.
@@ -383,14 +383,14 @@ panel.
 
 ### Looking at somebody else's
 
-With a shared database, the selector at the top of each of the two screens
-switches between **yours**, the **official** one and another expert's. Theirs and
+With a shared database, the buttons at the top of each of the two screens
+switch between **yours**, the **official** one and another expert's. Theirs and
 the official one are to look at: nothing there can be changed, and your own is
 untouched. To take the official one over, use the buttons on your own screen.
 
 Beside it an expert chooses who sees theirs, for each screen separately:
 **Experts only** (the default), **Just you**, or **Everyone**. Somebody appears
-in the selector once they have a version of their own. As with boards, the
+among them once they have a version of their own. As with boards, the
 private version of an expert who has been removed becomes visible to the other
 experts.
 
