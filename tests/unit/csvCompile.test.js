@@ -75,6 +75,29 @@ describe('the example folder', () => {
 
     // The seed reads the facts file before the roster is in, so it knows less
     // about the veterans. Nothing it does know may differ here.
+    // Both ways: nobody more and nobody fewer, or the Draft and UDFA screens differ.
+    it('has the seed\'s picks and signings of the season, with and without ids', () => {
+        const of = (made, is) => Object.values(content(made).facts)
+            .filter(p => p.draftYear === 2026 && is(p)).map(p => p.name.replace('Peter Nygra', 'Pete Nygra')).sort();
+        for (const is of [p => p.isUdfa === true, p => p.draftPick != null]) {
+            const wanted = Object.values(seeded.facts).filter(p => p.draftYear === 2026 && is(p)).map(p => p.name).sort();
+            expect(of(built, is)).toEqual(wanted);
+            expect(of(bare, is)).toEqual(wanted);
+        }
+    });
+
+    it('takes an arrival as this year\'s signing only where no file says who signed', () => {
+        const roster = '2026/roster.csv';
+        const chart = 'name,position,school,spot,zone,arrival\nAl Ray,QB,X,QB,53,UDFA\nBo Day,QB,Y,QB,53,UDFA\n';
+        const udfaOf = files => Object.values(compile(files).collections.players)
+            .map(d => playerFields.fat(d)).filter(p => p.isUdfa).map(p => p.name).sort();
+        expect(udfaOf({ [roster]: chart })).toEqual(['Al Ray', 'Bo Day']);
+        expect(udfaOf({ [roster]: chart, '2026/picks.csv': 'name,position,school,overall,team\nAl Ray,QB,X,UDFA,KC\n' }))
+            .toEqual(['Al Ray']);
+        expect(udfaOf({ [roster]: chart, '2026/udfa_kc.csv': 'name,position,school,team\nBo Day,QB,Y,KC\n' }))
+            .toEqual(['Bo Day']);
+    });
+
     it('knows what the seed knows about every player, with and without ids', () => {
         // Without ids a nickname is another player: the seed files spell one two ways.
         for (const [made, extra] of [[built, []], [bare, ['Peter Nygra']]]) {

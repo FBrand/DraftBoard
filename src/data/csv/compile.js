@@ -224,6 +224,12 @@ export function compile(files) {
         : BASE[r.source]);
 
     const records = new Map();
+    // Where a season has a pick or signing file, it alone says who was drafted or
+    // signed that year: a chart's "UDFA" says how he came, not when.
+    const seasonsWith = kind => new Set(read.filter(f => f.kind === kind && f.entries).map(f => f.year));
+    const drafted = seasonsWith('picks');
+    const signed = seasonsWith('udfa');
+
     // The facts file adds to players the other files name; it makes none.
     for (const { id, rows: mine } of found.players.filter(p => p.rows.some(r => r.source !== 'players'))) {
         const ranked = best(mine, r => RANK[r.source]);
@@ -263,6 +269,10 @@ export function compile(files) {
             usedIn: [...new Set(mine.map(r => seasonId(r.season)))].sort(),
             inPools: [...new Set(mine.filter(r => r.source === 'board').map(r => seasonId(r.season)))].sort(),
         };
+        if (!picks.some(r => r.season === record.draftYear)) {
+            if (drafted.has(record.draftYear)) Object.assign(record, { draftPick: null, draftRound: null, isUdfa: null });
+            else if (signed.has(record.draftYear)) record.isUdfa = null;
+        }
         const at = Date.parse(stamp(Math.min(...mine.map(r => r.season))));
         Object.keys(record).forEach((k) => {
             if (record[k] === null || (Array.isArray(record[k]) && !record[k].length)) delete record[k];
