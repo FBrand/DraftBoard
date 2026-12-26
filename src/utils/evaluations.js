@@ -209,11 +209,14 @@ function locate(doc, handle) {
  * the shipped worked example then seeds itself into the same paths, where the
  * local overlay makes it WIN. A viewer opened a card and read the example
  * instead of the expert.
+ *
+ * @returns {Promise<boolean>} false when any of them could not be read
  */
 export async function openEvaluations(playerIds) {
     const ids = (playerIds == null ? [] : [].concat(playerIds).filter(Boolean))
         .flatMap(id => [id, ...mergedIds(id)]);
     await Promise.all(ids.map(id => store.ready(remarksPath(id))));
+    return ids.every(id => !store.readiness(remarksPath(id)).failed);
 }
 
 /** One owner's remarks, including any written under a record since merged in. */

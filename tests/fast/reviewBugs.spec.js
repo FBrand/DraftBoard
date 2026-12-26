@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from '@playwright/test';
 import { expect, openWarm, openCold, gotoTab } from './helpers';
 import { more } from '../support/header';
@@ -54,4 +55,25 @@ test('the picks column ends where the rounds do', async ({ page }) => {
     await openWarm(page, 'draft');
     await gotoTab(page, 'draft');
     await expect(page.locator('.tracker-pick')).toHaveCount(257, { timeout: 30_000 });
+});
+
+test('the board CSV carries the remarks of players not opened since the page loaded', async ({ page }) => {
+    test.skip(page.viewportSize().width < 800, 'on a phone the card covers the list');
+    await openWarm(page, 'scouting');
+    const panel = page.locator('.side-panel.right-panel');
+    for (const [row, text] of [[0, 'First mans note'], [1, 'Second mans note']]) {
+        await page.locator('.sg-row').nth(row).click();
+        const box = panel.locator('.scouting-list-add').first();
+        await box.locator('input').fill(text);
+        await box.locator('button').click();
+        await expect(panel.getByText(text)).toBeVisible();
+    }
+    await page.reload();
+    await expect(panel.getByText('Second mans note')).toBeVisible({ timeout: 30_000 });
+    const download = page.waitForEvent('download');
+    await page.locator('.top-panel .app-menu-trigger').click();
+    await page.getByRole('menuitem', { name: /Export Board CSV/i }).click();
+    const text = readFileSync(await (await download).path(), 'utf8');
+    expect(text).toContain('Second mans note');
+    expect(text).toContain('First mans note');
 });

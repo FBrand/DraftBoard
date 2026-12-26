@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import Toast from './Toast';
 import MaintainerControl from './MaintainerControl';
 import ScoutingGroupedList, { UnmatchedList } from './ScoutingGroupedList';
 import { GROUPINGS } from '../utils/grouping';
@@ -97,6 +98,8 @@ export default function ScoutingView({ players }) {
     // name against everybody already known before minting a record.
     const [pendingImport, setPendingImport] = useState(null);
     const [renaming, setRenaming] = useState(null);
+    const [toast, setToast] = useState(null);
+    const dismissToast = useCallback(() => setToast(null), []);
     // Removing a rankings-file player only HIDES him — the file still has him —
     // so there has to be a way back. Undo doesn't cover base data: it is shared
     // by every board, and rewinding one board's history must not silently
@@ -645,7 +648,13 @@ export default function ScoutingView({ players }) {
         rereadBoards();
     };
 
-    const handleExportSpreadsheet = () => {
+    const handleExportSpreadsheet = async () => {
+        // Remarks are loaded per player, and only the cards looked at have been.
+        // On a shared build this is one read for each player on the board.
+        if (ownerId && !await openEvaluations(effectivePlayers.map(p => p.id))) {
+            setToast({ message: 'Your remarks could not be read, so nothing was exported. Try again when online.', tone: 'error' });
+            return;
+        }
         const csv = exportBoardCSV(effectivePlayers, {
             entryFor: (p) => entryFor(p.name, p),
             // Mine. Remarks belong to a person, so a board export carries the
@@ -659,6 +668,7 @@ export default function ScoutingView({ players }) {
 
     return (
         <div className="roster-view">
+            <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
             {/* Until they arrive everybody looks unplaced, which reads as an
                 empty board. A line, not a screen: a load that fails must not
                 take the view with it. */}
