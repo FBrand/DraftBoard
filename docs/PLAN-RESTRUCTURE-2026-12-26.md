@@ -137,6 +137,14 @@ Risk: this carries the live draft. `writeRaces`, `writeFailure`, `retryQueue`,
 the shared browser tests must pass unchanged, apart from how a test builds the
 store.
 
+Change in behaviour, its own commit: a listener that dies on the shared build
+now reaches the repository. It never did: the adapter handed the callback to
+`follow`, which did not take it. A toast says that live updates stopped and to
+reload. A refusal stays silent and drops nothing, as today; the code that would
+have dropped the collection is gone, since nothing would start its listener
+again and an expert whose access is still being confirmed would lose sight of
+their own work.
+
 ## Step 4. The import cycle
 
 A leaf module `data/who.js` holds "who is signed in" and "is this an expert";

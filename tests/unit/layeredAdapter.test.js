@@ -47,6 +47,36 @@ describe('following', () => {
         expect(layered.readFailed('players')).toBe(true);
     });
 
+    const follower = async () => {
+        const src = pushable();
+        const repo = createRepository(createLayeredAdapter(src.adapter, {}));
+        const said = vi.fn();
+        repo.onWriteError(said);
+        await repo.ready('boards');
+        repo.follow('boards', () => {});
+        src.emit({ b_1: { l: 'Dan' } });
+        return { src, repo, said };
+    };
+
+    it('that dies is said by the repository, with what to do', async () => {
+        const { src, said } = await follower();
+
+        src.break(Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' }));
+
+        expect(said).toHaveBeenCalledWith(expect.objectContaining({
+            op: 'watch', advice: expect.stringMatching(/Live updates stopped.*Reload/),
+        }));
+    });
+
+    it('that is refused says nothing and takes nothing off the screen', async () => {
+        const { src, repo, said } = await follower();
+
+        src.break(Object.assign(new Error('denied'), { code: 'permission-denied' }));
+
+        expect(said).not.toHaveBeenCalled();
+        expect(repo.docs('boards')).toEqual({ b_1: { l: 'Dan' } });
+    });
+
     it('stops when told to', () => {
         const src = pushable();
         const layered = createLayeredAdapter(src.adapter, {});

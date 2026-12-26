@@ -40,10 +40,7 @@ export default function useStoreNotices(loading, setToast) {
             return;
         }
         if (op === 'watch') {
-            setToast({
-                message: `${advice ?? 'Live updates stopped.'} Reload to catch up.`,
-                tone: 'error',
-            });
+            setToast({ message: advice, tone: 'error' });
             return;
         }
         if (!permanent) return;

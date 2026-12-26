@@ -302,7 +302,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
     };
 
     if (remote.watch) {
-        adapter.watch = (path, onChange) => {
+        adapter.watch = (path, onChange, onError) => {
             // Following is reading: a later load() must not replace what arrives.
             read.add(path);
             let arrived = () => {};
@@ -323,6 +323,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
                     failed.add(path);
                     onRemoteError?.(path, error);
                     arrived();
+                    onError?.(error);
                 },
             );
             return () => { listeners.get(path)?.delete(listener); stop?.(); };

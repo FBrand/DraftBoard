@@ -376,29 +376,19 @@ export function createRepository(adapter = localAdapter) {
                 notify(collection);
             },
             (err) => {
-                // A denial (a board just went private, or an expert's own
-                // access changed under him) is not an outage. Firestore's
-                // own error code says which: `permission-denied` means the
-                // rules judged this specific request and said no, and will
-                // say no again forever, so retrying is pointless and raising
-                // the same "Live updates stopped" alarm a real connectivity
-                // failure gets would tell somebody his internet is broken
-                // when the honest answer is "not for you". Stop quietly and
-                // drop the stale cache instead of leaving the last thing he
-                // was allowed to see on screen forever.
-                if (classifyWriteError(err, { canRefetch: !!adapter.watch }).reason === 'permission-denied') {
-                    invalidate(collection);
-                    announce();
-                    notify(collection);
-                    return;
-                }
+                // Refused is an answer, not an outage: somebody was never to see
+                // this, or no longer is. What is on screen stays; dropping it
+                // would empty a person's own board whose access is only being
+                // confirmed, and nothing would start the listener again. What
+                // has to disappear leaves through the list it was in.
+                if (classifyWriteError(err, { canRefetch: !!adapter.watch }).reason === 'permission-denied') return;
                 reportWriteError({
                     collection,
                     id: null,
                     op: 'watch',
                     error: err,
                     permanent: false,
-                    advice: 'Live updates stopped. What is on screen is the last the store sent.',
+                    advice: 'Live updates stopped. What is on screen is the last the store sent. Reload to catch up.',
                 });
             },
         );
