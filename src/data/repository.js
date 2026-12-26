@@ -1136,76 +1136,39 @@ export function createRepository(adapter = localAdapter) {
      *   write out of the shared store however expert the writer is.
      */
     function commit(collection, changes, opts) {
-        const current = cache.get(collection) ?? {};
-        const next = { ...current };
-        changes.forEach(({ id, doc, merge }) => {
-            if (doc === null) delete next[id];
-            else if (merge) next[id] = { ...(next[id] ?? {}), ...doc };
-            else next[id] = doc;
-        });
-        cache.set(collection, next);
-        notify(collection);
-
-        const write = adapter.commit
-            ? adapter.commit(collection, changes, opts)
-            : Promise.all(changes.map(c => (c.doc === null
-                ? adapter.remove(collection, c.id)
-                : adapter.set(collection, c.id, c.doc))));
-
-        inFlight += 1;
-        const settled = changes.map(c => startSending(
-            collection, c.id, c.doc, c.doc === null ? 'remove' : 'set', c.merge,
-        ));
-        const rejected = new Set();
-        const cancelPersist = persistIfStillSending();
-        announce();
-        return Promise.resolve(write)
-            .then(() => { lastError = null; changes.forEach(c => landed(collection, c.id, c.doc, c.merge)); })
-            .catch(err => {
-                let verdict;
-                changes.forEach((c, i) => {
-                    verdict = failed({
-                        collection: collection, id: c.id, doc: c.doc, merge: c.merge,
-                        op: c.doc === null ? 'remove' : 'set', seq: settled[i].seq,
-                    }, err);
-                    if (verdict.permanent && !verdict.overtaken) rejected.add(collection);
-                });
-                reportWriteError({ collection: collection, id: null, op: 'commit', error: err, permanent: verdict.permanent, advice: verdict.advice });
-            })
-            .finally(() => { cancelPersist(); settled.forEach(done => done()); rejected.forEach(revert); persistQueue(); inFlight = Math.max(0, inFlight - 1); announce(); });
+        return writeBatch(changes.map(c => ({ ...c, collection })), 'commit',
+            adapter.commit && (() => adapter.commit(collection, changes, opts)));
     }
 
     /**
-     * Several documents across DIFFERENT collections, as one write —
-     * commit() only ever spanned one collection because that was this
-     * function's own shape, not a limit Firestore itself has (its writeBatch
-     * always could cross collections; see firebaseAdapter.js commitMany).
-     * Needed wherever two documents in different collections must land
-     * together or not at all — see boardRegistry.js claimBoard()/
-     * orphanBoard(), which move a board and its author record as one unit.
+     * Several documents across DIFFERENT collections, as one write, for two that
+     * must land together or not at all (see claimBoard and orphanBoard, which
+     * move a board and its author record as one unit).
      *
-     * Items are { collection, id, doc }. Mirrors commit() item for item,
-     * generalised to a per-item collection instead of one shared collection.
+     * Items are { collection, id, doc }.
      */
     function commitMany(items, opts) {
+        return writeBatch(items, 'commitMany', adapter.commitMany && (() => adapter.commitMany(
+            items.map(({ collection, id, doc, merge }) => ({ path: collection, id, doc, merge })), opts)));
+    }
+
+    /** What both kinds of batch do around the adapter's own call, `send`. */
+    function writeBatch(items, op, send) {
         const byCollection = new Map();
         items.forEach(({ collection, id, doc, merge }) => {
             if (!byCollection.has(collection)) byCollection.set(collection, { ...(cache.get(collection) ?? {}) });
             const next = byCollection.get(collection);
             if (doc === null) delete next[id];
-            // A merge changes the fields named. Applied to the cache the same
-            // way it will be applied to the store, so the two do not diverge
-            // over a field this caller never mentioned.
+            // A merge changes the fields named, in the cache as in the store, so
+            // the two do not diverge over a field this caller never mentioned.
             else if (merge) next[id] = { ...(next[id] ?? {}), ...doc };
             else next[id] = doc;
         });
         byCollection.forEach((next, collection) => { cache.set(collection, next); notify(collection); });
 
-        const write = adapter.commitMany
-            ? adapter.commitMany(items.map(({ collection, id, doc, merge }) => ({ path: collection, id, doc, merge })), opts)
-            : Promise.all(items.map(c => (c.doc === null
-                ? adapter.remove(c.collection, c.id)
-                : adapter.set(c.collection, c.id, c.doc))));
+        const write = send ? send() : Promise.all(items.map(c => (c.doc === null
+            ? adapter.remove(c.collection, c.id)
+            : adapter.set(c.collection, c.id, c.doc))));
 
         inFlight += 1;
         const settled = items.map(c => startSending(
@@ -1225,7 +1188,7 @@ export function createRepository(adapter = localAdapter) {
                     }, err);
                     if (verdict.permanent && !verdict.overtaken) rejected.add(c.collection);
                 });
-                reportWriteError({ collection: items[0]?.collection ?? null, id: null, op: 'commitMany', error: err, permanent: verdict.permanent, advice: verdict.advice });
+                reportWriteError({ collection: items[0]?.collection ?? null, id: null, op, error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
             .finally(() => { cancelPersist(); settled.forEach(done => done()); rejected.forEach(revert); persistQueue(); inFlight = Math.max(0, inFlight - 1); announce(); });
     }
