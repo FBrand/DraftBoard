@@ -89,3 +89,17 @@ describe('a write the store never answers', () => {
         expect(repo.syncState().state).toBe('saved');
     });
 });
+
+describe('two patches to one document, neither answered', () => {
+    beforeEach(() => { globalThis.resetStorage(); });
+
+    it('writes both down, not only the newer one', async () => {
+        const repo = createRepository(hangingAdapter());
+        await repo.ready('players');
+        repo.commit('players', [{ id: 'p1', doc: { school: 'Clemson' }, merge: true }]);
+        repo.commit('players', [{ id: 'p1', doc: { team: 'KC' }, merge: true }]);
+        await new Promise(r => setTimeout(r, 20));
+
+        expect(queued().find(w => w.id === 'p1').doc).toEqual({ school: 'Clemson', team: 'KC' });
+    });
+});

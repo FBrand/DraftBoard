@@ -193,7 +193,11 @@ export function createRepository(adapter = localAdapter) {
         if (id == null) return Object.assign(() => {}, { seq: 0 });
         const key = keyOf(collection, id);
         const seq = supersede(collection, id, doc, merge);
-        const write = { collection, id, doc, op, merge, seq };
+        let write = { collection, id, doc, op, merge, seq };
+        // A patch adds to one still unanswered, or the saved queue would hold
+        // only the newer one's fields.
+        const held = sending.get(key);
+        if (merge && doc && held?.doc) write = { ...write, doc: { ...held.doc, ...doc }, merge: held.merge };
         sending.set(key, write);
         const done = () => { if (sending.get(key) === write) sending.delete(key); };
         done.seq = seq;
