@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
     canonicalPosition, samePosition, compatiblePositions, rowsFor, COVERS,
-    getCompatible, setCompatible, parsePairs,
+    getCompatible, setCompatible,
 } from '../../src/utils/positionTaxonomy';
 
 /**
