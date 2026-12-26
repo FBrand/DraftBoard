@@ -6,3 +6,5 @@ import { backendName } from '../data/backend';
 export const isShared = () => repository.isLive();
 export const isSharedBuild = () => backendName() === 'firebase';
 export const myId = () => repository.identity();
+/** What is wrong with the data, where the store can tell: {list, failure}, or null. */
+export const dataReport = () => repository.adapter.report ?? null;

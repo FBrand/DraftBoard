@@ -4521,6 +4521,8 @@ body.export-mode .card-glow {
     cursor: pointer;
 }
 
+.data-problems { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; line-height: 1.5; overflow-wrap: anywhere; }
+
 /* The review of an import or of added players: one scrolling list, one block each. */
 .ap-title { margin-left: 12px; font-size: 0.8rem; font-weight: 400; color: var(--text-dim); }
 .add-prospects .ap-verify-list { flex: 1; min-height: 0; gap: 8px; }

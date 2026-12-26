@@ -19,7 +19,8 @@ import { createBoard, hasSharedBoard } from './utils/boardRegistry';
 import { invalidateBoards } from './hooks/useBoardRankings';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
-import { isSharedBuild } from './utils/session';
+import { isSharedBuild, dataReport } from './utils/session';
+import DataProblems from './components/DataProblems';
 import useStoreNotices from './hooks/useStoreNotices';
 import useBoardAccess from './hooks/useBoardAccess';
 import Toast from './components/Toast';
@@ -75,6 +76,10 @@ function App() {
   const [seasonOpen, setSeasonOpen] = useState(false);
   const [seasonEpoch, setSeasonEpoch] = useState(0);
   const [expertsModalOpen, setExpertsModalOpen] = useState(false);
+  const [report] = useState(dataReport);
+  const [problemsOpen, setProblemsOpen] = useState(false);
+  const [noData, setNoData] = useState(null);
+  React.useEffect(() => { report?.failure().then(setNoData); }, [report]);
 
   // Subscribed directly (not read once) so "Manage Experts…" appears the
   // moment sign-in actually resolves, rather than staying hidden until some
@@ -241,6 +246,7 @@ function App() {
               isExpertNow && !hasSharedBoard()
                 ? { label: 'New Consensus Board', onClick: handleCreateConsensus, title: 'A shared board nobody owns individually — offered once, when the season has none yet' }
                 : null,
+              report ? { label: 'Data problems…', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
               { label: 'Seasons…', onClick: () => setSeasonOpen(true), title: 'Switch season, roll over to a new one, or roll back' },
               { label: 'Export Full Session…', onClick: handleSessionExport, title: 'Every stage — draft, roster, FA, scouting — in one JSON file' },
               { label: 'Import Full Session…', file: { accept: '.json', onFile: handleSessionFile }, title: 'Replaces all current state' },
@@ -380,6 +386,7 @@ function App() {
           <button type="button" className="action-pill" onClick={() => window.location.reload()}>Reload</button>
         </div>
       )}
+      {noData && <div className="season-banner" role="alert"><span>{noData}</span></div>}
       {editRefusal({ kind: 'stage' })?.reason === 'unconfirmed' && (
         <div className="season-banner">
           <span>{editRefusal({ kind: 'stage' }).message}</span>
@@ -403,6 +410,8 @@ function App() {
         onClose={() => setSeasonOpen(false)}
         onChanged={() => setSeasonEpoch(n => n + 1)}
       />
+
+      {report && <DataProblems report={report} isOpen={problemsOpen} onClose={() => setProblemsOpen(false)} />}
 
       <ManageExpertsModal
         isOpen={expertsModalOpen}
