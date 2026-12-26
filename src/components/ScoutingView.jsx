@@ -649,9 +649,12 @@ export default function ScoutingView({ players }) {
     };
 
     const handleExportSpreadsheet = async () => {
-        // Remarks are loaded per player, and only the cards looked at have been.
-        // On a shared build this is one read for each player on the board.
-        if (ownerId && !await openEvaluations(effectivePlayers.map(p => p.id))) {
+        // Remarks are loaded per player, and only the cards looked at have been:
+        // on a shared build one read for each player on the board. A viewer is
+        // signed in anonymously and has none but their own, which need no read.
+        // Not `isExpert`: an expert whose access is unconfirmed has stored ones.
+        const stored = ownerId && !getCurrentUser()?.isAnonymous;
+        if (stored && !await openEvaluations(effectivePlayers.map(p => p.id))) {
             setToast({ message: 'Your remarks could not be read, so nothing was exported. Try again when online.', tone: 'error' });
             return;
         }
