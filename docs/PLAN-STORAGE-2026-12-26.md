@@ -1,7 +1,7 @@
 # Replacing localStorage
 
-Draft for review. Nothing here is built, and nothing is measured yet. The ideas
-are the Reviewer's, from reading the code.
+Draft for review. Nothing here is built. The ideas and the measurements are the
+Reviewer's.
 
 The user: "start planning localstore enhancment/replacement in your downtime."
 To the Reviewer: "No sync, no protection is accepted. Data deletion, storage
@@ -66,18 +66,41 @@ backup file.
 8. `storageBudget.js` and `seasonStorage.js` (396 lines) exist because of the
    5 MB and go, as far as nothing else needs them.
 
-## The main risk
+## Reload right after a change (measured)
 
-A reload right after a change. localStorage saves at once when the page closes;
-IndexedDB cannot promise that. Writes start immediately, and change-then-reload is
-measured in Chromium, Firefox and WebKit. If anything is lost, only the changes
-not yet confirmed are also noted in localStorage.
+Headless Playwright 1.55.1 on a throwaway page, not the app. WebKit here is the
+Linux port, not Safari. Leaving = reload in the same turn, one tick later, or
+closing the tab; 40 tries each.
+
+| Change, then leave | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| 1 document, IndexedDB | 120/120 | 120/120 | 119/120 |
+| 328 documents in one transaction, IndexedDB | 0/120 | 13/120 | 0/120 |
+| write started only in `pagehide`, IndexedDB (80 tries) | 0 | 0 | 0 |
+| localStorage, same cases | kept every time | every time | every time |
+
+A transaction was all or nothing. So IndexedDB alone loses large changes (an
+import, a rollover), and **a note in localStorage is needed**:
+
+- written at the moment of the change, removed when the transaction is confirmed;
+- read and applied at start before anything else is read, respecting the version,
+  so an old note does not go over a newer record;
+- one key per tab, or two tabs overwrite each other's notes;
+- the old entries stay and may already fill the 5 MB. If the note cannot be
+  written, IndexedDB goes on alone, and "not being kept" appears only if
+  IndexedDB fails too.
+
+Start-up, loading everything into memory (730 players, 10 experts' remarks, 9,081
+documents, 3.5 MB a season): 1 season 0.2-0.3 s; 10 seasons 2.0-2.8 s, 4.1 s on a
+Chromium slowed four times. One record per collection would be 0.5-0.8 s but
+rewrites a whole collection on every save, so one record per document stays.
 
 ## Order, each step usable on its own
 
-a. Measure: change then reload; start-up time with ten seasons in memory.
+a. Measure (done, above).
 b. The module, own work and the queue on Firebase and CSV.
-c. The local build.
+c. The local build. **b and c are released together**, so people start fresh
+   once. Before that release people have to be told to export.
 d. Persistence shown; the backup download, with a reminder of its age.
 e. Remove the size handling.
 f. Automatic backup copy to a chosen folder (Chrome and Edge on a computer).
@@ -87,6 +110,15 @@ g. Installable app, for Safari's 7-day deletion.
 only in a browser today stops showing: a local user's work, a viewer's own
 changes, an expert's unsent changes. The old entries are left untouched, and
 Export Full Session before the switch, imported after it, keeps the work.
+
+The small settings survive the fresh start and can point at what is gone:
+`own_season_v1` and `viewed_season_v1` at a season a viewer had started. The app
+then has to open in the show's season.
+
+Tests on the real app, beyond each step's own: change then reload with one
+document and with an import; a viewer's season settings after the fresh start; a
+Full Session file exported before the switch and imported after it, showing a
+viewer's own board, chart and draft, on local, Firebase and CSV.
 
 Each step gets its tests; 69 test files use localStorage, so shared helpers come
 first.
