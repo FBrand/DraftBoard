@@ -69,7 +69,8 @@ record and board fields.
   otherwise publish what was never published.
 - **An expert importing a file from before this step**, which does not say whose
   it is: if the one identity in its chart paths is theirs, everything is taken,
-  queue included. Another identity, or none: only own drafts and settings, and the
+  queue included. The identity is looked for in the unsent writes' paths too: an
+  expert's charts are in the database, so their file may hold no chart. Another identity, or none: only own drafts and settings, and the
   dialog says that work and unsent writes were left.
 - **A viewer importing an expert's file:** the chart becomes the viewer's own;
   unsent writes are dropped.
