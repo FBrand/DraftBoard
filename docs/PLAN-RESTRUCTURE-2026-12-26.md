@@ -168,6 +168,9 @@ has set it logs an error.
 
 Live Sync's side effects inside a state updater disappear with this.
 
+Difference: a pick the lead uses leaves "our picks left" (it used to come back
+with the follower's next read).
+
 ## Step 6. Chart editing once
 
 - `utils/chartEdits.js`: move a player, move a row, set spots, add a row, place
@@ -186,6 +189,9 @@ arrival, as on the roster.
   a player across boards. `ScoutingView` and `PlayerInfoModal` both use it, so
   there is one board editor.
 - `ScoutingControls.jsx` is split into one file per part of the card.
+
+Difference: a tier changed on the player card puts the player at the end of the
+tier, as in Scouting.
 
 ## Step 8. No tick counters, and no reload on air
 
