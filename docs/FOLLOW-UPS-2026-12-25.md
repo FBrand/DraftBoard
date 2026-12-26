@@ -42,6 +42,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A20 | Oversized functions, measured 26 Dec: `createRepository` 710 lines, `ScoutingView` 413 lines and complexity 63, `ScoutingControls` complexity 69, the roster chart screen 361 lines; 15 functions over 150 lines | Named in the review summary, never fixed. |
 | A21 | 12 lint rules switched off in the source (13 at the review) | Part of review S3, which was reported done. Mostly hook dependency lists. |
 | A22 | A corrected player name never reaches Roster or Free Agency, for anybody | The charts show the name stored in the slot (`formatName.js`, `DepthChartGrid`). Found by the Reviewer. |
+| A23 | `--gold` is used and never defined: the chosen board or chart name, its underline and the line under the top bar are not gold | Found 26 Dec writing `PLAN-STYLES`. Decide together with that plan: gold there would make the owner choice yellow. |
 
 ## B. Going live
 
