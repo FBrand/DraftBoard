@@ -99,10 +99,6 @@ export function createMemoryAdapter({ latency = 0, failWrites = false } = {}) {
             return prefixedId('a', taken);
         },
 
-        isExpert() {
-            return true;
-        },
-
         async load(collection) {
             await wait();
             return read(collection);

@@ -6,6 +6,8 @@ import { writeEntries, readEntries } from '../../src/data/boardEntries';
 import { addRemark, remarksFor, removeRemark, openEvaluations } from '../../src/utils/evaluations';
 import { writeChart, readChart } from '../../src/data/depthChartStore';
 import { listBoards } from '../../src/utils/boardRegistry';
+import { asExpert } from '../support/asExpert';
+
 
 beforeEach(async () => {
     globalThis.resetStorage();
@@ -13,6 +15,8 @@ beforeEach(async () => {
     await seedApp();
     await openRegistry();
 });
+
+asExpert();
 
 describe('a merge', () => {
     it('shows placements, facts and remarks on the kept player', async () => {

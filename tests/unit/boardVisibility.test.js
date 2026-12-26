@@ -1,10 +1,14 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { repository } from '../../src/data/repository';
 import { mayViewBoard } from '../../src/utils/boardRegistry';
+import { asExpert } from '../support/asExpert';
+
+asExpert();
 
 /** One rule for every view that offers a board. */
 const as = (who, { live = true } = {}) => {
     vi.spyOn(repository, 'isLive').mockReturnValue(live);
+    vi.spyOn(repository, 'canSignIn').mockReturnValue(live);
     vi.spyOn(repository, 'isExpert').mockReturnValue(who !== 'viewer');
     vi.spyOn(repository, 'identity').mockReturnValue(who === 'viewer' ? null : who);
 };

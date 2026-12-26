@@ -10,6 +10,7 @@ import {
 } from '../data/boardPool';
 import { openDepthCharts } from '../data/depthChartStore';
 import { openSetup } from '../utils/seasonInit';
+import { ensureOwnPlayers } from '../utils/seasonPlayers';
 import { withoutRemoved } from '../utils/prospects';
 import { identityKey } from '../utils/nameMatcher';
 import { openRegistry, byId } from '../utils/playerRegistry';
@@ -88,6 +89,7 @@ function boardsToOpen(all) {
 function loadPools({ allBoards = false } = {}) {
     return openBoards()
         .then(() => Promise.all([openRegistry(), openEvaluations(), openProspects(viewedSeason()?.id ?? null), openBoardEntries(boardsToOpen(allBoards)), openDepthCharts(viewedSeason()?.id ?? null), openSetup(viewedSeason()?.id ?? null)]))
+        .then(() => ensureOwnPlayers(viewedSeason()?.id ?? null))
         .then(() => {
         // Each board's pool, from its own entries. Every entry carries the
         // player id, so nothing here matches a name.

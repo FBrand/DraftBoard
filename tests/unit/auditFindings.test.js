@@ -8,6 +8,8 @@ import { listBoards } from '../../src/utils/boardRegistry';
 import { writeEntries, readEntries } from '../../src/data/boardEntries';
 import { boardFromEntries } from '../../src/data/boardPool';
 import { markSeason } from '../../src/utils/seasonPlayers';
+import { asExpert } from '../support/asExpert';
+
 
 /** One test for each thing the code audit of 9d1b2b6 reproduced. */
 beforeEach(async () => {
@@ -16,6 +18,8 @@ beforeEach(async () => {
     await seedApp();
     await openRegistry();
 });
+
+asExpert();
 
 const settle = () => new Promise(r => setTimeout(r, 20));
 

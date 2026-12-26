@@ -21,7 +21,7 @@ import { latestDraftPick, isUndraftedSigning, roundForPick, enteredElsewhen } fr
 import * as moves from '../utils/draftMoves';
 import { resolveAll, setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
-import { ensureAllPlayers } from '../utils/seasonPlayers';
+import { ensureAllPlayers, ensureOwnPlayers } from '../utils/seasonPlayers';
 import { indexOfPlayer } from '../utils/nameMatcher';
 
 /**
@@ -218,6 +218,7 @@ export const useDraftState = () => {
                 loadedSeason.current = viewedSeason();
                 const season = seasonId();
                 await Promise.all([openStages(season), openProspects(season), openDepthCharts(season), openSetup(season)]);
+                await ensureOwnPlayers(season);
                 const board = boardBySlug(params.get('board'));
                 await openBoardEntries(board?.id ? [board.id] : []);
                 // Who is in the pool, by id, from the board's own entries.
@@ -226,9 +227,12 @@ export const useDraftState = () => {
                 // Picks as documents — see data/draftStore.js. The blob is the
                 // older shape: read once, written out as picks, and dropped.
                 const sid = seasonId();
-                const own = repository.isLive() && !iAmLead(sid) ? readOwnDraft(sid) : null;
-                setAlone(!!own?.on);
-                let savedState = own?.on ? own : (hasDraft(sid) ? readDraft(sid) : null);
+                const own = !iAmLead(sid) ? readOwnDraft(sid) : null;
+                // Nobody leads a season only this person has, and picks stored for
+                // its year are another season's.
+                const theirsAlone = !!loadedSeason.current?.madeHere;
+                setAlone(theirsAlone || !!own?.on);
+                let savedState = theirsAlone || own?.on ? own : (hasDraft(sid) ? readDraft(sid) : null);
                 if (!savedState) {
                     const blob = readStage(DRAFT_STORAGE_KEY, sid);
                     if (blob) {

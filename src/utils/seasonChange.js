@@ -7,7 +7,7 @@ import { draftLead, removeDraft } from '../data/draftStore';
 import { ensureAllPlayers } from './seasonPlayers';
 import { initialiseSeason, openSetup } from './seasonInit';
 import { listBoards } from './boardRegistry';
-import { listSeasons, moveShow, setViewedSeason, showSeason, workingSeason } from './seasons';
+import { listSeasons, moveShow, setOwnSeason, setViewedSeason, showSeason, workingSeason } from './seasons';
 import { removeOwnDraft } from '../data/ownDraft';
 import { repository } from '../data/repository';
 import { amAdmin } from './people';
@@ -33,10 +33,14 @@ export async function startSeason(year) {
     // Already working there, or an older season: that is for looking at.
     if (found && !scrapped && from && n <= from.year) return null;
 
+    const expert = repository.isExpert();
+    // What somebody starts who is no expert is theirs, in their browser, until the
+    // same year is there for everybody.
+    const theirs = expert ? {} : { madeHere: true };
     // Keyed by year, so two experts rolling over at once make one season.
     const season = found
-        ? { ...found, status: 'open' }
-        : { id: `s_${n}`, year: n, status: 'open', createdAt: new Date().toISOString() };
+        ? { ...found, status: 'open', ...(scrapped ? { ...theirs, marked: false } : {}) }
+        : { id: `s_${n}`, year: n, status: 'open', createdAt: new Date().toISOString(), ...theirs };
 
     // What is carried over, and what must not be written over, is read before
     // anything is written.
@@ -47,11 +51,11 @@ export async function startSeason(year) {
     if (unread) throw new Error(UNREAD);
 
     // Written down before there is anything newer to mistake for it.
-    if (show && !repository.get(SETTINGS, 'show') && await amAdmin()) await moveShow(show.id);
+    if (expert && show && !repository.get(SETTINGS, 'show') && await amAdmin()) await moveShow(show.id);
     if (!found || scrapped) await write(SEASONS, seasonFields, season);
 
     initialiseSeason(season.id, { carryRosterFrom: from?.id ?? null });
-    if (!found) {
+    if (!found && expert) {
         // Flagged last: from here on clients load only the players it uses, so
         // whoever it carried over has to be marked first.
         season.marked = true;
@@ -71,23 +75,22 @@ async function enterSeason(season) {
     // A fixed id each, so arriving twice or at once makes one board.
     const board = (id, fields) => write(BOARDS_COLLECTION, boardFields, {
         id, ownerId: null, seasonId: season.id,
-        createdAt: new Date().toISOString(), ...fields,
+        createdAt: new Date().toISOString(), ...(repository.isExpert() ? {} : { madeHere: true }), ...fields,
     });
     if (!boards.some(b => !b.authorId)) {
         await board(`b_consensus_${season.id}`, {
             slug: 'consensus', label: 'Consensus', authorId: null, visibility: 'public', order: 0,
         });
     }
-    if (repository.isLive() && author && !boards.some(b => b.authorId === me)) {
+    if (repository.isExpert() && author && !boards.some(b => b.authorId === me)) {
         await board(`b_${me}_${season.id}`, {
             slug: author.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'board',
             label: author.name, authorId: me, ownerId: me, visibility: 'expert', order: boards.length + 1,
         });
     }
 
-    if (repository.isLive() && author) await setWorkingSeason(me, season.id);
-    // With nobody else to speak for, the show is wherever this person is.
-    if (!repository.isLive()) await moveShow(season.id);
+    if (!repository.isExpert()) setOwnSeason(season.id);
+    else if (author) await setWorkingSeason(me, season.id);
 
     setViewedSeason(season.id);
 }
@@ -101,13 +104,36 @@ const setWorkingSeason = (authorId, seasonId) => repository.commit(AUTHORS, [{
  * nobody who has signed in since there were seasons to choose.
  */
 function othersIn(seasonId) {
-    if (!repository.isLive()) return [];
+    if (!repository.isExpert()) return [];
     const me = repository.identity();
     return allOf(AUTHORS, 'author')
         .filter(a => a.id !== me && !a.deactivated && a.season === seasonId);
 }
 
 export const othersWorkingIn = seasonId => othersIn(seasonId).length > 0;
+
+/**
+ * The same for somebody who is no expert: only what is theirs goes. A season
+ * they started goes with everything in it; from one that is there for everybody,
+ * their own charts and draft.
+ */
+async function leaveAsVisitor(outgoing, previous) {
+    const sid = outgoing.id;
+    removeOwnDraft(sid);
+    const boards = new Set(outgoing.madeHere
+        ? listBoards(sid, { all: true }).filter(b => b.madeHere).map(b => b.id) : []);
+    const mine = `/scopes/${myScope()}/`;
+    await repository.forget((path, id) => {
+        if (!outgoing.madeHere) return path.startsWith(`seasons/${sid}/charts/`) && path.includes(mine);
+        return path.startsWith(`seasons/${sid}/`) || (path === SEASONS && id === sid)
+            || (path === 'draft_state' && id === sid)
+            || (path === BOARDS_COLLECTION && boards.has(id))
+            || (path.startsWith('boards/') && boards.has(path.split('/')[1]));
+    });
+    setOwnSeason(previous.id);
+    setViewedSeason(previous.id);
+    return { ok: true, dropped: outgoing, now: previous, scrapped: !!outgoing.madeHere };
+}
 
 /**
  * Takes this person back to the season before. The last one out scraps it: it
@@ -118,6 +144,7 @@ export async function scrapSeason() {
     if (!outgoing) return { ok: false, reason: 'no-current-season' };
     const previous = listSeasons().find(s => s.year < outgoing.year);
     if (!previous) return { ok: false, reason: 'nothing-underneath' };
+    if (!repository.isExpert()) return leaveAsVisitor(outgoing, previous);
 
     // Somebody may have arrived since this page was loaded.
     await repository.reread(AUTHORS);
@@ -157,7 +184,7 @@ export async function scrapSeason() {
     }
 
     const me = repository.identity();
-    if (repository.isLive() && me && oneOf(AUTHORS, 'author', me)) await setWorkingSeason(me, previous.id);
+    if (me && oneOf(AUTHORS, 'author', me)) await setWorkingSeason(me, previous.id);
     setViewedSeason(previous.id);
     return { ok: true, dropped: outgoing, now: previous, scrapped: last };
 }

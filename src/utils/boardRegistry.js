@@ -90,7 +90,9 @@ export async function openBoards() {
  * same on a board's placements; this is what keeps the views from offering it.
  */
 export function mayViewBoard(board) {
-    if (!board.authorId || !repository.isLive()) return true;
+    // Made by a visitor in this browser: theirs to see, and nothing to an expert.
+    if (board.madeHere) return !repository.isExpert();
+    if (!board.authorId || !repository.canSignIn()) return true;
     // An orphaned board is every expert's to see (SPEC §6).
     if (!board.ownerId && repository.isExpert()) return true;
     const visibility = board.visibility ?? 'expert';
@@ -243,6 +245,7 @@ export async function createBoard({ label, authorName = '', ownerId = null, visi
         // a reader to know the override exists.
         visibility: visibility ?? (authorId ? 'expert' : 'public'),
         seasonId: season.id,
+        ...(repository.isExpert() ? {} : { madeHere: true }),
         // Boards made in the app have no file behind them — they are seeded
         // from whatever is imported into them, or start empty.
         order: listBoards(season.id, { all: true }).length,

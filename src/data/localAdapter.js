@@ -117,15 +117,6 @@ export const localAdapter = {
         return prefixedId('a', taken);
     },
 
-    /**
-     * Always. There is no shared store to be refused by and no second person
-     * to be refused on behalf of — every write lands in this browser, which
-     * is the whole local-only app.
-     */
-    isExpert() {
-        return true;
-    },
-
     // Async by contract even though localStorage is synchronous, so callers
     // are written against the interface a network will have rather than the
     // one this happens to be.

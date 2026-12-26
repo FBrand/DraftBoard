@@ -925,6 +925,23 @@ export function createRepository(adapter = localAdapter) {
         notify(collection);
     }
 
+    /**
+     * Removes what this person holds that `match(path, id)` names, and leaves
+     * what is published as it is. Where the two are not kept apart, the store is
+     * theirs.
+     */
+    async function forget(match) {
+        if (adapter.own) adapter.own.forget(match);
+        else {
+            for (const path of await adapter.collections()) {
+                for (const id of Object.keys(await adapter.load(path))) {
+                    if (match(path, id)) await adapter.remove(path, id);
+                }
+            }
+        }
+        [...cache.keys()].forEach(path => invalidate(path));
+    }
+
     /** Forgets this person's private copy of a document. */
     function dropPrivate(collection, id) {
         adapter.own?.drop(collection, id);
@@ -1238,7 +1255,7 @@ export function createRepository(adapter = localAdapter) {
 
     return {
         ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, canSignIn, follow, get, all,
-        refusedWrites, discardRefused, reread, dropPrivate, scope, unscope, 
+        refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, adapter,
         identity, newAuthorId, isExpert, isQueued, hasUnread,

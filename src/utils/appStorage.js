@@ -17,6 +17,7 @@
 
 /** Fixed keys, one per thing. */
 const EXACT = [
+    'own_season_v1',           // the season a visitor works in
     'draft_board_view',        // last active tab
     'draft_board_focus',       // Draft's focus-mode toggle
     'athletic_matrix_url',     // configurable Athletic Matrix link (appLinks.js)

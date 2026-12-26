@@ -14,6 +14,9 @@ export function listSeasons({ all = false } = {}) {
     // is hidden, not deleted.
     return allOf(SEASONS, 'season')
         .filter(s => all || s.status !== 'scrapped')
+        // A season somebody made as a visitor is nothing to them as an expert: it is
+        // not there for everybody, and starting that year must create it.
+        .filter(s => !(s.madeHere && repository.isExpert()))
         .sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
 }
 
@@ -54,9 +57,19 @@ export function followShow(onChange) {
 export function workingSeason() {
     const me = repository.identity();
     const record = me ? repository.get(AUTHORS, me) : null;
-    const own = record?.[authorFields.map.season]
+    const theirs = record?.[authorFields.map.season]
         ?? (record ? repository.get(SETTINGS, 'show')?.f : null);
+    // Somebody who is no expert keeps the season they work in to themselves.
+    const own = repository.isExpert() ? theirs : ownSeason() ?? theirs;
     return listSeasons().find(s => s.id === own) ?? showSeason();
+}
+
+const OWN_KEY = 'own_season_v1';
+const ownSeason = () => {
+    try { return localStorage.getItem(OWN_KEY); } catch { return null; }
+};
+export function setOwnSeason(seasonId) {
+    try { localStorage.setItem(OWN_KEY, seasonId); } catch { /* a full browser keeps the show's */ }
 }
 
 export function currentSeason() {

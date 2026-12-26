@@ -2,9 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
 import { openBoards, listBoards, allBoards, boardById, boardBySlug, renameBoard, createBoard, isFrozen } from '../../src/utils/boardRegistry';
 import { authorOf, renameAuthor } from '../../src/utils/people';
-import { currentSeason, listSeasons, viewedSeason, setViewedSeason } from '../../src/utils/seasons';
+import { currentSeason, listSeasons, viewedSeason, setViewedSeason, moveShow } from '../../src/utils/seasons';
 import { startSeason, scrapSeason } from '../../src/utils/seasonChange';
 import { repository } from '../../src/data/repository';
+import { asExpert } from '../support/asExpert';
+
 
 /**
  * Boards, authors and seasons as records rather than filenames.
@@ -180,6 +182,8 @@ describe('rolling a season over', () => {
 });
 
 describe('rolling back', () => {
+    asExpert();
+
     it('refuses when there is nothing underneath — a season stack always has one', async () => {
         const out = await scrapSeason();
         expect(out).toEqual({ ok: false, reason: 'nothing-underneath' });
@@ -247,24 +251,30 @@ describe('looking at an archived season', () => {
         expect(made.id).not.toBe(viewedSeason().id);
     });
 
-    it('freezes its boards — a record of what somebody thought at the time', async () => {
-        const first = currentSeason();
-        await startSeason(first.year + 1);
-        setViewedSeason(first.id);
-
-        listBoards().forEach(b => expect(isFrozen(b)).toBe(true));
-    });
-
     it('does not freeze the current season’s boards', () => {
         listBoards().forEach(b => expect(isFrozen(b)).toBe(false));
     });
 
-    it('falls back to the current season when the stored one is gone', async () => {
-        const first = currentSeason();
-        const made = await startSeason(first.year + 1);
-        setViewedSeason(made.id);
-        await scrapSeason();
+    describe('for an expert', () => {
+        asExpert();
 
-        expect(viewedSeason().id).toBe(first.id);
+        it('freezes its boards — a record of what somebody thought at the time', async () => {
+            const first = currentSeason();
+            const made = await startSeason(first.year + 1);
+            // For an expert the show moves when somebody moves it.
+            await moveShow(made.id);
+            setViewedSeason(first.id);
+
+            listBoards().forEach(b => expect(isFrozen(b)).toBe(true));
+        });
+
+        it('falls back to the current season when the stored one is gone', async () => {
+            const first = currentSeason();
+            const made = await startSeason(first.year + 1);
+            setViewedSeason(made.id);
+            await scrapSeason();
+
+            expect(viewedSeason().id).toBe(first.id);
+        });
     });
 });

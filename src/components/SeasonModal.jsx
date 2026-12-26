@@ -1,5 +1,4 @@
 import { ConfirmDialog } from './Dialogs';
-import { isShared } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import React, { useEffect, useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
@@ -28,7 +27,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
     const [confirmingRollback, setConfirmingRollback] = useState(false);
     const [moving, setMoving] = useState(null);
     // Asked at every render: this is mounted before anybody is signed in.
-    const expert = isShared() && isExpert();
+    const expert = isExpert();
     const [, setHeard] = useState(0);
     useEffect(() => (isOpen && expert ? followAdmins(() => setHeard(n => n + 1)) : undefined), [isOpen, expert]);
     const admin = expert && isAdminEmail(currentUser()?.email);
@@ -45,8 +44,6 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
     const year = typed ?? (current ? String(current.year + 1) : '');
     const show = showSeason();
     const viewing = viewedSeason();
-    // A viewer looks at seasons. Starting or leaving one is an expert's act.
-    const mayChange = !isShared() || isExpert();
     const previous = seasons.find(s => current && s.year < current.year) ?? null;
 
     // Reload rather than re-render. A season change swaps the roster, the
@@ -153,11 +150,11 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                         </span>
                                         {isViewing && <span className="season-viewing">open</span>}
                                     </button>
-                                    {mayChange && current && s.year > current.year && (
+                                    {current && s.year > current.year && (
                                         <button type="button" className="ap-link" disabled={busy}
                                             onClick={() => enter(s.year)}>Work in {s.year}</button>
                                     )}
-                                    {isShared() && admin && s.id !== show?.id && (
+                                    {admin && s.id !== show?.id && (
                                         <button type="button" className="ap-link" disabled={busy}
                                             onClick={() => setMoving(s)}>Make it the show's</button>
                                     )}
@@ -176,7 +173,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                         />
                     )}
 
-                    {mayChange && (<>
+                    <>
                     <form className="season-new" onSubmit={create}>
                         <label htmlFor="season-year">Start a new season</label>
                         <div className="season-new-row">
@@ -196,7 +193,9 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                         </div>
                         <p className="season-note">
                             {current
-                                ? `You move into it, with a new board of your own. Others stay in ${current.year} until they move too.`
+                                ? (expert
+                                    ? `You move into it, with a new board of your own. Others stay in ${current.year} until they move too.`
+                                    : 'You move into it. It is kept in this browser.')
                                 : 'The first season.'}
                         </p>
                     </form>
@@ -218,7 +217,11 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                             </>
                         ) : (
                             <>
-                                <p className="season-warning">
+                                {!expert && <p className="season-warning">
+                                    You go back to <strong>{previous.year}</strong>. What you changed
+                                    for <strong>{current.year}</strong> in this browser is removed.
+                                </p>}
+                                {expert && <p className="season-warning">
                                     You go back to <strong>{previous.year}</strong>. Your roster and free agency
                                     for <strong>{current.year}</strong> are wiped.{' '}
                                     {othersWorkingIn(current.id)
@@ -228,7 +231,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                             too and the season is hidden.
                                         </>}
                                     {' '}Players and rankings stay.
-                                </p>
+                                </p>}
                                 <div className="season-confirm-row">
                                     <button type="button" className="action-button secondary"
                                         onClick={() => setConfirmingRollback(false)}>Stay in {current.year}</button>
@@ -238,7 +241,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                             </>
                         )}
                     </div>
-                    </>)}
+                    </>
                 </div>
             </div>
         </div>

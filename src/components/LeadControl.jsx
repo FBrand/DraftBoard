@@ -5,6 +5,7 @@ import { draftLead, iAmLead, claimLead, releaseLead, leadPending, hasOwnDraft } 
 import { isShared, myId, isSharedBuild } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/people';
+import { viewedSeason } from '../utils/seasons';
 import { currentUser } from '../utils/auth';
 
 /**
@@ -57,7 +58,8 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
         status = asked === 'claim' ? 'Claiming the lead…' : 'Releasing the lead…';
     } else if (independent) {
         status = 'Your own draft';
-        actions = [{ label: 'Follow the live draft', onClick: () => onIndependent(false), title: 'Yours is kept as it is.' }];
+        // A season only theirs has no live draft to follow.
+        actions = [!viewedSeason()?.madeHere && { label: 'Follow the live draft', onClick: () => onIndependent(false), title: 'Yours is kept as it is.' }];
     } else if (!canLead) {
         // Where nobody can ever lead, there is nothing to say about it.
         status = holder ? `Following ${holderName}` : isSharedBuild() ? 'No live draft yet' : null;
