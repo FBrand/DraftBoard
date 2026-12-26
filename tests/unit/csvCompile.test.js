@@ -80,7 +80,7 @@ describe('the example folder', () => {
         expect(draft.ourPicksLeft).toBeInstanceOf(Array);
         const season = Object.values(facts).filter(p => p.draftYear === 2026);
         expect(season.filter(p => p.draftPick != null)).toHaveLength(257);
-        expect(season.filter(p => p.isUdfa === true).length).toBeGreaterThan(0);
+        expect(season.filter(p => p.isUdfa === true)).toHaveLength(372);
     });
 
     it('keeps each board in its own file\'s order within a tier', () => {

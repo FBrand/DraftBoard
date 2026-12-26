@@ -770,13 +770,6 @@ export default function ScoutingView({ players }) {
                 </div>
             </div>
 
-            {/* A rankings file that contradicts itself was reported here. The
-                app does not read those files any more — a pool comes from the
-                board's entries, one document per player, so a duplicate is
-                impossible by construction and this could never fire again. The
-                check is the seeder's (scripts/seed/checkRankings.mjs), which
-                reports it while somebody can still fix the CSV. */}
-
             <div className="scouting-layout">
                 {showRanking && (
                 <ScoutingLeftPanel

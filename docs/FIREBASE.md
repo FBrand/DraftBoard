@@ -91,6 +91,7 @@ the file, and `consensus` is the shared one.
 nobody can invite anybody. The address must be exactly the one Google returns for
 the account.
 
+The script writes only to a project with no season and no board yet.
 `--wipe` empties a used project first. It keeps invites, admins and the experts'
 own profiles, and deletes everything else they entered. It lists that and asks
 for the project id before deleting, so run it in a terminal. With `--dry-run`

@@ -14,8 +14,8 @@ import { listSeasons } from '../../src/utils/seasons';
  * forgotten.
  *
  * There is no gate now, and nothing to forget. `openBoards()` is a loader.
- * Seeding belongs to the seeder (`scripts/seed/`), which runs at build time and
- * is not shipped; a local store is filled from what it produced
+ * Seeding belongs to the seeder (`scripts/seed-firestore.mjs`), which runs at
+ * build time and is not shipped; a local store is filled from what it produced
  * (`data/hydrate.js`) before anything renders.
  *
  * So these assert an absence, which is a weak kind of test — a loader that

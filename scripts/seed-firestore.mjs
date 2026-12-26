@@ -31,8 +31,10 @@
  *   # a fresh project's first admin; --wipe first empties a used one
  *   npm run seed:firestore -- --project <id> --key <file> --wipe --admin you@example.com
  *
- * --wipe lists what it will delete and asks for the project id; with --dry-run
- * and the key it only lists.
+ * It writes only to a project that has no season and no board yet: the ids
+ * follow from the files, so a second run would put the experts' work back to
+ * them. --wipe empties a used one first. It lists what it will delete and asks
+ * for the project id; with --dry-run and the key it only lists.
  *
  * GETTING THE KEY: Firebase console -> Project settings -> Service accounts ->
  * Generate new private key. It bypasses security rules entirely, which is the
@@ -134,16 +136,9 @@ function documentsBase(project, host) {
 }
 
 /**
- * Writes documents in batches, addressed by their full path.
- *
- * Each write is an upsert, but that does NOT make the script idempotent: the
- * ids come from the app's own generator and are fresh every run, so a second
- * run adds a second season, a second set of boards and 328 more player
- * records rather than replacing the first. Player duplicates are the damaging
- * one — the registry exists to stop one man having two records.
- *
- * So this is a ONE-SHOT tool for an empty project, and --wipe is how you get
- * an empty project. 500 writes is the documented per-commit ceiling.
+ * Writes documents in batches, addressed by their full path. Each write
+ * replaces what is there, which is why `refuseUsed` runs first.
+ * 500 writes is the documented per-commit ceiling.
  */
 async function commitAll(project, token, writes, { dryRun, host, chunk: size = 500 }) {
     const base = documentsBase(project, host);
@@ -199,8 +194,7 @@ async function commitAll(project, token, writes, { dryRun, host, chunk: size = 5
 }
 
 /**
- * Empties the project, so a seed starts from nothing. The ids are fresh each
- * run: without this a second seed sits beside the first.
+ * Empties the project, so a seed starts from nothing.
  *
  * Kept, because a person has them and no seed can bring them back: invites,
  * admins, and every profile and published name except the seed's own
@@ -287,6 +281,19 @@ async function wipe(project, token, { host, preview = false }) {
     }
 }
 
+/** Stops before the first write if somebody's season or board is already there. */
+async function refuseUsed(project, token, { host }) {
+    for (const collection of ['seasons', 'boards']) {
+        const res = await fetch(`${documentsBase(project, host)}/${collection}?pageSize=1`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error(`Could not look for ${collection} (HTTP ${res.status}): ${(await res.text()).slice(0, 300)}`);
+        if ((await res.json()).documents?.length) {
+            throw new Error(`${project} already has ${collection}. Writing would put them back to the files; --wipe empties it first. Nothing was written.`);
+        }
+    }
+}
+
 /** Goes on only if the project id is typed. No answer, or no terminal to ask in, is a no. */
 async function confirmByName(project) {
     const lines = createInterface({ input: process.stdin, output: process.stdout });
@@ -320,11 +327,11 @@ async function firstAdmin(project, token, { host }, email) {
 // Build the documents from the data files
 // ---------------------------------------------------------------------------
 
-/** Every CSV under `folder`, by its path in it. */
-function readFolder(folder) {
+/** Every CSV under `folder`, by its path in it, decoded as the app decodes an import. */
+function readFolder(folder, decodeText) {
     return Object.fromEntries(readdirSync(folder, { recursive: true })
         .filter(path => /\.csv$/i.test(path))
-        .map(path => [path, readFileSync(resolvePath(folder, path), 'utf8')]));
+        .map(path => [path, decodeText(readFileSync(resolvePath(folder, path)))]));
 }
 
 async function build() {
@@ -339,14 +346,14 @@ async function build() {
     }
     const { compile } = await import(`${ROOT}/src/data/csv/compile.js`);
     const { boardFields, authorFields, seasonFields } = await import(`${ROOT}/src/data/fieldNames.js`);
+    const { decodeText } = await import(`${ROOT}/src/utils/csvFile.js`);
 
     const folder = resolvePath(ROOT, opts.data ?? 'data-example');
-    const { collections, problems } = compile(readFolder(folder));
+    const { collections, problems } = compile(readFolder(folder, decodeText));
     // Printed, not fatal: a contradictory row is resolved and the seed is usable.
     problems.forEach(p => console.warn(`  ${p.file}${p.line ? `:${p.line}` : ''}: ${p.text}`));
 
-    const boards = Object.entries(collections.boards ?? {}).map(([id, doc]) => ({ id, ...boardFields.fat(doc) }));
-    if (!boards.length) throw new Error(`No boards in ${folder}.`);
+    if (!Object.keys(collections.boards ?? {}).length) throw new Error(`No boards in ${folder}.`);
     const [seasonId, doc] = Object.entries(collections.seasons)
         .sort((a, b) => seasonFields.fat(b[1]).year - seasonFields.fat(a[1]).year)[0];
     const season = { id: seasonId, ...seasonFields.fat(doc) };
@@ -372,6 +379,7 @@ async function build() {
         Object.values(collections.boards).forEach((b) => { b[boardFields.map.authorId] = null; });
     }
 
+    const boards = Object.values(collections.boards).map(doc => boardFields.fat(doc));
     const writes = Object.entries(collections).flatMap(([collection, docs]) =>
         Object.entries(docs).map(([id, doc]) => ({ path: `${collection}/${id}`, doc })));
     return { writes, season, boards };
@@ -459,6 +467,7 @@ if (opts.dryRun) {
 
 const token = opts.host ? 'owner' : await accessToken(opts.key);
 if (opts.wipe) await wipe(opts.project, token, { host: opts.host });
+else await refuseUsed(opts.project, token, { host: opts.host });
 console.log(`Writing to ${opts.project}${opts.host ? ` (emulator at ${opts.host})` : ''}...`);
 await commitAll(opts.project, token, writes, { dryRun: false, host: opts.host, chunk: opts.chunk });
 if (opts.admin) await firstAdmin(opts.project, token, { host: opts.host }, opts.admin);
