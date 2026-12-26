@@ -35,7 +35,8 @@ test('picks made on one page of the lead stand while a second, slower one is ope
         await pick(laptop);
         await expect(clock(laptop)).toContainText(`#${n}`);
     }
-    await expect.poll(stored, { timeout: 30_000 }).toBe(12);
+    // Late is fine on a busy machine, lost is not: measured 8 s behind under load.
+    await expect.poll(stored, { timeout: 90_000 }).toBe(12);
     await expect(clock(tablet)).toContainText('#12', { timeout: 60_000 });
     await laptop.waitForTimeout(3000);
     expect(await stored()).toBe(12);
