@@ -3,12 +3,16 @@
 Sources: all your December messages (266, including the pasted issue lists),
 `BUGS.md`, `ROADMAP.md`, `PLAN-2026-12-22.md`, `REBUILD-PLAN.md` and the coverage
 table. The plan is built except the relay (K), the reading half of publishing
-(O) and I5. Nothing below is started, and listing it is not approval.
+(O) and I5. Nothing below is started unless its row says so, and listing it is not approval.
 
 ## Now
 
 | # | What |
 |---|---|
+| N3 | No sign-in means everybody is a viewer (`PLAN-NOLOGIN-2026-12-26.md`): built, includes season rollover on the CSV build; not pushed. |
+| N4 | Your item: viewing the official roster or free agency while not maintaining it makes the switcher jump right (1243 px on Roster, 1172 px on Free Agency at 1600 px wide). Needs its own plan. |
+| N5 | Your item: visibility in your yellow style everywhere, owner in the older white one, clearly distinguishable. Needs its own plan. |
+| N6 | Your item: a new season creates the official free agency, empty. Needs its own plan, a rules change and your go for the rules deploy. |
 | N1 | (done 25 Dec) `firebase0.2` pushed up to `de1c075` and deployed. |
 | N2 | (explained 26 Dec, no fault) "Can only select my own roster while maintaining official": the 2027 official roster has never been published, and "Official" is offered only once something is. The show's 2026 season has both official charts. To get it: claim the 2027 official roster and press `Make official`. |
 
@@ -31,10 +35,13 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A13 | A refused write replaces a newer unanswered one of the same record in the saved queue (rare) | A reload at that moment forgets the newer edit. Older than the restructure. |
 | A14 | The first board switch after a page load shows every player unplaced for about 0.1 s | Seen by the Reviewer on the shared build; cause not found. Before the restructure the page reloaded there. |
 | A15 | "Start Clean Slate" is removed from the menu (26 Dec) | To be rebuilt for several users and several seasons. |
-| A16 | Six files import each other in a loop: `seasons`, `seasonInit`, `rosterState`, `chartState`, `permissions`, `boardRegistry` (was 18) | Code review S6. |
+| A16 | (fixed: no import loop left, measured 27 Dec over 168 files) Six files imported each other in a loop | Code review S6. |
 | A17 | Tests still wait fixed times | Code review D7. Slow, and they fail under load. |
 | A18 | Never reviewed: the second half of `firestore.rules` line by line, phone performance, the look beyond the headers. Complexity not re-measured since the restructure | From the code review of 26 Dec. |
 | A19 | `scripts/build-player-facts.mjs` reads two files that exist only in the main checkout | Your answer (26 Dec): keep them local. |
+| A20 | Oversized functions, measured 27 Dec: `createRepository` 710 lines, `ScoutingView` 413 lines and complexity 63, `ScoutingControls` complexity 69, the roster chart screen 361 lines; 15 functions over 150 lines | Named in the review summary, never fixed. |
+| A21 | 12 lint rules switched off in the source (13 at the review) | Part of review S3, which was reported done. Mostly hook dependency lists. |
+| A22 | A corrected player name never reaches Roster or Free Agency, for anybody | The charts show the name stored in the slot (`formatName.js`, `DepthChartGrid`). Found by the Reviewer. |
 
 ## B. Going live
 
@@ -51,7 +58,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | # | What | Waits for |
 |---|---|---|
 | C1 | Replace `localStorage` (IndexedDB or other) | you |
-| C2 | Then: discard cached remarks (I5), show storage in use, keep unsaved changes when storage is full, and the limit of three to five seasons per browser | C1 |
+| C2 | Then: discard cached remarks (I5), show storage in use, keep unsaved changes when storage is full (until then the one known difference between the builds, which IndexedDB has to remove: with a full browser a viewer on Firebase or CSV keeps the tag on screen with "your changes are not being kept", while local counts it as refused, takes it off the screen, and its toast wrongly says "Your work is still on screen"), and the limit of three to five seasons per browser | C1 |
 | C3 | Relay and snapshot host (K, and the reading half of O). Not needed for going live (your answer, 25 Dec). | you |
 | C4 | Version that reads CSV files and writes nothing back. Built 26 Dec (`PLAN-CSV-2026-12-25.md`); served at `/csv/`. Open: the data repository, and what the root address shows. | you |
 | C5 | Other backends (Postgres, SQLite, MongoDB, Redis, S3, Supabase, own JSON store) | you |
