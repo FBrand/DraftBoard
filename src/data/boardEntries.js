@@ -79,15 +79,7 @@ export function entryDocId(boardId, entry) {
     return entry.playerId || identityKey(entry.name, entry.position);
 }
 
-/**
- * The documents on one board, moving them off the shared collection if that is
- * still where they are.
- *
- * Read once, rewritten at the board's own path, and dropped from the old one —
- * the same shape of migration the roster used moving from a stage blob to
- * rows. It runs at most once per board, because after it the old collection
- * has nothing under that prefix.
- */
+/** The documents on one board. */
 function onBoard(boardId) {
     const own = repository.docs(entriesPath(boardId)) ?? {};
     return Object.entries(own).filter(([, doc]) => doc);

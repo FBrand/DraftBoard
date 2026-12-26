@@ -75,15 +75,7 @@ export function classifyWriteError(error, opts) {
     const code = typeof error?.code === 'string' ? error.code : null;
 
     if (isQuotaError(error)) {
-        // MEASURED, not guessed. The advice used to be a fixed sentence — save
-        // to a file, clear old seasons — which is the right instruction and says
-        // nothing about this browser: how much is in use, what is using it, and
-        // whether anything here can safely go.
-        //
-        // This is also what utils/storageBudget.js is for, and until now it had
-        // no caller in src/ at all: measured, tested, and never asked. The audit
-        // called that out as the same pattern one phase earlier, where eviction
-        // was written and never wired.
+        // Measured, so the advice says what is in use and whether anything may go.
         const plan = evictionPlan({ canRefetch: !!opts?.canRefetch, assumeFull: true });
         const used = `${human(plan.total)} of ${human(plan.budget)} in use`;
         return {

@@ -133,8 +133,8 @@ service cloud.firestore {
     }
 
     // Owned by ME, or SHARED (no author at all — consensus is the case that
-    // matters, derived rather than written by a person). Any expert may
-    // maintain a shared board. An ORPHANED board (has an author, o is null —
+    // matters, derived rather than written by a person; only its maintainer
+    // writes it, see mayWriteBoard). An ORPHANED board (has an author, o is null —
     // a personal board nobody has claimed yet) is deliberately NOT covered:
     // it is readable by any expert (see boardVisible) but writable by nobody
     // except the specific act of claiming it, which the boards update rule
@@ -241,17 +241,8 @@ service cloud.firestore {
     }
 
     // Whether this board's ENTRIES (the rankings themselves) are visible to
-    // the caller. The board document is NOT gated this way — see the read
-    // rule on /boards below — because a rule on a LISTED collection that
-    // reads its own resource.data is evaluated once against an empty
-    // stand-in: `.get(field, default)` silently returns the default and lets
-    // the whole collection through (a leak), while a bare field read throws
-    // and denies the whole collection (breaking every viewer's board list).
-    // Measured against a real emulator, not theoretical. A get() on ONE
-    // document, addressed by the path variable boardId, has neither failure
-    // mode — which is why entries (queried per-board, one path variable) can
-    // be gated this way and the boards collection (queried flat, no
-    // per-document variable to key on) cannot.
+    // the caller. The board documents have their own read rule below; entries
+    // are asked by the board id in their path, one get() each.
     //
     // boardExists(boardId) is checked FIRST via short-circuit, same as
     // ownsBoard() above — never hoisted into a `let` ahead of it, which

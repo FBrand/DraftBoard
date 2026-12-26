@@ -19,9 +19,9 @@
  * adapter and may take as long as a network does. Writes update memory first
  * and notify subscribers, so the UI moves at once and the store catches up.
  *
- * The honest limitation: a failed write has already been shown as succeeded.
- * With localStorage that only happens on a full quota. With a network it will
- * happen for real, and this is where the rollback goes.
+ * So a write is on screen before it has landed. One that does not reach the
+ * store is queued and retried; one the store refuses is taken off the screen
+ * and kept apart. See flush() and failed().
  */
 // Both read storage when first loaded, so the prefix has to be in place before
 // them, however the bundler splits the chunks.

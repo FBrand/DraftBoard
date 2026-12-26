@@ -7,7 +7,7 @@ name: Tests
 # suite existed, was thorough, and ran only when somebody remembered, because
 # it needs a JVM and the emulator and so was kept out of `npm test`.
 #
-# CI is where that dependency is cheap. Every push now runs it.
+# CI is where that dependency is cheap: every push to the branches below runs it.
 on:
   push:
     branches: [ master, pastel-lantern, firebase, firebase0.2 ]
