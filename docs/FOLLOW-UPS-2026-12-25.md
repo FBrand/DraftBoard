@@ -44,6 +44,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A22 | A corrected player name never reaches Roster or Free Agency, for anybody | The charts show the name stored in the slot (`formatName.js`, `DepthChartGrid`). Found by the Reviewer. |
 | A23 | `--gold` is used and never defined: the chosen board or chart name, its underline and the line under the top bar are not gold | Found 26 Dec writing `PLAN-STYLES`. Decide together with that plan: gold there would make the owner choice yellow. |
 | A24 | The maintainer line above the official bar on Roster and Free Agency sits flush against the left edge of the window | Seen in a screenshot, 26 Dec. |
+| A25 | A Full Session file does not restore a signed-out viewer's chart in another browser on Firebase or CSV: their work is filed under an identity the file does not carry | Found 26 Dec testing export and import. In the same browser it works. |
 
 ## B. Going live
 
