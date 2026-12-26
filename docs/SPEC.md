@@ -485,6 +485,8 @@ The app runs against a swappable backend, and **one of the options is local only
 Local-only and shared are deployments of one product, not two branches of
 it. §6 applies where there is a backend and is silent otherwise.
 Backends might be: Firebase, custom SQL based backend, static file (CSV) ingestion.
+A file backend is read-only: everybody sees what the files hold, nobody signs in,
+and what a visitor changes stays in their browser.
 
 ### 12.1 Position: global base, per-board override
 

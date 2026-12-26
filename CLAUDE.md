@@ -267,8 +267,10 @@ multiplies the sites — the gate is what gets forgotten.
 
 Seeding may live in exactly two kinds of place: **a seeder** or **a dedicated
 storage adapter**. An adapter may copy documents in; it may not parse a CSV,
-decide what a default board is, or match a name. Anything else holding seeding
-logic is a defect to report, not a thing to thread another condition through.
+decide what a default board is, or match a name. The CSV backend is the
+exception: reading files and matching the rows in them is its job, and the code
+for it stays in `src/data/csv/`. Anything else holding seeding logic is a defect
+to report, not a thing to thread another condition through.
 
 "Create board from CSV" is an IMPORT — a file somebody chooses
 (`utils/boardImport.js`) — not seeding. The setup script also makes the first
