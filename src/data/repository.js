@@ -873,6 +873,13 @@ export function createRepository(adapter = localAdapter) {
         retryTimer = setTimeout(() => { retryTimer = null; flush(); }, wait);
     }
 
+    /** Takes refused fields out of a newer patch that was carrying them along. */
+    function withdraw(key, seq, doc) {
+        const later = sending.get(key);
+        if (!doc || !later?.doc || !(later.seq > (seq ?? 0))) return;
+        later.doc = Object.fromEntries(Object.entries(later.doc).filter(([f]) => !(f in doc)));
+    }
+
     /**
      * A write that did not land: refused work is held apart and leaves the
      * screen, unreached work is queued. Returns whether it was refused.
@@ -888,6 +895,7 @@ export function createRepository(adapter = localAdapter) {
             // A newer write waiting for the same document stays waiting.
             if ((pending.get(key)?.seq ?? 0) <= (write.seq ?? 0)) pending.delete(key);
             refused.set(key, { ...current, error: err, advice: verdict.advice });
+            withdraw(key, write.seq, current.doc);
             gaveUp = true;
             persistQueue();
         } else {

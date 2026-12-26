@@ -103,3 +103,23 @@ describe('two patches to one document, neither answered', () => {
         expect(queued().find(w => w.id === 'p1').doc).toEqual({ school: 'Clemson', team: 'KC' });
     });
 });
+
+describe('the older of two patches is refused while the newer is unanswered', () => {
+    beforeEach(() => { globalThis.resetStorage(); });
+
+    it('takes the refused field off the screen', async () => {
+        const answers = [];
+        const adapter = {
+            ...hangingAdapter(),
+            commit: () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
+        };
+        const repo = createRepository(adapter);
+        await repo.ready('players');
+        repo.commit('players', [{ id: 'p1', doc: { school: 'Clemson' }, merge: true }]);
+        repo.commit('players', [{ id: 'p1', doc: { team: 'KC' }, merge: true }]);
+        answers[0].reject(Object.assign(new Error('no'), { code: 'permission-denied' }));
+        await new Promise(r => setTimeout(r, 20));
+
+        expect(repo.get('players', 'p1')).toEqual({ team: 'KC' });
+    });
+});
