@@ -28,8 +28,8 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A6 | Reads per first visit | About 1,770 on the seed data. Not re-measured against what the app loads now. |
 | A7 | Phone test configuration | Most specs failed under `playwright.phone.config.js` for mechanical reasons. Not re-run since September. |
 | A8 | Local build wrote 7 records of its own after loading the snapshot | Noted 30 Sep, not re-checked. |
-| A9 | The shared build shows no page in a browser that blocks site data | `layeredAdapter` and `storagePrefix` read storage unguarded at start; the old code did too. |
-| A10 | Where storage is blocked, the notice says it is full | Same cause as A9. |
+| A9 | (fixed, live 26 Dec, `2e964d6`) The shared build showed no page in a browser that blocks site data | Tested on all three builds. |
+| A10 | (fixed, live 26 Dec) Where storage is blocked, the notice said it was full | |
 | A11 | A page reload during sign-in, seen twice in a test, not reproduced in about 100 repeats | Probably `App.jsx` reloading for another season; a trace there now says which two seasons. |
 | A12 | `seed-data/roster_2025_end.csv` and the script that builds it feed nothing since the setup script reads `data-example/` | Delete both, or keep for next season. |
 | A13 | A refused write replaces a newer unanswered one of the same record in the saved queue (rare) | A reload at that moment forgets the newer edit. Older than the restructure. |
@@ -62,8 +62,8 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 | # | What | Waits for |
 |---|---|---|
-| C1 | Replace `localStorage` (IndexedDB or other): `PLAN-STORAGE-2026-12-26.md`, a draft | your two answers, then your go |
-| C2 | Then: discard cached remarks (I5), show storage in use, keep unsaved changes when storage is full (until then the one known difference between the builds, which IndexedDB has to remove: with a full browser a viewer on Firebase or CSV keeps the tag on screen with "your changes are not being kept", while local counts it as refused, takes it off the screen, and its toast wrongly says "Your work is still on screen"), and the limit of three to five seasons per browser | C1 |
+| C1 | Replace `localStorage`: IndexedDB live on `/firebase2/` and `/csv/` since 26 Dec (steps b and c of `PLAN-STORAGE`). Local users start fresh only with the merge into `master` (B2a). Next: d persistence shown and backup download, including A25; e remove size handling; f folder backup; g installable app. | |
+| C2 | Then: discard cached remarks (I5), show storage in use, and the limit of three to five seasons per browser. Keeping unsaved changes when storage is full is done, the same on all builds. | C1 |
 | C3 | Relay and snapshot host (K, and the reading half of O). Not needed for going live (your answer, 25 Dec). | you |
 | C4 | Version that reads CSV files and writes nothing back. Built 26 Dec (`PLAN-CSV-2026-12-25.md`); served at `/csv/`. Open: the data repository, and what the root address shows. | you |
 | C5 | Other backends (Postgres, SQLite, MongoDB, Redis, S3, Supabase, own JSON store) | you |
