@@ -148,17 +148,26 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
         saveListeners.forEach(fn => fn(error));
     };
 
+    // This person's own work as it is on disk.
+    let kept = '{}';
+    const ownWork = () => JSON.stringify(Object.fromEntries([...mine.entries()]));
+
     const writeOwn = () => {
         pending = null;
         try {
+            const own = ownWork();
             globalThis.localStorage?.setItem(OWN_KEY, JSON.stringify({
                 mine: Object.fromEntries([...mine.entries()]),
                 unsent: [...unsent.values()].map(bare),
                 stranded,
                 v: 4,
             }));
+            kept = own;
             saved(null);
-        } catch (err) { saved(err); }
+        } catch (err) {
+            // An expert's write that reached the database is not lost with the browser's copy.
+            saved(ownWork() !== kept || unsent.size ? err : null);
+        }
     };
     const rememberOwn = ({ now = false } = {}) => {
         if (now) { if (pending) clearTimeout(pending); writeOwn(); return; }
@@ -200,6 +209,7 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
         writeOwn();
         globalThis.localStorage.removeItem(SECOND);
     } else recallOwn();
+    kept = ownWork();
 
     const announce = (collection) => {
         (listeners.get(collection) ?? []).forEach((fn) => {

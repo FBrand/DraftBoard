@@ -129,8 +129,14 @@ describe('three seasons', () => {
     it('are compiled in a time that grows with the files, not with their square', () => {
         const one = seasons(['2026']), three = seasons(['2024', '2025', '2026']);
         timed(one);
-        const single = timed(one).took;
-        const { built, took } = timed(three);
+        // The best of a few runs, taken in turn: the load on the machine changes.
+        let single = Infinity, took = Infinity, built;
+        for (let turn = 0; turn < 4; turn += 1) {
+            single = Math.min(single, timed(one).took);
+            const run = timed(three);
+            took = Math.min(took, run.took);
+            built = run.built;
+        }
         console.log(`one season ${Math.round(single)} ms, three ${Math.round(took)} ms`);
         expect(Object.keys(built.collections.seasons)).toHaveLength(3);
         expect(took).toBeLessThan(single * 6);

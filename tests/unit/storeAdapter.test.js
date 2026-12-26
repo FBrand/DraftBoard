@@ -205,4 +205,19 @@ describe('when the browser has no room for his own work', () => {
         await tick();
         expect(repo.syncState().state).toBe('saved');
     });
+
+    it('is quiet about an expert\'s write that reached the database', async () => {
+        signedIn = true;
+        const repo = createRepository(adapter);
+        const full = vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation(() => {
+            throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+        });
+
+        await repo.set(BOARD, 'p_1', { r: 5 });
+        await new Promise(r => setTimeout(r, 5));
+
+        expect(await remote.load(BOARD)).toEqual({ p_1: { r: 5 } });
+        expect(repo.syncState().state).toBe('saved');
+        full.mockRestore();
+    });
 });

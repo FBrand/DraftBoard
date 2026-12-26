@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createRepository } from '../../src/data/repository';
 
 /**
@@ -471,5 +471,38 @@ describe('a refused write is not a pending one', () => {
         const second = createRepository(refusing());
         expect(second.refusedWrites()).toHaveLength(1);
         expect(second.syncState()).toMatchObject({ state: 'failed', refused: 1 });
+    });
+});
+
+describe('a database that is out for hours', () => {
+    it('does not use up the tries an ordinary failure has afterwards', async () => {
+        vi.useFakeTimers();
+        const adapter = adapterThat();
+        const real = adapter.set;
+        let failure = Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' });
+        adapter.set = (...args) => (failure ? Promise.reject(failure) : real(...args));
+        const repo = createRepository(adapter);
+
+        await repo.set('players', 'p1', { name: 'x' });
+        await vi.advanceTimersByTimeAsync(3 * 60 * 60 * 1000);
+        // One ordinary failure, on the next patient try.
+        failure = Object.assign(new Error('offline'), { code: 'unavailable' });
+        let tries = 0;
+        adapter.set = (...args) => {
+            if (!failure) return real(...args);
+            tries += 1;
+            const thrown = failure;
+            failure = null;
+            return Promise.reject(thrown);
+        };
+        // Up to that try and no further, before the one after it.
+        for (let step = 0; step < 130 && !tries; step += 1) await vi.advanceTimersByTimeAsync(500);
+        expect(tries).toBe(1);
+        expect(repo.syncState().state).toBe('retrying');
+        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+        expect(repo.syncState().state).toBe('saved');
+        expect(await adapter.load('players')).toEqual({ p1: { name: 'x' } });
+        vi.useRealTimers();
     });
 });

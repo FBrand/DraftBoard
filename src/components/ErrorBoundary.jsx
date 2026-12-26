@@ -16,9 +16,13 @@ export default class ErrorBoundary extends React.Component {
         if (!this.state.error) return this.props.children;
         return (
             <div className="season-banner" role="alert">
-                <span>This screen stopped working. The other tabs may still work.</span>
+                <span>{this.props.onExport
+                    ? 'This screen stopped working. The other tabs may still work.'
+                    : 'The app stopped working. Reload to go on.'}</span>
                 <button type="button" className="action-pill" onClick={() => window.location.reload()}>Reload</button>
-                <button type="button" className="action-pill" onClick={this.props.onExport}>Save to a file</button>
+                {this.props.onExport && (
+                    <button type="button" className="action-pill" onClick={this.props.onExport}>Save to a file</button>
+                )}
             </div>
         );
     }

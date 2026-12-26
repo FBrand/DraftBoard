@@ -997,7 +997,8 @@ export function createRepository(adapter = localAdapter) {
                     gaveUp = true;
                     continue;
                 }
-                const attempts = write.attempts + 1;
+                // A used-up allowance spends none of the tries an ordinary failure has.
+                const attempts = write.attempts + (verdict.patient ? 0 : 1);
                 // A newer write queued meanwhile keeps its place on top.
                 if (replaced) enqueue(current);
                 else pending.set(key, { ...current, attempts, patient: verdict.patient });
