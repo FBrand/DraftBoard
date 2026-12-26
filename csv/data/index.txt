@@ -1,0 +1,7 @@
+2026/boards/consensus.csv
+2026/boards/dan.csv
+2026/boards/ryan.csv
+2026/fa_candidates.csv
+2026/picks.csv
+2026/players.csv
+2026/roster.csv
