@@ -7,7 +7,7 @@ export async function settled(page) {
     await expect(page.locator('.loading')).toHaveCount(0, { timeout: 60_000 });
 }
 
-export const TAB = { fa: 'Free Agency', scouting: 'Scouting', draft: 'Draft Board', roster: 'Roster' };
+export const TAB = { fa: 'Free Agency', scouting: 'Scouting', draft: 'Draft Board', udfa: 'UDFA', roster: 'Roster' };
 export const tab = (page, name) => page.locator('.view-tabbar button', { hasText: TAB[name] }).click();
 
 export async function openSeasons(page) {
@@ -111,12 +111,16 @@ export const expectTagged = (page, name) => expect(row(page, name).getByTitle('A
 /** Drafts him from the list. Not one the test places: a drafted player's round is locked. */
 export const draft = (page, name) => page.locator('.left-panel .player-card:not(.drafted)', { hasText: name }).first().click();
 
-export async function newBoard(page, label) {
+export async function submitBoard(page, label) {
     await more(page, 'New Board…');
     const fields = page.locator('.modal-overlay input.text-input');
     await fields.first().fill(label);
     await fields.nth(1).fill('A Visitor');
     await page.getByRole('button', { name: 'Create Board', exact: true }).click();
+}
+
+export async function newBoard(page, label) {
+    await submitBoard(page, label);
     await expect(boardOption(page, label)).toHaveCount(1, { timeout: 20_000 });
 }
 

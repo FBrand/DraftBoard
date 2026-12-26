@@ -29,6 +29,12 @@ test('"Viewe should be able to create new season for themselves!": nothing of th
     expect((await seasonRows(expert)).filter(r => r.startsWith(String(year)))).toEqual([]);
 
     const id = await correct('Mansoor Corrected');
+    // In the new season he comes from the roster just left. The slot keeps the name it was
+    // filled with, for everybody, so his card is where a correction shows.
+    await tab(viewer, 'fa');
+    await viewer.locator('.rv-slot.filled', { hasText: 'Delane' }).first().click({ button: 'right' });
+    await expect(viewer.locator('.modal-overlay')).toContainText('Mansoor Corrected', { timeout: 30_000 });
+    await viewer.keyboard.press('Escape');
     await view(viewer, year - 1);
     await tab(viewer, 'scouting');
     await expect(row(viewer, 'Mansoor Corrected')).toBeVisible({ timeout: 30_000 });
@@ -89,10 +95,24 @@ test('"can do everything": a viewer rolls back the season only they have', async
     test.setTimeout(180_000);
     const viewer = (await open(browser, { view: 'roster' })).page;
     const before = await collection('seasons');
+    const official = () => viewer.locator('.rv-slot.filled').allInnerTexts();
+    await expect(viewer.locator('.rv-slot.filled').first()).toBeVisible();
+    const roster = await official();
+    await tab(viewer, 'draft');
+    const picks = await viewer.locator('.pick-section').innerText();
     const year = await rollOver(viewer);
     await rollBack(viewer);
     expect((await seasonRows(viewer)).filter(r => r.startsWith(String(year)))).toEqual([]);
     expect(await collection('seasons')).toEqual(before);
+
+    const layer = await ownLayer(viewer, 'firebase');
+    const left = Object.entries(layer).filter(([path, docs]) => path.includes(`s_${year}`) && Object.keys(docs).length);
+    expect(left.map(([path]) => path), 'nothing of that year is left in their browser').toEqual([]);
+    expect(Object.keys(layer.players ?? {})).toEqual([]);
+    await tab(viewer, 'draft');
+    await expect(viewer.locator('.pick-section')).toHaveText(picks, { useInnerText: true });
+    await tab(viewer, 'roster');
+    await expect.poll(official).toEqual(roster);
 });
 
 test('a year the experts removed does not count as there', async ({ browser }) => {

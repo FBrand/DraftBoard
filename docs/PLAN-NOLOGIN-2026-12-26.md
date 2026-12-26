@@ -56,8 +56,8 @@ I, the user on §5: "local and official seasons merge once both are present."
 - **The merge** is a rule in `layeredAdapter.js`, the only place that knows both
   copies (to everybody else the viewer's replaces the official one): **a
   `madeHere` document gives way as soon as the backend has one with the same id**,
-  and is dropped from the viewer's layer. A season with status `scrapped` does
-  neither: it replaces no `madeHere` one and does not stop a viewer starting that
+  and is covered by it, not dropped: it stays in the viewer's layer and shows
+  again if the official one goes. A season with status `scrapped` does neither: it replaces no `madeHere` one and does not stop a viewer starting that
   year. So the season record and the consensus
   board merge by themselves, also live, and nothing is moved: the viewer's
   entries already lie at the right path. Their charts, draft, other boards and
@@ -190,6 +190,13 @@ Following B, they become a viewer: "Draft on your own" comes before drafting,
 Picks already made stay, as the draft they follow. These follow from B and are
 not questions. A season one of them rolled over to before this change has an
 ordinary id: they can leave it but not remove it.
+
+## Work waiting to be saved
+
+It is written when the page goes away (`pagehide`), in the layered adapter and in
+the repository's queue: both save one timer later, and a rollover, a merge of
+duplicates and a rollback reload at once. Test: write, then dispatch `pagehide`
+without waiting; both files hold it.
 
 ## Tests, written first and red today
 

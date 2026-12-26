@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { example, open, serve } from './helpers';
 import {
-    addPlayers, expectRound, expectTagged, newBoard, ownLayer, draft, place, reload, renamesOnlyOwn,
-    rollOver, row, seasonRows, tab, tag,
+    addPlayers, expectRound, expectTagged, ownLayer, draft, place, reload, renamesOnlyOwn,
+    rollOver, row, seasonRows, submitBoard, tab, tag,
 } from '../support/viewer';
 import { boardOption } from '../support/header';
 
@@ -68,10 +68,13 @@ test('"treated as a viewer": a visitor makes a board, keeps it, and no sign-in c
         if (/\.js($|\?)/.test(response.url())) scripts.push(await response.text().catch(() => ''));
     });
     await open(page, 'scouting');
-    await newBoard(page, 'Mine');
+    await submitBoard(page, 'Mine');
+    // Long enough for a sign-in library to be asked for.
+    await page.waitForTimeout(3000);
+    expect(scripts.some(s => s.includes('identitytoolkit.googleapis.com')), 'no sign-in code').toBe(false);
+    await expect(boardOption(page, 'Mine')).toHaveCount(1);
     await reload(page);
     await expect(boardOption(page, 'Mine')).toHaveCount(1);
-    expect(scripts.some(s => s.includes('identitytoolkit.googleapis.com'))).toBe(false);
 });
 
 test('a visitor renames their own board and no published one', async ({ page }) => {
