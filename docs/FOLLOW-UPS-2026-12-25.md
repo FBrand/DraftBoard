@@ -45,12 +45,14 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A23 | `--gold` is used and never defined: the chosen board or chart name, its underline and the line under the top bar are not gold | Found 26 Dec writing `PLAN-STYLES`. Decide together with that plan: gold there would make the owner choice yellow. |
 | A24 | The maintainer line above the official bar on Roster and Free Agency sits flush against the left edge of the window | Seen in a screenshot, 26 Dec. |
 | A25 | A Full Session file does not restore a signed-out viewer's chart in another browser on Firebase or CSV: their work is filed under an identity the file does not carry | Found 26 Dec testing export and import. In the same browser it works. |
+| A26 | New storage: if a start fails to store an earlier page's note, "Try again" then works and the person deletes one of those records, the next start brings it back | Rare. Drop those notes once a later send succeeds. Found by the Reviewer in `b24deb9`. |
 
 ## B. Going live
 
 | # | What |
 |---|---|
 | B1 | You test `/firebase2/`. |
+| B2a | Before that merge: the root address still runs master's old local version, and its users start fresh with the new storage. Tell them to export first, and check once that a file from master's version imports. |
 | B2 | Merge `firebase0.2` into `master` (your go). It brings the newer packages, so `master` needs no update of its own. |
 | B3 | Protect `/firebase2/` in `master`'s deploy. You said later (23 Dec); after the merge it may not matter. |
 | B4 | Revoke the GitHub token given on 24 December. It lasts 30 days and is in this session's log. |
