@@ -167,3 +167,39 @@ describe('a visitor\x27s season, and the experts\x27', () => {
         expect(layer()['seasons/s_2026/setup'].cast.pool).toEqual(['x1', 'x2', 'x3']);
     });
 });
+
+describe('what a visitor changes on the experts\x27 boards', () => {
+    const edge = app => app.loadRegistry().find(p => p.position === 'EDGE' && p.inPools?.length);
+
+    it('keeps their own reading of a player where the experts read him otherwise', async () => {
+        let app = await boot();
+        const dan = app.listBoards().find(b => b.slug === 'dan');
+        const player = edge(app);
+        fake.db[`boards/${dan.id}/entries`] = { ...fake.db[`boards/${dan.id}/entries`], [player.id]: { p: 'LB.O', r: 1, i: 1, w: 1 } };
+        app = await boot();
+        await app.openBoardEntries([dan.id]);
+        const shown = () => app.loadState(dan.id).entries.find(e => e.playerId === player.id);
+        const change = async (patch) => {
+            app.saveState(dan.id, { ...app.loadState(dan.id), entries: app.loadState(dan.id).entries.map(e => (e.playerId === player.id ? { ...e, ...patch } : e)) });
+            await tick();
+        };
+        await change({ position: 'EDGE' });
+        await change({ tag: 'like' });
+        app = await boot();
+        await app.openBoardEntries([dan.id]);
+
+        expect(shown()).toMatchObject({ position: 'EDGE', tag: 'like' });
+    });
+
+    it('does not keep a published board listed that was made private, copy or not', async () => {
+        let app = await boot();
+        const dan = app.listBoards().find(b => b.slug === 'dan');
+        fake.db.boards[dan.id] = { ...fake.db.boards[dan.id], o: 'dan-uid', v: 'public' };
+        // What the version before this one left behind: a whole copy of the record.
+        localStorage.setItem('db_own_firebase_v1', JSON.stringify({ v: 4, mine: { boards: { [dan.id]: { ...fake.db.boards[dan.id], u: 1 } } } }));
+        fake.db.boards[dan.id] = { ...fake.db.boards[dan.id], v: 'private' };
+        app = await boot();
+
+        expect(app.listBoards().map(b => b.id)).not.toContain(dan.id);
+    });
+});

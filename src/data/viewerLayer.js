@@ -1,15 +1,16 @@
 /**
  * How what somebody keeps in their browser lies over the published data.
  *
- * Two rules. A season or board they made themselves gives way once the
- * published one with the same id is there, and shows again if that goes. A board
+ * A season they made themselves gives way once the published one with the same
+ * id is there, and shows again if that goes. A published board's record always
+ * wins: a visitor writes none, so a copy of one is only ever stale. A board
  * entry is laid over the published one part by part: only what they changed is
  * theirs, so a player they merely tagged keeps the experts' place.
  *
  * Works on documents as they are stored, so it needs no more than their field
  * names.
  */
-import { boardFields, entryFields, seasonFields } from './fieldNames';
+import { entryFields, seasonFields } from './fieldNames';
 
 const e = entryFields.map;
 /** Where he stands is one part. */
@@ -23,7 +24,7 @@ export const viewerLayer = {
         if (path === 'seasons') {
             return !!mine[seasonFields.map.madeHere] && theirs[seasonFields.map.status] !== 'scrapped';
         }
-        return path === 'boards' && !!mine[boardFields.map.madeHere];
+        return path === 'boards';
     },
 
     /** What is shown where both hold a document. */

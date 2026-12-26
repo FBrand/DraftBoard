@@ -158,12 +158,13 @@ export function writeEntries(boardId, entries) {
     const changes = [];
     const seen = new Set();
 
-    // A visitor's entry carries a position only where it differs from the
-    // player's own, or it would cover the reading the experts give him later.
+    // A visitor who has not chosen a reading keeps none, or the player's own
+    // would cover what the experts read him as later. Once an entry shows one,
+    // theirs or the experts', what is saved is what they see.
     const theirs = !repository.isExpert();
     const position = entryFields.map.position;
     const kept = (id, doc) => {
-        if (!theirs || !doc || doc[position] !== byId(canonicalId(id))?.position) return doc;
+        if (!theirs || !doc || current.get(id)?.[position] || doc[position] !== byId(canonicalId(id))?.position) return doc;
         const { [position]: _same, ...rest } = doc;
         return rest;
     };
