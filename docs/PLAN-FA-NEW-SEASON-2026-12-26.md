@@ -18,8 +18,11 @@ rolled-back year again:
 This mirrors what happens to everybody's own two charts on rollover.
 
 Where the season left has no official roster, neither is created: there is
-nothing official to carry. A board that already exists, or that somebody
-maintains, is left alone.
+nothing official to carry. The creating expert's own roster is not used instead,
+since that would publish a personal chart as the show's.
+
+Each of the two is decided on its own: a board that already exists, or that
+somebody maintains, is left alone, and the other is still created.
 
 Nothing is created when an expert joins a season that is there, when a viewer
 starts a season of their own, or on the local and CSV versions.
@@ -37,6 +40,8 @@ starts a season of their own, or on the local and CSV versions.
 
 Any expert may already take a maintainer role nobody holds (SPEC §6). The
 rollover takes the two roles, writes the two charts and gives the roles back.
+Holding a role it looks again, and writes only a board that is still not there,
+so a second rollover cannot lay its own over the first.
 If the tab closes in between, the creating expert is left as maintainer and can
 press "Release". If two experts start the same year at once, the second finds
 the role taken and writes nothing.
