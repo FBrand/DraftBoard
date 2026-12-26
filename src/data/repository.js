@@ -873,11 +873,15 @@ export function createRepository(adapter = localAdapter) {
         retryTimer = setTimeout(() => { retryTimer = null; flush(); }, wait);
     }
 
-    /** Takes refused fields out of a newer patch that was carrying them along. */
-    function withdraw(key, seq, doc) {
+    /**
+     * Takes refused fields out of a newer patch that was carrying them along,
+     * which leaves a patch again. A newer whole document carried nothing.
+     */
+    function withdraw(key, seq = 0, doc = {}) {
         const later = sending.get(key);
-        if (!doc || !later?.doc || !(later.seq > (seq ?? 0))) return;
-        later.doc = Object.fromEntries(Object.entries(later.doc).filter(([f]) => !(f in doc)));
+        if (!later?.doc || !(later.seq > seq) || latest.get(key)?.whole > seq) return;
+        later.doc = Object.fromEntries(Object.entries(later.doc).filter(([f]) => !(f in (doc ?? {}))));
+        later.merge = true;
     }
 
     /**
@@ -889,13 +893,14 @@ export function createRepository(adapter = localAdapter) {
         lastError = err?.message ?? String(err);
         lastAdvice = verdict.advice;
         const current = stillCurrent(write);
+        // Also when a newer patch has set every field again: it is still a patch.
+        if (verdict.permanent) withdraw(keyOf(write.collection, write.id), write.seq, current?.doc);
         if (!current) return { ...verdict, overtaken: true };
         if (verdict.permanent) {
             const key = keyOf(write.collection, write.id);
             // A newer write waiting for the same document stays waiting.
             if ((pending.get(key)?.seq ?? 0) <= (write.seq ?? 0)) pending.delete(key);
             refused.set(key, { ...current, error: err, advice: verdict.advice });
-            withdraw(key, write.seq, current.doc);
             gaveUp = true;
             persistQueue();
         } else {

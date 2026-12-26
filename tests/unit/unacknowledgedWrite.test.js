@@ -123,3 +123,37 @@ describe('the older of two patches is refused while the newer is unanswered', ()
         expect(repo.get('players', 'p1')).toEqual({ team: 'KC' });
     });
 });
+
+describe('a whole document is refused while a patch on it is unanswered', () => {
+    beforeEach(() => { globalThis.resetStorage(); });
+
+    const stored = { l: 'Dan', o: 'dan', v: 'public' };
+    const refusedUnder = async (patch) => {
+        let refuse;
+        const adapter = {
+            ...hangingAdapter(),
+            load: async () => ({ b1: { ...stored } }),
+            set: () => new Promise((_, reject) => { refuse = reject; }),
+        };
+        const repo = createRepository(adapter);
+        await repo.ready('boards');
+        repo.set('boards', 'b1', { l: 'Ryan', o: 'ryan', v: 'private' });
+        repo.commit('boards', [{ id: 'b1', doc: patch, merge: true }]);
+        refuse(Object.assign(new Error('no'), { code: 'permission-denied' }));
+        await new Promise(r => setTimeout(r, 20));
+        return repo;
+    };
+
+    it('shows what is stored, under the patch', async () => {
+        const repo = await refusedUnder({ u: 5 });
+
+        expect(repo.get('boards', 'b1')).toEqual({ ...stored, u: 5 });
+    });
+
+    it('writes the patch down as a patch', async () => {
+        await refusedUnder({ l: 'A', o: 'b', v: 'c' });
+
+        const saved = queued().find(w => w.id === 'b1' && !w.refused);
+        expect(saved.merge).toBe(true);
+    });
+});
