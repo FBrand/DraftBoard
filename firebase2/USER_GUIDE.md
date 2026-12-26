@@ -122,7 +122,7 @@ published under it.
 This is where most of the work happens. A **board** is one person's ranking of
 the class. The app ships with **Consensus** and one per analyst, and you can
 make more — they are genuinely different boards, not different views of one
-list. Switch between them with **BOARD** in the top bar; past three boards the
+list. Switch between them with **BOARD** beside the title; past three boards the
 personal ones move into a dropdown so the bar stays readable.
 
 The screen reads left to right: your **ranking** in order, the same players
@@ -154,7 +154,7 @@ Every player sits in a **round** and a **tier** inside it (shown as `2.1`,
 **Total Rank** and **Position Rank** are counted off the board itself, so they
 can never disagree with where a card actually sits.
 
-The **board** and **group by** drop-downs are at the top. **More → Rename Board…**
+The **board** buttons and the **group by** drop-down are at the top. **More → Rename Board…**
 changes the name of the board on screen, and **Claim This Board** and **Release
 Ownership** are in the same menu.
 It is offered where you may change the board. Links to it keep working.
@@ -383,14 +383,14 @@ panel.
 
 ### Looking at somebody else's
 
-With a shared database, the selector at the top of each of the two screens
-switches between **yours**, the **official** one and another expert's. Theirs and
+With a shared database, the buttons at the top of each of the two screens
+switch between **yours**, the **official** one and another expert's. Theirs and
 the official one are to look at: nothing there can be changed, and your own is
 untouched. To take the official one over, use the buttons on your own screen.
 
 Beside it an expert chooses who sees theirs, for each screen separately:
 **Experts only** (the default), **Just you**, or **Everyone**. Somebody appears
-in the selector once they have a version of their own. As with boards, the
+among them once they have a version of their own. As with boards, the
 private version of an expert who has been removed becomes visible to the other
 experts.
 
@@ -477,6 +477,52 @@ made with the button.
 `id, name, position, school, overall, team`.
 
 ---
+
+## The version that reads files
+
+One build of the app takes everything from CSV files in a folder on the web and
+writes nothing back. Nobody signs in. What you change stays in your browser: your
+own draft, your own roster, your own tags.
+
+### The folder
+
+```
+2026/
+  boards/consensus.csv    one board per file; the file name is its author
+  boards/dan.csv
+  roster.csv              the official roster
+  fa_candidates.csv       the official free agency
+  rosters/dan.csv         Dan's own roster
+  free_agency/dan.csv     Dan's own free agency
+  picks.csv               picks and UDFA signings
+  players.csv             extra facts: draft year, round, pick, team
+```
+
+A year folder is a season; the highest one is the current one. Leave out what you
+don't have. Commas or semicolons both work.
+
+Three optional files in the top folder hold settings: `settings.csv` (lines of
+`key,value`: roundSizes, columnOrder, positionValue, matrixUrl; a
+`settings.csv` inside a year folder can set that year's roundSizes),
+`lineup.csv` (`name,spots`) and `compatible.csv` (`position,position`).
+
+### Uploading
+
+In the data repository on GitHub: open the folder, **Add file → Upload files**,
+drop your file, **Commit changes**. A file with the same name replaces the old
+one. It shows in the app a minute or two later, at most ten; reload the page.
+
+Most files come straight out of the app: **Export Board CSV** (saved as
+`rankings_<name>.csv`, which can stay as it is), **Export Roster CSV**,
+**Export Candidates CSV**. **Save Picks** needs renaming to `picks.csv`. A board
+export carries the remarks of whoever exported it, so export your own board.
+
+### Who is who
+
+A player is recognised by `id` where a row has one, else by name, school and
+position. "Jr", capitals and punctuation don't matter; nicknames and typos do.
+**Manage → Data problems** lists what the app could not sort out, with file and
+line.
 
 ## Things worth knowing
 
