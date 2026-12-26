@@ -24,8 +24,6 @@ import { ATHLETIC_MATRIX_URL_KEY, safeHttpUrl } from '../../utils/appLinks';
 import { DEFAULT_ROUND_SIZES, TEAM_CONFIG } from '../../constants';
 import { boardFields, entryFields, playerFields, rowFields, seasonFields, slotFields } from '../fieldNames';
 
-export const PROBLEMS = 'data_problems';
-
 const CHARTS = { rosterState: 'roster', fa_state_v1: 'roster_predraft' };
 const SPECIAL = ['P', 'K', 'LS'];
 const UDFA_PICK = 'UDFA';
@@ -64,7 +62,8 @@ const BASE = { consensus: 0, board: 1, roster: 2, fa: 3, picks: 4, udfa: 5, play
 
 /**
  * @param {Record<string, string>} files path in the data folder -> text
- * @returns {{collections: object, problems: Array<{file, line, text}>}}
+ * @returns {{collections: object, problems: Array<{file, line, text}>, seen: Map<string, {file, line}>}}
+ *   `seen` is one place each player is named in, by id.
  */
 export function compile(files) {
     const problems = [];
@@ -373,7 +372,8 @@ export function compile(files) {
     }
     remarks.forEach(({ pid, authorId, doc }) => put(`evaluations/${pid}/remarks`, authorId, doc));
 
-    return { collections, problems };
+    const seen = new Map(found.players.map(p => [p.id, best(p.rows, baseRank)[0]]));
+    return { collections, problems, seen };
 }
 
 /** A row's slots as stored: every gap a null. */

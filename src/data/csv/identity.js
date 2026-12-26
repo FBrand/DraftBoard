@@ -21,13 +21,17 @@ const grouped = (items, key) => {
 };
 
 /**
- * @param {Array<{name, school, position, id, year, file, line}>} rows `year` is a
+ * @param {Array<{name, school, position, id, year, file, line}>} input `year` is a
  *   draft year the row states, or null.
  * @param {object} [options]
  * @param {Array<[string, string]>} [options.pairs] the compatible positions
  * @returns {{players: Array<{id, rows}>, problems: Array<{file, line, text}>}}
  */
-export function identify(rows, { pairs } = {}) {
+export function identify(input, { pairs } = {}) {
+    // Each name and school is folded once. `from` leads back to the row given.
+    const rows = input.map(from => ({
+        ...from, from, key: plainName(from.name), at: normalizeString(from.school),
+    }));
     const positionsClash = (a, b) => known(a) && known(b)
         && !samePosition(a, b) && !compatiblePositions(a, b, pairs);
     const yearsClash = (a, b) => !!a && !!b && a !== b;
@@ -92,22 +96,35 @@ export function identify(rows, { pairs } = {}) {
 
     const withId = grouped(rows.filter(r => r.id), r => r.id)
         .map(([id, list]) => ({ id, rows: [...list] }));
-    const has = (player, key, school) => player.rows.some(r => plainName(r.name) === key
-        && (school === null || normalizeString(r.school) === school));
+    // Who already has a row of this name (and school).
+    const index = () => {
+        const by = new Map();
+        return {
+            add(player) {
+                player.rows.forEach(r => [r.key, `${r.key}|${r.at}`].forEach((k) => {
+                    if (!by.has(k)) by.set(k, new Set());
+                    by.get(k).add(player);
+                }));
+            },
+            of: k => [...(by.get(k) ?? [])],
+        };
+    };
+    const anchors = index();
 
+    withId.forEach(anchors.add);
     const players = [...withId];
     const open = rows.filter(r => !r.id);
-    const schooled = open.filter(r => normalizeString(r.school));
-    for (const [, list] of grouped(schooled, r => `${plainName(r.name)}|${normalizeString(r.school)}`)) {
-        const key = plainName(list[0].name), school = normalizeString(list[0].school);
-        players.push(...make(list, withId.filter(p => has(p, key, school)), school));
+    const schooled = open.filter(r => r.at);
+    for (const [group, list] of grouped(schooled, r => `${r.key}|${r.at}`)) {
+        players.push(...make(list, anchors.of(group), list[0].at));
     }
 
     // Rows without a school come last, and each is judged against the same players.
-    const before = players.map(p => ({ player: p, rows: [...p.rows] }));
-    const unschooled = open.filter(r => !normalizeString(r.school));
-    for (const [key, list] of grouped(unschooled, r => plainName(r.name))) {
-        const named = before.filter(b => has(b, key, null));
+    const before = index();
+    players.forEach(p => before.add({ player: p, rows: [...p.rows] }));
+    const unschooled = open.filter(r => !r.at);
+    for (const [key, list] of grouped(unschooled, r => r.key)) {
+        const named = before.of(key);
         const rest = [];
         const unsure = [];
         list.forEach((row) => {
@@ -122,10 +139,10 @@ export function identify(rows, { pairs } = {}) {
     }
 
     // Ids. Whatever separates players of one name and school goes into each of them.
-    const keyOf = p => `${plainName(p.rows[0].name)}|${p.school}`;
+    const keyOf = p => `${p.rows[0].key}|${p.school}`;
     const crowd = new Map();
     players.forEach((p) => {
-        new Set(p.rows.map(r => `${plainName(r.name)}|${normalizeString(r.school)}`))
+        new Set(p.rows.map(r => `${r.key}|${r.at}`))
             .forEach(k => crowd.set(k, (crowd.get(k) ?? 0) + 1));
     });
     const taken = new Set(withId.map(p => p.id));
@@ -153,5 +170,5 @@ export function identify(rows, { pairs } = {}) {
         }
     });
 
-    return { players: players.map(p => ({ id: p.id, rows: p.rows })), problems };
+    return { players: players.map(p => ({ id: p.id, rows: p.rows.map(r => r.from) })), problems };
 }

@@ -140,6 +140,9 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
         /** The next load asks the backend again. */
         reread(path) { read.delete(path); },
 
+        /** A backend's list of what is wrong with its data, where it has one. */
+        report: backend.report ?? null,
+
         identity: () => store.identity(),
         isExpert: () => (canWrite ? canWrite() : false),
         newAuthorId: taken => backend.newIdentity?.(taken) ?? null,

@@ -1,5 +1,5 @@
 /**
- * Keeps the shared-backend build's browser storage apart from the others.
+ * Keeps the shared-backend and CSV builds' browser storage apart from the others.
  *
  * Every deployment lives on one origin, so they share one localStorage: a reset
  * or a session import in one deleted the others' data. Imported first in
@@ -34,8 +34,11 @@ export function adopt(real, prefix) {
     });
 }
 
-if (import.meta.env.VITE_BACKEND === 'firebase' && typeof window !== 'undefined') {
+const own = { firebase: 'fb:', csv: 'csv:' }[import.meta.env.VITE_BACKEND];
+if (own && typeof window !== 'undefined') {
     const real = window.localStorage;
-    try { adopt(real, 'fb:'); } catch { /* a full quota leaves them where they are */ }
-    Object.defineProperty(window, 'localStorage', { value: prefixed(real, 'fb:'), configurable: true });
+    if (own === 'fb:') {
+        try { adopt(real, own); } catch { /* a full quota leaves them where they are */ }
+    }
+    Object.defineProperty(window, 'localStorage', { value: prefixed(real, own), configurable: true });
 }

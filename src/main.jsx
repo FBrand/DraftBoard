@@ -79,10 +79,10 @@ async function boot() {
     console.warn('Could not load the shipped data; starting empty.', err?.message ?? err)
   }
 
-  // Waited for only on a local store: a shared one answers when it answers,
-  // and the views converge when it does.
+  // Waited for only on a local store: any other answers when it answers, and
+  // the views converge when it does.
   const settings = bindSharedSettings().catch(err => console.warn('Could not read the settings.', err?.message ?? err))
-  if (backendName() !== 'firebase') await settings
+  if (backendName() === 'local') await settings
 
   createRoot(document.getElementById('root')).render(
     <StrictMode>

@@ -35,16 +35,24 @@ export function readCsv(raw) {
     const header = parseCsvLine(list.find(r => !isComment(r))?.text ?? '').map(h => h.trim().toLowerCase());
 
     const rows = list.filter(r => !isComment(r)).map(r => ({ cells: parseCsvLine(r.text).map(c => c.trim()), line: r.line }));
-    const used = new Set();
+    // Name -> the lines holding it, in order; built on the first question.
+    let lines = null;
     return {
         text: list.map(r => r.text).join('\n'),
         header,
         rows,
         /** The next line not yet asked for that holds this name. */
         lineOf(name) {
-            const row = rows.find(r => !used.has(r) && r.cells.includes(String(name).trim()));
-            if (row) used.add(row);
-            return row?.line ?? null;
+            if (!lines) {
+                lines = new Map();
+                rows.forEach((r) => {
+                    new Set(r.cells).forEach((cell) => {
+                        if (!lines.has(cell)) lines.set(cell, []);
+                        lines.get(cell).push(r.line);
+                    });
+                });
+            }
+            return lines.get(String(name).trim())?.shift() ?? null;
         },
     };
 }

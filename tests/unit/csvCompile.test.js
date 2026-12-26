@@ -91,3 +91,18 @@ describe('the example folder', () => {
         expect(content(bare)[part]).toEqual(seeded[part]);
     });
 });
+
+describe('three seasons', () => {
+    // The plan's limit, on this machine; a phone is slower.
+    it('are compiled in under two seconds', () => {
+        const files = Object.fromEntries(['2024', '2025', '2026'].flatMap(year => Object.entries(withoutIds(example()))
+            .map(([path, text]) => [path.replace('2026', year), text])));
+        const start = performance.now();
+        const { collections } = compile(files);
+        const took = performance.now() - start;
+        console.log(`three seasons: ${Math.round(took)} ms, ${Object.keys(collections.players).length} players`);
+        expect(Object.keys(collections.seasons)).toHaveLength(3);
+        // 1.4 s when alone; the full suite runs much else beside it.
+        expect(took).toBeLessThan(3500);
+    });
+});

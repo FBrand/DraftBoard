@@ -15,6 +15,10 @@
  *           of those happens is decided by auth, and enforced by
  *           firestore.rules rather than here.
  *
+ *   csv     files in a folder somewhere, read and never written — see
+ *           data/csv/. Laid under the same overlay as firebase, so a visitor
+ *           has what a signed-out viewer has there.
+ *
  * An HTTP backend lands here as one more case. It is absent rather than
  * stubbed: a case that throws is honest, and an import of a library that is
  * not installed is not.
@@ -26,10 +30,12 @@ import { localAdapter } from './localAdapter';
 import { createMemoryAdapter } from './memoryAdapter';
 import { createFirebaseAdapter } from './firebaseAdapter';
 import { createStoreAdapter } from './storeAdapter';
+import { createCsvAdapter } from './csv/adapter';
+import { visitorId } from './csv/visitor';
 import { fromLegacyAdapter } from './contract';
 import { isExpert, currentUserId } from '../utils/auth';
 
-export const BACKENDS = ['local', 'memory', 'firebase'];
+export const BACKENDS = ['local', 'memory', 'firebase', 'csv'];
 
 export function backendName() {
     const asked = String(import.meta.env?.VITE_BACKEND ?? 'local').trim().toLowerCase();
@@ -63,6 +69,18 @@ export function createAdapter(name = backendName()) {
                 onRemoteError: (path, err) => {
                     console.warn(`Could not read ${path} from the shared store.`, err?.code ?? err);
                 },
+            },
+        );
+        case 'csv': return createStoreAdapter(
+            fromLegacyAdapter(createCsvAdapter({
+                address: import.meta.env.VITE_DATA_URL || 'data/',
+                listing: import.meta.env.VITE_DATA_LIST === 'github' ? 'github' : 'index',
+                identity: visitorId,
+            })),
+            {
+                // Nobody writes the files; every change is this visitor's own.
+                canWrite: () => false,
+                onRemoteError: (path, err) => console.warn(`Could not read ${path} from the data files.`, err?.message ?? err),
             },
         );
         case 'memory': return createMemoryAdapter();
