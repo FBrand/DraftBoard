@@ -59,6 +59,9 @@ backup file.
 5. When saving fails, every build does the same: the change stays on screen with
    "your changes are not being kept". Without any storage the app still opens.
    This closes C2, A9 and A10.
+   A database that **could not be read** is not an empty one: nothing is written to
+   it or noted until a later page has read it, the notice says the saved work is
+   not shown, and nothing reloads the page by itself (found in review of b and c).
 6. Deletion: the app says whether the browser granted persistence (it asks today
    and throws the answer away), and offers a backup file. Export Full Session is
    its base and keeps reading today's files.
