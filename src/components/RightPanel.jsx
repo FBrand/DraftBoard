@@ -3,7 +3,7 @@ import PlayerCard from './PlayerCard';
 import { getSessionTeam } from '../utils/appSettings';
 import { isDraftPick, lastDraftPick } from '../utils/draftPhase';
 
-const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
+const RightPanel = ({ draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
     const scrollRef = useRef(null);
     const currentPickRef = useRef(null);
 
@@ -24,14 +24,12 @@ const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSw
             const delta = (elRect.top + elRect.height / 2) - (containerRect.top + containerRect.height / 2);
             container.scrollTo({ top: container.scrollTop + delta, behavior: 'smooth' });
         }
-    }, [currentPick, remotePicks.length]);
+    }, [currentPick]);
 
     const renderPickCard = (p) => {
         const isCurrent = p.overall === currentPick;
         let player = draftedPlayers.find(dp => dp.pickNumber === p.overall);
-        if (!player && p.player) {
-            player = { ...p.player, drafted: true };
-        } else if (!player) {
+        if (!player) {
             player = { name: "", position: "", overallRank: "", drafted: false };
         }
 
@@ -44,8 +42,6 @@ const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSw
                     isBest={false}
                     noStrikethrough={true}
                     isCurrent={isCurrent}
-                    traded={p.traded}
-                    tradeNote={p.tradeNote}
                     // A pick in the tracker is a player like any other: a
                     // click should tell you who he is. These were inert.
                     onClick={player.name ? onInfoOpen : undefined}
@@ -65,7 +61,7 @@ const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSw
         );
     };
 
-    const displayPicks = remotePicks.length > 0 ? remotePicks : Array.from({ length: lastDraftPick() }, (_, i) => {
+    const displayPicks = Array.from({ length: lastDraftPick() }, (_, i) => {
         const overall = i + 1;
         const player = draftedPlayers.find(dp => dp.pickNumber === overall);
         return {
@@ -78,8 +74,6 @@ const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSw
             // not; the session team is the app's answer to that.
             team: player?.team || (player?.draftedByUs ? getSessionTeam() : "-"),
             player,
-            traded: false,
-            tradeNote: ""
         };
     });
 

@@ -176,7 +176,7 @@ export function readDraft(seasonId) {
  * yourPicks is recomputed on load. A list rather than a rest-spread, so the
  * next field added to the hook does not quietly join it.
  */
-const KEPT = ['currentPick', 'ourPicksLeft', 'remotePicks'];
+const KEPT = ['currentPick', 'ourPicksLeft'];
 
 /** The fields a selection sets on a player. Everything else is his own. */
 // draftRound is in here, and it is the fix for a write on every boot.

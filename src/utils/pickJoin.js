@@ -13,8 +13,8 @@
  *
  * So a pick records `playerId` now, and the join asks for that first.
  *
- * The name join is only for a row without an id, on either side (Live Sync
- * picks have none). Two different ids are two players, whatever their names.
+ * The name join is only for a row without an id, on either side (an older
+ * file, say). Two different ids are two players, whatever their names.
  */
 import { buildNameIndex, findMatchingIndex } from './nameMatcher';
 import { canonicalId } from './playerRegistry';

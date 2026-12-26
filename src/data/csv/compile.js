@@ -346,7 +346,6 @@ function writeDraftState(year, inSeason, { put }) {
             value: {
                 currentPick: Math.max(0, ...numbers) + 1,
                 ourPicksLeft: file.ourPicksLeft,
-                remotePicks: [],
             },
         });
     });

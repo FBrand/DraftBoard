@@ -15,16 +15,16 @@ import useBoardChoice from '../hooks/useBoardChoice';
  * "none left". Only the headline still claimed a pick was on the clock, and it
  * is the line a broadcast puts on screen.
  */
-const PickHeadline = ({ currentPick, currentPickStatus, draftComplete }) => (
+const PickHeadline = ({ currentPick, draftComplete }) => (
     <div className="pick-info">
         <span className="pick-label">
-            {draftComplete ? 'DRAFT COMPLETE' : (currentPickStatus || 'NOW DRAFTING')}
+            {draftComplete ? 'DRAFT COMPLETE' : 'NOW DRAFTING'}
         </span>
         <span className="pick-number">{draftComplete ? 'UDFA' : `#${currentPick}`}</span>
     </div>
 );
 
-const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isLiveSync, canLiveSync, toggleLiveSync, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit, draftEditable = true, independent, onIndependent, boardOpen = true }) => {
+const TopPanel = ({ currentPick, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit, draftEditable = true, independent, onIndependent, boardOpen = true }) => {
     const [isExporting, setIsExporting] = useState(false);
     const [toast, setToast] = useState(null);
     // Claiming or releasing the lead changes a document this panel reads
@@ -63,7 +63,7 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
         return (
             <div className="top-panel top-panel--focus">
                 <div className="pick-section">
-                    <PickHeadline currentPick={currentPick} currentPickStatus={currentPickStatus} draftComplete={draftComplete} />
+                    <PickHeadline currentPick={currentPick} draftComplete={draftComplete} />
                     <div className="pick-info">
                         {!draftComplete && ourPicksLeft.includes(currentPick) && <span className="our-pick-badge">OURS</span>}
                     </div>
@@ -106,7 +106,7 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
     return (
         <div className="top-panel">
             <div className="pick-section">
-                <PickHeadline currentPick={currentPick} currentPickStatus={currentPickStatus} draftComplete={draftComplete} />
+                <PickHeadline currentPick={currentPick} draftComplete={draftComplete} />
                 {!draftComplete && ourPicksLeft.includes(currentPick) && <span className="our-pick-badge">OURS</span>}
             </div>
             <div style={{ width: '5px' }} />
@@ -127,16 +127,6 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
             {/* Takes up the free space, so the board choice stays beside the headline. */}
             <div style={{ flex: 1 }} />
             <div className="top-actions">
-                {canLiveSync && (
-                    <label className="sync-toggle">
-                        <input
-                            type="checkbox"
-                            checked={isLiveSync}
-                            onChange={toggleLiveSync}
-                        />
-                        Live Sync
-                    </label>
-                )}
                 {/* Undo and Full Board stay out here — both are used live,
                     mid-draft. Everything occasional moves into the menu. */}
                 <button className="action-pill" onClick={onDraftUnranked} disabled={!draftEditable}>+ Draft Unranked Player</button>

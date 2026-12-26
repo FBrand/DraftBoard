@@ -373,11 +373,9 @@ export function parseHTMLToRoster(html) {
     return { positionConfig: { offense, defense }, depthChart, reserve, cuts: [] };
 }
 
-// Roster auto-fetch is a pluggable adapter, same pattern as Draft's live sync
-// (see useDraftState.js's ESPNProvider discovery): the module is discovered
-// via import.meta.glob so the app builds and runs fine with it absent, same
-// as ESPNProvider.js — this one just doesn't exist yet. The previous
-// hardcoded fetch here pulled directly
+// Roster auto-fetch is a pluggable adapter: the module is discovered via
+// import.meta.glob, so the app builds and runs fine with it absent — it does not
+// exist yet. The previous hardcoded fetch here pulled directly
 // from ourlads.com via a public CORS proxy — dropped because Ourlads' Terms
 // explicitly prohibit automated access/reproduction of their depth charts
 // (see project memory: project_ourlads_scraping_legal_risk). An adapter
@@ -386,7 +384,7 @@ export function parseHTMLToRoster(html) {
 // returning HTML in the same shape parseHTMLToRoster() already parses.
 // import.meta.glob() requires a literal string argument — Vite parses it
 // statically at build time, not at runtime — so the path can't be shared
-// via a variable and has to be repeated (matches the ESPNProvider pattern).
+// via a variable and has to be repeated.
 export function hasRosterSourceAdapter() {
     const modules = import.meta.glob('../services/RosterSourceAdapter.js');
     return Object.keys(modules).length > 0;

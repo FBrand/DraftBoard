@@ -345,33 +345,6 @@ body {
   text-align: center;
 }
 
-.sync-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.sync-toggle:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-bright);
-}
-
-.sync-toggle input {
-  cursor: pointer;
-  accent-color: var(--gold-color);
-  width: 16px;
-  height: 16px;
-}
-
 .action-pill {
   padding: 8px 16px;
   border-radius: 9999px;

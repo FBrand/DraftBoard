@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    NEW_DRAFT, isTaken, makePick, swapPick, sign, undoLatest, reset, importPicks, applyFeed,
+    NEW_DRAFT, isTaken, makePick, swapPick, sign, undoLatest, reset, importPicks,
 } from '../../src/utils/draftMoves';
 
 const al = { id: 'p_al', name: 'Al Ray', position: 'QB', school: 'X' };
@@ -18,11 +18,10 @@ describe('a pick', () => {
         expect(isTaken(state.drafted, 'p_al')).toBe(true);
     });
 
-    it('that is not ours goes to the club the draft order names, else to nobody', () => {
-        const order = [{ overall: '1', team: 'LV' }];
-        const first = makePick(at({ remotePicks: order }), al, 'p_al', 'KC').state;
+    it('that is not ours goes to nobody', () => {
+        const first = makePick(NEW_DRAFT, al, 'p_al', 'KC').state;
         const second = makePick(first, bo, 'p_bo', 'KC').state;
-        expect(seen(second)).toEqual([['p_al', 1, 'LV', false], ['p_bo', 2, '-', false]]);
+        expect(seen(second)).toEqual([['p_al', 1, '-', false], ['p_bo', 2, '-', false]]);
     });
 
     it('can be swapped for another player, keeping number, club and whose it was', () => {
@@ -69,33 +68,5 @@ describe('a file of picks', () => {
         expect(seen(state)).toEqual([['p_al', 5, 'KC', true], ['p_zz', 7, 'LV', false]]);
         expect(state.drafted[0]).toMatchObject({ school: 'X', name: 'Al Ray' });
         expect(state).toMatchObject({ ourPicksLeft: [30], currentPick: 8 });
-    });
-});
-
-describe('a live feed', () => {
-    const feed = [
-        { overall: 1, team: 'LV', player: { name: 'Al Ray' } },
-        { overall: 2, team: 'KC', player: { name: 'Nobody Known' } },
-        { overall: 9, team: 'KC', player: null },
-    ];
-    const apply = (state, more) => applyFeed(state, feed, {
-        board: [al, bo], held: new Set(), before: null, team: 'KC', ...more,
-    });
-
-    it('fills picks, stands in for a player the board lacks, and takes our numbers', () => {
-        const { state, fed } = apply(at({ ourPicksLeft: [3] }));
-        expect(seen(state)).toEqual([['Al Ray', 1, 'LV', false], ['Nobody Known', 2, 'KC', true]]);
-        expect(state).toMatchObject({ currentPick: 3, ourPicksLeft: [9], remotePicks: feed });
-        expect(fed).toEqual([9]);
-    });
-
-    it('does not fill a number twice, nor undo an edit of our picks', () => {
-        const first = apply(NEW_DRAFT);
-        const edited = { ...first.state, ourPicksLeft: [9, 50] };
-        const again = apply(edited, { held: first.held, before: first.fed });
-        expect(again.state.drafted).toBe(edited.drafted);
-        expect(again.state.ourPicksLeft).toEqual([9, 50]);
-        const removed = apply({ ...first.state, ourPicksLeft: [] }, { held: first.held, before: first.fed });
-        expect(removed.state.ourPicksLeft).toEqual([]);
     });
 });

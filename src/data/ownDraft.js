@@ -8,10 +8,10 @@ export function readOwnDraft(seasonId) {
     return readStored(key(seasonId));
 }
 
-export function writeOwnDraft(seasonId, { on, draftedPlayers = [], ourPicksLeft = [], currentPick = 1, remotePicks = [] }) {
+export function writeOwnDraft(seasonId, { on, draftedPlayers = [], ourPicksLeft = [], currentPick = 1 }) {
     const picks = draftedPlayers.map(p => Object.fromEntries(KEPT.map(f => [f, p[f] ?? (f === 'playerId' ? p.id : null)])));
     try {
-        localStorage.setItem(key(seasonId), JSON.stringify({ on, draftedPlayers: picks, ourPicksLeft, currentPick, remotePicks }));
+        localStorage.setItem(key(seasonId), JSON.stringify({ on, draftedPlayers: picks, ourPicksLeft, currentPick }));
         return true;
     } catch {
         return false;

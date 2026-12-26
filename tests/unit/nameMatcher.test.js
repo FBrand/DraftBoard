@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    buildNameIndex, findMatchingIndex, findMatchingPlayerIndex,
+    buildNameIndex, findMatchingIndex,
     identityKey, nameKey, resolvePlayerIndex,
 } from '../../src/utils/nameMatcher.js';
 
@@ -101,13 +101,6 @@ describe('keys for grouping large lists', () => {
         // two identity keys — and then two React rows with one key.
         expect(identityKey('Rueben Bain Jr', 'DL')).not.toBe(identityKey('Rueben Bain Jr', 'EDGE'));
         expect(nameKey('Rueben Bain Jr')).toBe(nameKey('Rueben Bain'));
-    });
-});
-
-describe('the one-off wrapper', () => {
-    it('matches the batched form', () => {
-        const list = [{ name: 'Only One', position: 'TE' }];
-        expect(findMatchingPlayerIndex('only one', list)).toBe(0);
     });
 });
 

@@ -18,7 +18,7 @@
  * Once the pool is resolved, both joins below are id lookups for anyone
  * already known and a fuzzy scan only for a genuine stranger to this
  * rankings file — cheap enough to re-run on every remote snapshot, which is
- * the whole point: this is what makes live sync possible without freezing
+ * the whole point: this is what lets picks arrive without freezing
  * the draft board on every pick.
  *
  * `savedDrafted` is `draftStore.readDraft()`'s `draftedPlayers` — already

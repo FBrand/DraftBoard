@@ -51,7 +51,6 @@ function App() {
     draftedPlayers,
     yourPicks,
     currentPick,
-    remotePicks,
     loading,
     loadedSeasonId,
     draftEditable,
@@ -59,9 +58,6 @@ function App() {
     independent,
     following,
     setIndependent,
-    isLiveSync,
-    canLiveSync,
-    toggleLiveSync,
     draftPlayer,
     swapPick,
     updateOurPicks,
@@ -278,10 +274,6 @@ function App() {
               draftedPlayers={draftedPlayers}
               yourPicks={yourPicks}
               currentPick={currentPick}
-              remotePicks={remotePicks}
-              isLiveSync={isLiveSync}
-              canLiveSync={canLiveSync}
-              toggleLiveSync={toggleLiveSync}
               draftPlayer={draftPlayer}
               updateOurPicks={updateOurPicks}
               resetDraft={resetDraft}

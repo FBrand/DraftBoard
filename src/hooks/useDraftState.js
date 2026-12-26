@@ -15,7 +15,6 @@ import { reconcileDraft } from '../utils/draftReconcile';
 import { openSetup } from '../utils/seasonInit';
 import { viewedSeason } from '../utils/seasons';
 import { getColumnOrder } from '../utils/appSettings';
-import { rememberPref } from '../utils/prefs';
 
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
 import { latestDraftPick, isUndraftedSigning, roundForPick, enteredElsewhen } from '../utils/draftPhase';
@@ -93,7 +92,6 @@ function recordDraftFacts(drafted) {
     return ids;
 }
 const DRAFT_STORAGE_KEY = 'nfl_draft_board_state';
-const IS_LIVE_SYNC_KEY = 'nfl_draft_live_sync';
 
 const chimeAudio = new Audio(`${import.meta.env.BASE_URL}nfl-draft-chime.mp3`);
 chimeAudio.volume = 0.4;
@@ -106,7 +104,6 @@ const fromSaved = (saved, held = moves.NEW_DRAFT) => ({
     drafted: Array.isArray(saved.draftedPlayers) ? saved.draftedPlayers : [],
     ourPicksLeft: Array.isArray(saved.ourPicksLeft) ? saved.ourPicksLeft : held.ourPicksLeft,
     currentPick: typeof saved.currentPick === 'number' ? saved.currentPick : held.currentPick,
-    remotePicks: Array.isArray(saved.remotePicks) ? saved.remotePicks : held.remotePicks,
 });
 
 const NOT_KEPT = { message: 'Your own draft cannot be saved: this browser\'s storage is full.' };
@@ -117,17 +114,13 @@ export const useDraftState = () => {
     // two, never stored beside them.
     const [pool, setPool] = useState([]);
     const [draft, setDraft] = useState(moves.NEW_DRAFT);
-    const { ourPicksLeft, currentPick, remotePicks } = draft;
+    const { ourPicksLeft, currentPick } = draft;
     const { players, draftedPlayers } = useMemo(() => reconcileDraft(pool, draft.drafted), [pool, draft.drafted]);
     const yourPicks = useMemo(() => draftedPlayers.filter(p => p.draftedByUs), [draftedPlayers]);
     const [history, setHistory] = useState(null);
     // Why the last pick was refused, for whoever shows messages.
     const [refusal, setRefusal] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [isLiveSync, setIsLiveSync] = useState(() => {
-        return localStorage.getItem(IS_LIVE_SYNC_KEY) === 'true';
-    });
-    const [canLiveSync, setCanLiveSync] = useState(false);
 
     /**
      * Whether a pick belongs to the live draft or only to this machine.
@@ -170,31 +163,6 @@ export const useDraftState = () => {
         }
     }, [currentPick, ourPicksLeft, loading, triggerChop]);
 
-    // Check if live sync module is available AND enabled via query param
-    useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        const syncEnabled = params.get('sync') === 'true';
-
-        const checkAvailability = async () => {
-            if (import.meta.env.VITE_ENABLE_SYNC) {
-                const modules = import.meta.glob('../services/ESPNProvider.js');
-                const hasModule = Object.keys(modules).length > 0;
-
-                if (hasModule && syncEnabled) {
-                    setCanLiveSync(true);
-                } else {
-                    setCanLiveSync(false);
-                    setIsLiveSync(false);
-                }
-            } else {
-                setCanLiveSync(false);
-                setIsLiveSync(false);
-            }
-        };
-
-        checkAvailability();
-    }, []);
-
     // The season this page was loaded with. It stays that season until a
     // reload, whatever anybody does to the show meanwhile: the picks held here
     // are its picks.
@@ -212,10 +180,6 @@ export const useDraftState = () => {
     const renders = useRef(0);
     renders.current += 1;
     const render = renders.current;
-
-    // What the feed has already been applied, so a later poll does not undo an edit.
-    const feedHeld = useRef(new Set());
-    const feedOurs = useRef(null);
 
     // Working on your own draft rather than following the lead's (SPEC §6).
     const [alone, setAlone] = useState(false);
@@ -291,7 +255,6 @@ export const useDraftState = () => {
                         drafted: enriched.map((p, i) => (p.playerId ? p : { ...p, playerId: ids[i] ?? null })),
                         ourPicksLeft: Array.isArray(savedState.ourPicksLeft) ? savedState.ourPicksLeft : [],
                         currentPick: typeof savedState.currentPick === 'number' ? savedState.currentPick : 1,
-                        remotePicks: Array.isArray(savedState.remotePicks) ? savedState.remotePicks : [],
                     });
                 }
             } catch (error) {
@@ -304,7 +267,7 @@ export const useDraftState = () => {
         loadInitialData();
     }, []);
 
-    // Live sync — an expert's pick reaches every open board within about a
+    // Following the lead: a pick reaches every open board within about a
     // second, the same way ScoutingView already follows a board's entries.
     // `players` is what changes on a pick (draftStore.js: a pick is recorded ON
     // THE PLAYER); `draft_state` holds whose turn it is. A pick that arrives
@@ -330,16 +293,11 @@ export const useDraftState = () => {
     useEffect(() => {
         if (!loading && acted.current !== null && render > acted.current) {
             acted.current = null;
-            const state = { draftedPlayers, ourPicksLeft, currentPick, remotePicks };
+            const state = { draftedPlayers, ourPicksLeft, currentPick };
             if (!alone) writeDraft(seasonId(), state);
             else if (!writeOwnDraft(seasonId(), { ...state, on: true })) setRefusal(NOT_KEPT);
         }
-    }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, loading, seasonId, alone]);
-
-    // Persist Live Sync setting
-    useEffect(() => {
-        rememberPref(IS_LIVE_SYNC_KEY, isLiveSync);
-    }, [isLiveSync]);
+    }, [draftedPlayers, ourPicksLeft, currentPick, loading, seasonId, alone]);
 
     /** Whether a pick is already recorded for him, whatever the card says. */
     const alreadyTaken = useCallback(player => moves.isTaken(draftedPlayers, player.id), [draftedPlayers]);
@@ -436,8 +394,7 @@ export const useDraftState = () => {
 
     const undoAction = useCallback(() => {
         if (!history || !editable()) return;
-        // The draft order a feed reported is not something an undo takes back.
-        act(held => ({ ...history, remotePicks: held.remotePicks }));
+        act(history);
         setHistory(null);
     }, [history, act, editable]);
 
@@ -468,19 +425,16 @@ export const useDraftState = () => {
      */
     const setIndependent = useCallback((on, { fresh = false } = {}) => {
         const sid = seasonId();
-        const own = (fresh ? null : readOwnDraft(sid)) ?? { draftedPlayers, ourPicksLeft, currentPick, remotePicks };
+        const own = (fresh ? null : readOwnDraft(sid)) ?? { draftedPlayers, ourPicksLeft, currentPick };
         // Kept first: a reload has to find the draft left here.
         if (!writeOwnDraft(sid, { ...own, on })) { setRefusal(NOT_KEPT); return; }
         const shown = on ? own : (hasDraft(sid) ? readDraft(sid) : null);
         // Changing which draft is shown is not a move to save.
         acted.current = null;
-        // What the feed filled, it filled in the other draft.
-        feedHeld.current = new Set();
-        feedOurs.current = null;
         setHistory(null);
         setAlone(on);
         setDraft(shown ? fromSaved(shown) : moves.NEW_DRAFT);
-    }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, seasonId]);
+    }, [draftedPlayers, ourPicksLeft, currentPick, seasonId]);
 
     // Every row carries the id its review settled (utils/picksImport).
     const importDraftState = useCallback(async (imported) => {
@@ -502,78 +456,12 @@ export const useDraftState = () => {
         act(held => moves.importPicks(held, { ...imported, draftedPlayers: allowed }, pool, sessionTeam()));
     }, [act, saveHistory, pool, editable]);
 
-    const feedFailed = useRef(false);
-
-    // Live Sync Polling
-    useEffect(() => {
-        if (!isLiveSync) {
-            feedHeld.current = new Set();
-            feedOurs.current = null;
-            feedFailed.current = false;
-        }
-        if (!isLiveSync || loading) return;
-
-        let provider = null;
-        let stale = false;
-        const poll = async () => {
-            if (!import.meta.env.VITE_ENABLE_SYNC) return;
-
-            // Safe discovery via import.meta.glob — prevents Vite analysis errors if folder missing
-            if (!provider) {
-                const modules = import.meta.glob('../services/ESPNProvider.js');
-                const modulePath = '../services/ESPNProvider.js';
-
-                if (modules[modulePath]) {
-                    try {
-                        const mod = await modules[modulePath]();
-                        provider = new mod.ESPNProvider();
-                    } catch (err) {
-                        console.warn('Live sync unavailable: discovery failed', err);
-                        return;
-                    }
-                } else {
-                    console.warn('Live sync unavailable: provider module not found');
-                    return;
-                }
-            }
-            let picks;
-            try {
-                picks = await provider.fetchDraftData();
-                if (stale) return;
-                feedFailed.current = false;
-            } catch (err) {
-                if (stale) return;
-                console.warn('Live sync poll failed', err);
-                if (!feedFailed.current) setRefusal({ message: 'Live Sync could not read the picks. It keeps trying.' });
-                feedFailed.current = true;
-                return;
-            }
-            if (picks.length === 0 || !editable()) return;
-
-            // Following a feed is something this person switched on.
-            // The effect runs again when the picks change, never for what the
-            // feed only repeats, or each answer would ask for the next.
-            const applied = moves.applyFeed({ drafted: draft.drafted, ourPicksLeft, currentPick }, picks, {
-                board: players, held: feedHeld.current, before: feedOurs.current, team: sessionTeam(),
-            });
-            feedHeld.current = applied.held;
-            feedOurs.current = applied.fed;
-            act(applied.state);
-            if (applied.state.currentPick > currentPick) triggerChime();
-        };
-
-        poll();
-        const interval = setInterval(poll, 30000);
-        return () => { stale = true; clearInterval(interval); };
-    }, [isLiveSync, loading, draft.drafted, ourPicksLeft, currentPick, players, act, triggerChime, editable]);
-
     return {
         players: players || [],
         ourPicksLeft: ourPicksLeft || [],
         draftedPlayers: draftedPlayers || [],
         yourPicks: yourPicks || [],
         currentPick,
-        remotePicks: remotePicks || [],
         loading,
         // The season what is above belongs to.
         loadedSeasonId: seasonId(),
@@ -584,10 +472,7 @@ export const useDraftState = () => {
         following: !loading && !alone && repository.isLive() && !iAmLead(seasonId())
             && canEdit({ kind: 'stage' }),
         setIndependent,
-        isLiveSync,
-        canLiveSync,
         columnOrder: getColumnOrder(),
-        toggleLiveSync: () => setIsLiveSync(prev => !prev),
         draftPlayer,
         swapPick,
         signUndrafted,

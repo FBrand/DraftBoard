@@ -20,4 +20,4 @@ echo "== unit"
 [ -z "$changed" ] || npx vitest related --run $changed --passWithNoTests --testTimeout 30000 \
     --poolOptions.forks.maxForks=4 --poolOptions.forks.minForks=4
 echo "== build"
-VITE_BACKEND=local VITE_FIREBASE_EMULATOR= VITE_ENABLE_SYNC=true npx vite build --outDir dist-fast --emptyOutDir --logLevel error
+VITE_BACKEND=local VITE_FIREBASE_EMULATOR= npx vite build --outDir dist-fast --emptyOutDir --logLevel error

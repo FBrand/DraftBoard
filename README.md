@@ -81,7 +81,6 @@ and the browser suites keep only what a browser can prove. See
 ## Options and saving
 
 ### URL Parameters
-- **Live Sync Activation**: Add `?sync=true` to the URL to enable the Live Sync toggle in the Top Panel.
 - **Board Selection**: `?board=<slug>` opens a named board — `?board=ryan`
   shows Ryan's rankings rather than the Consensus. The slug is the board's
   name, lowercased.
@@ -203,16 +202,3 @@ The application is fully static and can be hosted on any web server or hosting p
 
 The local build requires no backend. The shared build takes its Firebase settings
 from the `VITE_*` variables; see `docs/FIREBASE.md`.
-
-### Live Sync Modularity
-The application features a robust discovery system. If the `src/services/` directory (containing synchronization logic) is missing, the "Live Sync" functionality will gracefully disable itself in the UI without affecting the core board experience.
-
-## Legal
-
-⚠️ Live Sync is provided strictly for experimental and educational purposes. It
-may rely on publicly accessible, unofficial data sources and is not guaranteed
-to be accurate, stable, or compliant with third-party terms.
-
-**Use at your own risk.** Users are responsible for ensuring compliance with
-applicable laws and terms. The authors assume no liability for any misuse or
-resulting damages.

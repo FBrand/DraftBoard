@@ -98,10 +98,8 @@ export function getLevenshteinDistance(a, b, maxDist = Infinity) {
 
 /**
  * Pre-computes name normalizations for a player list. Callers that look up
- * many names against the same list in a loop (see useDraftState.js) should
- * build this once and reuse it via findMatchingIndex, rather than calling
- * findMatchingPlayerIndex per lookup — that rebuilds this list from scratch
- * every time, which turns an O(N) loop into an accidental O(N*M) one.
+ * many names against the same list build this once and reuse it: rebuilding it
+ * per lookup turns an O(N) loop into an accidental O(N*M) one.
  */
 export function buildNameIndex(playersList) {
     if (!playersList) return [];
@@ -125,7 +123,7 @@ export function buildNameIndex(playersList) {
 // "WR.3" -> "WR". Positions carry a depth suffix in some of the app's data.
 //
 // "URA" folds to nothing. It is not a position — useDraftState writes it as the
-// "Unranked Placeholder" for somebody the live sync saw and the board has never
+// "Unranked Placeholder" for somebody drafted that the board has never
 // heard of, and the shipped picks file carries rows exported from such a
 // session. Treating it as a position made it EVIDENCE OF A DIFFERENCE, which is
 // the opposite of what it says: it declares that the position is unknown. Only
@@ -278,16 +276,6 @@ export function findMatchingIndex(targetName, mappedList, qualifier = null) {
     }
 
     return -1;
-}
-
-/**
- * Convenience wrapper for one-off lookups against a list. Builds the name
- * index on every call, so it's fine for a single lookup but should NOT be
- * used inside a loop over many names — use buildNameIndex + findMatchingIndex
- * instead in that case.
- */
-export function findMatchingPlayerIndex(targetName, playersList) {
-    return findMatchingIndex(targetName, buildNameIndex(playersList));
 }
 
 /**

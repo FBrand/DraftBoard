@@ -25,8 +25,8 @@ import { readCsvFile } from '../utils/csvFile';
 // stages get added. Pure hoist of App.jsx's old `view === 'draft'` branch;
 // no behavior change.
 export default function DraftView({
-    players, ourPicksLeft, draftedPlayers, yourPicks, currentPick, remotePicks,
-    isLiveSync, canLiveSync, toggleLiveSync, draftPlayer, updateOurPicks,
+    players, ourPicksLeft, draftedPlayers, yourPicks, currentPick,
+    draftPlayer, updateOurPicks,
     resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -88,14 +88,10 @@ export default function DraftView({
         rememberPref('draft_board_focus', isFocusMode);
     }, [isFocusMode]);
 
-    const currentPickData = remotePicks.find(p => p.overall === currentPick);
-    const currentPickStatus = currentPickData?.status ? currentPickData.status.replace(/_/g, ' ') : 'NOW DRAFTING';
-
     return (
         <div className={`draft-view-shell${isFocusMode ? ' focus-mode' : ''}`}>
             <TopPanelDraft
                 currentPick={currentPick}
-                currentPickStatus={currentPickStatus}
                 draftComplete={draftComplete}
                 ourPicksLeft={ourPicksLeft}
                 seasonId={viewedSeason()?.id ?? null}
@@ -111,9 +107,6 @@ export default function DraftView({
                 independent={independent}
                 onIndependent={setIndependent}
                 onToggleBoardEdit={() => setBoardEditable(v => !v)}
-                isLiveSync={isLiveSync}
-                canLiveSync={canLiveSync}
-                toggleLiveSync={toggleLiveSync}
                 isFocusMode={isFocusMode}
                 onToggleFocus={() => setIsFocusMode(f => !f)}
                 onSetFocus={setIsFocusMode}
@@ -174,7 +167,6 @@ export default function DraftView({
                 <div className={`right-sidebar-wrapper ${showRightSidebar && !isFocusMode ? 'mobile-open' : ''}`}>
                     {!isFocusMode && (
                         <RightPanel
-                            remotePicks={remotePicks}
                             draftedPlayers={draftedPlayers}
                             currentPick={currentPick}
                             onInfoOpen={onInfoOpen}

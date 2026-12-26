@@ -17,7 +17,6 @@
 
 /** Fixed keys, one per thing. */
 const EXACT = [
-    'nfl_draft_live_sync',     // useDraftState's live-sync toggle
     'draft_board_view',        // last active tab
     'draft_board_focus',       // Draft's focus-mode toggle
     'athletic_matrix_url',     // configurable Athletic Matrix link (appLinks.js)
