@@ -42,7 +42,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | C1 | Replace `localStorage` (IndexedDB or other) | you |
 | C2 | Then: discard cached remarks (I5), show storage in use, keep unsaved changes when storage is full, and the limit of three to five seasons per browser | C1 |
 | C3 | Relay and snapshot host (K, and the reading half of O). Not needed for going live (your answer, 25 Dec). | you |
-| C4 | Version that reads CSV files and writes nothing back. Built 26 Dec (`PLAN-CSV-2026-12-25.md`); test address `/csv/` once pushed. Open: the data repository, and what the root address shows. | you |
+| C4 | Version that reads CSV files and writes nothing back. Built 26 Dec (`PLAN-CSV-2026-12-25.md`); served at `/csv/`. Open: the data repository, and what the root address shows. | you |
 | C5 | Other backends (Postgres, SQLite, MongoDB, Redis, S3, Supabase, own JSON store) | you |
 | C6 | Review screen: preselect by how good the match is, instead of always asking you to choose | you ("choose for now") |
 | C7 | An expert who changes account keeps remarks and boards | you |
