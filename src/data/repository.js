@@ -710,32 +710,34 @@ export function createRepository(adapter = localAdapter) {
 
     function restoreQueue() {
         // What an older build left unsent in the adapter's own file joins the
-        // queue. The file keeps it until the queue has been saved.
+        // queue, under anything the saved queue holds for the same document.
         const older = adapter.takeUnsent?.() ?? [];
         older.forEach(({ collection, id, doc, merge }) => {
             pending.set(keyOf(collection, id), {
                 collection, id, doc, merge, op: doc === null ? 'remove' : 'set', attempts: 0,
             });
         });
-        if (older.length) {
-            handedOver = () => adapter.unsentSaved?.();
-            persistQueue();
-            scheduleRetry();
-        }
 
         let saved = null;
         try { saved = readStored(QUEUE_KEY); } catch { saved = null; }
-        if (!Array.isArray(saved) || !saved.length) return;
+        if (Array.isArray(saved) && saved.length) {
+            queueOnDisk = true;
+            saved.forEach(({ seq: _counted, ...w }) => {
+                // Its number belonged to the last page's count. Unnumbered, it
+                // gives way to anything written from now on.
+                if (!w?.collection || !w?.id) return;
+                const key = keyOf(w.collection, w.id);
+                if (w.refused) refused.set(key, { ...w });
+                else pending.set(key, { ...w, attempts: 0 });
+            });
+        }
 
-        queueOnDisk = true;
-        saved.forEach(({ seq: _counted, ...w }) => {
-            // Its number belonged to the last page's count. Unnumbered, it
-            // gives way to anything written from now on.
-            if (!w?.collection || !w?.id) return;
-            const key = keyOf(w.collection, w.id);
-            if (w.refused) refused.set(key, { ...w });
-            else pending.set(key, { ...w, attempts: 0 });
-        });
+        // Only now: saving before the saved queue is read would replace it.
+        // The adapter's file keeps its copy until this has worked.
+        if (older.length) {
+            handedOver = () => adapter.unsentSaved?.();
+            persistQueue();
+        }
 
         // Deliberately NOT applied to the cache here. Putting them in would
         // make `cache.has(collection)` true, and `ready()` takes that as "this
@@ -743,6 +745,7 @@ export function createRepository(adapter = localAdapter) {
         // queue of two rows became the whole depth chart, and a reload with an
         // unsaved change dropped 84 of 91 players. They are merged on top when
         // the collection actually loads; see `ready`.
+        if (!pending.size && !refused.size) return;
         scheduleRetry();
         announce();
     }

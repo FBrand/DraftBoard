@@ -339,3 +339,21 @@ describe('a followed collection whose listener dies before it has answered', () 
         expect(repo.hasUnread()).toBe(true);
     });
 });
+
+describe('a saved queue and an older file\'s unsent writes', () => {
+    it('are both kept: the queue is read before it is saved again', async () => {
+        const entry = (id, more) => ({ collection: 'boards', id, doc: { l: id }, op: 'set', attempts: 0, ...more });
+        localStorage.setItem('pending_writes_v1', JSON.stringify([entry('waiting'), entry('refused', { refused: true })]));
+        localStorage.setItem('db_own_pushy_v1', JSON.stringify({ v: 4, mine: {}, unsent: [entry('older')] }));
+        const sent = [];
+        const remote = shared({ commit: async (path, changes) => { sent.push(...changes.map(c => c.id)); } });
+
+        const repo = createRepository(createLayeredAdapter(remote, { canWrite: () => true }));
+
+        expect(repo.syncState()).toMatchObject({ pending: 2, refused: 1 });
+        expect(JSON.parse(localStorage.getItem('pending_writes_v1')).map(w => w.id).sort())
+            .toEqual(['older', 'refused', 'waiting']);
+        await repo.retryNow();
+        expect(sent.sort()).toEqual(['older', 'refused', 'waiting']);
+    });
+});
