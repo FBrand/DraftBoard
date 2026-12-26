@@ -31,6 +31,13 @@ test('draft: Live Sync fills a pick once, keeps an undo, and says when it cannot
     await toggle.check();
     await expect(headline).toContainText('#3');
 
+    // What the feed changed is read once more; an answer that changes nothing
+    // asks for no further one, or somebody else's server is asked without end.
+    await page.waitForTimeout(2000);
+    const settled = polls;
+    await page.waitForTimeout(3000);
+    expect(polls).toBe(settled);
+
     // Every change polls again at once, which is what used to put the pick back.
     const before = polls;
     await page.getByRole('button', { name: 'Undo', exact: true }).first().click();

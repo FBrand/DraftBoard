@@ -547,19 +547,21 @@ export const useDraftState = () => {
             if (picks.length === 0 || !editable()) return;
 
             // Following a feed is something this person switched on.
-            const applied = moves.applyFeed(draft, picks, {
+            // The effect runs again when the picks change, never for what the
+            // feed only repeats, or each answer would ask for the next.
+            const applied = moves.applyFeed({ drafted: draft.drafted, ourPicksLeft, currentPick }, picks, {
                 board: players, held: feedHeld.current, before: feedOurs.current, team: sessionTeam(),
             });
             feedHeld.current = applied.held;
             feedOurs.current = applied.fed;
             act(applied.state);
-            if (applied.state.currentPick > draft.currentPick) triggerChime();
+            if (applied.state.currentPick > currentPick) triggerChime();
         };
 
         poll();
         const interval = setInterval(poll, 30000);
         return () => { stale = true; clearInterval(interval); };
-    }, [isLiveSync, loading, draft, players, act, triggerChime, editable]);
+    }, [isLiveSync, loading, draft.drafted, ourPicksLeft, currentPick, players, act, triggerChime, editable]);
 
     return {
         players: players || [],
