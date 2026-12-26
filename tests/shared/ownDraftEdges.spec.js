@@ -1,11 +1,11 @@
 import { collection, doc, patch, put, putAll } from './emulator.mjs';
-import { test, expect, open, loaded, pick, reloads } from './harness';
+import { test, expect, open, loaded, pick } from './harness';
 import { more } from '../support/header';
 
 /** Following and drafting alone, where the two could get mixed up. */
 const PICK = ['y', 'k', 't', 'u', 'd'];
 const onTheClock = page => page.locator('.pick-info');
-const alone = (page, email) => reloads(page, email, () => more(page, 'Draft on your own'));
+const alone = page => more(page, 'Draft on your own');
 
 let season;
 test.beforeEach(async () => {
@@ -40,7 +40,7 @@ test('an expert\'s own picks reach nobody, and the lead\'s do not reach them', a
     const email = 'own@example.com';
     const { page: me } = await open(browser, { email });
     const { page: lead } = await open(browser, { email: 'lead@example.com' });
-    await alone(me, email);
+    await alone(me);
     await pick(me);
     await expect(onTheClock(me)).toContainText('#2');
     await expect(me.locator('.sync-status')).toHaveCount(0);
@@ -59,7 +59,7 @@ test('an expert\'s own picks reach nobody, and the lead\'s do not reach them', a
 test('whoever holds the lead leads after a reload, whatever they did alone before', async ({ browser }) => {
     const email = 'both@example.com';
     const { page, uid } = await open(browser, { email });
-    await alone(page, email);
+    await alone(page);
     // The lead claimed on another device.
     await patch(`draft_state/${season}`, { o: uid });
     await page.reload();

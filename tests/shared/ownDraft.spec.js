@@ -1,5 +1,5 @@
 import { collection, doc, put, putAll } from './emulator.mjs';
-import { test, expect, open, pick, reloads } from './harness';
+import { test, expect, open, pick } from './harness';
 import { more } from '../support/header';
 
 const onTheClock = page => page.locator('.pick-info');
@@ -20,11 +20,13 @@ test('a follower drafts only after going their own way, and both drafts are kept
     await pick(lead);
     await expect(onTheClock(viewer)).toContainText('#2');
 
+    // Switching between the two drafts happens on the page as it is.
+    await viewer.evaluate(() => { window.__sameLoad = true; });
     await pick(viewer);
     await viewer.waitForTimeout(1000);
     await expect(onTheClock(viewer)).toContainText('#2');
 
-    await reloads(viewer, null, () => more(viewer, 'Draft on your own'));
+    await more(viewer, 'Draft on your own');
     await expect(onTheClock(viewer)).toContainText('#2');
     await pick(viewer);
     await expect(onTheClock(viewer)).toContainText('#3');
@@ -37,16 +39,17 @@ test('a follower drafts only after going their own way, and both drafts are kept
     await expect(onTheClock(viewer)).toContainText('#3');
     expect(await takenIn2026()).toBe(3);
 
-    await reloads(viewer, null, () => more(viewer, 'Follow the live draft'));
+    await more(viewer, 'Follow the live draft');
     await expect(onTheClock(viewer)).toContainText('#4');
-    await reloads(viewer, null, () => more(viewer, 'Draft on your own'));
+    await more(viewer, 'Draft on your own');
     await expect(onTheClock(viewer)).toContainText('#3');
 
     // Or start it again from where the lead is now.
-    await reloads(viewer, null, () => more(viewer, 'Follow the live draft'));
+    await more(viewer, 'Follow the live draft');
     await more(viewer, 'Start yours again from here');
-    await reloads(viewer, null, () => viewer.getByRole('button', { name: 'Start again', exact: true }).click());
+    await viewer.getByRole('button', { name: 'Start again', exact: true }).click();
     await expect(onTheClock(viewer)).toContainText('#4');
     await pick(viewer);
     await expect(onTheClock(viewer)).toContainText('#5');
+    expect(await viewer.evaluate(() => window.__sameLoad)).toBe(true);
 });

@@ -3,7 +3,7 @@ import { exportBoardToImage } from '../utils/exportBoard';
 import Toast from './Toast';
 import LeadControl from './LeadControl';
 import BoardSwitcher from './BoardSwitcher';
-import { listBoards } from '../utils/boardRegistry';
+import useBoardChoice from '../hooks/useBoardChoice';
 
 /**
  * What the biggest text on the screen says when there is no pick left.
@@ -45,18 +45,7 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
         }
     };
 
-    // From the registry, not from filenames written in here: a fourth board
-    // or a renamed analyst has to just appear.
-    const boards = listBoards();
-    const currentSlug = new URLSearchParams(window.location.search).get('board');
-    const isActive = (board) => (currentSlug ? board.slug === currentSlug : board.order === 0);
-
-    const chooseBoard = (board) => {
-        const params = new URLSearchParams(window.location.search);
-        params.delete('rankings');   // retired — the board name is the switch
-        params.set('board', board.slug);
-        window.location.assign(`?${params.toString()}`);
-    };
+    const { boards, activeId, choose } = useBoardChoice();
 
 
     const picksList = [...ourPicksLeft].filter(p => p >= currentPick).sort((a, b) => a - b);
@@ -82,8 +71,8 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                 <div style={{ width: '10px' }} />
                 <BoardSwitcher
                     boards={boards}
-                    activeId={boards.find(isActive)?.id ?? null}
-                    onSelect={chooseBoard}
+                    activeId={activeId}
+                    onSelect={choose}
                 />
                 <div style={{ width: '10px' }} />
                 <div className="our-picks-tracker">
@@ -123,8 +112,8 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
             <div style={{ width: '5px' }} />
             <BoardSwitcher
                 boards={boards}
-                activeId={boards.find(isActive)?.id ?? null}
-                onSelect={chooseBoard}
+                activeId={activeId}
+                onSelect={choose}
             />
             <div style={{ width: '5px' }} />
 

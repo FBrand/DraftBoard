@@ -101,6 +101,14 @@ chimeAudio.volume = 0.4;
 const chopAudio = new Audio(`${import.meta.env.BASE_URL}chiefs_tomahawk_chop.mp3`);
 chopAudio.volume = 0.6;
 
+/** A stored draft as the state; what it does not say stays as it was. */
+const fromSaved = (saved, held = moves.NEW_DRAFT) => ({
+    drafted: Array.isArray(saved.draftedPlayers) ? saved.draftedPlayers : [],
+    ourPicksLeft: Array.isArray(saved.ourPicksLeft) ? saved.ourPicksLeft : held.ourPicksLeft,
+    currentPick: typeof saved.currentPick === 'number' ? saved.currentPick : held.currentPick,
+    remotePicks: Array.isArray(saved.remotePicks) ? saved.remotePicks : held.remotePicks,
+});
+
 const NOT_KEPT = { message: 'Your own draft cannot be saved: this browser\'s storage is full.' };
 
 export const useDraftState = () => {
@@ -206,8 +214,7 @@ export const useDraftState = () => {
     const render = renders.current;
 
     // Working on your own draft rather than following the lead's (SPEC §6).
-    // Settled at load: switching reloads the page.
-    const alone = useRef(false);
+    const [alone, setAlone] = useState(false);
 
     // What could not be read must not be written over: saving an empty draft
     // clears the picks of everybody it does not list.
@@ -222,7 +229,7 @@ export const useDraftState = () => {
     // so it also closes when the season viewers see has moved past it. Somebody
     // following has nothing of his own to change.
     const editable = useCallback(() => !unreadable.current && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
-        && (!repository.isLive() || iAmLead(seasonId()) || alone.current), [seasonId]);
+        && (!repository.isLive() || iAmLead(seasonId()) || alone), [seasonId, alone]);
 
     /** Makes a move of this person's own: only those are written. */
     const act = useCallback((next) => {
@@ -252,8 +259,8 @@ export const useDraftState = () => {
                 // older shape: read once, written out as picks, and dropped.
                 const sid = seasonId();
                 const own = repository.isLive() && !iAmLead(sid) ? readOwnDraft(sid) : null;
-                alone.current = !!own?.on;
-                let savedState = alone.current ? own : (hasDraft(sid) ? readDraft(sid) : null);
+                setAlone(!!own?.on);
+                let savedState = own?.on ? own : (hasDraft(sid) ? readDraft(sid) : null);
                 if (!savedState) {
                     const blob = readStage(DRAFT_STORAGE_KEY, sid);
                     if (blob) {
@@ -299,7 +306,7 @@ export const useDraftState = () => {
     // THE PLAYER); `draft_state` holds whose turn it is. A pick that arrives
     // carries its player's record, so there is nothing to resolve.
     useEffect(() => {
-        if (loading || !repository.isLive() || alone.current) return undefined;
+        if (loading || !repository.isLive() || alone) return undefined;
         const sid = seasonId();
 
         const adopt = () => {
@@ -307,28 +314,23 @@ export const useDraftState = () => {
             if (!saved) return;
             // The clock is the snapshot's own, never re-derived from the highest
             // pick seen: that would reset whose turn it is on every update.
-            setDraft(held => ({
-                drafted: Array.isArray(saved.draftedPlayers) ? saved.draftedPlayers : [],
-                ourPicksLeft: Array.isArray(saved.ourPicksLeft) ? saved.ourPicksLeft : held.ourPicksLeft,
-                currentPick: typeof saved.currentPick === 'number' ? saved.currentPick : held.currentPick,
-                remotePicks: Array.isArray(saved.remotePicks) ? saved.remotePicks : held.remotePicks,
-            }));
+            setDraft(held => fromSaved(saved, held));
         };
 
         const stopPlayers = repository.follow(PLAYERS, adopt);
         const stopDraft = repository.follow(DRAFT_STATE, adopt);
         return () => { stopPlayers(); stopDraft(); };
-    }, [loading, seasonId]);
+    }, [loading, seasonId, alone]);
 
     // Persist State
     useEffect(() => {
         if (!loading && acted.current !== null && render > acted.current) {
             acted.current = null;
             const state = { draftedPlayers, ourPicksLeft, currentPick, remotePicks };
-            if (!alone.current) writeDraft(seasonId(), state);
+            if (!alone) writeDraft(seasonId(), state);
             else if (!writeOwnDraft(seasonId(), { ...state, on: true })) setRefusal(NOT_KEPT);
         }
-    }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, loading, seasonId]);
+    }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, loading, seasonId, alone]);
 
     // Persist Live Sync setting
     useEffect(() => {
@@ -369,7 +371,7 @@ export const useDraftState = () => {
         //
         // Before the state below: the record's change is heard at once by the
         // live follower, which would set the clock as the store still has it.
-        if (!alone.current) {
+        if (!alone) {
             // Marked when this is not the live draft — see draftStore.iAmLead.
             // The players collection is shared, and only the caller knows which
             // kind of write this is.
@@ -384,7 +386,7 @@ export const useDraftState = () => {
 
         act(state);
         triggerChime();
-    }, [draft, act, triggerChime, privatePick, alreadyTaken, editable, tooLate, idOf]);
+    }, [draft, act, triggerChime, privatePick, alreadyTaken, editable, tooLate, idOf, alone]);
 
     /** The same pick, a different player. The number, club and whose pick it was stay. */
     const swapPick = useCallback((pickNumber, player) => {
@@ -419,14 +421,14 @@ export const useDraftState = () => {
         // Going undrafted is just as much a league-entry fact as being picked,
         // and only the live draft's signings belong to everybody. Before the
         // state, as in draftPlayer.
-        if (!alone.current) {
+        if (!alone) {
             setFactsMany(signed.map(s => ({
                 id: s.playerId,
                 patch: { isUdfa: true, draftYear: seasonYear(), draftPick: null, draftRound: null, team: s.team },
             })), privatePick());
         }
         act(state);
-    }, [draft, act, saveHistory, privatePick, alreadyTaken, editable, tooLate, idOf]);
+    }, [draft, act, saveHistory, privatePick, alreadyTaken, editable, tooLate, idOf, alone]);
 
     const undoAction = useCallback(() => {
         if (!history || !editable()) return;
@@ -452,9 +454,9 @@ export const useDraftState = () => {
     const resetDraft = useCallback(() => {
         if (!editable()) return;
         setHistory(null);
-        if (!alone.current) removeStage(DRAFT_STORAGE_KEY, seasonId());
+        if (!alone) removeStage(DRAFT_STORAGE_KEY, seasonId());
         act(moves.reset(draft));
-    }, [draft, act, seasonId, editable]);
+    }, [draft, act, seasonId, editable, alone]);
 
     /**
      * Switches between your own draft and the lead's. Yours is kept as you left
@@ -463,9 +465,14 @@ export const useDraftState = () => {
     const setIndependent = useCallback((on, { fresh = false } = {}) => {
         const sid = seasonId();
         const own = (fresh ? null : readOwnDraft(sid)) ?? { draftedPlayers, ourPicksLeft, currentPick, remotePicks };
-        // Without it the reloaded page would not have the draft, so it stays.
+        // Kept first: a reload has to find the draft left here.
         if (!writeOwnDraft(sid, { ...own, on })) { setRefusal(NOT_KEPT); return; }
-        window.location.reload();
+        const shown = on ? own : (hasDraft(sid) ? readDraft(sid) : null);
+        // Changing which draft is shown is not a move to save.
+        acted.current = null;
+        setHistory(null);
+        setAlone(on);
+        setDraft(shown ? fromSaved(shown) : moves.NEW_DRAFT);
     }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, seasonId]);
 
     // Every row carries the id its review settled (utils/picksImport).
@@ -566,9 +573,9 @@ export const useDraftState = () => {
         loadedSeasonId: seasonId(),
         draftEditable: !loading && editable(),
         draftRefusal: refusal,
-        independent: alone.current,
+        independent: alone,
         // Watching the lead's draft, with nothing of one's own to change.
-        following: !loading && !alone.current && repository.isLive() && !iAmLead(seasonId())
+        following: !loading && !alone && repository.isLive() && !iAmLead(seasonId())
             && canEdit({ kind: 'stage' }),
         setIndependent,
         isLiveSync,

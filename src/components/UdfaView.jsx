@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { listBoards } from '../utils/boardRegistry';
+import useBoardChoice from '../hooks/useBoardChoice';
 import BoardSwitcher from './BoardSwitcher';
 import CenterBoard from './CenterBoard';
 import PlayerCard from './PlayerCard';
@@ -74,17 +74,7 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
     // — but clicking a card can't record a signing.
     const draftComplete = isDraftComplete(currentPick);
 
-    // Boards come from the registry, not from three filenames spelled out
-    // here — that is exactly the coupling boardRegistry.js exists to remove.
-    const boards = listBoards();
-    const currentSlug = new URLSearchParams(window.location.search).get('board');
-    const isActive = (board) => (currentSlug ? board.slug === currentSlug : board.order === 0);
-    const chooseBoard = (board) => {
-        const params = new URLSearchParams(window.location.search);
-        params.delete('rankings');   // retired — the board name is the switch
-        params.set('board', board.slug);
-        window.location.assign(`?${params.toString()}`);
-    };
+    const { boards, activeId, choose } = useBoardChoice();
 
     return (
         <div className="roster-view">
@@ -98,8 +88,8 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
 
                 <BoardSwitcher
                     boards={boards}
-                    activeId={boards.find(isActive)?.id ?? null}
-                    onSelect={chooseBoard}
+                    activeId={activeId}
+                    onSelect={choose}
                 />
 
                 <div style={{ flex: 1 }} />

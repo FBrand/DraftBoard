@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from '@playwright/test';
 import { expect, openWarm, openCold, gotoTab } from './helpers';
-import { more } from '../support/header';
+import { more, pickBoard, showing } from '../support/header';
 
 /** Found by the code review of 26 December. */
 test('with another team set, its picks are its own, after a reload too', async ({ page }) => {
@@ -76,4 +76,18 @@ test('the board CSV carries the remarks of players not opened since the page loa
     const text = readFileSync(await (await download).path(), 'utf8');
     expect(text).toContain('Second mans note');
     expect(text).toContain('First mans note');
+});
+
+test('choosing another board on the Draft changes it without reloading the page', async ({ page }) => {
+    test.skip(page.viewportSize().width < 800, 'the board choice is elsewhere on a phone');
+    await openWarm(page, 'draft');
+    await page.evaluate(() => { window.__sameLoad = true; });
+
+    await pickBoard(page, 'Dan');
+
+    await showing(page, 'Dan');
+    await expect(page).toHaveURL(/board=dan/);
+    expect(await page.evaluate(() => window.__sameLoad)).toBe(true);
+    await page.goBack();
+    await showing(page, 'Consensus');
 });
