@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
+import { draftAlone } from '../support/ownDraft';
 
 /**
  * A double-click takes one player, not two.
@@ -41,6 +42,7 @@ test('draft: a double-click takes one player, and two deliberate picks both land
     test.skip(!(await page.locator('.left-panel').first().isVisible().catch(() => false)),
         'the player list is off-canvas at this width — see phoneDraftHold.spec.js');
     await page.waitForSelector('.left-panel', { timeout: 45_000 });
+    await draftAlone(page);
     await resetDraft(page);
 
     // One double-click, one player.

@@ -81,7 +81,8 @@ test('an older season is there to look at', async ({ page }) => {
 
     await manage(page, /Seasons/);
     await expect(page.locator('.season-row')).toHaveCount(2);
-    await expect(page.getByRole('button', { name: /Roll|Make it the show/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Roll over' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Make it the show/i })).toHaveCount(0);
     await page.locator('.season-row', { hasText: '2026' }).getByRole('button').first().click();
     await loaded(page);
     await expect(page.locator('.season-banner')).toContainText('2026');

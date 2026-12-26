@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
+import { draftAlone, ownPicks } from '../support/ownDraft';
 
 /** Load Picks replaces the draft with what a file says. */
 const more = async (page, item) => {
@@ -18,6 +19,7 @@ const confirm = page => page.locator('.modal-content.add-prospects').getByRole('
 
 test('draft: Load Picks names everybody it leaves out, and changes none of them', async ({ page }) => {
     await openWarm(page, 'draft');
+    await draftAlone(page);
     await expect(headlineOf(page)).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
     const veterans = () => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('db_players')))
         .filter(([, p]) => ['Trey Smith', 'Rashee Rice', 'Fernando Mendoza'].includes(p.n))
@@ -37,12 +39,14 @@ test('draft: Load Picks names everybody it leaves out, and changes none of them'
     await expect(said).toContainText('Rashee Rice (2023)');
     await expect(said).not.toContainText('Mendoza');
     await expect(headlineOf(page)).toContainText('#3');
-    // Mendoza is this class: the file moves his pick. The two before him stay as they were.
-    expect((await veterans()).slice(1)).toEqual(before.slice(1));
+    // The file is this person's own draft: it moves Mendoza's pick there and changes no player.
+    expect((await ownPicks(page)).find(p => p.playerId === mendoza)?.pickNumber).toBe(2);
+    expect(await veterans()).toEqual(before);
 });
 
 test('draft: a saved file with signings in it loads back at the right pick', async ({ page }) => {
     await openWarm(page, 'draft');
+    await draftAlone(page);
     await expect(headlineOf(page)).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
     const download = page.waitForEvent('download');
     await more(page, /Save Picks/);
@@ -61,6 +65,7 @@ test('draft: a saved file with signings in it loads back at the right pick', asy
 
 test('draft: Load Picks asks for nothing it does not keep', async ({ page }) => {
     await openWarm(page, 'draft');
+    await draftAlone(page);
     await expect(headlineOf(page)).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
     // His record says QB, the file something else.
     await load(page, ['name,position,school,overall,team', 'Fernando Mendoza,WR,Indiana,1,LV'].join('\n'));

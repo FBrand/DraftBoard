@@ -20,7 +20,7 @@
  */
 import { repository } from './repository';
 
-/** True the moment somebody can be named. Always true on a local build. */
+/** True the moment somebody can be named, which a browser's own store always can. */
 export const identityKnown = () => repository.identity() != null;
 
 /**

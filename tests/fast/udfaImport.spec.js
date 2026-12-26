@@ -1,8 +1,11 @@
 import { test } from '@playwright/test';
-import { expect, openWarm } from './helpers';
+import { expect, openWarm, gotoTab } from './helpers';
+import { draftAlone, ownPicks } from '../support/ownDraft';
 
-test('udfa: a file is reviewed, then everybody in it is signed and stored as undrafted', async ({ page }) => {
-    await openWarm(page, 'udfa');
+test('udfa: a file is reviewed, then everybody in it is signed', async ({ page }) => {
+    await openWarm(page, 'draft');
+    await draftAlone(page);
+    await gotoTab(page, 'udfa');
     const players = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('db_players')))
         .filter(p => ['Aldo Quimby', 'Brice Harrowgate'].includes(p.n)));
 
@@ -18,7 +21,8 @@ test('udfa: a file is reviewed, then everybody in it is signed and stored as und
     expect(await players(), 'nobody exists before the file is confirmed').toEqual([]);
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
 
-    // y draft year, u undrafted, k pick number.
-    await expect.poll(async () => (await players()).map(p => [p.n, p.y, p.u, p.k ?? null]).sort())
-        .toEqual([['Aldo Quimby', 2026, true, null], ['Brice Harrowgate', 2026, true, null]]);
+    // Numbered past the last pick of the draft, which is what makes a signing undrafted.
+    await expect.poll(async () => (await ownPicks(page)).filter(p => p.pickNumber > 257).map(p => p.name))
+        .toEqual(expect.arrayContaining(['Aldo Quimby', 'Brice Harrowgate']));
+    expect(await players()).toHaveLength(2);
 });

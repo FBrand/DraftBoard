@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expect, openWarm, gotoTab } from './helpers';
+import { draftAlone, ownPicks } from '../support/ownDraft';
 
 /**
  * A finished draft is a record. Once you work in the next season it is there to
@@ -54,6 +55,8 @@ test('last season\'s draft cannot be undone, added to or reset from the next one
     await page.getByRole('button', { name: 'Leave 2027' }).click();
     await settle();
     await gotoTab(page, 'draft');
+    await draftAlone(page);
+    const own = (await ownPicks(page)).length;
     await page.locator('.undo-pill:visible').first().click();
-    await expect.poll(() => picks(page)).toBe(before - 1);
+    await expect.poll(async () => (await ownPicks(page)).length).toBe(own - 1);
 });

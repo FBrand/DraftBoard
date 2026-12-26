@@ -1,18 +1,21 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
+import { draftAlone, ownPicks } from '../support/ownDraft';
 
 const records = page => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('db_players')))
     .map(([id, p]) => ({ id, ...p })));
 
 test('loading picks keeps a name nobody has seen', async ({ page }) => {
     await openWarm(page, 'draft');
+    await draftAlone(page);
     const csv = 'overall,player,position,team\n1,Zebulon Quarrie,QB,LV\n';
     await page.locator('input[type="file"][accept=".csv"]')
         .setInputFiles({ name: 'picks.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await page.locator('.modal-content.add-prospects').getByRole('button', { name: 'Import', exact: true }).click();
 
-    await expect.poll(async () => (await records(page)).find(p => p.n === 'Zebulon Quarrie')?.k,
+    await expect.poll(async () => (await ownPicks(page)).find(p => p.name === 'Zebulon Quarrie')?.pickNumber,
         { timeout: 20_000 }).toBe(1);
+    expect((await records(page)).filter(p => p.n === 'Zebulon Quarrie')).toHaveLength(1);
 });
 
 test('folding a duplicate shows one player and keeps the record that points at him', async ({ page }) => {

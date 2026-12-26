@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm, TABS, gotoTab } from './helpers';
+import { draftAlone } from '../support/ownDraft';
 
 /**
  * How the app gives way as the window narrows.
@@ -150,6 +151,9 @@ test.describe('on a phone', () => {
         // row whose whole job is showing cards.
         expect(bar.title.bottom, 'the heading is beside the cards').toBeLessThanOrEqual(bar.row.top + 1);
         expect(bar.row.w, 'the cards do not get the full width').toBeGreaterThanOrEqual(bar.panel.w - 32);
+
+        // Signing takes a draft of one's own without a sign-in.
+        await draftAlone(page);
 
         // UDFA: the board shows who is LEFT, so a signing disappears from it.
         // The panel is where they go, and it used to be display:none here —

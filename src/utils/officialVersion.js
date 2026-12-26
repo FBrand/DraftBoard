@@ -36,8 +36,7 @@ import { slotIdentity } from './formatName';
  * refusal — and a control that exists to fail is worse than no control, because
  * the person clicking it has been told he may.
  *
- * On a local build there is nobody else and no rules to answer to, so the one
- * person here may publish to his own store.
+ * Only a signed-in expert publishes; where nobody can sign in, nobody does.
  */
 export const canPublish = () => repository.isExpert();
 

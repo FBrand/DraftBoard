@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
+import { draftAlone } from '../support/ownDraft';
 
 test('undo takes back the latest pick, again and again, across a reload', async ({ page }) => {
     await openWarm(page, 'draft', { full: true });
+    await draftAlone(page);
     const headline = page.locator('.pick-info:visible').first();
     const undo = async (pick) => {
         await page.locator('.undo-pill:visible').first().click();
@@ -19,6 +21,7 @@ test('undo takes back the latest pick, again and again, across a reload', async 
 
 test('reset says how many players it clears, and leaves the page where it is', async ({ page }) => {
     await openWarm(page, 'draft', { full: true });
+    await draftAlone(page);
     const headline = page.locator('.pick-info:visible').first();
     await expect(headline).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
     await page.evaluate(() => { window.stayed = true; });

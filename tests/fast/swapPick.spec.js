@@ -1,16 +1,16 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
+import { draftAlone, ownPicks } from '../support/ownDraft';
 
-const holder = (page, pick) => page.evaluate(n => Object.values(JSON.parse(localStorage.getItem('db_players')))
-    .filter(p => p.y === 2026 && p.k === n).map(p => p.n), pick);
+const holder = async (page, pick) => (await ownPicks(page)).filter(p => p.pickNumber === pick).map(p => p.name);
 
 test('swapping a pick changes who was taken there, and nothing else', async ({ page }) => {
     await openWarm(page, 'draft', { full: true });
     const headline = page.locator('.pick-info:visible').first();
     await expect(headline).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
+    await draftAlone(page);
     const [before] = await holder(page, 3);
-    const picked = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('db_players')))
-        .filter(p => p.y === 2026 && p.k != null).length);
+    const picked = async () => (await ownPicks(page)).length;
     const count = await picked();
 
     // On a phone the picks are behind their own button.

@@ -18,8 +18,8 @@ import { currentUser } from '../utils/auth';
  * chooses to work on a draft of his own that never leaves his machine.
  *
  * The header says who is leading; what can be done about it is in the More
- * menu, above the items the panel passes in. A local-only build has one person
- * and gets just the menu.
+ * menu, above the items the panel passes in. Whoever is not leading follows,
+ * signed in or not.
  */
 export default function LeadControl({ seasonId, onChange, independent = false, onIndependent, items = [] }) {
     const holder = seasonId ? draftLead(seasonId) : null;

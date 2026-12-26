@@ -1,6 +1,6 @@
 /** What somebody who is not signed in does, on any build. */
 import { expect } from '@playwright/test';
-import { boardOption, more } from './header';
+import { board, boardOption, more } from './header';
 
 export async function settled(page) {
     await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
@@ -58,6 +58,7 @@ export async function view(page, year) {
 
 export async function seasonRows(page) {
     await openSeasons(page);
+    await expect(page.locator('.season-row').first()).toBeVisible({ timeout: 30_000 });
     const rows = await page.locator('.season-row').allInnerTexts();
     await closeSeasons(page);
     return rows.map(r => r.replace(/\s+/g, ' '));
@@ -121,9 +122,12 @@ export async function submitBoard(page, label) {
     await page.getByRole('button', { name: 'Create Board', exact: true }).click();
 }
 
+/** Past three boards the personal ones share a menu, named for the one showing. */
+export const listed = (page, label) => board(page).getByRole('button', { name: new RegExp(`^${label}( ▾)?$`) });
+
 export async function newBoard(page, label) {
     await submitBoard(page, label);
-    await expect(boardOption(page, label)).toHaveCount(1, { timeout: 20_000 });
+    await expect(listed(page, label)).toHaveCount(1, { timeout: 20_000 });
 }
 
 /** "1 local ones only": your own board can be renamed, a published one cannot. */
@@ -139,15 +143,14 @@ export async function renamesOnlyOwn(page) {
         expect(await offered(), `"1 local ones only": ${published} is published`).toBe(0);
     }
     await newBoard(page, 'Mine');
-    await boardOption(page, 'Mine').click();
     expect(await offered(), '"1 local ones only": a board made here').toBe(1);
     await more(page, 'Rename Board…');
     const dialog = page.locator('.rv-inline-dialog');
     await dialog.getByRole('textbox').fill('Renamed');
     await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
-    await expect(boardOption(page, 'Renamed')).toHaveCount(1);
+    await expect(listed(page, 'Renamed')).toHaveCount(1);
     await reload(page);
-    await expect(boardOption(page, 'Renamed')).toHaveCount(1, { timeout: 30_000 });
+    await expect(listed(page, 'Renamed')).toHaveCount(1, { timeout: 30_000 });
 }
 
 /** What this browser holds over the published data, where a build keeps that apart. */

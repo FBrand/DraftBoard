@@ -34,13 +34,9 @@ test('roster: taking official puts everybody it replaces in the cut panel', asyn
     await openWarm(page, 'roster');
     await page.waitForSelector('.roster-grid', { timeout: 45_000 });
 
-    // Fork a personal chart by publishing what is loaded, which is also how a
-    // roster becomes official in the first place.
-    await page.getByRole('button', { name: /Make official/i }).first().click();
-    const publish = page.locator('.rv-inline-dialog');
-    await expect(publish).toBeVisible({ timeout: 15_000 });
-    await publish.getByRole('button', { name: /Make official/i }).click();
-    await expect(officialBar(page)).toContainText(/official set/i, { timeout: 20_000 });
+    // A first change makes a chart of one's own, so there is something to take official over.
+    const filled = page.locator('.roster-grid .rv-slot.filled');
+    await dragTo(page, filled.first(), page.locator('.roster-ir').first());
 
     // Take official back. Nothing should be lost either way, and the dialog has
     // to say what it will do before it does it.

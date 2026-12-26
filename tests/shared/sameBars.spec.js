@@ -1,4 +1,5 @@
 import { test, expect } from './harness';
+import { example, serve } from '../csv/helpers';
 import { closeSeasons, openSeasons, settled, tab, TAB } from '../support/viewer';
 import { more } from '../support/header';
 
@@ -10,9 +11,18 @@ const BUILDS = {
     csv: `http://localhost:${process.env.CSV_PORT ?? 4185}`,
 };
 
-async function offered(browser, base) {
+/** The example data has one faulty row, which "Data problems…" reports. That is the data, not the build. */
+const sound = () => {
+    const files = example();
+    const rows = files['2026/picks.csv'].split('\n');
+    files['2026/picks.csv'] = rows.filter((r, i) => !r.includes('Kobe Barnes') || i === rows.findIndex(x => x.includes('Kobe Barnes'))).join('\n');
+    return files;
+};
+
+async function offered(browser, base, files) {
     const context = await browser.newContext(base ? { baseURL: base } : {});
     const page = await context.newPage();
+    if (files) await serve(page, files);
     await page.goto('/?view=draft');
     await settled(page);
     const texts = async locator => (await locator.allInnerTexts())
@@ -60,5 +70,5 @@ test('every bar and menu is the same on the three builds, signed out', async ({ 
     test.setTimeout(400_000);
     const shared = await offered(browser, BUILDS.shared);
     expect(await offered(browser, BUILDS.local), 'local against firebase').toEqual(shared);
-    expect(await offered(browser, BUILDS.csv), 'csv against firebase').toEqual(shared);
+    expect(await offered(browser, BUILDS.csv, sound()), 'csv against firebase').toEqual(shared);
 });

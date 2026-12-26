@@ -18,12 +18,12 @@ const pickBoard = async (page, name) => {
     await expect(page.locator('.side-panel.right-panel')).toContainText('Fernando Mendoza');
 };
 
-test('a viewer looks at seasons and is not offered to start or leave one', async ({ browser }) => {
+test('a viewer may start a season of their own, and is not offered the show', async ({ browser }) => {
     const { page } = await open(browser);
     await seasonsMenu(page);
     await expect(page.locator('.season-row')).toHaveCount(1);
-    await expect(page.locator('#season-year')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Roll|Work in|Make it the show/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Roll over' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Make it the show/i })).toHaveCount(0);
 });
 
 test('an expert changes nothing on a board nobody holds, until claiming it', async ({ browser }) => {

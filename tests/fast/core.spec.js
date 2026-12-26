@@ -598,7 +598,7 @@ test.describe('seasons', () => {
         // underneath is exactly as it was left.
         await openSeasons();
         await page.getByRole('button', { name: /Roll back to/i }).click();
-        await expect(page.locator('.season-warning')).toContainText('are wiped');
+        await expect(page.locator('.season-warning')).toContainText('is removed');
         await page.getByRole('button', { name: /^Leave /i }).click();
         await settle();
 

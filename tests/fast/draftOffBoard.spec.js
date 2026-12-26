@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
 import { boardOption } from '../support/header';
+import { ownPicks } from '../support/ownDraft';
 
 /** A player only one board has is drafted once, and then shows as taken. */
 test('drafting a player added on another board takes him once', async ({ page }) => {
@@ -35,8 +36,7 @@ test('drafting a player added on another board takes him once', async ({ page })
 
     await page.goto('/?view=draft&board=alpha');
     await settle();
-    const picks = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('db_players')))
-        .filter(p => p.n === 'Quill Ashgrove').map(p => p.k ?? null));
+    const picks = async () => (await ownPicks(page, 's_2027')).filter(p => p.name === 'Quill Ashgrove').map(p => p.pickNumber);
     const card = page.locator('.center-board-container .player-card', { hasText: 'Ashgrove' }).first();
     await card.click({ timeout: 30_000 });
     await expect.poll(picks, { timeout: 20_000 }).toEqual([1]);

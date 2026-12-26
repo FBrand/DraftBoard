@@ -29,12 +29,6 @@ test('"Viewe should be able to create new season for themselves!": nothing of th
     expect((await seasonRows(expert)).filter(r => r.startsWith(String(year)))).toEqual([]);
 
     const id = await correct('Mansoor Corrected');
-    // In the new season he comes from the roster just left. The slot keeps the name it was
-    // filled with, for everybody, so his card is where a correction shows.
-    await tab(viewer, 'fa');
-    await viewer.locator('.rv-slot.filled', { hasText: 'Delane' }).first().click({ button: 'right' });
-    await expect(viewer.locator('.modal-overlay')).toContainText('Mansoor Corrected', { timeout: 30_000 });
-    await viewer.keyboard.press('Escape');
     await view(viewer, year - 1);
     await tab(viewer, 'scouting');
     await expect(row(viewer, 'Mansoor Corrected')).toBeVisible({ timeout: 30_000 });

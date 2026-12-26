@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm, dragTo } from './helpers';
+import { draftAlone } from '../support/ownDraft';
 
 const firstRow = page => page.locator('.board-row').first();
 
@@ -21,6 +22,7 @@ test('a card moved on the Draft board stays on that board, and only there', asyn
     await openWarm(page, 'draft');
     await page.goto('/?view=draft&board=dan');
     await page.waitForSelector('.board-row', { timeout: 30_000 });
+    await draftAlone(page);
 
     const stored = () => page.evaluate(() => {
         const read = key => JSON.parse(localStorage.getItem(key) || '{}');

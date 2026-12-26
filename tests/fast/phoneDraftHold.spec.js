@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
+import { draftAlone } from '../support/ownDraft';
 
 /**
  * The double-click guard, on a phone.
@@ -42,6 +43,7 @@ const picks = (page) => page.evaluate(() =>
 test('draft: on a phone too, a double-tap takes one player', async ({ page }) => {
     await openWarm(page, 'draft');
     await page.waitForSelector('.center-board-container', { timeout: 45_000 });
+    await draftAlone(page);
     await openList(page);
 
     // Clear the shipped draft, which is complete — with no picks left, a tap

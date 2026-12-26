@@ -145,6 +145,9 @@ a viewer renames boards that exist only in their browser, never a published one.
   own store, where there is no published record to cover.
 - Stores start themselves (`adapter.start()`), in place of `startBackend()`.
 
+- `canSignIn` is asked in a fourth place, `identityReady.js`, which does not wait
+  for a session that cannot come. That is not behaviour.
+
 ## Every place that decides today, and what happens to it (C, F)
 
 | Place | Becomes |

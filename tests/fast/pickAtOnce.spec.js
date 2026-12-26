@@ -1,6 +1,7 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
 import { more } from '../support/header';
+import { draftAlone, ownPicks } from '../support/ownDraft';
 
 /**
  * A click in the instant after the screen has changed. The save still pending
@@ -9,6 +10,7 @@ import { more } from '../support/header';
 test('a pick made the moment the board appears is saved', async ({ page }) => {
     test.skip(page.viewportSize().width < 800, 'the player list is off-canvas on a phone');
     await openWarm(page, 'draft');
+    await draftAlone(page);
     await more(page, /Reset Draft/);
     await page.getByRole('button', { name: 'Reset draft', exact: true }).click();
     const headline = page.locator('.pick-info:visible').first();
@@ -31,6 +33,5 @@ test('a pick made the moment the board appears is saved', async ({ page }) => {
     await page.reload();
 
     await expect(headline).toContainText('#2', { timeout: 30_000 });
-    await expect.poll(() => page.evaluate(n => Object.values(JSON.parse(localStorage.getItem('db_players')))
-        .find(p => p.n === n)?.k, name)).toBe(1);
+    await expect.poll(async () => (await ownPicks(page)).find(p => p.name === name)?.pickNumber).toBe(1);
 });
