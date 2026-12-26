@@ -39,10 +39,6 @@ happened: free agency done, the draft completed, UDFAs signed, and the roster
 as it stood going into cutdowns. Use this when you want to talk about the real
 offseason, or to demo the app with real data in it.
 
-**Manage → Start Clean Slate** empties every stage so you can build a season
-from scratch. It asks first, and it clears everything — this is the one action
-you cannot undo.
-
 **Manage → Export Full Session** writes every stage to a single JSON file, and
 **Import Full Session** reads one back. Use it to move your work to another
 machine, to hand a board to someone else, or to keep a snapshot before you try
