@@ -58,7 +58,10 @@ describe('the shared write path', { timeout: 30_000 }, () => {
         await repository.set('players', 'p1', { n: 'Nobody' });
         expect(repository.syncState()).toMatchObject({ state: 'failed', refused: 1 });
         expect(repository.get('players', 'p1')).toBeFalsy();
-        expect((await chain()).repository.syncState()).toMatchObject({ state: 'failed', refused: 1 });
+        await new Promise(r => setTimeout(r, 0));
+        const next = (await chain()).repository;
+        await next.start();
+        expect(next.syncState()).toMatchObject({ state: 'failed', refused: 1 });
     });
 
     it('lands a batch across collections whole or not at all', async () => {

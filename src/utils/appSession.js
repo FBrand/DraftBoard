@@ -17,11 +17,57 @@
 // board's key became its id — so a session file was being written with no
 // boards in it at all.
 import { ownedKeys, isOwnedKey } from './appStorage';
+import { device } from '../data/device';
+import { repository } from '../data/repository';
 
 export const SESSION_VERSION = 1;
 
+/*
+ * A file names what it holds as it was named when everything was kept in
+ * localStorage, so that files made then import as they are:
+ *
+ *     db_<collection>      the local build's data
+ *     db_own_<name>_v1     this person's own work over a backend
+ *     own_draft_<season>   a draft of one's own
+ *     pending_writes_v1    writes that have not reached the store
+ */
+const OWN = /^db_own_(.+)_v1$/;
+const DRAFT = /^own_draft_(.+)$/;
+const QUEUE = 'pending_writes_v1';
+const kept = () => device.records().filter(({ key: [area] }) => /^(local$|draft$|mine:|queue:)/.test(area));
+
+/** What this browser holds, under a file's names, each value as text. */
+function held() {
+    const out = {};
+    kept().forEach(({ key: [area, collection, id], doc }) => {
+        if (area === 'local') (out[`db_${collection}`] ??= {})[id] = doc;
+        else if (area === 'draft') out[`own_draft_${collection}`] = doc;
+        else if (area.startsWith('queue:')) (out[QUEUE] ??= []).push(doc);
+        else {
+            const file = out[`db_own_${area.slice('mine:'.length)}_v1`] ??= { mine: {}, v: 4 };
+            (file.mine[collection] ??= {})[id] = doc;
+        }
+    });
+    return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v)]));
+}
+
+/** The records a file's entry stands for. */
+function recordsOf(name, value) {
+    const own = OWN.exec(name), draft = DRAFT.exec(name);
+    if (name === QUEUE) {
+        return value.filter(w => w?.collection && w?.id)
+            .map(w => ({ key: [`queue:${repository.adapter.name}`, w.collection, w.id], doc: w }));
+    }
+    if (draft) return [{ key: ['draft', draft[1], ''], doc: value }];
+    if (own) {
+        return Object.entries(value.mine ?? {}).flatMap(([collection, docs]) => Object.entries(docs)
+            .map(([id, doc]) => ({ key: [`mine:${own[1]}`, collection, id], doc })));
+    }
+    return Object.entries(value).map(([id, doc]) => ({ key: ['local', name.slice('db_'.length), id], doc }));
+}
+
 export function exportSession() {
-    const data = {};
+    const data = held();
     ownedKeys().forEach(k => {
         const raw = localStorage.getItem(k);
         if (raw !== null) data[k] = raw;
@@ -39,15 +85,15 @@ const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 /** A collection, or a draft of one's own: JSON, and every record in it a record. */
 function damaged(key, value) {
     const collection = key.startsWith('db_');
-    if (!collection && !key.startsWith('own_draft_')) return false;
+    if (!collection && !DRAFT.test(key) && key !== QUEUE) return false;
     try {
         const parsed = JSON.parse(value);
-        return !isObject(parsed) || (collection && !key.startsWith('db_own_') && !Object.values(parsed).every(isObject));
+        if (key === QUEUE) return !Array.isArray(parsed);
+        return !isObject(parsed) || (collection && !OWN.test(key) && !Object.values(parsed).every(isObject));
     } catch {
         return true;
     }
 }
-
 export function sessionFilename() {
     const d = new Date();
     const pad = n => String(n).padStart(2, '0');
@@ -61,7 +107,7 @@ export function sessionFilename() {
  *
  * Returns a summary of what was restored so the caller can report it.
  */
-export function importSession(text) {
+export async function importSession(text) {
     let parsed;
     try {
         parsed = JSON.parse(text);
@@ -88,20 +134,27 @@ export function importSession(text) {
     });
     if (!toWrite.length) throw new Error('Session file contained no recognizable DraftBoard data.');
 
-    // Clear the app's own keys first so stages absent from the bundle don't
-    // linger from whatever was in the browser before. Read before writing:
-    // ownedKeys() enumerates what is present, and the writes below add to it.
-    const before = ownedKeys().map(k => [k, localStorage.getItem(k)]);
-    const clear = () => ownedKeys().forEach(k => localStorage.removeItem(k));
-    try {
-        clear();
-        toWrite.forEach(([k, v]) => localStorage.setItem(k, v));
-    } catch {
-        // A full browser, most likely. What was there fitted a moment ago.
-        clear();
-        before.forEach(([k, v]) => localStorage.setItem(k, v));
+    // The file replaces what is held, so that a stage it does not mention does
+    // not linger. All of it in one write: the database takes all or none.
+    const before = kept();
+    const puts = new Map(toWrite.filter(([k]) => k.startsWith('db_') || DRAFT.test(k) || k === QUEUE)
+        .flatMap(([k, v]) => recordsOf(k, JSON.parse(v)))
+        .map(r => [JSON.stringify(r.key), r]));
+    const replace = (held, next) => [
+        ...held.filter(r => !next.has(JSON.stringify(r.key))).map(r => ({ key: r.key, gone: true })),
+        ...next.values(),
+    ];
+    await device.write(replace(before, puts));
+    if (device.problem()) {
+        await device.write(replace(kept(), new Map(before.map(r => [JSON.stringify(r.key), r]))));
         throw new Error('The session could not be stored (is the browser full?). Nothing was changed.');
     }
+
+    const settings = toWrite.filter(([k]) => !k.startsWith('db_') && !DRAFT.test(k) && k !== QUEUE);
+    ownedKeys().forEach(k => localStorage.removeItem(k));
+    try {
+        settings.forEach(([k, v]) => localStorage.setItem(k, v));
+    } catch { /* a setting that cannot be kept is a setting at its default */ }
 
     return { restored: toWrite.map(([k]) => k) };
 }

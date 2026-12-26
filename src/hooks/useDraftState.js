@@ -39,7 +39,6 @@ const fromSaved = (saved, held = moves.NEW_DRAFT) => ({
     currentPick: typeof saved.currentPick === 'number' ? saved.currentPick : held.currentPick,
 });
 
-const NOT_KEPT = { message: 'Your own draft cannot be saved: this browser\'s storage is full.' };
 
 export const useDraftState = () => {
     // Who is on the board, resolved against the registry once at load, and the
@@ -224,7 +223,7 @@ export const useDraftState = () => {
             acted.current = null;
             const state = { draftedPlayers, ourPicksLeft, currentPick };
             if (!alone) writeDraft(seasonId(), state);
-            else if (!writeOwnDraft(seasonId(), { ...state, on: true })) setRefusal(NOT_KEPT);
+            else writeOwnDraft(seasonId(), { ...state, on: true });
         }
     }, [draftedPlayers, ourPicksLeft, currentPick, loading, seasonId, alone]);
 
@@ -356,7 +355,7 @@ export const useDraftState = () => {
         const sid = seasonId();
         const own = (fresh ? null : readOwnDraft(sid)) ?? { draftedPlayers, ourPicksLeft, currentPick };
         // Kept first: a reload has to find the draft left here.
-        if (!writeOwnDraft(sid, { ...own, on })) { setRefusal(NOT_KEPT); return; }
+        writeOwnDraft(sid, { ...own, on });
         const shown = on ? own : (hasDraft(sid) ? readDraft(sid) : null);
         // Changing which draft is shown is not a move to save.
         acted.current = null;

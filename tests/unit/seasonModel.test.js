@@ -66,10 +66,12 @@ const pageLoad = async () => {
     const draft = await import('../../src/data/draftStore');
     const init = await import('../../src/utils/seasonInit');
     const { repository } = await import('../../src/data/repository');
+    const ownDraft = await import('../../src/data/ownDraft');
+    await repository.start();
     await Promise.all([registry.openBoards(), draft.openDraft()]);
     const season = registry.viewedSeason()?.id ?? null;
     await Promise.all([charts.openDepthCharts(season), init.openSetup(season)]);
-    return { ...registry, ...charts, ...draft, repository };
+    return { ...registry, ...charts, ...draft, ...ownDraft, repository };
 };
 const settle = () => new Promise(done => setTimeout(done, 30));
 const chart = name => ({
@@ -214,9 +216,9 @@ describe('rolling back', () => {
         fake.db.settings = { show: { s: 's_2027' } };
         fake.db.authors = { me: { n: 'Me', w: 's_2027' }, other: { n: 'Other', w: 's_2027' } };
         const app = await pageLoad();
-        localStorage.setItem('own_draft_s_2027', '{"on":true}');
+        app.writeOwnDraft('s_2027', { on: true });
         await app.scrapSeason();
-        expect(localStorage.getItem('own_draft_s_2027')).toBeNull();
+        expect(app.readOwnDraft('s_2027')).toBeNull();
     });
 });
 

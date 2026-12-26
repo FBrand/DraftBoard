@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createRepository } from '../../src/data/repository';
+import { leaveQueued } from '../support/memoryBacking';
 
 /**
  * A queued write must never undo a newer one, and must not be sent by somebody
@@ -27,7 +28,7 @@ const fake = () => {
     };
 };
 
-beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
+beforeEach(() => { globalThis.resetStorage(); vi.useFakeTimers(); });
 
 describe('the retry queue', () => {
     it('does not send an older value over a newer one', async () => {
@@ -55,11 +56,10 @@ describe('the retry queue', () => {
 
     it('waits for the session rather than filing a retry as private', async () => {
         const { stored, state, adapter } = fake();
-        localStorage.setItem('pending_writes_v1', JSON.stringify([
-            { collection: 'boards', id: 'b1', doc: { n: 1 }, op: 'set' },
-        ]));
+        leaveQueued(adapter.name, [{ collection: 'boards', id: 'b1', doc: { n: 1 }, op: 'set' }]);
         state.expert = false;
         const repo = createRepository(adapter);
+        await repo.start();
         await vi.advanceTimersByTimeAsync(10_000);
         expect(state.calls).toBe(0);
         expect(repo.syncState()).toMatchObject({ state: 'retrying', pending: 1 });

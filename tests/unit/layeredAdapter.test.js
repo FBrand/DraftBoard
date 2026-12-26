@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createLayeredAdapter } from '../../src/data/layeredAdapter';
 import { createRepository } from '../../src/data/repository';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
+import { device } from '../../src/data/device';
+import { disk, leaveQueued, memoryBacking } from '../support/memoryBacking';
 
 /** What storeAdapter.test.js does not cover: following, private writes, the saved file. */
 const tick = () => new Promise(done => setTimeout(done, 0));
@@ -141,39 +143,30 @@ describe('the saved file', () => {
     const viewer = () => createLayeredAdapter(createMemoryAdapter(), { canWrite: () => false });
 
     it('brings own work back after a reload, and a wipe takes it at once', async () => {
+        const reloaded = async () => {
+            await device.settled();
+            const next = createRepository(viewer());
+            await next.start();
+            return next.adapter;
+        };
         await viewer().set('boards', 'b_1', { l: 'My board' });
-        await tick();
-        expect(viewer().peek('boards')).toEqual({ b_1: { l: 'My board' } });
+        const again = await reloaded();
+        expect(again.peek('boards')).toEqual({ b_1: { l: 'My board' } });
 
-        const wiped = viewer();
-        await wiped.clear('boards');
-        await tick();
-        expect(viewer().peek('boards')).toEqual({});
+        await again.clear('boards');
+        expect((await reloaded()).peek('boards')).toEqual({});
     });
 
     it('is written once per tick, not once per write', async () => {
         const layered = viewer();
-        const write = vi.spyOn(globalThis.localStorage, 'setItem');
+        // Whatever the test before left in flight is not counted.
+        await tick();
+        await device.settled();
+        const write = vi.spyOn(memoryBacking, 'write');
         for (let i = 0; i < 50; i += 1) layered.set('boards', `b_${i}`, { l: `${i}` });
-        expect(write).not.toHaveBeenCalled();
         await tick();
         expect(write).toHaveBeenCalledTimes(1);
         write.mockRestore();
-    });
-
-    it('hands unsent writes an older build saved to the repository, once', async () => {
-        localStorage.setItem('db_own_memory_v1', JSON.stringify({
-            mine: {}, v: 4, unsent: [{ collection: 'boards', id: 'b_2', doc: { l: 'Not sent' } }],
-        }));
-        const remote = createMemoryAdapter();
-        const repo = createRepository(createLayeredAdapter(remote, { canWrite: () => true }));
-        expect(JSON.parse(localStorage.getItem('pending_writes_v1')).map(w => w.id)).toEqual(['b_2']);
-
-        await repo.retryNow();
-
-        expect((await remote.load('boards')).b_2).toEqual({ l: 'Not sent' });
-        await tick();
-        expect(JSON.parse(localStorage.getItem('db_own_memory_v1')).unsent).toBeUndefined();
     });
 });
 
@@ -188,26 +181,25 @@ describe('the queue of writes in flight', () => {
 
     it('is saved once per tick, however many writes are waiting', async () => {
         const repo = createRepository(silent());
-        const write = vi.spyOn(globalThis.localStorage, 'setItem');
+        // Whatever the test before left in flight is not counted.
+        await tick();
+        await device.settled();
+        const write = vi.spyOn(memoryBacking, 'write');
         for (let i = 0; i < 100; i += 1) repo.set('boards', `b_${i}`, { l: `${i}` });
         await tick();
-        expect(write.mock.calls.filter(([key]) => key === 'pending_writes_v1')).toHaveLength(1);
+        await device.settled();
+        expect(write).toHaveBeenCalledTimes(1);
         write.mockRestore();
     });
 
     it('that cannot be saved is said, for an expert whose write is still in flight', async () => {
         const repo = createRepository(createLayeredAdapter(silent(), { canWrite: () => true }));
-        const real = globalThis.localStorage.setItem.bind(globalThis.localStorage);
-        const full = vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((key, value) => {
-            if (key === 'pending_writes_v1') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
-            real(key, value);
-        });
+        disk.fails = true;
 
         repo.set('boards', 'b_1', { l: 'x' });
         await tick();
 
         expect(repo.syncState()).toMatchObject({ state: 'failed', unsaved: true });
-        full.mockRestore();
     });
 });
 
@@ -215,35 +207,17 @@ describe('a queue that could not be saved', () => {
     it('stops being reported once the writes have landed', async () => {
         const slow = () => new Promise(done => setTimeout(done, 5));
         const repo = createRepository({ name: 'slow', async load() { return {}; }, set: slow, remove: slow, commit: slow });
-        const real = globalThis.localStorage.setItem.bind(globalThis.localStorage);
-        const full = vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((key, value) => {
-            if (key === 'pending_writes_v1') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
-            real(key, value);
-        });
+        disk.fails = true;
 
         const written = repo.set('boards', 'b_1', { l: 'x' });
         await tick();
         expect(repo.syncState().unsaved).toBe(true);
+        disk.fails = false;
         await written;
         await tick();
+        await device.settled();
 
         expect(repo.syncState().state).toBe('saved');
-        full.mockRestore();
-    });
-});
-
-describe('the file the second store kept on the local build', () => {
-    it('hands its unsent writes to the queue and goes', async () => {
-        const { localAdapter } = await import('../../src/data/localAdapter');
-        localStorage.setItem('db_own_local_v1', JSON.stringify({
-            mine: {}, v: 4, unsent: [{ collection: 'evaluations/p1/remarks', id: 'a', doc: { s1: {} } }],
-        }));
-        const repo = createRepository(localAdapter);
-        expect(localStorage.getItem('db_own_local_v1')).toBeNull();
-
-        await repo.retryNow();
-
-        expect(await localAdapter.load('evaluations/p1/remarks')).toEqual({ a: { s1: {} } });
     });
 });
 
@@ -254,63 +228,17 @@ const shared = over => ({
     watch: () => () => {},
     ...over,
 });
-/** Fails every save of the queue until restored. */
-const queueCannotBeSaved = () => {
-    const real = globalThis.localStorage.setItem.bind(globalThis.localStorage);
-    return vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((key, value) => {
-        if (key === 'pending_writes_v1') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
-        real(key, value);
-    });
-};
-
-describe('what older files held is not lost on the way over', () => {
-    const late = { collection: 'boards', id: 'b_2', doc: { l: 'Not sent' } };
-
-    it('keeps what was in the second store\'s file through a reload that changes nothing', () => {
-        localStorage.setItem('db_own_store(pushy)_v1', JSON.stringify({
-            v: 4, mine: { 'evaluations/p1/remarks': { me: { s1: {} } } },
-        }));
-        createLayeredAdapter(shared(), {});
-
-        const again = createLayeredAdapter(shared(), {});
-
-        expect(again.peek('evaluations/p1/remarks')).toEqual({ me: { s1: {} } });
-    });
-
-    it.each(['db_own_pushy_v1', 'db_own_store(pushy)_v1'])('sends an unsent write from %s after a reload, when the queue could not be saved', async (file) => {
-        localStorage.setItem(file, JSON.stringify({ v: 4, mine: {}, unsent: [late] }));
-        const full = queueCannotBeSaved();
-        createRepository(createLayeredAdapter(shared({ commit: () => new Promise(() => {}) }), { canWrite: () => true }));
-        await tick();
-        full.mockRestore();
-
-        const commit = vi.fn(async () => {});
-        const repo = createRepository(createLayeredAdapter(shared({ commit }), { canWrite: () => true }));
-        await repo.retryNow();
-
-        expect(commit).toHaveBeenCalledWith('boards', [expect.objectContaining({ id: 'b_2' })]);
-    });
-
+describe('a browser that gives no storage', () => {
     it('lets the app start where the browser gives no storage at all', async () => {
         const { localAdapter } = await import('../../src/data/localAdapter');
         const blocked = vi.spyOn(globalThis.localStorage, 'getItem').mockImplementation(() => {
             throw Object.assign(new Error('blocked'), { name: 'SecurityError' });
         });
 
-        expect(() => createRepository(localAdapter)).not.toThrow();
+        await expect(createRepository(localAdapter).start()).resolves.not.toThrow();
         blocked.mockRestore();
     });
 
-    it('keeps the local build\'s file until the queue holds its writes', async () => {
-        const { localAdapter } = await import('../../src/data/localAdapter');
-        localStorage.setItem('db_own_local_v1', JSON.stringify({ v: 4, mine: {}, unsent: [late] }));
-        const full = queueCannotBeSaved();
-
-        createRepository(localAdapter);
-
-        expect(localStorage.getItem('db_own_local_v1')).toContain('Not sent');
-        full.mockRestore();
-    });
 });
 
 describe('a followed collection whose listener dies before it has answered', () => {
@@ -349,20 +277,18 @@ describe('a followed collection whose listener dies before it has answered', () 
     });
 });
 
-describe('a saved queue and an older file\'s unsent writes', () => {
-    it('are both kept: the queue is read before it is saved again', async () => {
+describe('a saved queue', () => {
+    it('comes back with what was waiting and what was refused', async () => {
         const entry = (id, more) => ({ collection: 'boards', id, doc: { l: id }, op: 'set', attempts: 0, ...more });
-        localStorage.setItem('pending_writes_v1', JSON.stringify([entry('waiting'), entry('refused', { refused: true })]));
-        localStorage.setItem('db_own_pushy_v1', JSON.stringify({ v: 4, mine: {}, unsent: [entry('older')] }));
+        leaveQueued('layered(pushy)', [entry('waiting'), entry('refused', { refused: true })]);
         const sent = [];
         const remote = shared({ commit: async (path, changes) => { sent.push(...changes.map(c => c.id)); } });
 
         const repo = createRepository(createLayeredAdapter(remote, { canWrite: () => true }));
+        await repo.start();
 
-        expect(repo.syncState()).toMatchObject({ pending: 2, refused: 1 });
-        expect(JSON.parse(localStorage.getItem('pending_writes_v1')).map(w => w.id).sort())
-            .toEqual(['older', 'refused', 'waiting']);
+        expect(repo.syncState()).toMatchObject({ pending: 1, refused: 1 });
         await repo.retryNow();
-        expect(sent.sort()).toEqual(['older', 'refused', 'waiting']);
+        expect(sent.sort()).toEqual(['refused', 'waiting']);
     });
 });

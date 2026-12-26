@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { readShow, followShow } from '../utils/seasons';
 import { followSync, followWriteErrors, hasUnread } from '../utils/sync';
-import { onDamaged } from '../utils/readStored';
 
 /**
  * What the person has to be told about the store: the show moving on, a write
@@ -26,11 +25,6 @@ export default function useStoreNotices(loading, setToast) {
 
     const [unread, setUnread] = useState(false);
     useEffect(() => followSync(() => setUnread(hasUnread())), []);
-
-    useEffect(() => onDamaged((key) => setToast({
-        message: `Some saved data could not be read (${key}). A copy was kept; it has not been deleted.`,
-        tone: 'error',
-    })), [setToast]);
 
     // Only for a refusal that will not come good on its own; a passing failure is
     // the sync indicator's job. A lost subscription is shown too: nothing retries it.

@@ -24,22 +24,8 @@ export function prefixed(real, prefix) {
     };
 }
 
-/** Files only a shared-backend build ever wrote, so they are safe to move. */
-export function adopt(real, prefix) {
-    ['db_own_firebase_v1', 'db_own_store(firebase)_v1'].forEach((key) => {
-        const held = real.getItem(key);
-        if (held === null || real.getItem(prefix + key) !== null) return;
-        real.setItem(prefix + key, held);
-        real.removeItem(key);
-    });
-}
-
 // Set per deployment (vite.config.js insists); empty keeps the plain names.
 const own = import.meta.env.VITE_STORAGE_PREFIX || undefined;
 if (own && typeof window !== 'undefined') {
-    const real = window.localStorage;
-    if (own === 'fb:') {
-        try { adopt(real, own); } catch { /* a full quota leaves them where they are */ }
-    }
-    Object.defineProperty(window, 'localStorage', { value: prefixed(real, own), configurable: true });
+    Object.defineProperty(window, 'localStorage', { value: prefixed(window.localStorage, own), configurable: true });
 }

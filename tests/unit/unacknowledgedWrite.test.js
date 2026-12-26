@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createRepository } from '../../src/data/repository';
+import { device } from '../../src/data/device';
+import { queued as onDisk } from '../support/memoryBacking';
 
 /**
  * A write that is neither acknowledged nor refused.
@@ -21,7 +23,6 @@ import { createRepository } from '../../src/data/repository';
  * buffer is memory-only too. If the repository has not written the change down
  * either, a reload loses it with no error anywhere.
  */
-const QUEUE_KEY = 'pending_writes_v1';
 
 /** A store that accepts a write and then never answers. */
 const hangingAdapter = () => {
@@ -41,10 +42,7 @@ const hangingAdapter = () => {
     };
 };
 
-const queued = () => {
-    try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null') ?? []; }
-    catch { return []; }
-};
+const queued = () => onDisk(device);
 
 describe('a write the store never answers', () => {
     beforeEach(() => { globalThis.resetStorage(); });
@@ -70,7 +68,7 @@ describe('a write the store never answers', () => {
         // The whole promise of the persisted queue is that it outlives the
         // tab. A write still in flight is the one most likely to be sitting
         // there when the tab goes away.
-        const saved = queued();
+        const saved = await queued();
         expect(saved.map(w => w.id)).toContain('b1');
     });
 
@@ -85,7 +83,7 @@ describe('a write the store never answers', () => {
         await repo.set('boards', 'b3', { n: 'Dan' });
         await new Promise(r => setTimeout(r, 400));
 
-        expect(queued().map(w => w.id)).not.toContain('b3');
+        expect((await queued()).map(w => w.id)).not.toContain('b3');
         expect(repo.syncState().state).toBe('saved');
     });
 });
@@ -100,7 +98,7 @@ describe('two patches to one document, neither answered', () => {
         repo.commit('players', [{ id: 'p1', doc: { team: 'KC' }, merge: true }]);
         await new Promise(r => setTimeout(r, 20));
 
-        expect(queued().find(w => w.id === 'p1').doc).toEqual({ school: 'Clemson', team: 'KC' });
+        expect((await queued()).find(w => w.id === 'p1').doc).toEqual({ school: 'Clemson', team: 'KC' });
     });
 });
 
@@ -153,7 +151,7 @@ describe('a whole document is refused while a patch on it is unanswered', () => 
     it('writes the patch down as a patch', async () => {
         await refusedUnder({ l: 'A', o: 'b', v: 'c' });
 
-        const saved = queued().find(w => w.id === 'b1' && !w.refused);
+        const saved = (await queued()).find(w => w.id === 'b1' && !w.refused);
         expect(saved.merge).toBe(true);
     });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { disk } from '../support/memoryBacking';
 
 /**
  * A shared store as somebody sees it who is not signed in, with their own work
@@ -44,6 +45,7 @@ async function boot() {
         '../../src/data/boardEntries', '../../src/utils/seasonPlayers', '../../src/utils/scoutingState',
         '../../src/utils/seasonInit', '../../src/utils/permissions',
     ]) Object.assign(app, await import(module));
+    await app.repository.start();
     await app.openBoards();
     await app.openRegistry();
     const season = app.viewedSeason()?.id;
@@ -53,7 +55,11 @@ async function boot() {
     return app;
 }
 
-const layer = () => JSON.parse(localStorage.getItem('db_own_firebase_v1') ?? '{}').mine ?? {};
+const layer = () => {
+    const out = {};
+    disk.data.forEach(({ key: [area, collection, id], doc }) => { if (area === 'mine:firebase') (out[collection] ??= {})[id] = doc; });
+    return out;
+};
 const experts2027 = () => {
     fake.db.seasons.s_2027 = { y: 2027, t: 'open', m: true, c: 'x' };
     fake.db.settings.show = { ...fake.db.settings.show, s: 's_2027' };
@@ -61,7 +67,9 @@ const experts2027 = () => {
 const BOARD = 'b_consensus_s_2027';
 const officialBoard = label => ({ g: 'consensus', l: label, a: null, o: null, s: 's_2027', r: 0 });
 
-beforeEach(() => {
+beforeEach(async () => {
+    // The page of the test before is still writing.
+    await tick();
     globalThis.resetStorage();
     fake.expert = false;
     fake.who = 'viewer';
@@ -161,6 +169,7 @@ describe('a visitor\x27s season, and the experts\x27', () => {
         await tick();
         vi.resetModules();
         const { markSeason } = await import('../../src/utils/seasonPlayers');
+        await (await import('../../src/data/repository')).repository.start();
         markSeason(['x3'], 's_2026', { cast: true });
         await tick();
 

@@ -172,11 +172,11 @@ function App() {
     setSeasonEpoch(n => n + 1);
   };
 
-  const applySessionImport = (reviewed) => {
+  const applySessionImport = async (reviewed) => {
     const { text, old } = pendingImport;
     setPendingImport(null);
     try {
-      importSession(old ? withIds(text, reviewed) : text);
+      await importSession(old ? withIds(text, reviewed) : text);
       // Every stage keeps its state in its own hook/module, seeded from
       // localStorage at mount — a reload is the honest way to re-seed them
       // all rather than threading setters through five views.
@@ -330,7 +330,7 @@ function App() {
           title="Load the current state?"
           message="Reloads the real offseason: the completed draft and the roster that came out of free agency, the draft and UDFA signings. Your current work is discarded."
           confirmLabel="Load it"
-          onConfirm={() => { wipeAppData(); window.location.reload(); }}
+          onConfirm={async () => { await wipeAppData(); window.location.reload(); }}
           onCancel={() => setPendingInit(false)}
         />
       )}

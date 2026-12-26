@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createRepository } from '../../src/data/repository';
+import { device } from '../../src/data/device';
+import { leaveQueued, queued } from '../support/memoryBacking';
 
 /**
  * Writes that do not land.
@@ -212,7 +214,7 @@ describe('unsaved work outliving the tab', () => {
         const repo = createRepository(adapterThat({ fail: true }));
         await repo.set('players', 'p1', { id: 'p1', name: 'Not Saved Yet' });
 
-        const saved = JSON.parse(localStorage.getItem('pending_writes_v1'));
+        const saved = await queued(device);
         expect(saved).toHaveLength(1);
         expect(saved[0]).toMatchObject({ collection: 'players', id: 'p1', op: 'set' });
     });
@@ -223,7 +225,9 @@ describe('unsaved work outliving the tab', () => {
         await first.set('players', 'p1', { id: 'p1', name: 'Not Saved Yet' });
 
         // A new visit: same storage, a repository that has never seen this.
+        await device.settled();
         const second = createRepository(adapterThat({ fail: true }));
+        await second.start();
         expect(second.syncState()).toMatchObject({ state: 'retrying', pending: 1 });
         // Not just queued — visible. Retrying something the screen no longer
         // shows would be its own kind of lie.
@@ -235,18 +239,19 @@ describe('unsaved work outliving the tab', () => {
         const repo = createRepository(adapter);
         adapter.set = () => Promise.reject(new Error('offline'));
         await repo.set('players', 'p1', { id: 'p1', name: 'Eventually' });
-        expect(localStorage.getItem('pending_writes_v1')).toBeTruthy();
+        expect(await queued(device)).toHaveLength(1);
 
         adapter.set = async () => {};
         await repo.retryNow();
 
-        expect(localStorage.getItem('pending_writes_v1')).toBeNull();
+        expect(await queued(device)).toEqual([]);
         expect(repo.syncState().state).toBe('saved');
     });
 
-    it('survives a queue file that is nonsense rather than refusing to start', () => {
-        localStorage.setItem('pending_writes_v1', 'not json at all');
+    it('survives a queued record that is nonsense rather than refusing to start', async () => {
+        leaveQueued('test', [{ id: 'nowhere', collection: '' }]);
         const repo = createRepository(adapterThat());
+        await repo.start();
         expect(repo.syncState().state).toBe('saved');
     });
 });
@@ -346,14 +351,16 @@ describe('discarding writes the store will never take', () => {
     it('takes it off disk too, or the next visit picks it straight back up', async () => {
         const repo = createRepository(refusing());
         await repo.set('boards', 'b1', { id: 'b1' });
-        expect(localStorage.getItem('pending_writes_v1')).toBeTruthy();
+        expect(await queued(device)).toHaveLength(1);
 
         repo.discardRefused();
 
-        expect(localStorage.getItem('pending_writes_v1')).toBeNull();
+        expect(await queued(device)).toEqual([]);
         // The thing the whole feature is for: a fresh repository over the same
         // storage comes up clean rather than resuming the refusal.
-        expect(createRepository(refusing()).syncState().state).toBe('saved');
+        const next = createRepository(refusing());
+        await next.start();
+        expect(next.syncState().state).toBe('saved');
     });
 
     it('stops laying the refused write over what the store says', async () => {
@@ -462,7 +469,9 @@ describe('a refused write is not a pending one', () => {
 
         // A refresh that silently discards rejected work is the same silent
         // revert, just later.
+        await device.settled();
         const second = createRepository(refusing());
+        await second.start();
         expect(second.refusedWrites()).toHaveLength(1);
         expect(second.syncState()).toMatchObject({ state: 'failed', refused: 1 });
     });

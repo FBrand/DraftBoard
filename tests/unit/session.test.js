@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { exportSession, importSession, sessionFilename, SESSION_VERSION } from '../../src/utils/appSession';
 import { isOwnedKey, ownedKeys } from '../../src/utils/appStorage';
+import { device } from '../../src/data/device';
+import { disk } from '../support/memoryBacking';
 
 /**
  * The session bundle — every stage in one file, and back again.
@@ -14,7 +16,10 @@ import { isOwnedKey, ownedKeys } from '../../src/utils/appStorage';
  * writes leaves you with neither the old session nor the new one, and this is
  * the only copy of a whole offseason.
  */
-const put = (pairs) => Object.entries(pairs).forEach(([k, v]) => localStorage.setItem(k, v));
+const file = data => JSON.stringify({ format: 'draftboard-session', version: 1, data });
+const put = pairs => importSession(file(pairs));
+const held = () => JSON.parse(exportSession()).data;
+const stillThere = () => expect(held()).toEqual(A_SESSION);
 
 // One key from each stage, plus a board (whose key contains its id, so no
 // literal list can name it) and a repository collection.
@@ -33,20 +38,31 @@ const A_SESSION = {
 beforeEach(() => { globalThis.resetStorage(); });
 
 describe('exporting a session', () => {
-    it('carries every stage, including the boards no fixed list can name', () => {
-        put(A_SESSION);
+    it('carries every stage, including the boards no fixed list can name', async () => {
+        await put(A_SESSION);
         const bundle = JSON.parse(exportSession());
 
         expect(bundle.format).toBe('draftboard-session');
         expect(bundle.version).toBe(SESSION_VERSION);
-        expect(Object.keys(bundle.data).sort()).toEqual(Object.keys(A_SESSION).sort());
-        expect(bundle.data.scouting_board_v1__board_dan).toBe(A_SESSION.scouting_board_v1__board_dan);
+        expect(bundle.data).toEqual(A_SESSION);
     });
 
-    it('leaves keys the app does not own out of the bundle', () => {
-        put({ ...A_SESSION, some_other_app: 'not ours' });
-        const bundle = JSON.parse(exportSession());
-        expect(bundle.data.some_other_app).toBeUndefined();
+    it('leaves keys the app does not own out of the bundle', async () => {
+        await put(A_SESSION);
+        localStorage.setItem('some_other_app', 'not ours');
+        expect(held().some_other_app).toBeUndefined();
+    });
+
+    it('names each part as files always have', async () => {
+        const all = {
+            ...A_SESSION,
+            db_own_firebase_v1: '{"mine":{"players":{"p1":{"n":"Mine"}}},"v":4}',
+            own_draft_s_2026: '{"on":true}',
+            pending_writes_v1: '[{"collection":"boards","id":"b1","doc":{"l":"x"}}]',
+        };
+        await put(all);
+        expect(Object.keys(held()).sort()).toEqual(Object.keys(all).sort());
+        expect(JSON.parse(held().db_own_firebase_v1)).toEqual(JSON.parse(all.db_own_firebase_v1));
     });
 
     it('names the file by the day it was written', () => {
@@ -55,71 +71,63 @@ describe('exporting a session', () => {
 });
 
 describe('importing a session', () => {
-    it('round-trips: export, wipe, import, and every stage is back', () => {
-        put(A_SESSION);
+    it('round-trips: export, wipe, import, and every stage is back', async () => {
+        await put(A_SESSION);
         const bundle = exportSession();
 
         globalThis.resetStorage();
-        expect(localStorage.length).toBe(0);
+        expect(held()).toEqual({});
 
-        const { restored } = importSession(bundle);
+        const { restored } = await importSession(bundle);
         expect(restored.sort()).toEqual(Object.keys(A_SESSION).sort());
-        Object.entries(A_SESSION).forEach(([k, v]) => expect(localStorage.getItem(k)).toBe(v));
+        stillThere();
     });
 
-    it('clears a stage the incoming file does not mention, rather than leaving the old one', () => {
+    it('clears a stage the incoming file does not mention, rather than leaving the old one', async () => {
         // Otherwise importing a session recorded before free agency existed
         // would silently keep whatever free-agency state was in the browser.
-        put(A_SESSION);
-        const bundle = exportSession();
-        const trimmed = JSON.parse(bundle);
-        delete trimmed.data.db_draft_state;
+        await put(A_SESSION);
+        const { db_draft_state: _left, ...trimmed } = A_SESSION;
 
-        importSession(JSON.stringify(trimmed));
-        expect(localStorage.getItem('db_draft_state')).toBeNull();
-        expect(localStorage.getItem('db_players')).toBe(A_SESSION.db_players);
+        await put(trimmed);
+        expect(held()).toEqual(trimmed);
     });
 
-    it('ignores keys it does not own rather than writing whatever it is handed', () => {
-        importSession(JSON.stringify({
-            format: 'draftboard-session',
-            version: 1,
-            data: { ...A_SESSION, evil_key: 'x' },
-        }));
+    it('ignores keys it does not own rather than writing whatever it is handed', async () => {
+        await put({ ...A_SESSION, evil_key: 'x' });
         expect(localStorage.getItem('evil_key')).toBeNull();
-        expect(localStorage.getItem('db_players')).toBe(A_SESSION.db_players);
+        stillThere();
     });
 });
 
 describe('a file that is not a session', () => {
     // Every one of these must leave the current session untouched. The app has
     // no other copy.
-    const survives = (text, message) => {
-        put(A_SESSION);
-        expect(() => importSession(text)).toThrow(message);
-        Object.entries(A_SESSION).forEach(([k, v]) => expect(localStorage.getItem(k)).toBe(v));
+    const survives = async (text, message) => {
+        await put(A_SESSION);
+        await expect(importSession(text)).rejects.toThrow(message);
+        stillThere();
     };
 
-    it('rejects something that is not JSON at all', () => {
-        survives('this is not json', /could not parse JSON/);
+    it('rejects something that is not JSON at all', async () => {
+        await survives('this is not json', /could not parse JSON/);
     });
 
-    it('rejects JSON that is some other app’s file', () => {
-        survives(JSON.stringify({ format: 'something-else', data: {} }), /Not a DraftBoard session file/);
+    it('rejects JSON that is some other app’s file', async () => {
+        await survives(JSON.stringify({ format: 'something-else', data: {} }), /Not a DraftBoard session file/);
     });
 
-    it('refuses a file from a newer version of the app rather than guessing', () => {
-        survives(JSON.stringify({ format: 'draftboard-session', version: SESSION_VERSION + 1, data: A_SESSION }),
+    it('refuses a file from a newer version of the app rather than guessing', async () => {
+        await survives(JSON.stringify({ format: 'draftboard-session', version: SESSION_VERSION + 1, data: A_SESSION }),
             /newer than this app supports/);
     });
 
-    it('rejects a session with no data', () => {
-        survives(JSON.stringify({ format: 'draftboard-session', version: 1 }), /no data/);
+    it('rejects a session with no data', async () => {
+        await survives(JSON.stringify({ format: 'draftboard-session', version: 1 }), /no data/);
     });
 
-    it('rejects a session whose data is all keys we do not own', () => {
-        survives(JSON.stringify({ format: 'draftboard-session', version: 1, data: { nope: 'x' } }),
-            /no recognizable DraftBoard data/);
+    it('rejects a session whose data is all keys we do not own', async () => {
+        await survives(file({ nope: 'x' }), /no recognizable DraftBoard data/);
     });
 });
 
@@ -134,45 +142,35 @@ describe('which keys the app owns', () => {
         expect(isOwnedKey('scouting_board_v1__anything')).toBe(false);
     });
 
-    it('enumerates only what is actually present', () => {
-        put({ db_players: '{}' });
-        expect(ownedKeys()).toEqual(['db_players']);
+    it('enumerates only the settings actually present', () => {
+        localStorage.setItem('session_team_v1', 'KC');
+        localStorage.setItem('db_players', '{}');
+        expect(ownedKeys()).toEqual(['session_team_v1']);
     });
 });
 
 describe('an import that cannot be finished', () => {
-    it('touches nothing when any record in the file is damaged', () => {
-        put(A_SESSION);
-        const bundle = JSON.parse(exportSession());
-        bundle.data.db_players = '{"p1":"not a record"}';
+    const rejected = async (value) => {
+        await put(A_SESSION);
+        await expect(put({ ...A_SESSION, db_players: value })).rejects.toThrow(/damaged at "db_players"/);
+        stillThere();
+    };
 
-        expect(() => importSession(JSON.stringify(bundle))).toThrow(/damaged at "db_players"/);
-        expect(localStorage.getItem('db_players')).toBe(A_SESSION.db_players);
+    it('touches nothing when any record in the file is damaged', async () => {
+        await rejected('{"p1":"not a record"}');
     });
 
-    it.each([['nothing at all', null], ['an object instead of text', { p1: { n: 'Him' } }]])('touches nothing when a collection holds %s', (_, value) => {
-        put(A_SESSION);
-        const bundle = JSON.parse(exportSession());
-        bundle.data.db_players = value;
-
-        expect(() => importSession(JSON.stringify(bundle))).toThrow(/damaged at "db_players"/);
-        expect(localStorage.getItem('db_players')).toBe(A_SESSION.db_players);
+    it.each([['nothing at all', null], ['an object instead of text', { p1: { n: 'Him' } }]])('touches nothing when a collection holds %s', async (_, value) => {
+        await rejected(value);
     });
 
-    it('puts the old session back when storing fails part-way', () => {
-        put(A_SESSION);
-        const bundle = JSON.parse(exportSession());
-        bundle.data.db_players = '{"p9":{"n":"Somebody Else"}}';
-        const real = localStorage.setItem.bind(localStorage);
-        let calls = 0;
-        const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((k, v) => {
-            calls += 1;
-            if (calls === 3) throw new Error('quota');
-            real(k, v);
-        });
+    it('puts the old session back when it cannot be stored', async () => {
+        await put(A_SESSION);
+        disk.fails = true;
 
-        expect(() => importSession(JSON.stringify(bundle))).toThrow(/Nothing was changed/);
-        spy.mockRestore();
-        Object.entries(A_SESSION).forEach(([k, v]) => expect(localStorage.getItem(k)).toBe(v));
+        await expect(put({ ...A_SESSION, db_players: '{"p9":{"n":"Somebody Else"}}' })).rejects.toThrow(/Nothing was changed/);
+        disk.fails = false;
+        await device.retry();
+        stillThere();
     });
 });

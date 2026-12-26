@@ -39,11 +39,13 @@ vi.mock('../../src/data/backend', async () => {
 
 const load = async () => {
     vi.resetModules();
-    return {
+    const app = {
         ...await import('../../src/utils/evaluations'),
         ...await import('../../src/data/prospectStore'),
         ...await import('../../src/data/repository'),
     };
+    await app.repository.start();
+    return app;
 };
 const tick = () => new Promise(done => setTimeout(done, 10));
 

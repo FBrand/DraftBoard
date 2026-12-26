@@ -1,4 +1,16 @@
+import { vi } from 'vitest';
 import { resetMemoryAdapters } from '../../src/data/memoryAdapter';
+import { emptyDisk } from '../support/memoryBacking';
+import { device } from '../../src/data/device';
+
+// Node has no IndexedDB. One device for every module graph, as a browser has one:
+// vi.resetModules() would otherwise leave parts of a page on an earlier one.
+vi.mock('../../src/data/device', async () => {
+    const { createDeviceStore } = await import('../../src/data/deviceStore');
+    const { memoryBacking } = await import('../support/memoryBacking');
+    // Held on the worker: files that share modules must get the one the setup resets.
+    return { device: (globalThis.__device ??= createDeviceStore(memoryBacking)) };
+});
 
 /**
  * A localStorage good enough for the modules under test.
@@ -33,5 +45,7 @@ globalThis.localStorage = new MemoryStorage();
 // localStorage and needs nothing more than the line above.
 globalThis.resetStorage = () => {
     globalThis.localStorage = new MemoryStorage();
+    emptyDisk();
+    device.reset();
     resetMemoryAdapters();
 };

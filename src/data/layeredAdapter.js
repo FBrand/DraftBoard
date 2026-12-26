@@ -13,10 +13,7 @@
  * thing to answer from is this person's own work, and that would read as an
  * empty board. A screen that draws early asks `peek`.
  */
-// Both read storage when first loaded, so the prefix has to be in place before
-// them, however the bundler splits the chunks.
-import './storagePrefix';
-import { readStored } from '../utils/readStored';
+import { device as browser } from './device';
 
 // How long a followed collection may stay silent before it counts as unread.
 const PATIENCE = 10_000;
@@ -32,7 +29,7 @@ const PATIENCE = 10_000;
  * @param {object} [options.layer]  how `mine` lies over `shared` (viewerLayer);
  *   without it a document of one's own simply replaces the other
  */
-export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: rules } = {}) {
+export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: rules, device = browser } = {}) {
     const shared = new Map();
     const mine = new Map();
     const listeners = new Map();
@@ -44,79 +41,24 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
     const failed = new Set();     // the last read failed, or the listener died
     const first = new Map();      // the first answer of a followed one
 
-    // ── This person's own work, on disk ─────────────────────────────────────
-    // One key per backend, so a local build and a shared one cannot read each
-    // other's.
-    const OWN_KEY = `db_own_${remote.name}_v1`;
-    // Unsent writes found in the file. They stay in it until the repository says
-    // its queue holds them.
-    let leftover = [];
+    // ── This person's own work, in this browser ─────────────────────────────
+    // One area per backend, so two cannot read each other's.
+    const AREA = `mine:${remote.name}`;
+    /** Keeps these documents, [collection, id], as `mine` now holds them. */
+    const remember = (touched) => device.write(touched.map(([collection, id]) => {
+        const key = [AREA, collection, id];
+        const doc = mine.get(collection)?.[id];
+        return doc === undefined ? { key, gone: true } : { key, doc };
+    }));
 
-    let pending = null;
-    // As it is on disk.
-    let kept = '{}';
-    const ownWork = () => JSON.stringify(Object.fromEntries(mine));
-    const saveListeners = new Set();
-    let saveError = null;
-    const saved = (error) => {
-        if (!error && !saveError) return;
-        saveError = error;
-        saveListeners.forEach(fn => fn(error));
+    /** Takes up what was kept. At start, once the store is open. */
+    const recall = () => {
+        mine.clear();
+        device.records(AREA).forEach(({ key: [, collection, id], doc }) => {
+            if (!mine.has(collection)) mine.set(collection, {});
+            mine.get(collection)[id] = doc;
+        });
     };
-
-    const writeOwn = () => {
-        pending = null;
-        try {
-            const own = ownWork();
-            globalThis.localStorage?.setItem(OWN_KEY, JSON.stringify({
-                mine: Object.fromEntries(mine), unsent: leftover.length ? leftover : undefined, v: 4,
-            }));
-            kept = own;
-            saved(null);
-            return true;
-        } catch (err) {
-            saved(ownWork() !== kept ? err : null);
-            return false;
-        }
-    };
-    // Once per tick: it writes everything held, so once per change would grow
-    // with the square of a loop.
-    const rememberOwn = ({ now = false } = {}) => {
-        if (now) { if (pending) clearTimeout(pending); writeOwn(); return; }
-        pending ??= setTimeout(writeOwn, 0);
-    };
-    // A reload can follow a change at once, before the timer has run.
-    globalThis.addEventListener?.('pagehide', () => { if (pending) rememberOwn({ now: true }); });
-
-    const recallOwn = (name) => {
-        try {
-            const file = globalThis.localStorage ? readStored(name) : null;
-            if (!file) return;
-            const isShared = !!remote.watch;
-            // Older than version 2 (before 22 December 2026): ignored.
-            if (isShared && !(file.v >= 2)) return;
-            // Before version 4 a play-along pick was a private copy of the whole
-            // player and of the turn, which hide the lead's from then on.
-            const picked = isShared && !(file.v >= 4);
-            const work = docs => Object.fromEntries(Object.entries(docs)
-                .filter(([, d]) => d?.k == null && d?.u == null));
-            leftover.push(...(file.unsent ?? []).filter(c => c?.collection && c?.id !== undefined));
-            Object.entries(file.mine ?? {}).forEach(([collection, docs]) => {
-                if (picked && collection === 'draft_state') return;
-                if (docs && typeof docs === 'object') mine.set(collection, picked && collection === 'players' ? work(docs) : docs);
-            });
-        } catch { /* unreadable is the same as absent */ }
-    };
-
-    // Remarks and prospects once had a second store with its own file.
-    const SECOND = `db_own_store(${remote.name})_v1`;
-    if (remote.watch && globalThis.localStorage?.getItem(SECOND)) {
-        recallOwn(SECOND);
-        recallOwn(OWN_KEY);
-        // Gone only once what it held is in this one.
-        if (writeOwn()) globalThis.localStorage.removeItem(SECOND);
-    } else recallOwn(OWN_KEY);
-    kept = ownWork();
 
     // ── Reading ─────────────────────────────────────────────────────────────
     const announce = (collection) => {
@@ -164,7 +106,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
             layer[id] = next && rules ? rules.write(collection, next, shared.get(collection)?.[id]) : next;
             mine.set(collection, layer);
         });
-        rememberOwn();
+        remember(changes.map(c => [c.collection, c.id]));
     };
 
     /** The backend's copy as it now is, so the screen does not wait to be told. */
@@ -249,9 +191,10 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
 
         /** Drops what the backend said and what is mine, for this collection. */
         async clear(path) {
+            const held = Object.keys(mine.get(path) ?? {}).map(id => [path, id]);
             [shared, mine, loading, errors, first].forEach(m => m.delete(path));
             [answered, read, failed].forEach(s => s.delete(path));
-            rememberOwn();
+            await remember(held);
         },
 
         /** Reads a collection as several queries, for a backend that must. */
@@ -274,13 +217,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
         readFailed: path => failed.has(path) || (errors.has(path) && !answered.has(path)),
         readError: path => errors.get(path),
 
-        /** Unsent writes an older build saved in the file, for the queue. */
-        takeUnsent: () => [...leftover],
-        /** The queue holds them now, so the file need not. */
-        unsentSaved() {
-            leftover = [];
-            rememberOwn();
-        },
+        recall,
 
         /** This person's own layer, for what only it can answer. */
         own: {
@@ -290,27 +227,21 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
                 if (!layer || !(id in layer)) return;
                 const { [id]: _dropped, ...rest } = layer;
                 mine.set(collection, rest);
-                rememberOwn({ now: true });
+                remember([[collection, id]]);
                 announce(collection);
             },
             /** Forgets everything of this person's own that `match(path, id)` names. */
             forget(match) {
+                const gone = [];
                 [...mine].forEach(([path, docs]) => {
                     const left = Object.entries(docs).filter(([id]) => !match(path, id));
                     if (left.length === Object.keys(docs).length) return;
+                    Object.keys(docs).filter(id => match(path, id)).forEach(id => gone.push([path, id]));
                     if (left.length) mine.set(path, Object.fromEntries(left)); else mine.delete(path);
                     announce(path);
                 });
-                rememberOwn({ now: true });
+                remember(gone);
             },
-            /** Hears when the work cannot be kept (the error), and when it can again (null). */
-            onSave(fn) {
-                saveListeners.add(fn);
-                if (saveError) fn(saveError);
-                return () => saveListeners.delete(fn);
-            },
-            /** Writes it now. */
-            save: () => rememberOwn({ now: true }),
         },
     };
 

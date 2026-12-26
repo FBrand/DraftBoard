@@ -28,7 +28,7 @@ requestPersistentStorage()
  */
 async function boot() {
   try {
-    const result = await repository.adapter.start?.()
+    const result = await repository.start()
     if (result?.hydrated) {
       console.info(`Loaded the shipped ${result.season?.year ?? ''} data: ${result.documents} documents.`)
       // The repository caches per collection, and hydration wrote underneath it.

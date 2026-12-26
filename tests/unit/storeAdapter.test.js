@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createLayeredAdapter } from '../../src/data/layeredAdapter';
 import { createRepository } from '../../src/data/repository';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
+import { device } from '../../src/data/device';
+import { disk } from '../support/memoryBacking';
 
 /**
  * The replacement for the overlay adapter, tested on the properties the overlay
@@ -66,8 +68,10 @@ describe('a viewer’s own work over the experts’', () => {
 
     it('survives a reload, because a play-along that vanishes is not one', async () => {
         await adapter.set(BOARD, 'p_mine', { r: 9 });
-        await new Promise(r => setTimeout(r, 0));   // the persist is coalesced to a tick
-        build();   // same storage, new adapter
+        await device.settled();
+        build();   // same browser, new page
+        await device.open();
+        adapter.recall();
 
         expect((await adapter.load(BOARD)).p_mine).toEqual({ r: 9 });
     });
@@ -187,11 +191,7 @@ describe('a read that failed', () => {
 describe('when the browser has no room for his own work', () => {
     it('says so rather than showing it as saved, and recovers when there is room', async () => {
         const repo = createRepository(adapter);
-        const real = globalThis.localStorage.setItem.bind(globalThis.localStorage);
-        const full = vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((key, value) => {
-            if (key.startsWith('db_own')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
-            real(key, value);
-        });
+        disk.fails = true;
         const tick = () => new Promise(r => setTimeout(r, 5));
 
         await repo.set(BOARD, 'p_1', { r: 5 });
@@ -199,7 +199,7 @@ describe('when the browser has no room for his own work', () => {
         expect(repo.syncState()).toMatchObject({ state: 'failed', unsaved: true });
         expect(repo.syncState().advice).toMatch(/not being kept/);
 
-        full.mockRestore();
+        disk.fails = false;
         repo.retryNow();
         await tick();
         expect(repo.syncState().state).toBe('saved');

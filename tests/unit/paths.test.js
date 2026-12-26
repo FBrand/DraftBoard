@@ -1,7 +1,9 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createRepository } from '../../src/data/repository';
-import { localAdapter, collectionKey } from '../../src/data/localAdapter';
+import { localAdapter } from '../../src/data/localAdapter';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
+import { device } from '../../src/data/device';
+import { memoryBacking } from '../support/memoryBacking';
 
 /**
  * Slash-separated collection paths.
@@ -43,27 +45,16 @@ describe('a path with slashes in it', () => {
         expect(repo.all('boards/b2/entries').map(d => d.name)).toEqual(['Two']);
     });
 
-    it('is one key per collection, and the key is the path', () => {
-        // A localStorage key is an arbitrary string and may contain a slash.
-        // Folding the slashes into __ made storage look like the composite
-        // keys the data model had just got rid of; putting the hierarchy in
-        // the VALUE instead removed the __ and made one remark rewrite every
-        // evaluation — 557ms at a season's scale. The key is just the path.
-        expect(collectionKey('boards/b1/entries')).toBe('db_boards/b1/entries');
-        expect(collectionKey('seasons/s_1/charts/rosterState/rows'))
-            .toBe('db_seasons/s_1/charts/rosterState/rows');
-        expect(collectionKey('players')).toBe('db_players');
-    });
-
-    it('writes only the collection that changed', async () => {
+    it('writes only the documents that changed', async () => {
         const repo = createRepository(localAdapter);
         await repo.set('boards/b1/entries', 'p1', { round: 1 });
+        const write = vi.spyOn(memoryBacking, 'write');
         await repo.set('boards/b2/entries', 'p2', { round: 2 });
+        await device.settled();
 
-        // Two keys, each holding one board — not one key holding both.
-        expect(localStorage.getItem('db_boards/b1/entries')).toContain('p1');
-        expect(localStorage.getItem('db_boards/b1/entries')).not.toContain('p2');
-        expect(localStorage.getItem('db_boards/b2/entries')).toContain('p2');
+        const records = write.mock.calls.flatMap(([changes]) => changes).filter(c => c.key[0] === 'local');
+        expect(records.map(c => c.key)).toEqual([['local', 'boards/b2/entries', 'p2']]);
+        write.mockRestore();
     });
 
     it('keeps a document and the collections under it apart', async () => {

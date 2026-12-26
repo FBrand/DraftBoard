@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createRepository } from '../../src/data/repository';
 import { createLayeredAdapter } from '../../src/data/layeredAdapter';
+import { device } from '../../src/data/device';
+import { queued } from '../support/memoryBacking';
 
 /**
  * What happens when answers arrive out of order, through the shared build's own
@@ -57,7 +59,7 @@ const database = (docs) => {
 
 const settle = (ms = 60_000) => vi.advanceTimersByTimeAsync(ms);
 
-beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
+beforeEach(() => { globalThis.resetStorage(); vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('a write that fails after a newer one has landed', () => {
@@ -147,10 +149,11 @@ describe('a queued write that outlives its number', () => {
         await before.set('boards', 'b1', { n: 2 });
         store.plans.push({ fails: 'unavailable' });
         await before.set('boards', 'b1', { n: 'older' });
-        expect(JSON.parse(localStorage.getItem('pending_writes_v1'))).toHaveLength(1);
+        expect(await queued(device)).toHaveLength(1);
         vi.clearAllTimers();
 
         const after = store.open();
+        await after.start();
         await after.ready('boards');
         store.plans.push({ takes: 400, fails: 'unavailable' }, {});
         await settle(1100);

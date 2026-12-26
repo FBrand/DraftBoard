@@ -7,6 +7,7 @@ import { loadState, saveState, makeEntry } from '../../src/utils/scoutingState';
 import { allBoards } from '../../src/utils/boardRegistry';
 import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../../src/utils/draftPhase';
 import { repository } from '../../src/data/repository';
+import { device } from '../../src/data/device';
 
 /**
  * Two things the browser suite used to prove by reloading the whole app:
@@ -20,33 +21,26 @@ beforeEach(async () => {
 });
 
 describe('wiping', () => {
-    // Every collection is a path under db_. The per-stage keys these used to
-    // name belonged to the pre-repository shapes, and nothing writes them.
-    const stageKeys = [
-        'db_players',
-        'db_boards/b1/entries',
-        'db_seasons/s1/charts/rosterState/rows',
-        'db_seasons/s1/stages',
-    ];
-
-    it('clears every stage, not just the ones a literal list could name', () => {
-        stageKeys.forEach(k => localStorage.setItem(k, '{"x":1}'));
+    it('clears every collection, not just the ones a literal list could name', async () => {
         const board = allBoards()[0];
         saveState(board.id, { version: 1, entries: [makeEntry('Arvell Reese', 'EDGE')] });
+        await device.put('local', 'seasons/s1/charts/rosterState/rows', 'qb', { l: 'QB' });
+        await device.put('draft', 's1', '', { on: true });
+        localStorage.setItem('session_team_v1', 'DAL');
 
-        wipeAppData();
+        await await wipeAppData();
 
-        stageKeys.forEach(k => expect(localStorage.getItem(k), k).toBeNull());
         // The boards are the ones that got left behind before, because their
         // key contains a board id and no fixed list can spell it.
-        expect(localStorage.getItem(`db_boards/${board.id}/entries`)).toBeNull();
+        expect(device.records()).toEqual([]);
+        expect(localStorage.getItem('session_team_v1')).toBeNull();
     });
 
-    it('empties the repository’s memory too, not only the keys under it', () => {
+    it('empties the repository’s memory too, not only the keys under it', async () => {
         // Clearing storage alone left the in-memory copy intact, so the wiped
         // collections came straight back on the next read.
         expect(allBoards().length).toBeGreaterThan(0);
-        wipeAppData();
+        await wipeAppData();
         expect(repository.all('boards')).toEqual([]);
     });
 });

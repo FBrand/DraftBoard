@@ -1,11 +1,13 @@
 import { repository } from '../data/repository';
 import { ownedKeys } from './appStorage';
+import { device } from '../data/device';
 
 /**
  * Wipes all app data. Callers reload afterwards, and a local build fills the
  * empty store from its snapshot again.
  */
-export function wipeAppData() {
+export async function wipeAppData() {
+    await device.write(device.records().map(r => ({ key: r.key, gone: true })));
     ownedKeys().forEach(k => {
         try { localStorage.removeItem(k); } catch { /* ignore */ }
     });

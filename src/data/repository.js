@@ -26,7 +26,7 @@
 // Both read storage when first loaded, so the prefix has to be in place before
 // them, however the bundler splits the chunks.
 import './storagePrefix';
-import { readStored } from '../utils/readStored';
+import { device as browser } from './device';
 import { localAdapter } from './localAdapter';
 import { createAdapter } from './backend';
 import { classifyWriteError } from './writeErrors';
@@ -34,7 +34,7 @@ import { classifyWriteError } from './writeErrors';
 /**
  * @param {import('./types').Adapter} adapter
  */
-export function createRepository(adapter = localAdapter) {
+export function createRepository(adapter = localAdapter, { device = browser } = {}) {
     const cache = new Map();       // collection -> { [id]: doc }
     const loading = new Map();     // collection -> Promise
     const listeners = new Map();   // collection -> Set<fn>
@@ -638,7 +638,7 @@ export function createRepository(adapter = localAdapter) {
     // This is the difference between "your change is being retried" and "your
     // change was being retried". Without it the promise of not losing work
     // lasts until the next refresh, which is not a promise.
-    const QUEUE_KEY = 'pending_writes_v1';
+    const QUEUE = `queue:${adapter.name}`;
 
     // Refused AND unacknowledged. A write the store never answered is not
     // safe just because nothing threw: offline, the Firestore SDK neither
@@ -662,37 +662,28 @@ export function createRepository(adapter = localAdapter) {
         return [...byKey.values()];
     }
 
-    // Whether the key is actually out there. Without this, every settled write
-    // pays a removeItem to delete a queue that was never written — and against
-    // localStorage, where writes land before the promise resolves, that is
-    // EVERY write, to protect against a loss that cannot happen there.
-    //
-    // Not justified by a benchmark: boot blocking is far too noisy to see this
-    // (the same build measured against itself spread 7191-8872ms). It is
-    // justified by mechanism — no storage call is made at all on a path that
-    // has nothing to write down.
-    let queueOnDisk = false;
+    // What this page has put in the store: key -> { json, v }. Only those are
+    // removed, and only at the version written, so another tab's newer change
+    // for the same document stays.
+    const noted = new Map();
 
     function persistQueue() {
-        try {
-            // The overwhelmingly common case: nothing refused, nothing in
-            // flight, nothing on disk. Measured at 114ms of boot before this
-            // early-out — every settled write rebuilt a Map to discover it had
-            // nothing to say. Seeding a season settles hundreds of writes.
-            if (!pending.size && !sending.size && !queueOnDisk && !queueUnsaved) return;
-            const all = unlanded();
-            if (!all.length) {
-                if (queueOnDisk) { localStorage.removeItem(QUEUE_KEY); queueOnDisk = false; }
-                written();
-                return;
-            }
-            localStorage.setItem(QUEUE_KEY, JSON.stringify(all));
-            queueOnDisk = true;
-            written();
-        } catch {
-            // The in-memory queue is all there is, and a reload would lose it.
-            unwritten(true);
-        }
+        if (!pending.size && !sending.size && !refused.size && !noted.size) return;
+        const wanted = new Map(unlanded().map(w => [keyOf(w.collection, w.id), w]));
+        const changes = [];
+        wanted.forEach((w, key) => {
+            const json = JSON.stringify(w);
+            if (noted.get(key)?.json === json) return;
+            changes.push({ key: [QUEUE, w.collection, w.id], doc: w });
+            noted.set(key, { json, collection: w.collection, id: w.id });
+        });
+        noted.forEach((held, key) => {
+            if (wanted.has(key)) return;
+            changes.push({ key: [QUEUE, held.collection, held.id], gone: true, ifV: held.v });
+            noted.delete(key);
+        });
+        device.write(changes);
+        noted.forEach((held) => { held.v ??= device.version(QUEUE, held.collection, held.id); });
     }
 
     // After a send and after an answer, once per tick: it writes the whole
@@ -710,35 +701,16 @@ export function createRepository(adapter = localAdapter) {
     });
 
     function restoreQueue() {
-        // What an older build left unsent in the adapter's own file joins the
-        // queue, under anything the saved queue holds for the same document.
-        const older = adapter.takeUnsent?.() ?? [];
-        older.forEach(({ collection, id, doc, merge }) => {
-            pending.set(keyOf(collection, id), {
-                collection, id, doc, merge, op: doc === null ? 'remove' : 'set', attempts: 0,
-            });
+        device.records(QUEUE).forEach(({ doc }) => {
+            // Its number belonged to the last page's count. Unnumbered, it
+            // gives way to anything written from now on.
+            const { seq: _counted, ...w } = doc ?? {};
+            if (!w.collection || !w.id) return;
+            const key = keyOf(w.collection, w.id);
+            noted.set(key, { json: JSON.stringify(doc), collection: w.collection, id: w.id, v: device.version(QUEUE, w.collection, w.id) });
+            if (w.refused) refused.set(key, { ...w });
+            else pending.set(key, { ...w, attempts: 0 });
         });
-
-        let saved = null;
-        try { saved = readStored(QUEUE_KEY); } catch { saved = null; }
-        if (Array.isArray(saved) && saved.length) {
-            queueOnDisk = true;
-            saved.forEach(({ seq: _counted, ...w }) => {
-                // Its number belonged to the last page's count. Unnumbered, it
-                // gives way to anything written from now on.
-                if (!w?.collection || !w?.id) return;
-                const key = keyOf(w.collection, w.id);
-                if (w.refused) refused.set(key, { ...w });
-                else pending.set(key, { ...w, attempts: 0 });
-            });
-        }
-
-        // Only now: saving before the saved queue is read would replace it.
-        // The adapter's file keeps its copy until this has worked.
-        if (older.length) {
-            handedOver = () => adapter.unsentSaved?.();
-            persistQueue();
-        }
 
         // Deliberately NOT applied to the cache here. Putting them in would
         // make `cache.has(collection)` true, and `ready()` takes that as "this
@@ -760,26 +732,17 @@ export function createRepository(adapter = localAdapter) {
 
     const keyOf = (collection, id) => `${collection}\u0000${id}`;
 
-    // What the browser would not keep: this person's own work, or the queue.
-    let ownUnsaved = false;
-    let queueUnsaved = false;
-    const UNSAVED = 'This browser\'s storage is full, so your changes are not being kept. Free some space, then try again.';
-    function unwritten(failed) {
-        if (queueUnsaved === failed) return;
-        queueUnsaved = failed;
+    // Set while the browser cannot keep this person's changes.
+    let unkept = false;
+    const UNSAVED = 'This browser\'s storage is full or blocked, so your changes are not being kept. Free some space, then try again.';
+    device.onProblem((error) => {
+        unkept = !!error;
         announce();
-    }
-    // Told once what it handed over is safe in the queue, or sent.
-    let handedOver = null;
-    function written() {
-        unwritten(false);
-        handedOver?.();
-        handedOver = null;
-    }
+    });
 
     /** What the UI shows: are we saved, saving, behind, or beaten. */
     function syncState() {
-        if (ownUnsaved || queueUnsaved) {
+        if (unkept) {
             return { state: 'failed', unsaved: true, pending: pending.size, refused: 0, error: null, advice: UNSAVED };
         }
         if (refused.size) {
@@ -974,6 +937,14 @@ export function createRepository(adapter = localAdapter) {
             // Read as it is now: a newer write may have taken it over.
             const write = pending.get(key);
             if (!write) continue;
+            // Another tab may have written over it, or sent it, since: what this
+            // one holds is then older and must not be sent.
+            const held = noted.get(key);
+            if (held?.v && await device.storedVersion(QUEUE, write.collection, write.id) !== held.v) {
+                pending.delete(key);
+                noted.delete(key);
+                continue;
+            }
             try {
                 if (write.doc === null) await adapter.remove(write.collection, write.id);
                 else if (write.merge && adapter.commit) {
@@ -1045,7 +1016,7 @@ export function createRepository(adapter = localAdapter) {
 
     /** Try again now, from a button. */
     function retryNow() {
-        adapter.own?.save();
+        device.retry();
         persistQueue();
         gaveUp = false;
         lastAdvice = null;
@@ -1252,17 +1223,23 @@ export function createRepository(adapter = localAdapter) {
 
     // Anything left from a previous visit is picked up before anything else
     // happens, so a reload resumes rather than forgets.
-    restoreQueue();
-    adapter.own?.onSave((error) => {
-        ownUnsaved = !!error;
-        announce();
-    });
+    /**
+     * A page's start: opens this browser's store, takes up the person's own work
+     * and unsent writes from it, then starts the backend. Awaited before the
+     * first screen: everything read from here on is there.
+     */
+    async function start() {
+        await device.open();
+        adapter.recall?.();
+        restoreQueue();
+        return adapter.start?.();
+    }
 
     return {
         ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, canSignIn, follow, get, all,
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
-        onWriteError, onSyncChange, syncState, retryNow, adapter,
+        start, onWriteError, onSyncChange, syncState, retryNow, adapter,
         identity, newAuthorId, isExpert, isQueued, isLanded, hasUnread,
     };
 }

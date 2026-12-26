@@ -24,39 +24,24 @@ const EXACT = [
     'position_value_v1',       // appSettings.js
     'session_team_v1',         // appSettings.js
     'viewed_season_v1',        // which season is open (boardRegistry.js)
-    'pending_writes_v1',       // writes that have not reached the store yet
 ];
 
 /**
- * Families with one key per board or per collection. A prefix is still an
- * allowlist — it just names a shape instead of an instance.
+ * What a session file may name besides those: the data itself, which is kept in
+ * the device store (data/device.js). See appSession.js for the names.
  */
-// Everything the repository writes. One prefix, because every collection is a
-// path under it — see data/localAdapter.js.
-const PREFIXES = ['db_', 'own_draft_'];
+const DATA = ['db_', 'own_draft_', 'pending_writes_v1'];
 
-/** Whether the app owns this key, and may therefore write it on import. */
+/** Whether the app owns this name, and may therefore take it from a file. */
 export function isOwnedKey(key) {
-    return EXACT.includes(key) || PREFIXES.some(p => key.startsWith(p));
+    return EXACT.includes(key) || DATA.some(p => key.startsWith(p));
 }
 
-/**
- * Every owned key PRESENT right now. Reads localStorage rather than returning
- * the definition, because the dynamic families only exist once something has
- * created them.
- */
+/** The settings PRESENT right now. */
 export function ownedKeys() {
-    const found = new Set();
-    EXACT.forEach(k => {
-        try { if (localStorage.getItem(k) !== null) found.add(k); } catch { /* ignore */ }
+    return EXACT.filter((k) => {
+        try { return localStorage.getItem(k) !== null; } catch { return false; }
     });
-    try {
-        for (let i = 0; i < localStorage.length; i += 1) {
-            const key = localStorage.key(i);
-            if (key && PREFIXES.some(p => key.startsWith(p))) found.add(key);
-        }
-    } catch { /* ignore */ }
-    return [...found];
 }
 
 /**
