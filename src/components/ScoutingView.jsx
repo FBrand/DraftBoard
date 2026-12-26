@@ -669,7 +669,7 @@ export default function ScoutingView({ players }) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `rankings_${activeBoard}.csv`;
+        a.download = `rankings_${boardById(activeBoard)?.slug ?? activeBoard}.csv`;
         a.click();
     };
 
