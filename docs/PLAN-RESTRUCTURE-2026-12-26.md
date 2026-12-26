@@ -40,9 +40,22 @@ data folder, instead of running the app against a memory store.
   snapshot against new, with each difference listed in this file and either
   accepted with a reason or fixed.
 
-Differences expected: season, board and author ids are derived from year and
-name (`s_2026`) instead of random. Nothing changes on the live project until
-somebody reseeds it.
+Comparison, already run on `01cbb0e` (ids mapped, 1782 documents):
+
+| Difference | Verdict |
+|---|---|
+| Season, board and author ids derived from year and name (`s_2026`) | accepted |
+| Timestamps are 1 January of the season, not the time of seeding | accepted |
+| Within a tier, Dan's and Ryan's boards follow their own file (old: the consensus order; 33 of 43 and 28 of 38 tiers) | fixes a fault of the old script |
+| 15 roster players have the club `KC` (old: none) | fixes a fault of the old script |
+| Veterans have draft year, round and pick; 38 positions and 27 schools filled | accepted, more is known |
+| `setup/facts` marker not written | accepted, only the old script read it |
+| Invites and author address and date missing | the script adds them |
+| Example remarks | same text, other timestamps |
+
+Open: the consensus tiers match neither file order under my check, old and new
+alike; find out why before the old path goes. Nothing changes on the live
+project until somebody reseeds it.
 
 ## Step 2. Nothing writes past the repository
 
