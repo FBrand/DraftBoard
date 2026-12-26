@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
 import { draftAlone, ownPicks } from '../support/ownDraft';
 import { inStore } from '../support/kept';
+import { reloading } from '../support/viewer';
 
 const records = page => inStore(page, () => Object.entries(JSON.parse(localStorage.getItem('db_players')))
     .map(([id, p]) => ({ id, ...p })));
@@ -29,8 +30,7 @@ test('folding a duplicate shows one player and keeps the record that points at h
     await card.getByRole('button', { name: 'Edit name, position and school' }).click();
     await card.getByLabel('Fold a duplicate into this player').fill(other);
     await card.getByRole('button', { name: new RegExp(`^${other}`) }).first().click();
-    await page.getByRole('button', { name: 'Merge', exact: true }).click();
-    await page.waitForLoadState('load');
+    await reloading(page, () => page.getByRole('button', { name: 'Merge', exact: true }).click());
     await page.waitForSelector('.rv-slot-name', { timeout: 45_000 });
 
     const all = await records(page);
