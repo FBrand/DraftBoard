@@ -2,7 +2,7 @@
  * Roster state management + CSV import/export.
  * Stored in localStorage under key 'rosterState'.
  */
-import { rowsFor } from './positionTaxonomy';
+import { canonicalPosition, rowsFor } from './positionTaxonomy';
 import { createChartState, STATE_VERSION } from './chartState';
 
 // Reasonable 53-man slot defaults by major position
@@ -147,11 +147,13 @@ export function defaultState() {
 
 /**
  * The row ids a position may go to, in groups, best first: the rows that are its
- * own, then a compatible position's. Empty when the chart has nowhere for it.
+ * own, its family's, then a compatible position's. Empty when the chart has
+ * nowhere for it.
  *
  * The row named comes first, as free agency files a man under one; then the other
- * rows the position tables tick for it (OT: LT and RT). Only where the chart offers neither
- * kind does the major position (the part before the dot) count.
+ * rows the position tables tick for it (OT: LT and RT), then its family's (a
+ * nose tackle at the 3-tech). Only where the chart offers none of these does the
+ * major position (the part before the dot) count.
  */
 export function rowsByPreference(declaredPos, positionConfig) {
     const all = [...positionConfig.offense, ...positionConfig.defense];
@@ -160,12 +162,14 @@ export function rowsByPreference(declaredPos, positionConfig) {
 
     const exact = ids(p => p.label === declaredPos);
     const kin = among(rowsFor(declaredPos, { own: true })).filter(id => !exact.includes(id));
-    const compatible = among(rowsFor(declaredPos)).filter(id => !exact.includes(id) && !kin.includes(id));
-    const groups = [exact, kin, compatible].filter(g => g.length);
+    const major = canonicalPosition(declaredPos).split('.')[0];
+    const family = among(rowsFor(major, { own: true })).filter(id => !exact.includes(id) && !kin.includes(id));
+    const compatible = among(rowsFor(declaredPos)).filter(id => ![exact, kin, family].some(g => g.includes(id)));
+    const groups = [exact, kin, family, compatible].filter(g => g.length);
     if (groups.length) return groups;
 
-    const major = String(declaredPos).split('.')[0];
-    const loose = ids(p => p.label.split('.')[0] === major);
+    const prefix = String(declaredPos).split('.')[0];
+    const loose = ids(p => p.label.split('.')[0] === prefix);
     return loose.length ? [loose] : [];
 }
 

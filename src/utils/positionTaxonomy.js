@@ -335,7 +335,7 @@ export function compatiblePositions(a, b, pairs = getCompatible()) {
         (reaches(l, x) && reaches(r, y)) || (reaches(l, y) && reaches(r, x)));
 }
 
-/** Every row `label` may fill: those ticked for it, plus those of compatible positions. */
+/** Every row `label` may fill: those ticked for it, its family's, and compatible positions'. */
 export function rowsFor(label, { own = false } = {}) {
     const position = canonicalPosition(label);
     if (!position) return [];
@@ -349,6 +349,7 @@ export function rowsFor(label, { own = false } = {}) {
     // reaches the edge rows the EDGE <-> LB pair opens up. Matching only the
     // exact string left "OLB" with nothing but LB.W and LB.S.
     const major = position.split('.', 1)[0];
+    ticked(major).forEach(r => out.add(r));
     const isMine = (name) => name === position || name === major;
     getCompatible().forEach(([a, b]) => {
         if (isMine(a)) ticked(b).forEach(r => out.add(r));
