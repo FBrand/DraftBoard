@@ -32,6 +32,7 @@
  */
 import { prefixedId } from '../utils/ids';
 import { readStored } from '../utils/readStored';
+import { hydrateIfEmpty } from './hydrate';
 
 const PREFIX = 'db_';
 
@@ -67,6 +68,11 @@ function writeAll(collection, docs) {
 /** @type {import('./types').Adapter} */
 export const localAdapter = {
     name: 'local',
+
+    /** A new browser is filled from the snapshot the build ships. */
+    start() {
+        return hydrateIfEmpty(this);
+    },
 
     /**
      * Every collection this store holds.

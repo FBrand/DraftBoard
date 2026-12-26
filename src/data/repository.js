@@ -527,6 +527,11 @@ export function createRepository(adapter = localAdapter) {
         return loaded.has(collection) || !!adapter.loadSync;
     }
 
+    /** Whether anybody can sign in to this store. */
+    function canSignIn() {
+        return !!adapter.signIn;
+    }
+
     /**
      * Whether the store pushes changes, or only answers when asked.
      *
@@ -697,6 +702,12 @@ export function createRepository(adapter = localAdapter) {
     function schedulePersist() {
         persistTimer ??= setTimeout(() => { persistTimer = null; persistQueue(); }, 0);
     }
+    globalThis.addEventListener?.('pagehide', () => {
+        if (!persistTimer) return;
+        clearTimeout(persistTimer);
+        persistTimer = null;
+        persistQueue();
+    });
 
     function restoreQueue() {
         // What an older build left unsent in the adapter's own file joins the
@@ -1226,7 +1237,7 @@ export function createRepository(adapter = localAdapter) {
     });
 
     return {
-        ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, follow, get, all,
+        ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, canSignIn, follow, get, all,
         refusedWrites, discardRefused, reread, dropPrivate, scope, unscope, 
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, adapter,

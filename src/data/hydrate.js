@@ -44,11 +44,6 @@ export async function hydrateIfEmpty(adapter, { url, fetch: fetcher } = {}) {
     if (!adapter || typeof adapter.load !== 'function') {
         return { hydrated: false, documents: 0, reason: 'no local store' };
     }
-    // A store that can be watched is a shared one. Its data comes from the
-    // seeder directly and never from a file a browser fetched.
-    if (typeof adapter.watch === 'function') {
-        return { hydrated: false, documents: 0, reason: 'shared store' };
-    }
     if (typeof adapter.collections === 'function' && adapter.collections().length) {
         return { hydrated: false, documents: 0, reason: 'store is not empty' };
     }

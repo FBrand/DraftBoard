@@ -34,7 +34,8 @@ export function adopt(real, prefix) {
     });
 }
 
-const own = { firebase: 'fb:', csv: 'csv:' }[import.meta.env.VITE_BACKEND];
+// Set per deployment (vite.config.js insists); empty keeps the plain names.
+const own = import.meta.env.VITE_STORAGE_PREFIX || undefined;
 if (own && typeof window !== 'undefined') {
     const real = window.localStorage;
     if (own === 'fb:') {

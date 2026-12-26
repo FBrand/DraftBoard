@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { hydrateIfEmpty } from '../../src/data/hydrate';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
+import { createLayeredAdapter } from '../../src/data/layeredAdapter';
 
 /**
  * Putting a pre-built snapshot into an empty local store — and refusing to, in
@@ -57,16 +58,16 @@ describe('hydrating an empty local store', () => {
         expect(again.reason).toMatch(/not empty/i);
     });
 
-    it('refuses a shared store, whatever it holds', async () => {
-        // A store that can be watched is shared: its data comes from the seeder
-        // directly, and a snapshot fetched by a browser would be a second source
-        // of truth for data ten people have in common.
-        const shared = { ...createMemoryAdapter(), watch: () => () => {} };
-        const result = await hydrateIfEmpty(shared, { fetch: served(snapshot) });
+    // A snapshot fetched by a browser would be a second source of truth for data
+    // ten people have in common, so only the local store starts itself this way.
+    it('is something no other store does when it starts', async () => {
+        const fetched = vi.fn();
+        vi.stubGlobal('fetch', fetched);
+        await createMemoryAdapter().start?.();
+        await createLayeredAdapter(createMemoryAdapter(), {}).start?.();
+        vi.unstubAllGlobals();
 
-        expect(result.hydrated).toBe(false);
-        expect(result.reason).toMatch(/shared/i);
-        expect(Object.keys(await shared.load('players'))).toEqual([]);
+        expect(fetched).not.toHaveBeenCalled();
     });
 
     it('refuses a store that holds anything at all, even one document', async () => {

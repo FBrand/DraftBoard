@@ -106,6 +106,18 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
     return {
         name: 'firebase',
 
+        /** Experts sign in here. The one thing about a backend the app is told. */
+        signIn: true,
+
+        /** A session before anybody asks who they are: a viewer gets an anonymous one. */
+        start() {
+            // Loaded here, so no other build loads the sign-in code. Not awaited:
+            // who somebody is can arrive after the screen.
+            import('../utils/auth')
+                .then(({ startAuth }) => startAuth())
+                .catch(err => console.warn('Could not start a session; continuing as a reader.', err?.code ?? err));
+        },
+
         // No loadSync, and that is the feature. See the header.
 
         /**

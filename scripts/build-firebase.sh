@@ -21,6 +21,7 @@ OUT="${1:-dist-fb}"
 shift 2>/dev/null || true
 cd "$(dirname "$0")/.."
 VITE_BACKEND=firebase \
+VITE_STORAGE_PREFIX=fb: \
 VITE_FIREBASE_PROJECT_ID=demo-draftboard \
 VITE_FIREBASE_API_KEY=emulator-not-checked \
 VITE_FIREBASE_AUTH_DOMAIN=demo-draftboard.firebaseapp.com \

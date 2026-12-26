@@ -83,6 +83,8 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
         if (now) { if (pending) clearTimeout(pending); writeOwn(); return; }
         pending ??= setTimeout(writeOwn, 0);
     };
+    // A reload can follow a change at once, before the timer has run.
+    globalThis.addEventListener?.('pagehide', () => { if (pending) rememberOwn({ now: true }); });
 
     const recallOwn = (name) => {
         try {
@@ -256,6 +258,8 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
 
         /** A backend's list of what is wrong with its data, where it has one. */
         report: remote.report ?? null,
+        signIn: !!remote.signIn,
+        start: () => remote.start?.(),
 
         identity: () => remote.identity?.() ?? null,
         isExpert: () => (canWrite ? canWrite() : false),
