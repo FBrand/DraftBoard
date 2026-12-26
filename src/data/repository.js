@@ -205,10 +205,13 @@ export function createRepository(adapter = localAdapter) {
         const error = adapter.readError?.(collection);
         // Refused is an answer: a viewer is not let into everything.
         if (!error || classifyWriteError(error, { canRefetch: !!adapter.watch }).reason === 'permission-denied') return false;
-        reportWriteError({
-            collection, id: null, op: 'read', error, permanent: false,
-            advice: 'Could not load from the database, so what is on screen may be incomplete. Reload when online.',
-        });
+        // Said once: the collection counts as unread until it has been read.
+        if (!unread.has(collection)) {
+            reportWriteError({
+                collection, id: null, op: 'read', error, permanent: false,
+                advice: 'Could not load from the database, so what is on screen may be incomplete. Reload when online.',
+            });
+        }
         return true;
     }
 
@@ -382,6 +385,12 @@ export function createRepository(adapter = localAdapter) {
                 // confirmed, and nothing would start the listener again. What
                 // has to disappear leaves through the list it was in.
                 if (classifyWriteError(err, { canRefetch: !!adapter.watch }).reason === 'permission-denied') return;
+                // Never read: that is what is wrong, and one message says it.
+                if (!loaded.has(collection)) {
+                    if (reportReadFailure(collection)) unread.add(collection);
+                    announce();
+                    return;
+                }
                 reportWriteError({
                     collection,
                     id: null,
@@ -665,12 +674,12 @@ export function createRepository(adapter = localAdapter) {
             const all = unlanded();
             if (!all.length) {
                 if (queueOnDisk) { localStorage.removeItem(QUEUE_KEY); queueOnDisk = false; }
-                unwritten(false);
+                written();
                 return;
             }
             localStorage.setItem(QUEUE_KEY, JSON.stringify(all));
             queueOnDisk = true;
-            unwritten(false);
+            written();
         } catch {
             // The in-memory queue is all there is, and a reload would lose it.
             unwritten(true);
@@ -700,14 +709,19 @@ export function createRepository(adapter = localAdapter) {
     }
 
     function restoreQueue() {
-        // What an older build left unsent in the adapter's own file joins the queue.
+        // What an older build left unsent in the adapter's own file joins the
+        // queue. The file keeps it until the queue has been saved.
         const older = adapter.takeUnsent?.() ?? [];
         older.forEach(({ collection, id, doc, merge }) => {
             pending.set(keyOf(collection, id), {
                 collection, id, doc, merge, op: doc === null ? 'remove' : 'set', attempts: 0,
             });
         });
-        if (older.length) { persistQueue(); scheduleRetry(); }
+        if (older.length) {
+            handedOver = () => adapter.unsentSaved?.();
+            persistQueue();
+            scheduleRetry();
+        }
 
         let saved = null;
         try { saved = readStored(QUEUE_KEY); } catch { saved = null; }
@@ -750,6 +764,13 @@ export function createRepository(adapter = localAdapter) {
         if (queueUnsaved === failed) return;
         queueUnsaved = failed;
         announce();
+    }
+    // Told once what it handed over is safe in the queue, or sent.
+    let handedOver = null;
+    function written() {
+        unwritten(false);
+        handedOver?.();
+        handedOver = null;
     }
 
     /** What the UI shows: are we saved, saving, behind, or beaten. */

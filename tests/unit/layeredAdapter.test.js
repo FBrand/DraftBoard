@@ -246,3 +246,96 @@ describe('the file the second store kept on the local build', () => {
         expect(await localAdapter.load('evaluations/p1/remarks')).toEqual({ a: { s1: {} } });
     });
 });
+
+const shared = over => ({
+    name: 'pushy',
+    async load() { return {}; },
+    async set() {}, async remove() {},
+    watch: () => () => {},
+    ...over,
+});
+/** Fails every save of the queue until restored. */
+const queueCannotBeSaved = () => {
+    const real = globalThis.localStorage.setItem.bind(globalThis.localStorage);
+    return vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((key, value) => {
+        if (key === 'pending_writes_v1') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+        real(key, value);
+    });
+};
+
+describe('what older files held is not lost on the way over', () => {
+    const late = { collection: 'boards', id: 'b_2', doc: { l: 'Not sent' } };
+
+    it('keeps what was in the second store\'s file through a reload that changes nothing', () => {
+        localStorage.setItem('db_own_store(pushy)_v1', JSON.stringify({
+            v: 4, mine: { 'evaluations/p1/remarks': { me: { s1: {} } } }, stranded: [late],
+        }));
+        createLayeredAdapter(shared(), {});
+
+        const again = createLayeredAdapter(shared(), {});
+
+        expect(again.peek('evaluations/p1/remarks')).toEqual({ me: { s1: {} } });
+        expect(again.own.stranded()).toEqual([late]);
+    });
+
+    it.each(['db_own_pushy_v1', 'db_own_store(pushy)_v1'])('sends an unsent write from %s after a reload, when the queue could not be saved', async (file) => {
+        localStorage.setItem(file, JSON.stringify({ v: 4, mine: {}, unsent: [late] }));
+        const full = queueCannotBeSaved();
+        createRepository(createLayeredAdapter(shared({ commit: () => new Promise(() => {}) }), { canWrite: () => true }));
+        await tick();
+        full.mockRestore();
+
+        const commit = vi.fn(async () => {});
+        const repo = createRepository(createLayeredAdapter(shared({ commit }), { canWrite: () => true }));
+        await repo.retryNow();
+
+        expect(commit).toHaveBeenCalledWith('boards', [expect.objectContaining({ id: 'b_2' })]);
+    });
+
+    it('keeps the local build\'s file until the queue holds its writes', async () => {
+        const { localAdapter } = await import('../../src/data/localAdapter');
+        localStorage.setItem('db_own_local_v1', JSON.stringify({ v: 4, mine: {}, unsent: [late] }));
+        const full = queueCannotBeSaved();
+
+        createRepository(localAdapter);
+
+        expect(localStorage.getItem('db_own_local_v1')).toContain('Not sent');
+        full.mockRestore();
+    });
+});
+
+describe('a followed collection whose listener dies before it has answered', () => {
+    const dies = code => shared({
+        load: () => new Promise(() => {}),
+        watch(path, onChange, onError) {
+            setTimeout(() => onError(Object.assign(new Error(code), { code })), 0);
+            return () => {};
+        },
+    });
+    const open = async (code) => {
+        const repo = createRepository(createLayeredAdapter(dies(code), {}));
+        const said = vi.fn();
+        repo.onWriteError(said);
+        const started = Date.now();
+        await repo.readyVia('authors');
+        await repo.ready('authors');
+        return { repo, said, took: Date.now() - started };
+    };
+
+    it('is over at once and silent when it was refused', async () => {
+        const { repo, said, took } = await open('permission-denied');
+
+        expect(took).toBeLessThan(1000);
+        expect(said).not.toHaveBeenCalled();
+        expect(repo.hasUnread()).toBe(false);
+    });
+
+    it('is one message when the database could not be read', async () => {
+        const { repo, said, took } = await open('resource-exhausted');
+
+        expect(took).toBeLessThan(1000);
+        expect(said).toHaveBeenCalledTimes(1);
+        expect(said).toHaveBeenCalledWith(expect.objectContaining({ op: 'read' }));
+        expect(repo.hasUnread()).toBe(true);
+    });
+});

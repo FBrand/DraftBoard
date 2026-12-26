@@ -49,7 +49,8 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
     // Writes an older build left unsent. Held apart: sending them now would
     // replay them over whatever has been written since, so a person decides.
     let stranded = [];
-    // Unsent writes found in the file, for the repository's queue, once.
+    // Unsent writes found in the file. They stay in it until the repository says
+    // its queue holds them.
     let leftover = [];
 
     let pending = null;
@@ -69,12 +70,14 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
         try {
             const own = ownWork();
             globalThis.localStorage?.setItem(OWN_KEY, JSON.stringify({
-                mine: Object.fromEntries(mine), stranded, v: 4,
+                mine: Object.fromEntries(mine), stranded, unsent: leftover.length ? leftover : undefined, v: 4,
             }));
             kept = own;
             saved(null);
+            return true;
         } catch (err) {
             saved(ownWork() !== kept ? err : null);
+            return false;
         }
     };
     // Once per tick: it writes everything held, so once per change would grow
@@ -109,8 +112,8 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
     if (remote.watch && globalThis.localStorage?.getItem(SECOND)) {
         recallOwn(SECOND);
         recallOwn(OWN_KEY);
-        // Its unsent writes are in this file until the repository has them.
-        globalThis.localStorage.removeItem(SECOND);
+        // Gone only once what it held is in this one.
+        if (writeOwn()) globalThis.localStorage.removeItem(SECOND);
     } else recallOwn(OWN_KEY);
     kept = ownWork();
 
@@ -216,7 +219,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
             if (read.has(path)) {
                 await first.get(path);
                 // Followed and still silent after the wait: not read.
-                if (!answered.has(path)) errors.set(path, unreachable());
+                if (!answered.has(path) && !errors.has(path)) errors.set(path, unreachable());
                 return view(path);
             }
             try {
@@ -264,12 +267,12 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
         readFailed: path => failed.has(path) || (errors.has(path) && !answered.has(path)),
         readError: path => errors.get(path),
 
-        /** Unsent writes an older build saved in the file, handed over once. */
-        takeUnsent() {
-            const out = leftover;
+        /** Unsent writes an older build saved in the file, for the queue. */
+        takeUnsent: () => [...leftover],
+        /** The queue holds them now, so the file need not. */
+        unsentSaved() {
             leftover = [];
-            if (out.length) rememberOwn();
-            return out;
+            rememberOwn();
         },
 
         /** This person's own layer, for what only it can answer. */
@@ -321,8 +324,10 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
                 (docs) => { absorb(path, docs); announce(path); },
                 (error) => {
                     failed.add(path);
+                    errors.set(path, error);
                     onRemoteError?.(path, error);
-                    arrived();
+                    // Whoever waits for the first answer has it now.
+                    announce(path);
                     onError?.(error);
                 },
             );

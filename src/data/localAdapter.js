@@ -143,14 +143,15 @@ export const localAdapter = {
         return readAll(collection);
     },
 
-    /**
-     * Unsent writes left in the file a second store once kept beside this one,
-     * handed over once.
-     */
+    /** Unsent writes left in the file a second store once kept beside this one. */
     takeUnsent() {
         const unsent = readStored('db_own_local_v1')?.unsent ?? [];
-        try { localStorage.removeItem('db_own_local_v1'); } catch { /* ignore */ }
         return unsent.filter(c => c?.collection && c?.id !== undefined);
+    },
+
+    /** The queue holds them now, so the file goes. */
+    unsentSaved() {
+        try { localStorage.removeItem('db_own_local_v1'); } catch { /* ignore */ }
     },
 
     async set(collection, id, doc) {
