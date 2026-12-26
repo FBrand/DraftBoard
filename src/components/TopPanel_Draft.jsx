@@ -92,6 +92,8 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                         {picksPills}
                     </div>
                 </div>
+                {/* Takes up the free space, so the board choice stays beside the headline. */}
+                <div style={{ flex: 1 }} />
                 <div className="top-actions">
                     <button className="action-pill trade-pill" onClick={onUpdatePicks} disabled={!draftEditable}>Update Picks</button>
                     <button className="action-pill" onClick={onDraftUnranked} disabled={!draftEditable}>+ Draft Unranked Player</button>
@@ -133,6 +135,8 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                 </div>
             </div>
 
+            {/* Takes up the free space, so the board choice stays beside the headline. */}
+            <div style={{ flex: 1 }} />
             <div className="top-actions">
                 {canLiveSync && (
                     <label className="sync-toggle">

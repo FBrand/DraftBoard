@@ -4517,7 +4517,9 @@ body.export-mode .card-glow {
     border: 1px solid var(--border-color);
     background: var(--bg-color);
     color: var(--text-main);
-    font: 600 0.85rem inherit;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
     cursor: pointer;
 }
 
