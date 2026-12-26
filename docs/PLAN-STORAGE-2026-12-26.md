@@ -11,6 +11,28 @@ own?" To the builder: "Irrelevant once indexeddb is here" (on a full browser).
 So two things have to be solved: the **limit** (about 5 MB) and the browser
 **deleting** the data. IndexedDB alone solves the limit only.
 
+## What it has to fix
+
+| Issue | What happens | Covered below |
+|---|---|---|
+| Data can be deleted | Clearing the browser removes everything, and the browser may do it itself. The app asks for protection and ignores the answer. | Partly, see Safari |
+| About 5 MB | All versions under one address share it. One local season with ten experts' remarks was about 3.1 MB. | Yes |
+| Two open tabs | A viewer's own work is one stored file; the last tab wins without a warning. The queue of unsent changes is one entry too. | Partly: not on the same document |
+| Storage full | Firebase and CSV keep the change on screen with a warning; local drops it and says it is there. | Yes |
+| Storage blocked | The shared site does not open; local says storage is full. | Yes |
+| Writes block the page | Each save rewrites a whole entry. | Yes, not measured |
+| Related changes | The page closing between two writes keeps only the first. | Yes, for what is handed over together or in the same turn |
+
+## Safari
+
+Safari deletes a site's script-writable storage, IndexedDB and localStorage
+alike, after 7 days of Safari use with no interaction with the site. Web apps
+added to the home screen are exempt
+([WebKit, Tracking Prevention](https://webkit.org/tracking-prevention/)).
+Secondary sources say the persistence permission does not lift this; WebKit's
+page does not say either way. So moving to IndexedDB does not help here. What
+does: the app being installable and added to the home screen, or a backup.
+
 ## Proposal
 
 IndexedDB, the browser's persistent-storage permission shown to the user, and a
@@ -23,7 +45,8 @@ backup file.
 2. Everything is loaded into memory at start, so reading stays as it is. The two
    places that read storage when they are created (the queue and own work) move
    behind start.
-3. Writes are per document, several together in one transaction. Two tabs then no
+3. Writes are per document; those handed over together, or made in the same
+   turn, go in one transaction. Two tabs then no
    longer overwrite each other's own work on **different** documents, which today
    is one file each. Limit: on the same document the last tab still wins, and an
    open tab does not see the other's change until it reloads.
@@ -85,4 +108,7 @@ Firestore's own offline cache: it would add a second queue beside the app's.
 
    Recommended: the download with its reminder first, the folder after it.
 
-An installable app is a further option against deletion, not planned here.
+3. **Installable app:** should the app be one that can be added to the home
+   screen? It is the only thing that stops Safari's 7-day deletion without the
+   user doing backups, and only for those who add it. Recommended: yes, as its
+   own step after the move.
