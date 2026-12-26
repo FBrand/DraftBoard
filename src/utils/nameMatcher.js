@@ -27,6 +27,11 @@ function stripSuffix(name) {
     return name.replace(/\s+(jr|sr|ii|iii|iv)$/g, "").trim();
 }
 
+/** A name apart from case, punctuation and Jr/Sr. No nicknames. */
+export function plainName(name) {
+    return stripSuffix(normalizeString(name));
+}
+
 // 3. Nickname mapping on the first name
 function applyNickname(name) {
     const parts = name.split(" ");

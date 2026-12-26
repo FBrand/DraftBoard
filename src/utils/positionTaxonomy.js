@@ -323,7 +323,7 @@ export function samePosition(a, b) {
  * Sub-types inherit their family's pairs, same rule rowsFor uses: an OLB is a
  * linebacker, so LB.O is compatible with everything LB is.
  */
-export function compatiblePositions(a, b) {
+export function compatiblePositions(a, b, pairs = getCompatible()) {
     const x = canonicalPosition(a);
     const y = canonicalPosition(b);
     if (!x || !y || x === y) return false;
@@ -331,7 +331,7 @@ export function compatiblePositions(a, b) {
     const majorOf = (p) => p.split('.', 1)[0];
     const reaches = (label, p) => label === p || label === majorOf(p);
 
-    return getCompatible().some(([l, r]) =>
+    return pairs.some(([l, r]) =>
         (reaches(l, x) && reaches(r, y)) || (reaches(l, y) && reaches(r, x)));
 }
 

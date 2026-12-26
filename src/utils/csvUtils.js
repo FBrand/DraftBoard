@@ -9,7 +9,7 @@
 // A plain `line.split(',')` corrupts any field containing a literal comma.
 // Handles quoted fields and doubled-quote escaping; doesn't handle a quoted
 // field spanning multiple physical lines, since callers split on '\n' first.
-export function parseCsvLine(line) {
+export function parseCsvLine(line, separator = ',') {
     const fields = [];
     let cur = '';
     let inQuotes = false;
@@ -24,7 +24,7 @@ export function parseCsvLine(line) {
             }
         } else if (c === '"') {
             inQuotes = true;
-        } else if (c === ',') {
+        } else if (c === separator) {
             fields.push(cur);
             cur = '';
         } else {

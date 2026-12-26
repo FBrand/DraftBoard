@@ -79,3 +79,15 @@ export function shortId(prefix, taken) {
 
 /** `p` player, `b` board, `s` season, `a` author. */
 export const prefixedId = (prefix, taken) => shortId(prefix, taken);
+
+/**
+ * The id of something that has none of its own and must get the same one on
+ * every visit: a player read from a file (see data/csv). FNV-1a over the text.
+ */
+export function derivedId(prefix, text) {
+    let hash = 0xcbf29ce484222325n;
+    for (const ch of String(text)) {
+        hash = BigInt.asUintN(64, (hash ^ BigInt(ch.codePointAt(0))) * 0x100000001b3n);
+    }
+    return `${prefix}_${(hash % (36n ** 8n)).toString(36).padStart(LENGTH, '0')}`;
+}
