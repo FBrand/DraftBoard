@@ -65,7 +65,8 @@ describe('the season\'s pool', () => {
 
 describe('a season started in the app', () => {
     it('is flagged, with whoever it carried over already marked', async () => {
-        const { startSeason, currentSeason } = await import('../../src/utils/seasons');
+        const { currentSeason } = await import('../../src/utils/seasons');
+        const { startSeason } = await import('../../src/utils/seasonChange');
         const veteran = resolve({ name: 'Carried Veteran', position: 'LT', school: 'Test' });
         writeChart('rosterState', currentSeason().id, {
             positionConfig: { offense: [{ id: 'LT', label: 'LT', slots53: 1 }], defense: [] },

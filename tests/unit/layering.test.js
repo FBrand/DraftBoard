@@ -37,6 +37,28 @@ describe('layering', () => {
         expect([...seen]).toContain('src/utils/auth.js');
     });
 
+    it('has no modules that import each other in a circle', () => {
+        const files = sources('src').map(([file]) => file);
+        const imports = file => [...readFileSync(file, 'utf8')
+            .matchAll(/^\s*(?:import|export)\s(?:[^'";]*?from\s+)?['"](\.[^'"]+)['"]/gm)]
+            .map(([, spec]) => {
+                const base = join(dirname(file), spec);
+                return [base, `${base}.js`, `${base}.jsx`].find(f => files.includes(f));
+            })
+            .filter(Boolean);
+
+        const done = new Set();
+        const circles = [];
+        const walk = (file, path) => {
+            if (path.includes(file)) { circles.push([...path.slice(path.indexOf(file)), file].join(' -> ')); return; }
+            if (done.has(file)) return;
+            imports(file).forEach(next => walk(next, [...path, file]));
+            done.add(file);
+        };
+        files.forEach(file => walk(file, []));
+        expect(circles).toEqual([]);
+    });
+
     it('never has the data layer reach up into components', () => {
         expect(offending('src/data', /components\//)).toEqual([]);
     });

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
 import { canEdit, editRefusal, setCurrentUser, isSignedIn } from '../../src/utils/permissions';
-import { currentSeason, startSeason, setViewedSeason } from '../../src/utils/seasons';
+import { currentSeason, setViewedSeason } from '../../src/utils/seasons';
+import { startSeason } from '../../src/utils/seasonChange';
 import { allBoards } from '../../src/utils/boardRegistry';
 import { repository } from '../../src/data/repository';
 

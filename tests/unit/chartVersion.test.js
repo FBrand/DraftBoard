@@ -76,7 +76,7 @@ describe('the shape a chart was written in', () => {
 describe('a chart from a newer build', () => {
     it('is refused rather than rendered, and is not overwritten', async () => {
         const roster = await import('../../src/utils/rosterState');
-        const registry = { ...await import('../../src/utils/boardRegistry'), ...await import('../../src/utils/seasons'), ...await import('../../src/utils/people') };
+        const registry = { ...await import('../../src/utils/boardRegistry'), ...await import('../../src/utils/seasons'), ...await import('../../src/utils/seasonChange'), ...await import('../../src/utils/people') };
         // A season, which openBoards no longer creates: it loads, and seeding is
         // the seeder's. See seedForTests.
         await seedApp();

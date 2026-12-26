@@ -61,7 +61,7 @@ const names = async (stage, season, who) => Object.values(fake.db[rows(stage, se
 const pageLoad = async () => {
     vi.resetModules();
     fake.watchers.clear();
-    const registry = { ...await import('../../src/utils/boardRegistry'), ...await import('../../src/utils/seasons'), ...await import('../../src/utils/people') };
+    const registry = { ...await import('../../src/utils/boardRegistry'), ...await import('../../src/utils/seasons'), ...await import('../../src/utils/seasonChange'), ...await import('../../src/utils/people') };
     const charts = await import('../../src/data/depthChartStore');
     const draft = await import('../../src/data/draftStore');
     const init = await import('../../src/utils/seasonInit');
@@ -269,7 +269,7 @@ describe('a page asked before the pointer has arrived', () => {
         fake.db.settings = { show: { s: 's_2027' } };
         fake.who = null;
         vi.resetModules();
-        const registry = { ...await import('../../src/utils/boardRegistry'), ...await import('../../src/utils/seasons'), ...await import('../../src/utils/people') };
+        const registry = { ...await import('../../src/utils/boardRegistry'), ...await import('../../src/utils/seasons'), ...await import('../../src/utils/seasonChange'), ...await import('../../src/utils/people') };
         const { repository } = await import('../../src/data/repository');
         await repository.ready('seasons');
         registry.viewedSeason();
@@ -284,7 +284,7 @@ describe('a setting written before the pointer has arrived', () => {
         fake.db.settings = { show: { s: 's_2027' } };
         fake.who = null;
         vi.resetModules();
-        const registry = { ...await import('../../src/utils/boardRegistry'), ...await import('../../src/utils/seasons'), ...await import('../../src/utils/people') };
+        const registry = { ...await import('../../src/utils/boardRegistry'), ...await import('../../src/utils/seasons'), ...await import('../../src/utils/seasonChange'), ...await import('../../src/utils/people') };
         const { repository } = await import('../../src/data/repository');
         await repository.ready('seasons');
         repository.commit('settings', [{ id: 'app', doc: { x: 1 }, merge: true }]);
