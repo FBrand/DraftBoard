@@ -20,13 +20,14 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A2 | Unreliable tests | One database test (more than one batch) failed once; two browser tests need internet for Google fonts; `openPage` (viewer follows the lead) has failed twice; two private-board tests timed out under load. The shared tests left their pages open until 25 Dec (fixed). The two-page lead test failed under load only; its picks arrive late, not never, and its limit is now 90 s. |
 | A3 | Vulnerable packages on `firebase0.2` | 48 reported: 4 critical, 19 high. Without development packages: 1 critical, 5 high, all under `firebase`; the critical one belongs to a part the app does not import. The built bundle was not inspected. Separate, tested commit, as you asked. Clearing `vitest` needs a major upgrade. |
 | A4 | Stale documents | `ROADMAP.md` still lists rollover, duplicate merging and the draft board following the store as not started. The open parts of `BUGS.md` and the coverage summary are old pictures. |
-| A5 | A lead's pick once did not register (own draft) | Seen by the Reviewer, unexplained. Under load the picks of a second lead page arrive seconds late, which may be it. |
+| A5 | (fixed 26 Dec, a52dbb6) A lead's pick once did not register | The save of the render before the click wrote the old draft over the new pick. |
 | A6 | Reads per first visit | About 1,770 on the seed data. Not re-measured against what the app loads now. |
 | A7 | Phone test configuration | Most specs failed under `playwright.phone.config.js` for mechanical reasons. Not re-run since September. |
 | A8 | Local build wrote 7 records of its own after loading the snapshot | Noted 30 Sep, not re-checked. |
 | A9 | The shared build shows no page in a browser that blocks site data | `layeredAdapter` and `storagePrefix` read storage unguarded at start; the old code did too. |
 | A10 | Where storage is blocked, the notice says it is full | Same cause as A9. |
 | A11 | A page reload during sign-in, seen twice in a test, not reproduced in about 100 repeats | Probably `App.jsx` reloading for another season; a trace there now says which two seasons. |
+| A12 | `seed-data/roster_2025_end.csv` and the script that builds it feed nothing since the setup script reads `data-example/` | Delete both, or keep for next season. |
 
 ## B. Going live
 
