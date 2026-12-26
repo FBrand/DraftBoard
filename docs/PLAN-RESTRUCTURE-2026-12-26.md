@@ -53,9 +53,8 @@ Comparison, already run on `01cbb0e` (ids mapped, 1782 documents):
 | Invites and author address and date missing | the script adds them |
 | Example remarks | same text, other timestamps |
 
-Open: the consensus tiers match neither file order under my check, old and new
-alike; find out why before the old path goes. Nothing changes on the live
-project until somebody reseeds it.
+The consensus board has rounds and no tiers; old and new both keep its file's
+order. Nothing changes on the live project until somebody reseeds it.
 
 ## Step 2. Nothing writes past the repository
 
