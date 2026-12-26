@@ -13,6 +13,7 @@ import { ensureAllPlayers } from '../utils/seasonPlayers';
 import ImportModal from './ImportModal';
 import Toast from './Toast';
 import { downloadText } from '../utils/download';
+import { readCsvFile } from '../utils/csvFile';
 
 // UDFA reuses the exact board-grid Draft uses (see CenterBoard.jsx) — "who's
 // left" is already what its default Normal view (isFocusMode=false) shows,
@@ -52,7 +53,7 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
         const file = e.target.files[0];
         e.target.value = '';
         if (!file || !signUndrafted) return;
-        const rows = parseUdfaList(await file.text().catch(() => ''));
+        const rows = parseUdfaList(await readCsvFile(file).catch(() => ''));
         if (!rows.length) {
             setToast({ message: 'No players found in that file. It needs a name column.', tone: 'error' });
             return;

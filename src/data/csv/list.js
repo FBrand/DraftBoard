@@ -3,6 +3,7 @@
  * file in it names them (`index`) or the host is asked in its own way
  * (`github`). Each answers [{path, url}]; another host is one more function.
  */
+import { decodeText } from '../../utils/csvFile';
 
 export const TIMEOUT = 15_000;
 const SEEN = 'csv_file_list';
@@ -10,16 +11,7 @@ const SEEN = 'csv_file_list';
 export async function getText(get, url) {
     const res = await get(url, { cache: 'no-cache', signal: AbortSignal.timeout(TIMEOUT) });
     if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
-    return decoded(await res.arrayBuffer());
-}
-
-/** UTF-8, or what a German Excel writes as plain "CSV". */
-function decoded(bytes) {
-    try {
-        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch {
-        return new TextDecoder('windows-1252').decode(bytes);
-    }
+    return decodeText(await res.arrayBuffer());
 }
 
 /** A relative path inside the folder, and nothing else. */

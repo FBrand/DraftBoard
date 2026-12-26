@@ -4,6 +4,18 @@
  */
 import { csvField, parseCsvLine } from './csvUtils';
 
+/** UTF-8, or what a German Excel writes as plain "CSV". */
+export function decodeText(bytes) {
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+        return new TextDecoder('windows-1252').decode(bytes);
+    }
+}
+
+/** The text of a CSV file somebody chose. */
+export const readCsvFile = async file => decodeText(await file.arrayBuffer());
+
 /** The index of the quote that closes the cell opened at `from`, or -1. */
 function closing(text, from) {
     for (let i = from + 1; i < text.length; i += 1) {

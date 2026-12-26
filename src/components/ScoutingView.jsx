@@ -33,6 +33,7 @@ import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
 import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
 import { downloadText } from '../utils/download';
+import { readCsvFile } from '../utils/csvFile';
 
 const TAG_FILTERS = [
     { id: 'all', label: 'All' },
@@ -590,7 +591,7 @@ export default function ScoutingView({ players }) {
         }
 
         // Read first, so a file with nobody in it makes no board.
-        const rows = file ? rowsFromBoardFile(await file.text()) : [];
+        const rows = file ? rowsFromBoardFile(await readCsvFile(file)) : [];
         if (file && !rows.length) throw new Error('No players found in that file. It needs a name column.');
 
         const board = await createBoard({ label, authorName, ownerId, visibility: isPersonal ? visibility : undefined });

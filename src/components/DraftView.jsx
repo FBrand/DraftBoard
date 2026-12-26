@@ -18,6 +18,7 @@ import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../utils/draft
 import usePlayerTags from '../hooks/usePlayerTags';
 import { rememberPref } from '../utils/prefs';
 import { downloadText } from '../utils/download';
+import { readCsvFile } from '../utils/csvFile';
 
 // Owns all Draft-view-local UI state (focus mode, sidebar toggles, modals) —
 // previously lived at App level, which doesn't scale as more top-level
@@ -58,7 +59,7 @@ export default function DraftView({
         const file = e.target.files?.[0];
         if (!file) return;
         try {
-            const imported = deserializeDraftState(await file.text());
+            const imported = deserializeDraftState(await readCsvFile(file));
             if (imported.draftedPlayers.length) {
                 await ensureAllPlayers();
                 setPendingPicks(imported);

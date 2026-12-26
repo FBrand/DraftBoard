@@ -27,6 +27,7 @@ import useUndoableState from '../hooks/useUndoableState';
 import UnrankedModal from './UnrankedModal';
 import { setFacts } from '../utils/playerRegistry';
 import { downloadText } from '../utils/download';
+import { readCsvFile } from '../utils/csvFile';
 
 // Needs + candidates snapshot — not a signing tracker (see faState.js).
 // Renders the same DepthChartGrid Roster uses, against FA's own candidate
@@ -269,7 +270,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         const file = e.target.files[0];
         e.target.value = '';
         if (!file) return;
-        const rows = parseRosterList(await file.text());
+        const rows = parseRosterList(await readCsvFile(file));
         if (!rows.length) {
             setOfficialNote('No players found in that file. It needs a name column.');
             return;

@@ -4,6 +4,16 @@ import { parseRosterList } from '../../src/utils/rosterList';
 import { parseUdfaList } from '../../src/utils/udfaList';
 import { deserializeDraftState } from '../../src/utils/sessionSerializer';
 import { parseProspectCSV } from '../../src/utils/prospects';
+import { readCsvFile } from '../../src/utils/csvFile';
+
+describe('a chosen file', () => {
+    const file = bytes => new Blob([new Uint8Array(bytes)]);
+
+    it('is read as UTF-8, or else as what Excel saves as ANSI', async () => {
+        expect(await readCsvFile(file([0x4a, 0x6f, 0x73, 0xc3, 0xa9]))).toBe('José');
+        expect(await readCsvFile(file([0x4a, 0x6f, 0x73, 0xe9]))).toBe('José');
+    });
+});
 
 /** What a German Excel writes as "CSV", with a nickname in quotes. */
 describe('every import reads a semicolon file', () => {

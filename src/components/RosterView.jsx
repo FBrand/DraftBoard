@@ -32,6 +32,7 @@ import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
 import { TEAM_CONFIG } from '../constants';
 import { downloadText } from '../utils/download';
+import { readCsvFile } from '../utils/csvFile';
 
 function CounterBox({ label, val, max, status, isLast, maxLabel }) {
     return (
@@ -367,7 +368,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         const file = e.target.files[0];
         e.target.value = '';
         if (!file) return;
-        const rows = parseRosterList(await file.text());
+        const rows = parseRosterList(await readCsvFile(file));
         if (!rows.length) {
             setToast({ message: 'No players found in that file. It needs a name column.', tone: 'error' });
             return;

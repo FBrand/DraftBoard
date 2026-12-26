@@ -9,6 +9,7 @@ import { draftYear as classYear } from '../utils/appSettings';
 import ImportReview from './ImportReview';
 import { loadRegistry } from '../utils/playerRegistry';
 import { downloadText } from '../utils/download';
+import { readCsvFile } from '../utils/csvFile';
 
 /**
  * Adding prospects, in two steps.
@@ -148,7 +149,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
     const handleCSV = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const parsed = parseProspectCSV(await file.text());
+        const parsed = parseProspectCSV(await readCsvFile(file));
         if (!parsed.length) {
             return setError('No players found in that file. Expected name,position,school on each line.');
         }
