@@ -63,3 +63,17 @@ describe('layering', () => {
         expect(offending('src/data', /components\//)).toEqual([]);
     });
 });
+
+// The user: "backends supply a bool signin possible value, app does not know,
+// what backend it uses". Only the store layer may ask what a store does.
+describe('the app does not know which backend it uses', () => {
+    const MAY_ASK = /^src\/data\/(backend|repository|layeredAdapter|localAdapter|memoryAdapter|firebaseAdapter|firebaseApp)\.js$|^src\/data\/csv\//;
+
+    it('asks no backend name and no "is it shared" outside the store layer', () => {
+        const asked = sources('src')
+            .filter(([file, text]) => !MAY_ASK.test(file)
+                && /\b(backendName|isLive|isShared|isSharedBuild|VITE_BACKEND)\b|adapter\.watch/.test(text))
+            .map(([file]) => file);
+        expect(asked).toEqual([]);
+    });
+});

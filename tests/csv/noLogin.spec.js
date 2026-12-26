@@ -1,0 +1,80 @@
+import { test, expect } from '@playwright/test';
+import { example, open, serve } from './helpers';
+import {
+    addPlayers, expectRound, expectTagged, newBoard, ownLayer, draft, place, reload, renamesOnlyOwn,
+    rollOver, row, seasonRows, tab, tag,
+} from '../support/viewer';
+import { boardOption } from '../support/header';
+
+test('"csv version missing season rollover": a visitor starts a season and works in it', async ({ page }) => {
+    await open(page, 'roster');
+    const year = await rollOver(page);
+    expect((await seasonRows(page)).find(r => r.startsWith(String(year)))).toMatch(/yours/i);
+    expect(Object.keys((await ownLayer(page, 'csv')).players ?? {}), 'no published player is copied').toEqual([]);
+    await tab(page, 'fa');
+    await expect(page.locator('.rv-slot.filled', { hasText: 'Patrick Mahomes' })).toBeVisible();
+    await tab(page, 'roster');
+    await expect(page.locator('.rv-slot.filled')).toHaveCount(0);
+
+    await tab(page, 'scouting');
+    await addPlayers(page, ['Viewer Alpha', 'Viewer Beta', 'Viewer Gamma']);
+    await tag(page, 'Viewer Alpha');
+    await place(page, 'Viewer Beta', 2);
+    await tab(page, 'draft');
+    await tab(page, 'scouting');
+    await place(page, 'Viewer Gamma', 3);
+    await tab(page, 'draft');
+    await draft(page, 'Viewer Gamma');
+    await expect(page.locator('.pick-section')).toContainText('#2');
+
+    await reload(page);
+    await expect(page.locator('.pick-section')).toContainText('#2');
+    await tab(page, 'scouting');
+    await expectTagged(page, 'Viewer Alpha');
+    await expectRound(page, 'Viewer Beta', 2);
+});
+
+test('"local and official seasons merge once both are present": the files bring the year the visitor started', async ({ page }) => {
+    await open(page, 'scouting');
+    const year = await rollOver(page);
+    await tab(page, 'scouting');
+    await addPlayers(page, ['Viewer Alpha', 'Viewer Beta']);
+    await tag(page, 'Viewer Alpha');
+    await place(page, 'Viewer Beta', 2);
+    const mine = (await ownLayer(page, 'csv')).players ?? {};
+    const idOf = name => Object.keys(mine).find(id => mine[id].n === name);
+
+    const files = example();
+    files[`${year}/boards/consensus.csv`] = [
+        'id,name,position,school,round,tier',
+        `${idOf('Viewer Alpha')},Viewer Alpha,QB,,3,1`,
+        `${idOf('Viewer Beta')},Viewer Beta,QB,,4,1`,
+        'p_filegamma,File Gamma,QB,Iowa,1,1',
+    ].join('\n');
+    await serve(page, files);
+    await reload(page);
+
+    expect((await seasonRows(page)).filter(r => r.startsWith(String(year)))).toHaveLength(1);
+    await expect(boardOption(page, 'Consensus')).toHaveCount(1);
+    await expect(row(page, 'File Gamma')).toBeVisible();
+    await expectTagged(page, 'Viewer Alpha');
+    await expectRound(page, 'Viewer Alpha', 3);
+    await expectRound(page, 'Viewer Beta', 2);
+});
+
+test('"treated as a viewer": a visitor makes a board, keeps it, and no sign-in code is loaded', async ({ page }) => {
+    const scripts = [];
+    page.on('response', async (response) => {
+        if (/\.js($|\?)/.test(response.url())) scripts.push(await response.text().catch(() => ''));
+    });
+    await open(page, 'scouting');
+    await newBoard(page, 'Mine');
+    await reload(page);
+    await expect(boardOption(page, 'Mine')).toHaveCount(1);
+    expect(scripts.some(s => s.includes('identitytoolkit.googleapis.com'))).toBe(false);
+});
+
+test('a visitor renames their own board and no published one', async ({ page }) => {
+    await open(page, 'scouting');
+    await renamesOnlyOwn(page);
+});
