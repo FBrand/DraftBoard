@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import PlayerCard from './PlayerCard';
+import { playerKey } from '../utils/playerKey';
 
 /**
  * How long a just-drafted player stays in this list before it closes over him.
@@ -34,7 +35,7 @@ const LeftPanel = ({ players, onDraft, onInfoOpen, tagFor }) => {
     useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
     const draftAndHold = (player) => {
-        const key = `${player.name}|${player.position ?? ''}`;
+        const key = playerKey(player);
         setHeld(prev => (prev.includes(key) ? prev : [...prev, key]));
         timers.current.push(setTimeout(
             () => setHeld(prev => prev.filter(k => k !== key)),
@@ -43,7 +44,7 @@ const LeftPanel = ({ players, onDraft, onInfoOpen, tagFor }) => {
         onDraft(player);
     };
 
-    const isHeld = (p) => held.includes(`${p.name}|${p.position ?? ''}`);
+    const isHeld = (p) => held.includes(playerKey(p));
 
     // While held, the card is inert. Without this the repeat click lands on a
     // player who is now drafted, and a drafted card answers the only question
@@ -92,7 +93,7 @@ const LeftPanel = ({ players, onDraft, onInfoOpen, tagFor }) => {
                     <div className="rankings-list">
                         {remaining.length > 0 ? (
                             remaining.map(player => (
-                                <div key={player.name} onClick={() => { if (!isHeld(player)) draftAndHold(player); }} style={{ cursor: 'pointer' }}>
+                                <div key={playerKey(player)} onClick={() => { if (!isHeld(player)) draftAndHold(player); }} style={{ cursor: 'pointer' }}>
                                     <PlayerCard player={player} onInfoOpen={isHeld(player) ? undefined : onInfoOpen} tag={tagFor?.(player.name, player)} />
                                 </div>
                             ))
@@ -114,7 +115,7 @@ const LeftPanel = ({ players, onDraft, onInfoOpen, tagFor }) => {
                                 </div>
                                 <div className="rankings-list">
                                     {roundPlayers.map(player => (
-                                        <div key={player.name} onClick={() => { if (!isHeld(player)) draftAndHold(player); }} style={{ cursor: 'pointer' }}>
+                                        <div key={playerKey(player)} onClick={() => { if (!isHeld(player)) draftAndHold(player); }} style={{ cursor: 'pointer' }}>
                                             <PlayerCard player={player} onInfoOpen={isHeld(player) ? undefined : onInfoOpen} tag={tagFor?.(player.name, player)} />
                                         </div>
                                     ))}

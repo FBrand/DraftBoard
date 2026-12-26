@@ -24,7 +24,6 @@ import { rememberPref } from '../utils/prefs';
 
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
 import { highestDraftPick, latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick, enteredElsewhen } from '../utils/draftPhase';
-import { TEAM_CONFIG } from '../constants';
 import { resolveAll, setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
@@ -428,7 +427,7 @@ export const useDraftState = () => {
             (rp.number !== undefined && Number(rp.number) === Number(pickNumber))
         );
 
-        const team = isOurPick ? TEAM_CONFIG.abbreviation : (remoteMatch?.team || '-');
+        const team = isOurPick ? sessionTeam() : (remoteMatch?.team || '-');
 
         // `player` came from a card already resolved to render it — id-first,
         // never bare-name matching for a normal draft/sign action. The real
@@ -648,7 +647,7 @@ export const useDraftState = () => {
 
         const enrichedDrafted = allowed.map(row => {
             const at = players.findIndex(p => p.id === row.playerId);
-            const draftedByUs = row.draftedByUs === true || row.team === TEAM_CONFIG.abbreviation;
+            const draftedByUs = row.draftedByUs === true || row.team === sessionTeam();
             if (at === -1) return { ...row, draftedByUs };
             return {
                 ...players[at],
@@ -749,7 +748,7 @@ export const useDraftState = () => {
 
             // Only what the feed itself changed is applied to our remaining picks.
             const fed = picks
-                .filter(p => p.team === TEAM_CONFIG.abbreviation && !p.player)
+                .filter(p => p.team === sessionTeam() && !p.player)
                 .map(p => p.overall);
             const before = feedOurs.current;
             feedOurs.current = fed;
@@ -778,7 +777,7 @@ export const useDraftState = () => {
 
                 // 2. Process picks with players
                 fresh.forEach(rp => {
-                    const isOurPick = (rp.team === TEAM_CONFIG.abbreviation);
+                    const isOurPick = (rp.team === sessionTeam());
 
                     // Bare name match, no qualifier available - ESPNProvider.js
                     // only extracts { name: pick.athlete.displayName } from

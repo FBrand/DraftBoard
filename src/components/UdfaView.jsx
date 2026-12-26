@@ -35,8 +35,8 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
     // so it climbed while you signed nobody — and the players it was counting
     // were nowhere on this screen, because the board shows who is LEFT.
     const signed = useMemo(
-        () => draftedPlayers.filter(p => isUndraftedSigning(p) && (p.team ?? team) === team),
-        [draftedPlayers, team],
+        () => draftedPlayers.filter(p => isUndraftedSigning(p) && p.draftedByUs),
+        [draftedPlayers],
     );
 
     const exportSigned = () => {
@@ -160,7 +160,7 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                     {signed.length === 0
                         ? <div className="scouting-empty">Nobody signed yet.</div>
                         : signed.map(p => (
-                            <div key={`${p.name}|${p.position}`} className="udfa-signed-card">
+                            <div key={p.playerId ?? p.id ?? p.name} className="udfa-signed-card">
                                 <PlayerCard
                                     player={p}
                                     onClick={() => onInfoOpen?.(p)}

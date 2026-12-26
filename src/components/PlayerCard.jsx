@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { parseName, colorForSuffix } from '../utils/formatName';
 import { tagById } from '../utils/playerTags';
+import { getSessionTeam } from '../utils/appSettings';
 
 const isIntString = (val) => /^\d+$/.test(val);
 const LONG_PRESS_MS = 500;
@@ -50,7 +51,7 @@ const PlayerCard = ({ player, isBest, onClick, slim, team, displayPick, noStrike
         'player-card',
         'anim-fade-in',
         drafted && !hideDraftedStyle ? 'drafted' : 'available',
-        draftedByUs || (team === 'KC') || (draftedTeam === 'KC') ? 'ours' : '',
+        draftedByUs || team === getSessionTeam() || draftedTeam === getSessionTeam() ? 'ours' : '',
         isBest ? 'best' : '',
         slim ? 'slim' : '',
         noStrikethrough ? 'no-strike' : '',
@@ -58,7 +59,7 @@ const PlayerCard = ({ player, isBest, onClick, slim, team, displayPick, noStrike
     ].join(' ');
 
     const pickNo = displayPick || player.pickNumber;
-    const teamAbbr = team || draftedTeam || (draftedByUs ? 'KC' : null);
+    const teamAbbr = team || draftedTeam || (draftedByUs ? getSessionTeam() : null);
     const rankDisplay = overallRank && overallRank !== '-' ? `#${overallRank}` : '';
 
     // How he arrived travels beside the name now rather than inside it. Names

@@ -1,15 +1,11 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef } from 'react';
 import PlayerCard from './PlayerCard';
-import Toast from './Toast';
-import Menu from './Menu';
 import { getSessionTeam } from '../utils/appSettings';
-import { isDraftPick } from '../utils/draftPhase';
+import { isDraftPick, lastDraftPick } from '../utils/draftPhase';
 
 const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
     const scrollRef = useRef(null);
     const currentPickRef = useRef(null);
-    const [toast, setToast] = useState(null);
-    const dismissToast = useCallback(() => setToast(null), []);
 
     // Auto-scroll to current pick — scoped to this panel's own scroll
     // container. scrollIntoView() walks up and scrolls EVERY scrollable
@@ -69,7 +65,7 @@ const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSw
         );
     };
 
-    const displayPicks = remotePicks.length > 0 ? remotePicks : Array.from({ length: 259 }, (_, i) => {
+    const displayPicks = remotePicks.length > 0 ? remotePicks : Array.from({ length: lastDraftPick() }, (_, i) => {
         const overall = i + 1;
         const player = draftedPlayers.find(dp => dp.pickNumber === overall);
         return {
@@ -96,13 +92,6 @@ const RightPanel = ({ remotePicks, draftedPlayers, currentPick, onInfoOpen, onSw
                     {displayPicks.map(renderPickCard)}
                 </div>
             </div>
-
-            {/* "Save Session" here only ever meant the PICKS. The tab bar has
-                a Session menu that covers every stage, so two things called a
-                session did two different jobs a metre apart. Named for what it
-                is, and moved into a menu like every other occasional action. */}
-
-            <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
         </div>
     );
 };

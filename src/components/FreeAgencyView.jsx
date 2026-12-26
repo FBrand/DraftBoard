@@ -146,10 +146,8 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     }, [setState]);
 
     const handleDeletePosition = (phase, posId) => {
-        setState(prev => ({
-            ...prev,
-            positionConfig: { ...prev.positionConfig, [phase]: prev.positionConfig[phase].filter(x => x.id !== posId) },
-        }));
+        // Whoever stood in the row goes to the cut panel, as on the roster.
+        setState(prev => rosterState.deletePositionRow(prev, phase, posId));
     };
 
     const handleSlotsChange = (id, val) => {
