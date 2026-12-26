@@ -7,6 +7,8 @@ import { defineConfig } from 'vitest/config';
 // runs in milliseconds instead of a 20-second app boot.
 const ALONE = [
     'auth', 'firebaseAdapter', 'ids', 'seasonModel', 'sharedWritePath', 'draftPhase', 'layeredAdapter', 'layeredReads',
+    // It reads the saved queue, which a timer left by another file writes too.
+    'unacknowledgedWrite',
 ].map(name => `tests/unit/${name}.test.js`);
 
 export default defineConfig({

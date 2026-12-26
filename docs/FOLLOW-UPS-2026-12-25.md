@@ -24,6 +24,9 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A6 | Reads per first visit | About 1,770 on the seed data. Not re-measured against what the app loads now. |
 | A7 | Phone test configuration | Most specs failed under `playwright.phone.config.js` for mechanical reasons. Not re-run since September. |
 | A8 | Local build wrote 7 records of its own after loading the snapshot | Noted 30 Sep, not re-checked. |
+| A9 | The shared build shows no page in a browser that blocks site data | `layeredAdapter` and `storagePrefix` read storage unguarded at start; the old code did too. |
+| A10 | Where storage is blocked, the notice says it is full | Same cause as A9. |
+| A11 | A page reload during sign-in, seen twice in a test, not reproduced in about 100 repeats | Probably `App.jsx` reloading for another season; a trace there now says which two seasons. |
 
 ## B. Going live
 

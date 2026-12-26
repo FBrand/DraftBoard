@@ -114,6 +114,7 @@ function App() {
       if (!mine || !loadedSeasonId || mine === loadedSeasonId) return;
       // Kept, so the reloaded page starts there before anybody is known.
       setViewedSeason(mine);
+      if (globalThis.__DB_TRACE) console.log(`[trace] reload: signed in to season ${mine}, loaded ${loadedSeasonId}`);
       window.location.reload();
     }).catch(() => {});
   }, [loading, authUser, loadedSeasonId]);

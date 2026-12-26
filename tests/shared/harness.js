@@ -43,7 +43,11 @@ export async function open(browser, { view = 'draft', email = null } = {}) {
     const context = await browser.newContext();
     const page = await context.newPage();
     const traces = [];
-    page.on('console', m => traces.push(m.text()));
+    page.on('console', (m) => {
+        traces.push(m.text());
+        // A reload nobody clicked breaks whatever a test was doing: say why.
+        if (m.text().startsWith('[trace] reload')) console.log(email, m.text());
+    });
     await page.addInitScript(() => { window.__DB_TRACE = true; });
     await page.goto(`/?view=${view}`, { waitUntil: 'commit' });
     let uid = null;
