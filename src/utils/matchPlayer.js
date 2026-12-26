@@ -4,6 +4,7 @@
 import { basePos, getLevenshteinDistance, nameKey as toKey, normalizeString as normalize } from './nameMatcher';
 import { compatiblePositions } from './positionTaxonomy';
 import { byId, loadRegistry } from './playerRegistry';
+import { inPool, isUsed } from './seasonPlayers';
 
 /** Name 100, school 40, position 20, team 10, previous team 5. */
 export const MAX_SCORE = 175;
@@ -126,7 +127,7 @@ export function match(incoming, { season = null, cutoff = DEFAULT_CUTOFF, player
     if (clean(incoming?.name)) {
         (players ?? loadRegistry()).forEach(player => {
             if (player.hidden || player.id === known?.id) return;
-            if (season && !player.usedIn?.includes(season) && !player.inPools?.includes(season)) return;
+            if (season && !isUsed(player, season) && !inPool(player, season)) return;
             if (isPerfect(incoming, player)) perfect.push(player);
             const score = scoreOf(incoming, player);
             if (score > cutoff) scored.push({ player, score });

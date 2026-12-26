@@ -4,6 +4,7 @@ import useEscapeKey from '../hooks/useEscapeKey';
 
 import * as athleticMatrix from '../utils/athleticMatrix';
 import { playerOf } from '../utils/playerRegistry';
+import { inPool } from '../utils/seasonPlayers';
 import { myVoice } from '../utils/evaluations';
 import Identity from './card/Identity';
 import Placement from './card/Placement';
@@ -73,7 +74,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     const record = playerOf(playerId);
     // A veteran on a roster is in no draft class: his position is a fact about
     // him, not a board's reading of a prospect.
-    const prospect = !!entry || !!record?.inPools?.includes(activeSeason()?.id);
+    const prospect = !!entry || inPool(record, activeSeason()?.id);
     const shownPosition = (prospect
         ? entry?.position || player?.position || record?.position
         : record?.position || player?.position) || '';

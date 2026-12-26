@@ -629,10 +629,12 @@ export function merge(keepId, mergeId) {
     const uses = [...new Set([...(keep.usedIn ?? []), ...(loser.usedIn ?? [])])];
     if (uses.length) patch.usedIn = uses;
 
-    return repository.commit(PLAYERS, [
-        { id: keep.id, doc: playerFields.lean(patch), merge: true },
-        { id: loser.id, doc: playerFields.lean({ mergedInto: keep.id }), merge: true },
-    ]).then(() => true);
+    const pointer = { id: loser.id, doc: playerFields.lean({ mergedInto: keep.id }), merge: true };
+    // For anybody but an expert the pointer is all: writing the kept one would
+    // leave them a private copy of him. Season lists are read through it.
+    const changes = repository.isExpert()
+        ? [{ id: keep.id, doc: playerFields.lean(patch), merge: true }, pointer] : [pointer];
+    return repository.commit(PLAYERS, changes).then(() => true);
 }
 
 /** Test/reset hook — drops every record. */
