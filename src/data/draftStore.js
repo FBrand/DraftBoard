@@ -103,20 +103,6 @@ function draftedIn(seasonId) {
 }
 
 /**
- * Whether this season's draft has been SET UP — not whether anybody in the
- * registry happens to carry a draft year.
- *
- * Those are different questions and conflating them broke the seed.
- * `player_facts_2026.csv` gives 295 players a 2026 draft outcome on first
- * load, so asking the registry "is anyone drafted" answered yes before
- * anything had been drafted. The app concluded a draft already existed, skipped
- * seeding from DraftBoard_Picks.csv, and showed 386 drafted cards above a
- * counter reading pick #1.
- *
- * The state document is the honest marker: it exists once this season's draft
- * has been written, and not before.
- */
-/**
  * Who holds the live draft. Null when nobody has claimed it.
  *
  * A draft has exactly one writer, because a broadcast has one board and two
@@ -164,6 +150,10 @@ export function releaseLead(seasonId, onSettled, opts) {
     return release(DRAFT_STATE, draftScope(seasonId), onSettled, opts);
 }
 
+/**
+ * Whether this season's draft has been written. The registry cannot answer:
+ * players carry draft outcomes before any pick is entered here.
+ */
 export function hasDraft(seasonId) {
     return !!repository.get(DRAFT_STATE, draftScope(seasonId));
 }

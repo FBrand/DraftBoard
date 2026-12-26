@@ -208,14 +208,6 @@ function lookupRows(players) {
 }
 
 /**
- * Every player, each carrying its own id again.
- *
- * The id is not stored in the record — it is the key — so it is put back here.
- * Every caller reads `record.id`, and threading the key separately through the
- * matcher, the boards and the card would be a change to all of them for no
- * gain. One object spread, once per load.
- */
-/**
  * Records minted inside an open batch: real, and not yet written.
  *
  * Importing a roster resolves one player per slot, and each resolve that
@@ -250,6 +242,7 @@ export function endBatch() {
     return made ? made.length : 0;
 }
 
+/** Every player, each carrying its own id again: the id is the key, not part of the record. */
 export function loadRegistry() {
     const map = repository.docs(PLAYERS) ?? {};
     const stored = Object.entries(map).map(([id, doc]) => ({ ...playerFields.fat(doc), id }))
@@ -463,8 +456,7 @@ export function factsFor(id) {
  * Merges facts onto a record. Only the fields passed are touched, so recording
  * a draft pick doesn't blank a matrix score somebody else entered. Passing
  * null or '' for a field clears it.
- */
-/**
+ *
  * @param {string} id
  * @param {object} patch
  * @param {object} [opts]
@@ -526,8 +518,7 @@ function changedFacts(record, patch) {
  * done singly that was ~730 rewrites of a 700-record collection, which pinned
  * the main thread for fourteen seconds on a cold start. Nothing rendered, and
  * every browser-test wait timed out against elements that were plainly there.
- */
-/**
+ *
  * @param {Array} updates
  * @param {object} [opts]
  * @param {boolean} [opts.mine]  keep these out of the shared store.

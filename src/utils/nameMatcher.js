@@ -185,8 +185,7 @@ export function identityKey(name, position) {
  * carry no school column and some sources spell positions their own way, so a
  * field that is missing on either side is not evidence of a difference — it
  * simply can't discriminate, and the name still decides.
- */
-/**
+ *
  * @param {object} entry     a buildNameIndex entry, or a bare player
  * @param {object} qualifier already folded to {basePosition, normSchool}
  *

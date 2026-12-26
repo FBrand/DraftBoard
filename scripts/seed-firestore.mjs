@@ -129,6 +129,13 @@ const toFields = (doc) => {
     return fields;
 };
 
+/** Where Firestore lives: the real service, or an emulator on this machine. */
+function documentsBase(project, host) {
+    return host
+        ? `http://${host}/v1/projects/${project}/databases/(default)/documents`
+        : `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;
+}
+
 /**
  * Writes documents in batches, addressed by their full path.
  *
@@ -141,13 +148,6 @@ const toFields = (doc) => {
  * So this is a ONE-SHOT tool for an empty project, and --wipe is how you get
  * an empty project. 500 writes is the documented per-commit ceiling.
  */
-/** Where Firestore lives: the real service, or an emulator on this machine. */
-function documentsBase(project, host) {
-    return host
-        ? `http://${host}/v1/projects/${project}/databases/(default)/documents`
-        : `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;
-}
-
 async function commitAll(project, token, writes, { dryRun, host, chunk: size = 500 }) {
     const base = documentsBase(project, host);
     if (dryRun) return;

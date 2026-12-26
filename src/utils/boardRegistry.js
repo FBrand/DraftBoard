@@ -36,24 +36,6 @@ import { openPeople, ownerRevokedLocally, revokedOwnerIds, unknownOwner } from '
 import { repository } from '../data/repository';
 
 /**
- * Loads the records every board question is answered from.
- *
- * A LOADER, and nothing else.
- *
- * It used to seed as well: finding no boards, it created a season, two
- * placeholder authors, three boards and two invites. That put the decision "is
- * this store empty" and the act "write my defaults into it" in one function,
- * and every silent-overwrite bug on this project came out of that pairing — a
- * client reading an unreachable store as an empty one and filling it in. The
- * shared project was found in exactly that state: boards pointing at authors
- * that did not exist, because half the writes were refused.
- *
- * Gating the seeding on the backend was the first attempt and it was the wrong
- * shape — the logic stayed here and gained a condition. Seeding is the seeder's
- * (scripts/seed/), and a local store is filled from what the seeder built
- * (data/hydrate.js) before anything renders.
- */
-/**
  * The queries that together answer "which boards may I see": the rules let
  * nobody list them all, because a private board's name is its owner's.
  */
@@ -80,6 +62,10 @@ export async function refreshBoards() {
     await repository.reread(BOARDS_COLLECTION);
 }
 
+/**
+ * Loads the records every board question is answered from. Loads only: an
+ * unreachable store reads as an empty one, so nothing here may create anything.
+ */
 export async function openBoards() {
     byQueries();
     await Promise.all([
@@ -96,7 +82,6 @@ export async function openBoards() {
     ]);
 }
 
-/** Boards of a season, in their display order. Defaults to the one being viewed. */
 /**
  * Whether this person may see a board. Stated once: the lists below apply it,
  * so Scouting, the Draft, UDFA and the player card cannot disagree.
@@ -117,7 +102,8 @@ export function mayViewBoard(board) {
 }
 
 /**
- * The season's boards this person may see. `all` is for bookkeeping that must
+ * The season's boards this person may see, in display order; the viewed season
+ * unless another is named. `all` is for bookkeeping that must
  * count every board, never for showing one.
  */
 export function listBoards(seasonId = null, { all = false } = {}) {
@@ -154,8 +140,7 @@ export function boardBySlug(slug) {
  * A board in an archived season is a record of what somebody thought at the
  * time. Placements — the tier and the order — are frozen. Evaluations are not;
  * see the note at the top.
- */
-/**
+ *
  * Nothing stores "frozen": it follows from which season is whose. A personal
  * board is open while its author works in its season; a shared one until the
  * show has moved past it. So rolling back, or starting a year again, reopens

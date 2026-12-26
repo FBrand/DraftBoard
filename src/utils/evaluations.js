@@ -120,13 +120,6 @@ const seasonKey = (seasonId) => seasonId ?? NO_SEASON;
 const seasonOf = (key) => (key === NO_SEASON ? null : key);
 
 /**
- * The handle a caller gets back and hands to removeRemark.
- *
- * Composed from where the remark sits rather than stored, so nothing is
- * written down twice. The owner is not in it: every caller that can remove a
- * remark already passes the owner separately.
- */
-/**
  * A remark's identity, which used to be WHERE IT SAT.
  *
  * `season:kind:index` named a position in an array, so every remark's id
@@ -166,6 +159,7 @@ const nextRemarkId = (doc) => {
 };
 
 /** A positional handle, for remarks written before ids existed. */
+/** The handle of a remark written before remarks had ids: where it sits. */
 const legacyHandle = (seasonId, kind, index) => `${seasonKey(seasonId)}:${KIND_CHAR[kind]}:${index}`;
 
 

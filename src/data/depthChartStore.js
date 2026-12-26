@@ -425,15 +425,6 @@ export function writeChart(stage, seasonId, state, scopeId = myScope()) {
 }
 
 /**
- * Scraps a chart. One scope at a time, or every one this build can name.
- *
- * A season rollback wants all of them, and cannot enumerate the scopes of
- * experts who are not here — so it clears this person's, the official one, and
- * the unscoped legacy. Another expert's personal chart for a purged season
- * outlives the season; it is unreachable rather than wrong, and enumerating
- * scopes would mean a collection listing on every rollback.
- */
-/**
  * Who published the official chart, and when.
  *
  * Any expert may publish over any other's, so without this the first question
@@ -453,6 +444,15 @@ export function readStamp(stage, seasonId) {
     return stamp?.by ? { by: stamp.by, at: stamp.at ?? null } : null;
 }
 
+/**
+ * Scraps a chart. One scope at a time, or every one this build can name.
+ *
+ * A season rollback wants all of them, and cannot enumerate the scopes of
+ * experts who are not here — so it clears this person's, the official one, and
+ * the unscoped legacy. Another expert's personal chart for a purged season
+ * outlives the season; it is unreachable rather than wrong, and enumerating
+ * scopes would mean a collection listing on every rollback.
+ */
 export function removeChart(stage, seasonId, scopeId = myScope()) {
     if (scopeId == null) return Promise.resolve([]);
     const targets = scopeId === ALL_SCOPES

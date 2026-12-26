@@ -43,9 +43,8 @@ import './storagePrefix';
 import { readStored } from '../utils/readStored';
 import { requireBackend } from './contract';
 
-/** @param {import('./contract').Backend} backend */
 /**
- * @param {object} backend
+ * @param {import('./contract').Backend} backend
  * @param {object} [options]
  * @param {Function} [options.onWatchError]
  * @param {() => boolean} [options.canWrite]  whether this person's writes may

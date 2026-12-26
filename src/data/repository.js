@@ -46,10 +46,6 @@ export function createRepository(adapter = localAdapter) {
     };
 
     /**
-     * Whatever the store returned, with anything still queued laid on top.
-     * A pending write is by definition newer than the store's answer.
-     */
-    /**
      * What the STORE said, kept apart from what this browser believes.
      *
      * The cache is not the store's answer and never was: ready(),
@@ -77,6 +73,10 @@ export function createRepository(adapter = localAdapter) {
      */
     const refused = new Map();
 
+    /**
+     * Whatever the store returned, with anything still queued laid on top.
+     * A pending write is by definition newer than the store's answer.
+     */
     function withPending(collection, docs) {
         const merged = { ...(docs ?? {}) };
         const lay = (w) => {
@@ -300,20 +300,6 @@ export function createRepository(adapter = localAdapter) {
     }
 
     /**
-     * Keeps a collection up to date once it has loaded.
-     *
-     * The load still happens first and is still what ready() resolves on: a
-     * caller awaiting it needs an answer even if the connection never opens,
-     * and a first snapshot that never arrives would hang the app rather than
-     * show it a stale board. This is the difference between reading the shared
-     * record and following it — an expert moves a player and the people
-     * watching see it, without being told to reload.
-     *
-     * A pending write still wins, same as on load. Somebody who has just
-     * dragged a player must not watch him jump back because the store answered
-     * a moment later with the version it held before.
-     */
-    /**
      * Follows a collection: subscribes to it AND keeps it up to date from the
      * store, for as long as somebody is listening.
      *
@@ -343,6 +329,20 @@ export function createRepository(adapter = localAdapter) {
         };
     }
 
+    /**
+     * Keeps a collection up to date once it has loaded.
+     *
+     * The load still happens first and is still what ready() resolves on: a
+     * caller awaiting it needs an answer even if the connection never opens,
+     * and a first snapshot that never arrives would hang the app rather than
+     * show it a stale board. This is the difference between reading the shared
+     * record and following it — an expert moves a player and the people
+     * watching see it, without being told to reload.
+     *
+     * A pending write still wins, same as on load. Somebody who has just
+     * dragged a player must not watch him jump back because the store answered
+     * a moment later with the version it held before.
+     */
     function startWatching(collection) {
         if (!adapter.watch || watchers.has(collection)) return;
         const stop = adapter.watch(
@@ -473,17 +473,6 @@ export function createRepository(adapter = localAdapter) {
     }
 
     /**
-     * Whether this collection can be read synchronously yet.
-     *
-     * "Nothing here" and "not loaded yet" are the same empty array to every
-     * caller, and against a local adapter they always will be — loadSync fills
-     * the cache on the spot. Against a remote one they are different answers
-     * to different questions, and a caller that cannot tell them apart reports
-     * the wrong one: the add form would show "no matching players" while the
-     * registry was still arriving, and let somebody add a duplicate of a player
-     * it simply had not seen yet.
-     */
-    /**
      * Every collection the cache is holding, by path.
      *
      * For a caller that has to walk what is there rather than ask about a
@@ -496,6 +485,17 @@ export function createRepository(adapter = localAdapter) {
         return [...cache.keys()];
     }
 
+    /**
+     * Whether this collection can be read synchronously yet.
+     *
+     * "Nothing here" and "not loaded yet" are the same empty array to every
+     * caller, and against a local adapter they always will be — loadSync fills
+     * the cache on the spot. Against a remote one they are different answers
+     * to different questions, and a caller that cannot tell them apart reports
+     * the wrong one: the add form would show "no matching players" while the
+     * registry was still arriving, and let somebody add a duplicate of a player
+     * it simply had not seen yet.
+     */
     function isLoaded(collection) {
         return cache.has(collection) || !!adapter.loadSync;
     }
@@ -505,12 +505,6 @@ export function createRepository(adapter = localAdapter) {
         return loaded.has(collection) || !!adapter.loadSync;
     }
 
-    /**
-     * Whether the last load of this collection failed to reach the store.
-     *
-     * For callers that must not mistake "could not read" for "nothing there".
-     * Always false against a store that cannot fail to be reached.
-     */
     /**
      * Whether the store pushes changes, or only answers when asked.
      *
@@ -530,6 +524,12 @@ export function createRepository(adapter = localAdapter) {
         await ready(collection);
     }
 
+    /**
+     * Whether the last load of this collection failed to reach the store.
+     *
+     * For callers that must not mistake "could not read" for "nothing there".
+     * Always false against a store that cannot fail to be reached.
+     */
     function loadFailed(collection) {
         return adapter.readFailed?.(collection) ?? false;
     }
@@ -932,7 +932,6 @@ export function createRepository(adapter = localAdapter) {
         reportWriteError({ collection, id, op: write.op, error, permanent: verdict.permanent, advice: verdict.advice });
     }
 
-    /** Tries everything parked. Called on a timer, and by hand from the UI. */
     /**
      * A retry goes to the shared store or nowhere. Before the session is
      * restored a write would be filed as this person's own, reported as stored,
@@ -941,6 +940,7 @@ export function createRepository(adapter = localAdapter) {
     const mayPublish = () => !adapter.watch || !adapter.isExpert || adapter.isExpert();
     const SESSION_WAIT_MS = 2000;
 
+    /** Tries everything parked. Called on a timer, and by hand from the UI. */
     async function flush() {
         if (!pending.size) return;
         if (!mayPublish()) {
@@ -1128,8 +1128,9 @@ export function createRepository(adapter = localAdapter) {
         return attempt(collection, id, null, 'remove', () => adapter.remove(collection, id, opts));
     }
 
-    /** Several documents in one go — one adapter round trip, one notify. */
     /**
+     * Several documents in one go — one adapter round trip, one notify.
+     *
      * @param {object} [opts]
      * @param {boolean} [opts.mine]  this write is deliberately private — see
      *   storeAdapter. A local-only backend ignores it; the store keeps the

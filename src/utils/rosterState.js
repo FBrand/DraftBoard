@@ -74,6 +74,12 @@ export const POS_TRANSLATIONS = {
 
 const STORAGE_KEY = 'rosterState';
 
+/** What `followState` would watch now: it changes with the season and the person. */
+export function followPath() {
+    const sid = seasonId();
+    return sid && repository.isLive() ? rowsPath(STORAGE_KEY, sid) : null;
+}
+
 /**
  * Notifies `onChange` whenever another device's write to this season's roster
  * reaches this browser — an expert editing the same roster from a second
@@ -86,12 +92,6 @@ const STORAGE_KEY = 'rosterState';
  * follow or the backend isn't a shared one — matching `repository.isLive()`'s
  * use elsewhere as the local-build/no-Firebase guard.
  */
-/** What `followState` would watch now: it changes with the season and the person. */
-export function followPath() {
-    const sid = seasonId();
-    return sid && repository.isLive() ? rowsPath(STORAGE_KEY, sid) : null;
-}
-
 export function followState(onChange) {
     const sid = seasonId();
     if (!sid || !repository.isLive()) return () => {};
@@ -111,8 +111,7 @@ export function followState(onChange) {
  * import file writes into the name and this splits back out. It is kept on the
  * slot rather than on the player because it describes a roster, not a person:
  * the same player arrives at different clubs by different routes.
- */
-/**
+ *
  * @param {string} name
  * @param {import('../data/types').Slot['zone']} [zone]
  * @param {string|null} [arrival]

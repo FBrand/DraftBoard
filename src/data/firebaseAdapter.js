@@ -57,17 +57,17 @@ function assertCollection(path) {
 }
 
 /**
- * @param {object}   [config]
- * @param {Function} [config.identity]  () => the signed-in uid, or null
- * @param {Function} [config.isExpert]  () => boolean
- */
-/**
  * With the connection down Firestore does not fail a read, it answers from its
  * cache, which on a first visit is empty. That is not an answer.
  */
 const unanswered = snap => !!snap.metadata?.fromCache && snap.empty;
 const notReached = () => Object.assign(new Error('The database could not be reached.'), { code: 'unavailable' });
 
+/**
+ * @param {object}   [config]
+ * @param {Function} [config.identity]  () => the signed-in uid, or null
+ * @param {Function} [config.isExpert]  () => boolean
+ */
 export function createFirebaseAdapter({ identity = null, isExpert = null } = {}) {
     // Imported once, on the first call, and reused. The SDK is a large
     // dependency and a build that never talks to Firebase should never pay

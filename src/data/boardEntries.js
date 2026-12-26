@@ -225,21 +225,6 @@ export function writeEntries(boardId, entries) {
 }
 
 /**
- * A field with no value is left out rather than written as null.
- *
- * An entry declares fourteen fields and most players have a value for six of
- * them. The two athletic-matrix scores were null on all 984 entries in the
- * shipped season — 55KB of the word "null" — because the matrix is a
- * measurement of the PLAYER and lives in its own store; the fields here exist
- * for the rare board that overrides one. tag, tier and round are null for
- * everybody nobody has got to yet.
- *
- * Safe because every reader already asks with a default: `entry?.tag ?? null`,
- * `e?.round != null`. Absent and null have always been the same answer to
- * them; only the storage disagreed. And the diff below compares `x ?? null`,
- * so an entry that loses a null does not read as changed.
- */
-/**
  * When the entry was last touched, as epoch milliseconds.
  *
  * An ISO string is 24 characters of which 13 carry information, and there were
@@ -253,14 +238,8 @@ function stamp(value) {
     return Number.isFinite(ms) ? ms : Date.now();
 }
 
-/**
- * An entry reduced to what is actually written.
- *
- * Out goes everything the key or the registry already states. `position` stays
- * — it is an OPINION, and two analysts labelling the same player DL and EDGE
- * are not disagreeing about a fact. `name` stays only for a row with no
- * playerId, where it is the last thing identifying him.
- */
+const DECLARED = new Set(Object.keys(entryFields.map));
+
 /**
  * The document for one entry: the fields an entry declares, and nothing else.
  *
@@ -277,8 +256,6 @@ function stamp(value) {
  * next one to be found in production. What belongs in this document is a
  * question the document should answer.
  */
-const DECLARED = new Set(Object.keys(entryFields.map));
-
 function filed(entry) {
     const out = {};
     Object.entries(entry ?? {}).forEach(([k, v]) => { if (DECLARED.has(k)) out[k] = v; });
@@ -287,6 +264,21 @@ function filed(entry) {
     return entryFields.lean(out);
 }
 
+/**
+ * A field with no value is left out rather than written as null.
+ *
+ * An entry declares fourteen fields and most players have a value for six of
+ * them. The two athletic-matrix scores were null on all 984 entries in the
+ * shipped season — 55KB of the word "null" — because the matrix is a
+ * measurement of the PLAYER and lives in its own store; the fields here exist
+ * for the rare board that overrides one. tag, tier and round are null for
+ * everybody nobody has got to yet.
+ *
+ * Safe because every reader already asks with a default: `entry?.tag ?? null`,
+ * `e?.round != null`. Absent and null have always been the same answer to
+ * them; only the storage disagreed. And the diff below compares `x ?? null`,
+ * so an entry that loses a null does not read as changed.
+ */
 function withoutNulls(entry) {
     const out = {};
     Object.entries(entry).forEach(([k, v]) => { if (v !== null && v !== undefined) out[k] = v; });

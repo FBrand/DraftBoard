@@ -35,15 +35,6 @@ const EXACT = [
 // path under it — see data/localAdapter.js.
 const PREFIXES = ['db_', 'own_draft_'];
 
-/**
- * A stage's storage key, for one season.
- *
- * The roster, free agency, the draft and the prospect pool were single global
- * keys, so every season shared one of each: rolling over to 2027 left last
- * year's roster, last year's draft class and last year's picks sitting there,
- * and the new season was the old one wearing a different number.
- *
- */
 /** Whether the app owns this key, and may therefore write it on import. */
 export function isOwnedKey(key) {
     return EXACT.includes(key) || PREFIXES.some(p => key.startsWith(p));

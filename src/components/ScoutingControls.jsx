@@ -139,6 +139,9 @@ function VoiceNotes({ voices, seasons }) {
     );
 }
 
+/** A remark freezes with its season: only this season's can still be removed. */
+const open = r => !r.seasonId || r.seasonId === currentSeason()?.id;
+
 /**
  * One kind of remark — strengths, weaknesses or notes — as a running log
  * rather than a list.
@@ -147,9 +150,6 @@ function VoiceNotes({ voices, seasons }) {
  * written in. Adding always stamps the CURRENT season, even while an old
  * board is on screen: a note written today is a note from today.
  */
-/** A remark freezes with its season: only this season's can still be removed. */
-const open = r => !r.seasonId || r.seasonId === currentSeason()?.id;
-
 function RemarkList({ label, symbol, cls, kind, remarks, seasons, onAdd, onRemove, readOnly }) {
     const [draft, setDraft] = useState('');
     const mine = (remarks ?? []).filter(r => r.kind === kind);

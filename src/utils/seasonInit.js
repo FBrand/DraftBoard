@@ -33,28 +33,12 @@ import { STATE_VERSION as ROSTER_VERSION } from './rosterState';
 import { store } from '../data/appStore';
 
 /**
- * The marker lives in the TARGET store, not in this browser.
- *
- * It was a localStorage key, which is the right answer for exactly one
- * backend. Point the app at a shared one and every visitor arrives with an
- * empty local marker, decides the season has never been set up, and seeds it
- * again over the top of everybody's work. The first client to run should seed,
- * and no client after it should repeat.
- *
- * So it is a document beside the data it describes. Whoever gets there first
- * writes it; everybody else reads it and does nothing.
- */
-/**
- * The markers live under the season they are about.
+ * Which stages of a season have been set up. Kept in the shared store and not in
+ * this browser, so every client finds what another has already done, and under
+ * the season, so a season deletes as one subtree.
  *
  *     seasons/{seasonId}/setup/season
  *     seasons/{seasonId}/setup/facts
- *
- * They were `setup/season__{id}` and `setup/facts__{id}` in one shared
- * collection. Nothing ever scanned it — both reads are exact — so the
- * composite key was ugly rather than wrong. What it cost is that a season was
- * not deletable as a subtree: every other thing a season owns is under it now,
- * and two markers in a collection of their own were the last exception.
  */
 export const setupPath = (seasonId) => `seasons/${seasonId ?? '_'}/setup`;
 

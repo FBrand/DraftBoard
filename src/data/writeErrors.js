@@ -61,15 +61,12 @@ function isQuotaError(error) {
 }
 
 /**
- * @param {Error & {code?: string}} error
- * @returns {{permanent: boolean, reason: string, advice: string}}
- */
-/**
  * @param {Error} error
  * @param {object} [opts]
  * @param {boolean} [opts.canRefetch]  whether this store's contents can be
  *   fetched again — a shared backend can, a local-only build cannot, and the
  *   difference decides whether anything may be discarded to make room.
+ * @returns {{permanent: boolean, reason: string, advice: string}}
  */
 export function classifyWriteError(error, opts) {
     const code = typeof error?.code === 'string' ? error.code : null;
