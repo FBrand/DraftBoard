@@ -46,6 +46,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A24 | The maintainer line above the official bar on Roster and Free Agency sits flush against the left edge of the window | Seen in a screenshot, 26 Dec. |
 | A25 | A Full Session file does not restore a signed-out viewer's chart in another browser on Firebase or CSV: their work is filed under an identity the file does not carry | Found 26 Dec testing export and import. In the same browser it works. |
 | A26 | New storage: if a start fails to store an earlier page's note, "Try again" then works and the person deletes one of those records, the next start brings it back | Rare. Drop those notes once a later send succeeds. Found by the Reviewer in `b24deb9`. |
+| A27 | The player card pages through every season's boards, without the year: after rolling over, six where the season has three | The user, 26 Dec. Choice asked: this season only, or also older boards that ranked him, labelled with the year. |
 
 ## B. Going live
 
