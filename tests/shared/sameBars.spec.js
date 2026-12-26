@@ -30,6 +30,8 @@ async function offered(browser, base, files) {
     const menu = async (trigger) => {
         if (!await trigger.count()) return [];
         await trigger.first().click();
+        // Read before it has opened, a menu is empty: seen with the three builds read at once.
+        await expect(page.getByRole('menuitem').first()).toBeVisible();
         const items = await texts(page.getByRole('menuitem'));
         await page.keyboard.press('Escape');
         return items;
