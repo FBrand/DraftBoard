@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createRepository } from '../../src/data/repository';
-import { createStoreAdapter } from '../../src/data/storeAdapter';
-import { fromLegacyAdapter } from '../../src/data/contract';
+import { createLayeredAdapter } from '../../src/data/layeredAdapter';
 
 /**
  * What happens when answers arrive out of order, through the shared build's own
@@ -52,7 +51,7 @@ const database = (docs) => {
         db[path] = { ...db[path], [id]: { ...db[path][id], ...patch } };
         state.watchers.forEach(push => push());
     };
-    state.open = () => createRepository(createStoreAdapter(fromLegacyAdapter(adapter), { canWrite: () => true }));
+    state.open = () => createRepository(createLayeredAdapter(adapter, { canWrite: () => true }));
     return state;
 };
 

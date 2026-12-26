@@ -26,11 +26,10 @@ vi.mock('firebase/firestore', () => ({
 
 async function chain() {
     const { createFirebaseAdapter } = await import('../../src/data/firebaseAdapter');
-    const { fromLegacyAdapter } = await import('../../src/data/contract');
-    const { createStoreAdapter } = await import('../../src/data/storeAdapter');
+    const { createLayeredAdapter } = await import('../../src/data/layeredAdapter');
     const { createRepository } = await import('../../src/data/repository');
-    const adapter = createStoreAdapter(
-        fromLegacyAdapter(createFirebaseAdapter({ identity: () => 'me' })),
+    const adapter = createLayeredAdapter(
+        createFirebaseAdapter({ identity: () => 'me' }),
         { canWrite: () => true },
     );
     return { adapter, repository: createRepository(adapter) };

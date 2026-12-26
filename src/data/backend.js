@@ -10,7 +10,7 @@
  *   memory  nothing is persisted. Useful for a demo, and the adapter that
  *           proves the seam is real — see memoryAdapter.js.
  *   firebase  Firestore underneath, with this browser overlaid on top — see
- *           storeAdapter.js. Everyone reads the experts' work; an expert
+ *           layeredAdapter.js. Everyone reads the experts' work; an expert
  *           writes to it and everybody else writes over it, locally. Which
  *           of those happens is decided by auth, and enforced by
  *           firestore.rules rather than here.
@@ -29,10 +29,9 @@
 import { localAdapter } from './localAdapter';
 import { createMemoryAdapter } from './memoryAdapter';
 import { createFirebaseAdapter } from './firebaseAdapter';
-import { createStoreAdapter } from './storeAdapter';
+import { createLayeredAdapter } from './layeredAdapter';
 import { createCsvAdapter } from './csv/adapter';
 import { visitorId } from './csv/visitor';
-import { fromLegacyAdapter } from './contract';
 import { isExpert, currentUserId } from '../utils/auth';
 
 export const BACKENDS = ['local', 'memory', 'firebase', 'csv'];
@@ -48,13 +47,13 @@ export function backendName() {
 
 export function createAdapter(name = backendName()) {
     switch (name) {
-        case 'firebase': return createStoreAdapter(
+        case 'firebase': return createLayeredAdapter(
             // auth.js is imported HERE and nowhere below it. The stores ask the
             // repository who is acting; the repository asks the adapter; the
             // adapter was handed these when it was built. That is what keeps
             // boardRegistry — which permissions.js imports, which auth.js
             // imports — from having to import auth.js back and close the cycle.
-            fromLegacyAdapter(createFirebaseAdapter({ identity: currentUserId, isExpert })),
+            createFirebaseAdapter({ identity: currentUserId, isExpert }),
             {
                 // Asked on every write rather than captured once: signing in
                 // happens while the app is running, and a captured answer kept
@@ -71,12 +70,12 @@ export function createAdapter(name = backendName()) {
                 },
             },
         );
-        case 'csv': return createStoreAdapter(
-            fromLegacyAdapter(createCsvAdapter({
+        case 'csv': return createLayeredAdapter(
+            createCsvAdapter({
                 address: import.meta.env.VITE_DATA_URL || 'data/',
                 listing: import.meta.env.VITE_DATA_LIST === 'github' ? 'github' : 'index',
                 identity: visitorId,
-            })),
+            }),
             {
                 // Nobody writes the files; every change is this visitor's own.
                 canWrite: () => false,

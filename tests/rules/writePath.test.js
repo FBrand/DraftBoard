@@ -4,8 +4,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 import { createFirebaseAdapter } from '../../src/data/firebaseAdapter';
-import { fromLegacyAdapter } from '../../src/data/contract';
-import { createStoreAdapter } from '../../src/data/storeAdapter';
+import { createLayeredAdapter } from '../../src/data/layeredAdapter';
 import { createRepository } from '../../src/data/repository';
 
 /**
@@ -34,8 +33,8 @@ const database = (uid) => env.authenticatedContext(uid, {
 /** One browser: its own repository over its own connection. */
 async function client(uid, db = database(uid)) {
     h.db = db;
-    const repository = createRepository(createStoreAdapter(
-        fromLegacyAdapter(createFirebaseAdapter({ identity: () => uid })),
+    const repository = createRepository(createLayeredAdapter(
+        createFirebaseAdapter({ identity: () => uid }),
         { canWrite: () => true },
     ));
     // The adapter takes its connection on first use.

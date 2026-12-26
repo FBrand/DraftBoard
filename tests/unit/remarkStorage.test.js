@@ -283,30 +283,22 @@ describe('a remark the store refuses', () => {
     it('is not handed back as though it were stored', async () => {
         const refusing = {
             name: 'refusing',
-            capabilities: { push: false, sync: false, refuses: true, shared: true },
-            async read() { return { docs: {}, removed: [], watermark: '1', complete: true }; },
-            async write(changes) {
-                return changes.map(c => ({
-                    collection: c.collection, id: c.id, outcome: 'refused',
-                    error: new Error('permission-denied'),
-                }));
-            },
+            async load() { return {}; },
+            async set() { throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' }); },
+            async remove() {},
         };
-        const { createStore } = await import('../../src/data/store');
-        const s = createStore(refusing);
+        const { createRepository } = await import('../../src/data/repository');
+        const { createLayeredAdapter } = await import('../../src/data/layeredAdapter');
+        const repo = createRepository(createLayeredAdapter(refusing, { canWrite: () => true }));
         const path = remarksPath(PLAYER);
 
-        await s.ready(path);
-        await s.write([{ collection: path, id: OWNER, doc: { '2026': { s: [{ t: 'Elite arm', a: 1 }] } } }]);
+        await repo.ready(path);
+        await repo.commitMany([{ collection: path, id: OWNER, doc: { '2026': { s: [{ t: 'Elite arm', a: 1 }] } } }]);
 
-        // Not in the store, and — the part that was wrong before — not in what
-        // a reader gets back either.
-        expect(s.shared(path)[OWNER]).toBeUndefined();
-        expect(s.view(path)[OWNER]).toBeUndefined();
-
-        // And not thrown away: it is held, as refused, to be retried or
-        // abandoned on purpose rather than vanishing off the screen.
-        expect(s.refused()).toHaveLength(1);
-        expect(s.refused()[0].doc['2026'].s[0].t).toBe('Elite arm');
+        // Not shown as stored, and not thrown away: held as refused, to be
+        // retried or abandoned on purpose.
+        expect(repo.view(path)[OWNER]).toBeUndefined();
+        expect(repo.refusedWrites()).toHaveLength(1);
+        expect(repo.refusedWrites()[0].doc['2026'].s[0].t).toBe('Elite arm');
     });
 });

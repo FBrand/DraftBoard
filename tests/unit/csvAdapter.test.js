@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createCsvAdapter } from '../../src/data/csv/adapter';
 import { LISTINGS } from '../../src/data/csv/list';
-import { fromLegacyAdapter } from '../../src/data/contract';
 
 const ADDRESS = 'https://example.org/data';
 const board = 'id,name,position,school,round,tier\n,Al Ray,QB,X,1,1\n';
@@ -15,8 +14,9 @@ const serve = (held = files) => vi.fn(async (url) => {
 const make = (get = serve()) => createCsvAdapter({ address: ADDRESS, identity: () => 'v_1', fetch: get });
 
 describe('the CSV backend', () => {
-    it('satisfies the storage contract', () => {
-        expect(fromLegacyAdapter(make()).capabilities).toMatchObject({ push: true, shared: true, sync: false });
+    it('pushes, and cannot be read without waiting', () => {
+        expect(typeof make().watch).toBe('function');
+        expect(make().loadSync).toBeUndefined();
     });
 
     it('reads the listed files once, and nothing outside the folder', async () => {

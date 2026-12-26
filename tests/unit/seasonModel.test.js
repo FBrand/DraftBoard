@@ -8,8 +8,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 const fake = vi.hoisted(() => ({ db: {}, who: null, watchers: new Set() }));
 
 vi.mock('../../src/data/backend', async () => {
-    const { createStoreAdapter } = await import('../../src/data/storeAdapter');
-    const { fromLegacyAdapter } = await import('../../src/data/contract');
+    const { createLayeredAdapter } = await import('../../src/data/layeredAdapter');
     const scopes = new Map();
     const select = (path) => {
         const scope = scopes.get(path);
@@ -50,7 +49,7 @@ vi.mock('../../src/data/backend', async () => {
     return {
         BACKENDS: ['firebase'],
         backendName: () => 'firebase',
-        createAdapter: () => createStoreAdapter(fromLegacyAdapter(adapter), { canWrite: () => !!fake.who }),
+        createAdapter: () => createLayeredAdapter(adapter, { canWrite: () => !!fake.who }),
     };
 });
 

@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { createStoreAdapter } from '../../src/data/storeAdapter';
+import { createLayeredAdapter } from '../../src/data/layeredAdapter';
 import { createRepository } from '../../src/data/repository';
-import { fromLegacyAdapter } from '../../src/data/contract';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
 
 /**
@@ -30,7 +29,7 @@ let remote, adapter, signedIn, errors;
 
 const build = () => {
     errors = [];
-    adapter = createStoreAdapter(fromLegacyAdapter(remote), {
+    adapter = createLayeredAdapter(remote, {
         canWrite: () => signedIn,
         onRemoteError: (path, err) => errors.push({ path, err }),
     });
@@ -121,7 +120,7 @@ describe('a read the store could not answer', () => {
             async set() {}, async remove() {},
         };
         errors = [];
-        const over = createStoreAdapter(fromLegacyAdapter(broken), {
+        const over = createLayeredAdapter(broken, {
             canWrite: () => false,
             onRemoteError: (path, err) => errors.push({ path, err }),
         });
@@ -146,7 +145,7 @@ describe('a pushed change', () => {
             async set() {}, async remove() {},
             watch(path, onChange) { push = onChange; return () => { push = null; }; },
         };
-        const live = createStoreAdapter(fromLegacyAdapter(pushy), { canWrite: () => false });
+        const live = createLayeredAdapter(pushy, { canWrite: () => false });
 
         const seen = vi.fn();
         const stop = live.watch(BOARD, seen);

@@ -671,48 +671,53 @@ export function createRepository(adapter = localAdapter) {
             // flight, nothing on disk. Measured at 114ms of boot before this
             // early-out — every settled write rebuilt a Map to discover it had
             // nothing to say. Seeding a season settles hundreds of writes.
-            if (!pending.size && !sending.size && !queueOnDisk) return;
+            if (!pending.size && !sending.size && !queueOnDisk && !queueUnsaved) return;
             const all = unlanded();
             if (!all.length) {
                 if (queueOnDisk) { localStorage.removeItem(QUEUE_KEY); queueOnDisk = false; }
+                unwritten(false);
                 return;
             }
             localStorage.setItem(QUEUE_KEY, JSON.stringify(all));
             queueOnDisk = true;
-        } catch { /* if even this fails, the in-memory queue is all there is */ }
+            unwritten(false);
+        } catch {
+            // The in-memory queue is all there is, and a reload would lose it.
+            unwritten(true);
+        }
     }
 
-    // A write is only worth writing down once it is slow enough to be in doubt.
-    // Against localStorage nothing ever reaches this; against a store that has
-    // gone quiet, everything does.
-    const GRACE_MS = 250;
-    function persistIfStillSending() {
-        const timer = setTimeout(persistQueue, GRACE_MS);
-        return () => clearTimeout(timer);
+    // After a send and after an answer, once per tick: it writes the whole
+    // queue, and a write that settles within the tick needs no writing at all.
+    // A failure is written down at once.
+    let persistTimer = null;
+    function schedulePersist() {
+        persistTimer ??= setTimeout(() => { persistTimer = null; persistQueue(); }, 0);
     }
 
     /** Writes an older build never sent: a person chooses what happens to them. */
     function sendStranded() {
-        (adapter.store?.takeStranded() ?? []).forEach(({ collection, id, doc, merge }) => {
+        (adapter.own?.takeStranded() ?? []).forEach(({ collection, id, doc, merge }) => {
             enqueue({ collection, id, doc, merge, op: doc === null ? 'remove' : 'set' });
         });
         return flush();
     }
 
     function discardStranded() {
-        const n = adapter.store?.takeStranded().length ?? 0;
+        const n = adapter.own?.takeStranded().length ?? 0;
         announce();
         return n;
     }
 
     function restoreQueue() {
-        // What the layered store still holds unsent is retried with the rest.
-        (adapter.store?.pending() ?? []).forEach(({ collection, id, doc, merge }) => {
+        // What an older build left unsent in the adapter's own file joins the queue.
+        const older = adapter.takeUnsent?.() ?? [];
+        older.forEach(({ collection, id, doc, merge }) => {
             pending.set(keyOf(collection, id), {
                 collection, id, doc, merge, op: doc === null ? 'remove' : 'set', attempts: 0,
             });
         });
-        if (pending.size) scheduleRetry();
+        if (older.length) { persistQueue(); scheduleRetry(); }
 
         let saved = null;
         try { saved = readStored(QUEUE_KEY); } catch { saved = null; }
@@ -747,13 +752,22 @@ export function createRepository(adapter = localAdapter) {
 
     const keyOf = (collection, id) => `${collection}\u0000${id}`;
 
-    // This person's own work that the browser would not keep.
-    let unsaved = null;
+    // What the browser would not keep: this person's own work, or the queue.
+    let ownUnsaved = false;
+    let queueUnsaved = false;
+    const UNSAVED = 'This browser\'s storage is full, so your changes are not being kept. Free some space, then try again.';
+    function unwritten(failed) {
+        if (queueUnsaved === failed) return;
+        queueUnsaved = failed;
+        announce();
+    }
 
     /** What the UI shows: are we saved, saving, behind, or beaten. */
     function syncState() {
-        if (unsaved) return { state: 'failed', unsaved: true, pending: pending.size, refused: 0, error: null, advice: unsaved };
-        const stranded = adapter.store?.stranded().length ?? 0;
+        if (ownUnsaved || queueUnsaved) {
+            return { state: 'failed', unsaved: true, pending: pending.size, refused: 0, error: null, advice: UNSAVED };
+        }
+        const stranded = adapter.own?.stranded().length ?? 0;
         if (stranded && !refused.size && !pending.size && !inFlight && !gaveUp) {
             return { state: 'stranded', stranded, pending: 0, refused: 0, error: null, advice: null };
         }
@@ -889,7 +903,7 @@ export function createRepository(adapter = localAdapter) {
 
     /** Forgets this person's private copy of a document. */
     function dropPrivate(collection, id) {
-        adapter.store?.dropMine(collection, id);
+        adapter.own?.drop(collection, id);
     }
 
     /**
@@ -985,7 +999,8 @@ export function createRepository(adapter = localAdapter) {
 
     /** Try again now, from a button. */
     function retryNow() {
-        adapter.store?.saveOwn?.();
+        adapter.own?.save();
+        persistQueue();
         gaveUp = false;
         lastAdvice = null;
         // Refusals come back into the queue, because "the world may have
@@ -1012,7 +1027,7 @@ export function createRepository(adapter = localAdapter) {
         let rejected = false;
         inFlight += 1;
         const settled = startSending(collection, id, doc, op, merge);
-        const cancelPersist = persistIfStillSending();
+        schedulePersist();
         announce();
         return Promise.resolve(run())
             .then(() => { lastError = null; landed(collection, id, doc, merge); })
@@ -1024,10 +1039,9 @@ export function createRepository(adapter = localAdapter) {
                 reportWriteError({ collection, id, op, error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
             .finally(() => {
-                cancelPersist();
                 settled();
                 if (rejected) revert(collection);
-                persistQueue();
+                schedulePersist();
                 inFlight = Math.max(0, inFlight - 1);
                 announce();
             });
@@ -1053,8 +1067,8 @@ export function createRepository(adapter = localAdapter) {
      *
      * @param {object} [opts]
      * @param {boolean} [opts.mine]  this write is deliberately private — see
-     *   storeAdapter. A local-only backend ignores it; the store keeps the
-     *   write out of the shared store however expert the writer is.
+     *   layeredAdapter. A local-only backend ignores it; the layered one keeps
+     *   the write out of the shared store however expert the writer is.
      */
     function commit(collection, changes, opts) {
         return writeBatch(changes.map(c => ({ ...c, collection })), 'commit',
@@ -1096,7 +1110,7 @@ export function createRepository(adapter = localAdapter) {
             c.collection, c.id, c.doc, c.doc === null ? 'remove' : 'set', c.merge,
         ));
         const rejected = new Set();
-        const cancelPersist = persistIfStillSending();
+        schedulePersist();
         announce();
         return Promise.resolve(write)
             .then(() => { lastError = null; items.forEach(c => landed(c.collection, c.id, c.doc, c.merge)); })
@@ -1111,7 +1125,7 @@ export function createRepository(adapter = localAdapter) {
                 });
                 reportWriteError({ collection: items[0]?.collection ?? null, id: null, op, error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
-            .finally(() => { cancelPersist(); settled.forEach(done => done()); rejected.forEach(revert); persistQueue(); inFlight = Math.max(0, inFlight - 1); announce(); });
+            .finally(() => { settled.forEach(done => done()); rejected.forEach(revert); schedulePersist(); inFlight = Math.max(0, inFlight - 1); announce(); });
     }
 
     const scoped = new Map();
@@ -1193,10 +1207,8 @@ export function createRepository(adapter = localAdapter) {
     // Anything left from a previous visit is picked up before anything else
     // happens, so a reload resumes rather than forgets.
     restoreQueue();
-    adapter.store?.onOwnSave?.((error) => {
-        unsaved = error
-            ? 'This browser\'s storage is full, so your changes are not being kept. Free some space, then try again.'
-            : null;
+    adapter.own?.onSave((error) => {
+        ownUnsaved = !!error;
         announce();
     });
 
