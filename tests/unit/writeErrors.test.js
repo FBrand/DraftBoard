@@ -66,3 +66,14 @@ describe('a failure nobody recognises', () => {
         expect(classifyWriteError(undefined).permanent).toBe(false);
     });
 });
+
+describe('a database out of its daily allowance', () => {
+    // Firestore says exactly this. It is not this browser being full.
+    const spent = () => Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' });
+
+    it('keeps the work and keeps trying', () => {
+        const out = classifyWriteError(spent());
+        expect(out).toMatchObject({ permanent: false, patient: true, reason: 'resource-exhausted' });
+        expect(out.advice).toMatch(/daily allowance/);
+    });
+});

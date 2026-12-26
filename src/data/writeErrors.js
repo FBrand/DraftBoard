@@ -49,7 +49,9 @@ import { evictionPlan, human } from '../utils/storageBudget';
 
 /** A browser storage quota failure, which every engine spells differently. */
 function isQuotaError(error) {
-    if (!error) return false;
+    // A store's own code is its own story: Firestore's "Quota exceeded." is the
+    // database's daily allowance, not this browser being full.
+    if (!error || typeof error.code === 'string') return false;
     const name = error.name ?? '';
     return name === 'QuotaExceededError'
         || name === 'NS_ERROR_DOM_QUOTA_REACHED'
@@ -101,6 +103,14 @@ export function classifyWriteError(error, opts) {
             advice: code === 'permission-denied' || code === 'unauthenticated'
                 ? 'You are not allowed to change this. Sign in, or copy it to a board of your own.'
                 : 'The store refused this change and will refuse it again. Save your work to a file.',
+        };
+    }
+
+    if (code === 'resource-exhausted') {
+        // It comes back by itself, hours later: never give up on it.
+        return {
+            permanent: false, patient: true, reason: code,
+            advice: 'The database\'s daily allowance is used up. Your work is kept here and sent when it allows.',
         };
     }
 

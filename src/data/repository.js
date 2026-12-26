@@ -639,6 +639,7 @@ export function createRepository(adapter = localAdapter) {
     // says so loudly and offers the work as a file, because a session export
     // is the one escape hatch that does not need the backend to be working.
     const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000];
+    const PATIENT_MS = 60_000;
 
     const pending = new Map();      // key -> { collection, id, doc, op, attempts }
 
@@ -855,7 +856,8 @@ export function createRepository(adapter = localAdapter) {
     function scheduleRetry() {
         if (retryTimer || !pending.size || gaveUp) return;
         const worst = Math.min(...[...pending.values()].map(w => w.attempts));
-        const wait = BACKOFF_MS[Math.min(worst, BACKOFF_MS.length - 1)];
+        const patient = [...pending.values()].every(w => w.patient);
+        const wait = patient ? PATIENT_MS : BACKOFF_MS[Math.min(worst, BACKOFF_MS.length - 1)];
         retryTimer = setTimeout(() => { retryTimer = null; flush(); }, wait);
     }
 
@@ -994,14 +996,14 @@ export function createRepository(adapter = localAdapter) {
                 const attempts = write.attempts + 1;
                 // A newer write queued meanwhile keeps its place on top.
                 if (replaced) enqueue(current);
-                else pending.set(key, { ...current, attempts });
+                else pending.set(key, { ...current, attempts, patient: verdict.patient });
                 persistQueue();
 
                 // A store that has JUDGED the write and refused it will refuse
                 // it again. Spending four more attempts on that buries the
                 // reason under "retrying", which is the one word that tells
                 // somebody to sit and wait.
-                if (attempts >= BACKOFF_MS.length) gaveUp = true;
+                if (attempts >= BACKOFF_MS.length && !verdict.patient) gaveUp = true;
             }
         }
 
