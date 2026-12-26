@@ -2,9 +2,10 @@ import { defineConfig } from '@playwright/test';
 import fast from './playwright.fast.config.js';
 import phone from './playwright.phone.config.js';
 import shared from './playwright.shared.config.js';
+import csv from './playwright.csv.config.js';
 
 /**
- * The browser suites, the local one on a phone as well, from one pool of
+ * The browser suites (shared, local, CSV), the local one on a phone as well, from one pool of
  * workers, so none stands idle. The shared one first: its tests are the longest.
  */
 const project = (name, config) => ({
@@ -22,6 +23,7 @@ export default defineConfig({
     projects: [
         project('shared', shared),
         project('local', fast),
+        project('csv', csv),
         { ...phone.projects[0], testDir: fast.testDir, timeout: fast.timeout, use: { ...fast.use, ...phone.projects[0].use } },
     ],
 });

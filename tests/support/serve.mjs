@@ -15,7 +15,7 @@ const [dir, port] = process.argv.slice(2);
 const root = resolve(dir);
 const TYPES = {
     '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json',
-    '.svg': 'image/svg+xml', '.txt': 'text/plain', '.md': 'text/plain', '.mp3': 'audio/mpeg', '.png': 'image/png',
+    '.svg': 'image/svg+xml', '.txt': 'text/plain', '.md': 'text/plain', '.csv': 'text/csv; charset=utf-8', '.mp3': 'audio/mpeg', '.png': 'image/png',
 };
 const held = new Map();
 

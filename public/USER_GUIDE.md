@@ -478,6 +478,52 @@ made with the button.
 
 ---
 
+## The version that reads files
+
+One build of the app takes everything from CSV files in a folder on the web and
+writes nothing back. Nobody signs in. What you change stays in your browser: your
+own draft, your own roster, your own tags.
+
+### The folder
+
+```
+2026/
+  boards/consensus.csv    one board per file; the file name is its author
+  boards/dan.csv
+  roster.csv              the official roster
+  fa_candidates.csv       the official free agency
+  rosters/dan.csv         Dan's own roster
+  free_agency/dan.csv     Dan's own free agency
+  picks.csv               picks and UDFA signings
+  players.csv             extra facts: draft year, round, pick, team
+```
+
+A year folder is a season; the highest one is the current one. Leave out what you
+don't have. Commas or semicolons both work.
+
+Three optional files in the top folder hold settings: `settings.csv` (lines of
+`key,value`: roundSizes, columnOrder, positionValue, matrixUrl; a
+`settings.csv` inside a year folder can set that year's roundSizes),
+`lineup.csv` (`name,spots`) and `compatible.csv` (`position,position`).
+
+### Uploading
+
+In the data repository on GitHub: open the folder, **Add file → Upload files**,
+drop your file, **Commit changes**. A file with the same name replaces the old
+one. It shows in the app a minute or two later, at most ten; reload the page.
+
+Most files come straight out of the app: **Export Board CSV** (saved as
+`rankings_<name>.csv`, which can stay as it is), **Export Roster CSV**,
+**Export Candidates CSV**. **Save Picks** needs renaming to `picks.csv`. A board
+export carries the remarks of whoever exported it, so export your own board.
+
+### Who is who
+
+A player is recognised by `id` where a row has one, else by name, school and
+position. "Jr", capitals and punctuation don't matter; nicknames and typos do.
+**Manage → Data problems** lists what the app could not sort out, with file and
+line.
+
 ## Things worth knowing
 
 **A file only ever starts a board off.** Once a rankings CSV has been read,

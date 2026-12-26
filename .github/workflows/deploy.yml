@@ -69,6 +69,11 @@ jobs:
             VITE_ENABLE_SYNC=true npm run build
           fi
 
+      # The CSV version, with the example folder, at a test address of its own.
+      - name: Build the CSV version
+        if: github.ref == 'refs/heads/firebase0.2'
+        run: sh scripts/build-csv.sh dist-csv
+
       - name: Deploy master to root
         if: github.ref == 'refs/heads/master'
         uses: JamesIves/github-pages-deploy-action@v4
@@ -79,6 +84,7 @@ jobs:
             pastel-lantern
             firebase
             firebase2
+            csv
 
       - name: Deploy pastel-lantern to subpath
         if: github.ref == 'refs/heads/pastel-lantern'
@@ -107,3 +113,11 @@ jobs:
           folder: dist
           branch: gh-pages
           target-folder: firebase2
+
+      - name: Deploy the CSV version to subpath
+        if: github.ref == 'refs/heads/firebase0.2'
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: dist-csv
+          branch: gh-pages
+          target-folder: csv
