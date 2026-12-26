@@ -2,17 +2,8 @@
  * Roster state management + CSV import/export.
  * Stored in localStorage under key 'rosterState'.
  */
-import { readChart, writeChart, hasChart, chartVersion, rowsPath, bandsPath } from '../data/depthChartStore';
-import { repository } from '../data/repository';
-import { viewedSeason } from './seasons';
-import { canEdit } from './permissions';
-
-// Which season's copy of this stage. Read at call time, never cached: the
-// answer changes when somebody switches season, and a stage holding the
-// previous answer would write one season's work into another's key.
-const seasonId = () => viewedSeason()?.id ?? null;
 import { rowsFor } from './positionTaxonomy';
-import { createOfficialVersion } from './officialVersion';
+import { createChartState, STATE_VERSION } from './chartState';
 
 // Reasonable 53-man slot defaults by major position
 const DEFAULT_SLOTS53 = {
@@ -72,33 +63,13 @@ export const POS_TRANSLATIONS = {
 };
 
 
-const STORAGE_KEY = 'rosterState';
-
-/** What `followState` would watch now: it changes with the season and the person. */
-export function followPath() {
-    const sid = seasonId();
-    return sid && repository.isLive() ? rowsPath(STORAGE_KEY, sid) : null;
-}
-
-/**
- * Notifies `onChange` whenever another device's write to this season's roster
- * reaches this browser — an expert editing the same roster from a second
- * device, or a co-owner making a change of their own. A chart is two
- * collections (rows, bands), not one, so this follows both and fires once per
- * underlying snapshot; the caller re-reads with `loadState()` rather than
- * being handed a value directly, same as the store's other callers do.
- *
- * A no-op, returning a no-op unsubscribe, when there's no live season to
- * follow or the backend isn't a shared one — matching `repository.isLive()`'s
- * use elsewhere as the local-build/no-Firebase guard.
- */
-export function followState(onChange) {
-    const sid = seasonId();
-    if (!sid || !repository.isLive()) return () => {};
-    const unsubRows = repository.follow(rowsPath(STORAGE_KEY, sid), onChange);
-    const unsubBands = repository.follow(bandsPath(STORAGE_KEY, sid), onChange);
-    return () => { unsubRows(); unsubBands(); };
-}
+const chart = createChartState('rosterState', { isRoster: true });
+export const {
+    followPath, followState, loadState, saveState,
+    loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
+} = chart;
+export { STATE_VERSION };
+export { canPublish } from './officialVersion';
 
 // ---------------------------------------------------------------------------
 // Slot helpers
@@ -169,85 +140,6 @@ export function defaultState() {
         cuts: [],
     };
 }
-
-// ---------------------------------------------------------------------------
-// Persistence
-// ---------------------------------------------------------------------------
-/**
- * Stored shape version. Bump when the persisted shape changes in a way older
- * data can't satisfy, and add a step to `migrate` — without this there was no
- * way to tell an old shape from a current one, so a stale blob was simply
- * trusted and rendered wrong.
- *
- * Version 1 is the shape that already existed; unversioned data is treated as
- * version 1 rather than discarded, since that is exactly what it is.
- */
-export const STATE_VERSION = 1;
-
-function migrate(parsed) {
-    const from = typeof parsed.version === 'number' ? parsed.version : 1;
-    if (from > STATE_VERSION) return null; // written by a newer app — don't guess
-    return { ...parsed, version: STATE_VERSION };
-}
-
-export function loadState() {
-    try {
-        const sid = seasonId();
-        // Rows as documents — see data/depthChartStore.js. The blob is the
-        // older shape and is read once, written out as rows, and dropped.
-        if (hasChart(STORAGE_KEY, sid)) return migrate({ version: STATE_VERSION, ...readChart(STORAGE_KEY, sid) });
-
-    } catch { /* ignore */ }
-    return null;
-}
-
-export function saveState(state) {
-    // An archived season is a record, not a workspace. Guarded HERE rather than
-    // on each control, because one forgotten button is all it takes and this is
-    // the single door every change goes through.
-    if (!canEdit({ kind: 'stage' })) return;
-    // Never write over a chart this build cannot read. migrate() refuses a
-    // NEWER shape rather than guess at it, and the stage then comes up empty —
-    // saving that empty stage back is how "don't guess" turns into losing the
-    // work outright. Refusing is the honest end of the same decision.
-    // A chart belongs to a season. Without one there is nowhere to file it,
-    // and `rowsPath` falls back to `seasons/_/charts/...` — a season that
-    // exists nowhere, invisible to the stage that wrote it and to everything
-    // else. Measured against Firestore: the roster was filed under `_` on
-    // every boot, because the seasons had not arrived when the view first
-    // saved. Refusing is right — the season arrives a moment later, and the
-    // next save has somewhere to go.
-    if (!seasonId()) return;
-    const stored = chartVersion(STORAGE_KEY, seasonId());
-    if (stored !== null && stored > STATE_VERSION) return;
-    writeChart(STORAGE_KEY, seasonId(), { ...state, version: STATE_VERSION });
-}
-
-/**
- * Publishing and taking the official roster. See utils/officialVersion.js —
- * free agency gets the identical four, and one copy of the comparison they
- * turn on is the point.
- */
-const official = createOfficialVersion({
-    stage: STORAGE_KEY,
-    seasonId,
-    loadState,
-    saveState,
-    migrate,
-    version: STATE_VERSION,
-    isRoster: true,
-});
-
-export const loadOfficial = () => official.loadOfficial();
-export const isOwn = () => official.isOwn();
-export const officialStamp = () => official.officialStamp();
-/** Guarded like every other write: an archived season is not a workspace. */
-export const publishOfficial = (state) => (canEdit({ kind: 'stage', shared: true }) ? official.publishOfficial(state) : false);
-export const adoptOfficial = () => official.adoptOfficial();
-export const fillFromOfficial = () => official.fillFromOfficial();
-export const countDisplaced = () => official.countDisplaced();
-// Re-exported so a view asks the stage it is showing, not two modules.
-export { canPublish } from './officialVersion';
 
 // ---------------------------------------------------------------------------
 // CSV Import

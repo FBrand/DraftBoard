@@ -10,118 +10,17 @@
  * timestamps, no deal terms, no event log.
  */
 import { defaultState } from './rosterState';
-import { readChart, writeChart, hasChart, chartVersion, rowsPath, bandsPath } from '../data/depthChartStore';
-import { repository } from '../data/repository';
-import { viewedSeason } from './seasons';
-import { canEdit } from './permissions';
-import { createOfficialVersion } from './officialVersion';
+import { createChartState, STATE_VERSION } from './chartState';
 
-// Which season's copy of this stage. Read at call time, never cached: the
-// answer changes when somebody switches season, and a stage holding the
-// previous answer would write one season's work into another's key.
-const seasonId = () => viewedSeason()?.id ?? null;
+const chart = createChartState('fa_state_v1');
+export const {
+    followPath, followState, hasSavedState, saveState,
+    loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
+} = chart;
+export { STATE_VERSION };
 
-
-const STORAGE_KEY = 'fa_state_v1';
-
-/**
- * Notifies `onChange` whenever another device's write to this season's
- * candidate board reaches this browser. See rosterState.js's `followState` —
- * identical shape, same reason (two collections per chart, re-read rather
- * than handed a value, no-op when there's no live season or backend).
- */
-export function followPath() {
-    const sid = seasonId();
-    return sid && repository.isLive() ? rowsPath(STORAGE_KEY, sid) : null;
-}
-
-export function followState(onChange) {
-    const sid = seasonId();
-    if (!sid || !repository.isLive()) return () => {};
-    const unsubRows = repository.follow(rowsPath(STORAGE_KEY, sid), onChange);
-    const unsubBands = repository.follow(bandsPath(STORAGE_KEY, sid), onChange);
-    return () => { unsubRows(); unsubBands(); };
-}
-
-export function hasSavedState() {
-    try {
-        return hasChart(STORAGE_KEY, seasonId());
-    } catch {
-        return false;
-    }
-}
-
-// ensureSeeded() was here: it fetched the shipped pre-draft roster and built a
-// candidate board from it. The seeder does that now, and the result is in the
-// snapshot.
-
-
-// Same versioning contract as rosterState — see the note there. Unversioned
-// data is treated as version 1, which is what it is.
-export const STATE_VERSION = 1;
-
-function migrate(parsed) {
-    const from = typeof parsed.version === 'number' ? parsed.version : 1;
-    if (from > STATE_VERSION) return null; // written by a newer app
-    // (no migration steps yet)
-    return { ...parsed, version: STATE_VERSION };
-}
-
-/**
- * Publishing and taking the official free agency board.
- *
- * Every analyst wants to bring different players in, so a personal version is
- * the normal case here even more than on the roster — and the official one is
- * what the show settled on. Identical to the roster's, from one implementation.
- */
-const official = createOfficialVersion({
-    stage: STORAGE_KEY,
-    seasonId,
-    loadState,
-    saveState,
-    migrate,
-    version: STATE_VERSION,
-});
-
-export const loadOfficial = () => official.loadOfficial();
-export const isOwn = () => official.isOwn();
-export const officialStamp = () => official.officialStamp();
-export const publishOfficial = (state) => (canEdit({ kind: 'stage', shared: true }) ? official.publishOfficial(state) : false);
-export const adoptOfficial = () => official.adoptOfficial();
-export const fillFromOfficial = () => official.fillFromOfficial();
-export const countDisplaced = () => official.countDisplaced();
-
-export function loadState() {
-    try {
-        const sid = seasonId();
-        if (hasChart(STORAGE_KEY, sid)) return migrate({ version: STATE_VERSION, ...readChart(STORAGE_KEY, sid) }) ?? defaultState();
-
-    } catch { /* ignore */ }
-    return defaultState();
-}
-
-export function saveState(state) {
-    // An archived season is a record, not a workspace. Guarded HERE rather than
-    // on each control, because one forgotten button is all it takes and this is
-    // the single door every change goes through.
-    if (!canEdit({ kind: 'stage' })) return;
-    // Never write over a chart this build cannot read. migrate() refuses a
-    // NEWER shape rather than guess at it, and the stage then comes up empty —
-    // saving that empty stage back is how "don't guess" turns into losing the
-    // work outright. Refusing is the honest end of the same decision.
-    // A chart belongs to a season. Without one there is nowhere to file it,
-    // and `rowsPath` falls back to `seasons/_/charts/...` — a season that
-    // exists nowhere, invisible to the stage that wrote it and to everything
-    // else. Measured against Firestore: the roster was filed under `_` on
-    // every boot, because the seasons had not arrived when the view first
-    // saved. Refusing is right — the season arrives a moment later, and the
-    // next save has somewhere to go.
-    if (!seasonId()) return;
-    const stored = chartVersion(STORAGE_KEY, seasonId());
-    if (stored !== null && stored > STATE_VERSION) return;
-
-    writeChart(STORAGE_KEY, seasonId(), { ...state, version: STATE_VERSION });
-}
+/** This person's candidate board; an empty one when there is none. */
+export const loadState = () => chart.loadState() ?? defaultState();
 
 /**
  * Read-only against Roster's real depth chart — never writes to it, and

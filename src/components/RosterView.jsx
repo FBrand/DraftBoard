@@ -10,10 +10,11 @@ import {
     loadState, saveState, defaultState, followState, followPath,
     loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
     canPublish,
-    makeSlot, resolvePosition, specialistSpot, formRows, deletePositionRow, clearInjuryArrival,
+    formRows, deletePositionRow,
     SPECIALIST_IDS, hasRosterSourceAdapter, fetchAdapterRoster, parseHTMLToRoster
 } from '../utils/rosterState';
 import * as faState from '../utils/faState';
+import { movePlayer, moveRow, setSpots, addRow, placeSigning, tidy } from '../utils/chartEdits';
 import UnrankedModal from './UnrankedModal';
 import DepthChartGrid from './DepthChartGrid';
 import ChartSelector from './ChartSelector';
@@ -76,40 +77,6 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     const isMobile = useIsMobile();
     const [zoomLevel, setZoomLevel] = useState(1);
 
-    // Slots are normalised on the way in, so the value that lands in state,
-    // in history and in storage is always the same shape — an un-normalised
-    // snapshot would come back subtly different when undone.
-    const normalizeState = useCallback(result => {
-        if (!result?.depthChart || !result?.positionConfig) return result;
-
-        const normalize = (slots, limit53) => {
-            if (!slots) return [];
-            const newSlots = [];
-            // 1. Keep 53-man slots (indices 0 to limit53 - 1)
-            for (let i = 0; i < limit53; i++) {
-                newSlots[i] = slots[i] || null;
-            }
-            // 2. PS slots (limit53 to limit53 + 2)
-            const psSlots = slots.slice(limit53, limit53 + 3).filter(Boolean);
-            for (let i = 0; i < 3; i++) {
-                newSlots[limit53 + i] = psSlots[i] || null;
-            }
-            // 3. Reserve slots (from limit53 + 3 onwards)
-            const rSlots = slots.slice(limit53 + 3).filter(Boolean);
-            rSlots.forEach((slot, idx) => {
-                newSlots[limit53 + 3 + idx] = slot;
-            });
-            return newSlots;
-        };
-
-        const newDC = { ...result.depthChart };
-        [...(result.positionConfig.offense || []), ...(result.positionConfig.defense || [])]
-            .forEach(p => {
-                if (newDC[p.id]) newDC[p.id] = normalize(newDC[p.id], Math.max(1, p.slots53));
-            });
-        return { ...result, depthChart: newDC };
-    }, []);
-
     const [state, setUndoableState, history] = useUndoableState(() => {
         const loaded = loadState() ?? defaultState();
         if (!loaded.cuts) loaded.cuts = [];
@@ -118,8 +85,10 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     }, saveState);
 
     const setState = useCallback(next => {
-        setUndoableState(prev => normalizeState(typeof next === 'function' ? next(prev) : next));
-    }, [setUndoableState, normalizeState]);
+        // Tidied on the way in, so what lands in state, history and storage is
+        // one shape: an untidied snapshot came back different when undone.
+        setUndoableState(prev => tidy(typeof next === 'function' ? next(prev) : next));
+    }, [setUndoableState]);
 
     // Another device's write to this season's roster — a co-owner on a
     // second screen, or this same expert elsewhere. adoptRemote (not
@@ -133,9 +102,9 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             const loaded = loadState() ?? defaultState();
             if (!loaded.cuts) loaded.cuts = [];
             if (!loaded.reserve) loaded.reserve = [];
-            adoptRemote(normalizeState(loaded));
+            adoptRemote(tidy(loaded));
         });
-    }, [followed, adoptRemote, normalizeState]);
+    }, [followed, adoptRemote]);
 
     // One-shot: only runs when there is nothing saved and we're in seeded mode.
     // Any later edit writes state, so this never fires again and can't overwrite
@@ -219,126 +188,41 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
 
         // Computed outside setState: an updater is deferred to the render
         // phase, so a result read back straight after it would be stale.
-        const next = { ...state, depthChart: { ...state.depthChart } };
-        // Where he STANDS, which the form asked for outright rather than the
-        // app inferring it from what he plays. Falling back to the position
-        // for the paths that do not ask — an import, a sync.
-        const rowId = resolvePosition(rosterRow || position, state.positionConfig, next.depthChart);
+        const placed = placeSigning(state, {
+            name: displayName, position, rosterRow, arrival, playerId: signedId ?? null,
+        });
+        setState(placed.state);
 
-        // A kicker, punter or snapper goes in his spot if it is free. No free
-        // spot, or no row for what he plays: the cut panel, from where he can be dragged.
-        const special = rowId ? null : specialistSpot(rosterRow || position);
-        if (special && !next.depthChart[special]?.[0]) {
-            next.depthChart[special] = [makeSlot(displayName, '53', arrival, signedId ?? null)];
-            setState(next);
-            setToast({ message: `Signed ${displayName} — ${special}.`, tone: 'success' });
-            return;
-        }
-        if (!rowId) {
-            const holder = special && next.depthChart[special][0];
-            setState({ ...next, cuts: [...(next.cuts ?? []), makeSlot(displayName, 'cut', arrival, signedId ?? null)] });
+        if (placed.at === 'spot') {
+            setToast({ message: `Signed ${displayName} — ${placed.spot}.`, tone: 'success' });
+        } else if (placed.at === 'cuts') {
+            const { holder, spot } = placed;
             setToast({
                 message: `${displayName} is in the cut panel: ${holder
-                    ? `${holder.name ?? holder} has the ${special} spot`
+                    ? `${holder.name ?? holder} has the ${spot} spot`
                     : `no depth-chart row takes ${position}`}.`,
                 tone: 'info',
             });
-            return;
+        } else {
+            const chip = [...state.positionConfig.offense, ...state.positionConfig.defense]
+                .find(p => p.id === placed.rowId);
+            const where = { 53: '53-man', ps: 'practice squad', r: 'reserve' }[placed.at];
+            setToast({ message: `Signed ${displayName} — ${chip?.label ?? position}, ${where}.`, tone: 'success' });
         }
-
-        const chip = [...state.positionConfig.offense, ...state.positionConfig.defense]
-            .find(p => p.id === rowId);
-        const limit53 = Math.max(1, chip?.slots53 ?? 2);
-        const arr = next.depthChart[rowId] = [...(next.depthChart[rowId] ?? [])];
-
-        const placeAt = (index, zone, label) => {
-            arr[index] = makeSlot(displayName, zone, arrival, signedId ?? null);
-            setState(next);
-            setToast({ message: `Signed ${displayName} — ${chip?.label ?? position}, ${label}.`, tone: 'success' });
-        };
-
-        for (let i = 0; i < limit53; i++) {
-            if (!arr[i]) return placeAt(i, '53', '53-man');
-        }
-        for (let i = limit53; i < limit53 + 3; i++) {
-            if (!arr[i]) return placeAt(i, 'ps', 'practice squad');
-        }
-        let i = limit53 + 3;
-        while (arr[i]) i++;
-        return placeAt(i, 'r', 'reserve');
     };
 
-    // Every branch here carries the slot's `arrival` with it. Rebuilding a
-    // moved player from his NAME alone — which is what makeSlot(name, zone)
-    // did — quietly stripped how he got here, so a player dragged to the cut
-    // panel and back came home a plain veteran with his FA or UDFA tag gone.
     const performMove = useCallback((src, dst) => {
         if (src.posId === dst.posId && src.slotIdx === dst.slotIdx) return;
-
-        setState(prev => {
-            const next = { ...prev, depthChart: { ...prev.depthChart }, reserve: [...prev.reserve], cuts: [...prev.cuts] };
-            const dc = next.depthChart;
-
-            // Capture displaced player for swap
-            const displaced = (dst.posId !== '__ir__' && dst.posId !== '__cut__')
-                ? (dc[dst.posId]?.[dst.slotIdx] ?? null)
-                : null;
-
-            // Remove from source
-            if (src.posId === '__ir__') next.reserve.splice(src.slotIdx, 1);
-            else if (src.posId === '__cut__') next.cuts.splice(src.slotIdx, 1);
-            else {
-                if (!dc[src.posId]) dc[src.posId] = [];
-                dc[src.posId] = [...dc[src.posId]];
-                dc[src.posId][src.slotIdx] = null;
-            }
-
-            // Place at destination
-            if (dst.posId === '__ir__') next.reserve.push(src.slot);
-            else if (dst.posId === '__cut__') next.cuts.push(src.slot);
-            else {
-                if (!dc[dst.posId]) dc[dst.posId] = [];
-                dc[dst.posId] = [...dc[dst.posId]];
-                // Leaving injured reserve is being activated. "IR" as an
-                // arrival only ever meant the file had nothing else to say
-                // about him, and once he is healthy it is wrong — an arrival
-                // that is really a status. Every other arrival is a fact about
-                // how he got here and survives the trip.
-                const arrival = src.posId === '__ir__' ? clearInjuryArrival(src.slot.arrival) : (src.slot.arrival ?? null);
-                dc[dst.posId][dst.slotIdx] = makeSlot(src.slot.name, dst.targetZone, arrival, src.slot.playerId ?? null);
-            }
-
-            // Swap displaced back to source
-            if (displaced) {
-                if (src.posId === '__ir__') next.reserve.push(displaced);
-                else if (src.posId === '__cut__') next.cuts.push(displaced);
-                else dc[src.posId][src.slotIdx] = makeSlot(displaced.name, src.slot?.zone ?? '53', displaced.arrival ?? null, displaced.playerId ?? null);
-            }
-
-            return next;
-        });
+        setState(prev => movePlayer(prev, src, dst));
     }, [setState]);
 
     const handleAddPosition = (label) => {
         if (!label || !addPositionPhase) return;
-        const phase = addPositionPhase;
-        const id = `${phase[0].toUpperCase()}-${label}-${Date.now()}`;
-        setState(prev => ({
-            ...prev,
-            positionConfig: { ...prev.positionConfig, [phase]: [...prev.positionConfig[phase], { id, label, slots53: 2 }] }
-        }));
+        setState(prev => addRow(prev, addPositionPhase, label));
         setAddPositionPhase(null);
     };
 
-    const handleSlotsChange = (id, val) => {
-        setState(prev => {
-            const next = { ...prev, positionConfig: { ...prev.positionConfig } };
-            ['offense', 'defense'].forEach(p => {
-                next.positionConfig[p] = next.positionConfig[p].map(x => x.id === id ? { ...x, slots53: val } : x);
-            });
-            return next;
-        });
-    };
+    const handleSlotsChange = (id, val) => setState(prev => setSpots(prev, id, val));
 
     const handleDeletePosition = (phase, posId) => {
         setState(prev => deletePositionRow(prev, phase, posId));
@@ -346,21 +230,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
 
     const performRowMove = useCallback((srcIdx, srcPhase, dstIdx, dstPhase) => {
         if (isNaN(srcIdx)) return;
-        setState(prev => {
-            const next = { ...prev, positionConfig: { ...prev.positionConfig } };
-            const srcList = [...next.positionConfig[srcPhase]];
-            const [moved] = srcList.splice(srcIdx, 1);
-            if (srcPhase === dstPhase) {
-                srcList.splice(dstIdx, 0, moved);
-                next.positionConfig[srcPhase] = srcList;
-            } else {
-                const dstList = [...next.positionConfig[dstPhase]];
-                dstList.splice(dstIdx, 0, moved);
-                next.positionConfig[srcPhase] = srcList;
-                next.positionConfig[dstPhase] = dstList;
-            }
-            return next;
-        });
+        setState(prev => moveRow(prev, srcIdx, srcPhase, dstIdx, dstPhase));
     }, [setState]);
 
     // An import is a proposal: every row is reviewed before anything is stored.
