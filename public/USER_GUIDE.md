@@ -452,10 +452,9 @@ as under *Who is this?*; a player already on the board gets his tier, tag and
 remarks from the row. Players you leave out of the file are left alone.
 
 A worked example is already loaded. The seven Chiefs picks from the 2026 draft
-carry ten to fourteen remarks each on the Consensus board, taken from Bleacher
-Report's scouting reports — open **Mansoor Delane** to see what a filled-in
-player looks like. The file behind it is `evaluations_kc_2026.csv`, which is
-also a plain example of the import format.
+carry ten to fourteen remarks each in Dan's name, taken from Bleacher Report's
+scouting reports — open **Mansoor Delane** to see what a filled-in player looks
+like.
 
 **Export Board CSV** writes the same columns back out, so a board round-trips.
 Boards have names, and `?board=ryan` opens one. **New Board…** also reads the

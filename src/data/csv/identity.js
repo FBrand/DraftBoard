@@ -84,10 +84,13 @@ export function identify(input, { pairs } = {}) {
         }
         const players = [...anchors, ...made];
         const extra = new Map();
-        list.filter(r => !known(r.position)).forEach((row) => {
+        const unknown = list.filter(r => !known(r.position));
+        // Only two stated years tell such rows apart; a row without one says nothing.
+        const oneYear = yearsOf(unknown).length < 2;
+        unknown.forEach((row) => {
             const hits = players.filter(p => !yearsOf(p.rows).some(y => yearsClash(y, row.year)));
             if (hits.length === 1) { hits[0].rows.push(row); return; }
-            const key = `${hits.length ? 'either' : 'alone'} ${hits.length ? '' : row.year ?? ''}`;
+            const key = hits.length ? 'either ' : `alone ${oneYear ? '' : row.year ?? ''}`;
             if (!extra.has(key)) extra.set(key, { school, rows: [], unsure: hits.length > 1, marker: '?' });
             extra.get(key).rows.push(row);
         });

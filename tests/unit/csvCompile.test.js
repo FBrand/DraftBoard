@@ -2,10 +2,10 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { compile } from '../../src/data/csv/compile';
 import { parseCsvLine, csvField } from '../../src/utils/csvUtils';
-import { playerFields, entryFields, slotFields, rowFields } from '../../src/data/fieldNames';
-import snapshot from '../../public/seed-snapshot.json';
+import { parseRankings } from '../../src/utils/dataParser';
+import { playerFields, entryFields, slotFields, rowFields, boardFields } from '../../src/data/fieldNames';
 
-/** The example folder says what the seed says, with its ids and without them. */
+/** The example folder, with its ids and without them. It is also what the setup script uploads. */
 const ROOT = 'data-example';
 const walk = dir => readdirSync(dir).flatMap((name) => {
     const path = `${dir}/${name}`;
@@ -62,28 +62,55 @@ function content({ collections }) {
 }
 
 describe('the example folder', () => {
-    let seeded, built, bare;
+    let built, bare;
     beforeAll(() => {
-        seeded = content(snapshot);
         built = compile(example());
         bare = compile(withoutIds(example()));
     });
 
-    it.each(['boards', 'charts', 'said', 'draft'])('%s are the seed\'s', (part) => {
-        expect(content(built)[part]).toEqual(seeded[part]);
+    it('holds the season: three boards, the official charts, the draft and the remarks', () => {
+        const { boards, charts, said, draft, facts } = content(built);
+        expect(Object.keys(boards).sort()).toEqual(['consensus', 'dan', 'ryan']);
+        const placed = Object.fromEntries(Object.entries(boards)
+            .map(([slug, rows]) => [slug, rows.filter(r => !r.includes('|-.')).length]));
+        expect(placed).toEqual({ consensus: 313, dan: 245, ryan: 209 });
+        expect(Object.keys(charts).some(k => k.startsWith('rosterState '))).toBe(true);
+        expect(Object.keys(charts).some(k => k.startsWith('fa_state_v1 '))).toBe(true);
+        expect(new Set(said.map(line => line.split('|')[0])).size).toBe(7);
+        expect(draft.ourPicksLeft).toBeInstanceOf(Array);
+        const season = Object.values(facts).filter(p => p.draftYear === 2026);
+        expect(season.filter(p => p.draftPick != null)).toHaveLength(257);
+        expect(season.filter(p => p.isUdfa === true).length).toBeGreaterThan(0);
     });
 
-    // The seed reads the facts file before the roster is in, so it knows less
-    // about the veterans. Nothing it does know may differ here.
-    // Both ways: nobody more and nobody fewer, or the Draft and UDFA screens differ.
-    it('has the seed\'s picks and signings of the season, with and without ids', () => {
-        const of = (made, is) => Object.values(content(made).facts)
-            .filter(p => p.draftYear === 2026 && is(p)).map(p => p.name.replace('Peter Nygra', 'Pete Nygra')).sort();
-        for (const is of [p => p.isUdfa === true, p => p.draftPick != null]) {
-            const wanted = Object.values(seeded.facts).filter(p => p.draftYear === 2026 && is(p)).map(p => p.name).sort();
-            expect(of(built, is)).toEqual(wanted);
-            expect(of(bare, is)).toEqual(wanted);
+    it('keeps each board in its own file\'s order within a tier', () => {
+        for (const slug of ['dan', 'ryan']) {
+            const file = parseRankings(readFileSync(`data-example/2026/boards/${slug}.csv`, 'utf8'));
+            const [boardId] = Object.entries(built.collections.boards).find(([, b]) => boardFields.fat(b).slug === slug);
+            const tiers = {};
+            Object.entries(built.collections[`boards/${boardId}/entries`]).forEach(([id, doc]) => {
+                const e = entryFields.fat(doc);
+                if (e.round != null) (tiers[`${e.round}.${e.tier}`] ??= []).push([e.withinGroup, id]);
+            });
+            const wanted = {};
+            file.filter(r => r.round != null).forEach(r => (wanted[`${r.round}.${r.tier}`] ??= []).push(r.id));
+            expect(Object.fromEntries(Object.entries(tiers)
+                .map(([k, v]) => [k, v.sort((a, b) => a[0] - b[0]).map(x => x[1])])), slug).toEqual(wanted);
         }
+    });
+
+    it.each(['boards', 'charts', 'said', 'draft'])('%s are the same with no id in any file', (part) => {
+        expect(content(bare)[part]).toEqual(content(built)[part]);
+    });
+
+    it('knows the same about every player with and without ids', () => {
+        // Without ids a nickname is another player: the files spell one two ways.
+        const withIds = content(built).facts, without = content(bare).facts;
+        expect(Object.keys(without).sort()).toEqual([...Object.keys(withIds), 'Peter Nygra'].sort());
+        const differs = Object.values(withIds).flatMap(p => ['school', 'draftYear', 'draftPick', 'team']
+            .filter(k => (p[k] ?? null) !== (without[p.name][k] ?? null))
+            .map(k => `${p.name} ${k}: ${p[k]} -> ${without[p.name][k]}`));
+        expect(differs.filter(line => !/^(Pete|Peter) Nygra/.test(line))).toEqual([]);
     });
 
     it('takes an arrival as this year\'s signing only where no file says who signed', () => {
@@ -96,22 +123,6 @@ describe('the example folder', () => {
             .toEqual(['Al Ray']);
         expect(udfaOf({ [roster]: chart, '2026/udfa_kc.csv': 'name,position,school,team\nBo Day,QB,Y,KC\n' }))
             .toEqual(['Bo Day']);
-    });
-
-    it('knows what the seed knows about every player, with and without ids', () => {
-        // Without ids a nickname is another player: the seed files spell one two ways.
-        for (const [made, extra] of [[built, []], [bare, ['Peter Nygra']]]) {
-            const { facts } = content(made);
-            expect(Object.keys(facts).sort()).toEqual([...Object.keys(seeded.facts), ...extra].sort());
-            const differs = Object.values(seeded.facts).flatMap(p => ['school', 'draftYear', 'draftPick', 'team']
-                .filter(k => p[k] != null && p[k] !== '' && p[k] !== '-' && facts[p.name][k] !== p[k])
-                .map(k => `${p.name} ${k}: ${p[k]} -> ${facts[p.name][k]}`));
-            expect(differs).toEqual([]);
-        }
-    });
-
-    it.each(['boards', 'charts', 'said', 'draft'])('%s are the seed\x27s with no id in any file', (part) => {
-        expect(content(bare)[part]).toEqual(seeded[part]);
     });
 });
 
@@ -144,11 +155,41 @@ describe('three seasons', () => {
     });
 });
 
+describe('the club of a free-agency candidate', () => {
+    const fa = 'name,position,school,spot\nAl Ray,QB,X,QB\nBo Day,QB,Y,QB\nCy Oak,QB,Z,QB\n';
+    const clubs = files => Object.fromEntries(Object.values(compile(files).collections.players)
+        .map(d => playerFields.fat(d)).map(p => [p.name, p.team ?? null]));
+
+    it('is what the roster or the facts say, and ours only when nothing else names one', () => {
+        expect(clubs({
+            '2026/fa_candidates.csv': fa,
+            '2026/roster.csv': 'name,position,school,spot,zone\nAl Ray,QB,X,QB,53\n',
+            '2026/players.csv': 'name,position,school,team\nAl Ray,QB,X,NYJ\nBo Day,QB,Y,DAL\n',
+        })).toEqual({ 'Al Ray': 'KC', 'Bo Day': 'DAL', 'Cy Oak': 'KC' });
+    });
+
+    it('does not come from a later season\'s list over what is known', () => {
+        expect(clubs({
+            '2026/players.csv': 'name,position,school,team\nBo Day,QB,Y,DAL\n',
+            '2026/boards/dan.csv': 'name,position,school,round\nBo Day,QB,Y,1\n',
+            '2027/fa_candidates.csv': 'name,position,school,spot\nBo Day,QB,Y,QB\n',
+        })).toEqual({ 'Bo Day': 'DAL' });
+    });
+});
+
 describe('files as people write them', () => {
     const picked = (files) => {
         const { collections, problems } = compile(files);
         return { players: Object.values(collections.players).map(d => playerFields.fat(d)), problems };
     };
+
+    it('says when a board lists a player twice', () => {
+        const { players, problems } = picked({
+            '2026/boards/dan.csv': 'name,position,school,round,tier\nJakobe Thomas,S,Miami,3,4\nJakobe Thomas,S,Miami,5,3\n',
+        });
+        expect(players).toHaveLength(1);
+        expect(problems).toEqual([expect.objectContaining({ line: 3, text: expect.stringContaining('twice') })]);
+    });
 
     it('takes the later line of a player listed twice in the picks', () => {
         const { players, problems } = picked({

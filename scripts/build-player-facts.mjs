@@ -18,7 +18,7 @@
  * every player arrived, in the suffix on his name, and parseAcquisition reads
  * it on import — a second source for the same fact could only disagree with it.
  *
- *   node scripts/build-player-facts.mjs > facts.tmp && mv facts.tmp seed-data/player_facts_2026.csv
+ *   node scripts/build-player-facts.mjs > facts.tmp && mv facts.tmp data-example/2026/players.csv
  *
  * A player keeps the id the current file gives him; a new one gets a new id.
  *
@@ -28,7 +28,7 @@ import { readFileSync } from 'node:fs';
 import { prefixedId } from '../src/utils/ids.js';
 import { parseCsvLine } from '../src/utils/csvUtils.js';
 
-const HELD = new URL('../seed-data/player_facts_2026.csv', import.meta.url);
+const HELD = new URL('../data-example/2026/players.csv', import.meta.url);
 
 const DRAFT = '/srv/dev/DraftBoard/Knowledgebase/draft2026.json';
 const STTM = '/srv/dev/DraftBoard/rankings/rankings_sttm_source.csv';

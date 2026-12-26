@@ -58,7 +58,8 @@ and the draft board's column order are set in the app too.
 
 A new installation is filled once by the setup script (`npm run seed:snapshot`
 for the local build, `npm run seed:firestore` for a shared one) from the files
-in `seed-data/`. The app itself reads no data files.
+in `data-example/`, in the format the CSV build reads. The local and shared
+builds read no data files.
 
 ## Tests
 

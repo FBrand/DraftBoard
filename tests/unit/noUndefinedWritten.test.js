@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { repository } from '../../src/data/repository';
-import { readSeedChart } from '../../scripts/seed/chart';
+import { readFileSync } from 'node:fs';
+import { parseRosterList, placeRoster } from '../../src/utils/rosterList';
+import { makeSlot } from '../../src/utils/rosterState';
+import layouts from '../../seed-data/depth_chart_rows.json';
 import { writeChart, rowsPath } from '../../src/data/depthChartStore';
 
 /**
@@ -22,6 +25,11 @@ import { writeChart, rowsPath } from '../../src/data/depthChartStore';
  * roster, rather than trusting that the fields are always filled in.
  */
 const SEASON = 's_test';
+
+/** A shipped roster file on its standard rows. */
+const chart = (name, file) => placeRoster(structuredClone(layouts[name]),
+    parseRosterList(readFileSync(`data-example/2026/${file}`, 'utf8'))
+        .map(r => ({ spot: r.spot, slot: makeSlot(r.name, r.zone, r.arrival || null, r.id) })));
 const STAGE = 'rosterState';
 
 const undefinedPaths = (value, path = '') => {
@@ -40,7 +48,7 @@ beforeEach(async () => {
 
 describe('what writeChart produces', () => {
     it('has no undefined anywhere, for the shipped pre-draft roster', async () => {
-        const state = readSeedChart('roster_predraft');
+        const state = chart('roster_predraft', 'fa_candidates.csv');
         writeChart(STAGE, SEASON, state);
 
         const docs = repository.docs(rowsPath(STAGE, SEASON)) ?? {};
@@ -52,7 +60,7 @@ describe('what writeChart produces', () => {
     });
 
     it('has no undefined for the full 91-man roster either', async () => {
-        const state = readSeedChart('roster');
+        const state = chart('roster', 'roster.csv');
         writeChart(STAGE, SEASON, state);
 
         const docs = repository.docs(rowsPath(STAGE, SEASON)) ?? {};
@@ -64,7 +72,7 @@ describe('what writeChart produces', () => {
     it('has no undefined for a chart whose rows are not in positionConfig', async () => {
         // Specialists live in depthChart with no chip of their own, and take
         // the other branch of writeChart.
-        const state = readSeedChart('roster');
+        const state = chart('roster', 'roster.csv');
         const stray = { ...state, positionConfig: { offense: [], defense: [] } };
         writeChart(STAGE, SEASON, stray);
 

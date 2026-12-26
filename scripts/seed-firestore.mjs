@@ -1,5 +1,5 @@
 /**
- * Puts the shipped season into Firestore, once, from outside the app.
+ * Puts a folder of data files into Firestore, once, from outside the app.
  *
  * The app does not do this any more and must not. Auto-seeding is a
  * single-user affordance: on localStorage it is how the thing bootstraps, and
@@ -15,18 +15,14 @@
  * deployed build no longer carries the CSVs at all (see the withhold step in
  * .github/workflows/deploy.yml).
  *
- * WHY IT RUNS THE APP'S OWN CODE. Every document shape here — the short field
- * names, the id scheme, the float spacing inside a tier, which board gets an
- * author and which does not — is decided by src/. A script that rebuilt those
- * shapes would be a second implementation of them, and it would drift on the
- * first rename. Instead this points the app at an in-memory backend, runs the
- * real openBoards() and the real seedBoard(), and then uploads whatever the
- * repository ends up holding. If the shapes change, this follows for free.
+ * The documents are made by the compiler the CSV build reads its files with
+ * (src/data/csv/compile.js), so there is one reader of these files. The script
+ * adds what only a database needs: an invite for each placeholder author.
  *
- * That is also why it is run through vite-node rather than node: the app's
- * imports are extensionless and only Vite's resolver answers them.
+ * It runs through vite-node rather than node: the app's imports are
+ * extensionless and only Vite's resolver answers them.
  *
- *   # read-only, prints what it would write
+ *   # read-only, prints what it would write (--data <folder>, default data-example)
  *   npm run seed:firestore -- --project warroomsuite --dry-run
  *
  *   # for real
@@ -43,7 +39,7 @@
  * point and also why it must never be committed — add it to .gitignore or keep
  * it outside the repo.
  */
-import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { accessToken } from './seed/serviceToken.mjs';
 import { resolve as resolvePath, dirname } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -56,7 +52,7 @@ const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 // ---------------------------------------------------------------------------
 
 function args(argv) {
-    const out = { dryRun: false, project: null, key: null, boards: 'faithful', wipe: false, admin: null, host: null, chunk: 500, snapshot: null };
+    const out = { dryRun: false, project: null, key: null, boards: 'faithful', data: null, wipe: false, admin: null, host: null, chunk: 500, snapshot: null };
     for (let i = 0; i < argv.length; i += 1) {
         const a = argv[i];
         if (a === '--dry-run') out.dryRun = true;
@@ -70,6 +66,7 @@ function args(argv) {
         // Where to write a LOCAL snapshot instead of uploading. See below.
         else if (a === '--snapshot') out.snapshot = argv[++i];
         else if (a === '--boards') out.boards = argv[++i];
+        else if (a === '--data') out.data = argv[++i];
         else if (a.startsWith('--')) throw new Error(`Unknown option ${a}`);
     }
     if (!out.project) throw new Error('--project is required (e.g. --project warroomsuite)');
@@ -319,261 +316,65 @@ async function firstAdmin(project, token, { host }, email) {
     }
 }
 
-/**
- * Serves public/ over fetch, so the app's own seeding paths work unchanged.
- *
- * Every one of them reaches for its file with fetch(`${import.meta.env.BASE_URL}`
- * + name) — loadFiles, playerFacts, the roster and free-agency snapshots, the
- * example evaluations, the completed draft. In node there is no server and no
- * base URL, so rather than reimplement six loaders, this answers them from
- * disk.
- *
- * Anything not under public/ gets a 404 rather than a thrown error, because
- * that is what those callers are written against: loadFiles caches null on a
- * failed fetch, playerFacts treats a non-ok response as no rows. A throw would
- * take paths down that are built to cope.
- */
-function servePublicOverFetch() {
-    const real = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
-        const url = String(input?.url ?? input);
-        // Absolute URLs are the real thing (the OAuth token endpoint).
-        if (/^https?:\/\//.test(url)) return real(input, init);
-        const name = url.split("/").filter(Boolean).pop() ?? "";
-        // seed-data/, not public/. These files are the seeder INPUT and are not
-        // shipped: an app that can fetch them is an app that can decide who a
-        // player is from a text file it happens to carry. Moving them out of
-        // public/ makes that impossible rather than merely unused.
-        const file = `${ROOT}/seed-data/${name}`;
-        if (!name || !existsSync(file)) {
-            return new Response("not found", { status: 404, statusText: "Not Found" });
-        }
-        return new Response(readFileSync(file), { status: 200 });
-    };
-    return () => { globalThis.fetch = real; };
+// ---------------------------------------------------------------------------
+// Build the documents from the data files
+// ---------------------------------------------------------------------------
+
+/** Every CSV under `folder`, by its path in it. */
+function readFolder(folder) {
+    return Object.fromEntries(readdirSync(folder, { recursive: true })
+        .filter(path => /\.csv$/i.test(path))
+        .map(path => [path, readFileSync(resolvePath(folder, path), 'utf8')]));
 }
 
-// ---------------------------------------------------------------------------
-// Build the season by running the app against an in-memory store
-// ---------------------------------------------------------------------------
-
 async function build() {
-    const restoreFetch = servePublicOverFetch();
-    try {
+    // The compiler's readers import the player registry, and with it the
+    // repository: without VITE_BACKEND=memory that one is built from .env.local.
     const { repository } = await import(`${ROOT}/src/data/repository.js`);
-
-    // The backend has to be memory, and it has to be set in the ENVIRONMENT
-    // before vite-node starts — see the npm script. Assigning process.env in
-    // here does nothing: import.meta.env is resolved when Vite transforms the
-    // module, not when it runs, so the app would build the adapter .env.local
-    // names and this script would sit there reading the live project and
-    // logging permission-denied, which is exactly what it did first time.
     if (repository.adapter?.name !== 'memory') {
         throw new Error(
             `Expected the memory backend, got "${repository.adapter?.name}". `
             + 'Run this through "npm run seed:firestore", which sets VITE_BACKEND=memory.',
         );
     }
-    const { openBoards, listBoards } = await import(`${ROOT}/src/utils/boardRegistry.js`);
-    const { currentSeason } = await import(`${ROOT}/src/utils/seasons.js`);
-    const { resolveAll, openRegistry, PLAYERS } = await import(`${ROOT}/src/utils/playerRegistry.js`);
-    const { seedBoard } = await import(`${ROOT}/scripts/seed/seedBoard.js`);
-    const { entriesPath } = await import(`${ROOT}/src/data/boardEntries.js`);
-    const { seedInitialBoards, seasonBoards } = await import(`${ROOT}/scripts/seed/initialBoards.js`);
-    const { seedFreeAgency } = await import(`${ROOT}/scripts/seed/freeAgency.js`);
-    const { readSeedChart } = await import(`${ROOT}/scripts/seed/chart.js`);
-    const { applyPlayerFacts } = await import(`${ROOT}/scripts/seed/playerFacts.js`);
-    const { seedExampleEvaluations } = await import(`${ROOT}/scripts/seed/exampleEvaluations.js`);
-    const faState = await import(`${ROOT}/src/utils/faState.js`);
-    const rosterState = await import(`${ROOT}/src/utils/rosterState.js`);
-    const { writeDraft, DRAFT_STATE } = await import(`${ROOT}/src/data/draftStore.js`);
-    const { deserializeDraftState } = await import(`${ROOT}/src/utils/sessionSerializer.js`);
-    const { highestDraftPick } = await import(`${ROOT}/src/utils/draftPhase.js`);
+    const { compile } = await import(`${ROOT}/src/data/csv/compile.js`);
+    const { boardFields, authorFields, seasonFields } = await import(`${ROOT}/src/data/fieldNames.js`);
 
-    // seedInitialBoards() is the thing that knows what the shipped season IS:
-    // one season, three boards, an author and a mock invite for each analyst,
-    // and consensus deliberately author-less.
-    //
-    // It used to be openBoards(), in the app, which loaded the board records and
-    // created them if it found none. Running the app's own seeding was the whole
-    // point of this script — and it was also the defect: the same function that
-    // decided the store was empty wrote the defaults into it, so every client
-    // that could not reach the shared store seeded a private season over it. The
-    // logic is here now (seed/initialBoards.js) and the app only loads.
-    await openRegistry();
-    await openBoards();        // loads; writes nothing
-    await seedInitialBoards();
-    repository.invalidate();   // written underneath the caches openBoards filled
-    await openBoards();
+    const folder = resolvePath(ROOT, opts.data ?? 'data-example');
+    const { collections, problems } = compile(readFolder(folder));
+    // Printed, not fatal: a contradictory row is resolved and the seed is usable.
+    problems.forEach(p => console.warn(`  ${p.file}${p.line ? `:${p.line}` : ''}: ${p.text}`));
 
-    const season = currentSeason();
-    if (!season) throw new Error('seedInitialBoards() produced no season — read it before trusting this script.');
+    const boards = Object.entries(collections.boards ?? {}).map(([id, doc]) => ({ id, ...boardFields.fat(doc) }));
+    if (!boards.length) throw new Error(`No boards in ${folder}.`);
+    const [seasonId, doc] = Object.entries(collections.seasons)
+        .sort((a, b) => seasonFields.fat(b[1]).year - seasonFields.fat(a[1]).year)[0];
+    const season = { id: seasonId, ...seasonFields.fat(doc) };
 
-    // Contradictory rows, reported while somebody can still fix the CSV —
-    // before 1777 documents are built out of it. The app used to check this on
-    // every load and show a banner; it does not read the files any more, and a
-    // pool built from board entries cannot contain a duplicate.
-    const { reportRankingDuplicates } = await import(`${ROOT}/scripts/seed/checkRankings.mjs`);
-    const files = seasonBoards(season.year);
-    reportRankingDuplicates(files.map(f => `${ROOT}/seed-data/${season.year}/boards/${f.file}`));
+    // A PLACEHOLDER author stands for somebody who has not signed in: no uid is
+    // theirs, so nobody can write in their voice. The mock invite makes them
+    // show up among the experts, to be revoked like anybody else. The address is
+    // on `.local`, where no Google account can exist, and is how --wipe knows
+    // them.
+    const invitedAt = new Date().toISOString();
+    Object.entries(collections.authors ?? {}).forEach(([id, author]) => {
+        const email = `${id.replace(/^a_/, '')}@draftboard.local`;
+        collections.authors[id] = authorFields.lean({ ...authorFields.fat(author), email, createdAt: invitedAt });
+        (collections.email2author ??= {})[email] = { invitedBy: 'seed', invitedAt };
+    });
+    collections.settings.show.by = 'seed';
 
-    const boards = listBoards();
-    if (!boards.length) throw new Error('seedInitialBoards() produced no boards.');
-
-    // Each board's file. The union across them is what every board carries:
-    // a player one analyst ranked and another did not is UNRANKED on the
-    // second board, not missing from it, or there is nowhere to disagree.
-    const parsed = new Map(boards.map(b => [b.id, files.find(f => f.slug === b.slug)?.rows ?? []]));
-
-    // The union, joined on the id every row carries: an analyst's file may label
-    // a player differently, and it is still the same player.
-    const union = new Map();
-    for (const [, rows] of parsed) {
-        for (const p of rows) {
-            if (!p.id) throw new Error(`A ranking row without an id: ${p.name}`);
-            if (!union.has(p.id)) union.set(p.id, { id: p.id, name: p.name, position: p.position ?? '', school: p.school ?? '' });
-        }
-    }
-
-    // They are this season's prospects, so each carries its class year.
-    const cast = [...union.values()];
-    resolveAll(cast.map(p => ({ ...p, draftYear: season.year })));
-
-    // Every board gets the whole cast, overlaid with its own file's placements.
-    for (const b of boards) {
-        const own = new Map((parsed.get(b.id) ?? []).map(p => [p.id, p]));
-
-        const pool = cast.map((p) => {
-            const mine = own.get(p.id);
-            return {
-                ...p,
-                // This analyst's reading of where he plays, where the file has one.
-                position: mine?.position || p.position,
-                // Absent from this analyst's file means unranked here, which is
-                // a null round rather than a bad one.
-                round: mine?.round ?? null,
-                tier: mine?.tier ?? null,
-                isFavorite: mine?.isFavorite ?? false,
-                tag: mine?.tag ?? null,
-            };
-        });
-        seedBoard(b.id, pool);
-    }
-
-    // Who is in this season's pool, marked on the players themselves, so a
-    // listener can be scoped to one season instead of watching all 720 records.
-    // See seed/stampPools.js for why that is the shape and not "read by id".
-    const { stampPools } = await import(`${ROOT}/scripts/seed/stampPools.js`);
-    const marked = stampPools(season.id, boards.map(b => b.id));
-    // Charts and the draft mark their own players as they are written.
-    repository.commit('seasons', [{ id: season.id, doc: { m: true }, merge: true }]);
-    console.log(`Pool: ${marked} players marked as in season ${season.id}.`);
-
-    // ---- the other stages -------------------------------------------------
-    //
-    // The boards are not the season. Withholding the CSVs stopped the facts,
-    // the roster, free agency, the completed draft and the example
-    // evaluations from seeding too, so all five belong here or the project
-    // comes up with three boards and four empty stages.
-
-    // Facts first: school and draft outcome go onto the registry records the
-    // boards just created, and everything below reads players.
-    await applyPlayerFacts();
-
-    // Free agency is the pre-draft roster — what the offseason starts from.
-    // ensureSeeded does the fetch, the parse and the write, and knows which
-    // season it belongs to.
-    await seedFreeAgency();
-
-    // The roster is the day before cutdown. RosterView does this on its
-    // bootstrap screen; there is no view here, so the two calls it makes are
-    // made directly.
-    if (rosterState.loadState() === null) {
-        rosterState.saveState(readSeedChart('roster'));
-    }
-
-    // The completed draft. Its rows carry ids; a player no ranking file has (a
-    // UDFA, another class) is made here, because writeDraft only hangs picks on
-    // records. UDFA rows carry the literal string rather than a number, which is
-    // why the pick counter comes from highestDraftPick.
-    const picksFile = `${ROOT}/seed-data/DraftBoard_Picks.csv`;
-    if (existsSync(picksFile)) {
-        const { draftedPlayers, ourPicksLeft } = deserializeDraftState(readFileSync(picksFile, "utf8"));
-        if (draftedPlayers.length || ourPicksLeft.length) {
-            resolveAll(draftedPlayers.map(d => ({ id: d.playerId, name: d.name, position: d.position, school: d.school })));
-            writeDraft(season.id, {
-                draftedPlayers,
-                ourPicksLeft,
-                currentPick: (highestDraftPick(draftedPlayers) ?? 0) + 1,
-                remotePicks: [],
-            });
-        }
-    }
-
-    // The worked example, filed under Dan — see exampleEvaluations.js for why
-    // a named analyst and not a voice of its own. Needs the boards, which is
-    // why it is last.
-    await seedExampleEvaluations();
-
-    // A seeded roster or free agency board is the SHOW's, not this process's.
-    //
-    // The seed runs the app against a memory backend, where identity() is
-    // 'local' — so every chart it produces lands under scopes/local, which on
-    // the shared project would be a scope belonging to nobody: unreadable as
-    // official, unwritable by any expert, and invisible to every client, since
-    // a client reads its own scope and then falls back to official. Re-aimed
-    // here rather than by teaching the roster import a scope, because the
-    // seeder is the only caller that is not a person.
-    const officialise = (collection) => collection.replace(
-        /^seasons\/([^/]+)\/charts\/([^/]+)\/scopes\/local(\/|$)/,
-        'seasons/$1/charts/$2/scopes/official$3',
-    );
-
-    // Whatever the app ended up holding, as paths.
-    const writes = [];
-    // Every collection the run produced, rather than a list written out here:
-    // the list silently omitted whatever the app gained since it was written,
-    // which is how four stages got left out of the first version of this.
-    //
-    // Both sources, because there are two. The repository caches what it
-    // loaded; the layered store writes through to the ADAPTER without the
-    // repository ever seeing the collection. Asking only the repository lost
-    // every example remark, on every run, silently — the seed reported 1768
-    // documents and contained no evaluations at all.
-    const held = new Set([
-        ...repository.collections(),
-        ...(repository.adapter.collections?.() ?? []),
-    ]);
-    for (const collection of held) {
-        // Loaded before it is read: docs() answers from the repository's cache,
-        // so a collection only the adapter knows about reads back as empty.
-        // Naming it in the set above was not enough — the first version of this
-        // fix still shipped 1768 documents and no remarks.
-        await repository.ready(collection);
-        const docs = repository.docs(collection) ?? {};
-        Object.entries(docs).forEach(([id, doc]) => {
-            if (doc) writes.push({ path: `${officialise(collection)}/${id}`, doc });
-        });
-    }
-    // Optional flattening: make every board shared rather than leaving the
-    // analysts' boards orphaned. Orphaned is the faithful shape — a personal
-    // board nobody has claimed — and it is what lets Dan claim his own when he
-    // signs in. The cost is that until he does, NOBODY can write its entries
-    // (an orphaned board is readable by any expert and writable by none), so
-    // if you want the boards editable by any expert immediately, pass
-    // --boards public and accept that they can then never be owned.
+    // --boards public makes every board shared instead of leaving the analysts'
+    // boards unclaimed. Unclaimed is the faithful shape, and what lets Dan claim
+    // his own when he signs in; until he does nobody can write its entries. A
+    // public board is writable and can never be owned.
     if (opts.boards === 'public') {
-        writes.forEach(w => {
-            if (w.path.startsWith('boards/') && w.path.split('/').length === 2) {
-                w.doc = { ...w.doc, a: null };
-            }
-        });
+        Object.values(collections.boards).forEach((b) => { b[boardFields.map.authorId] = null; });
     }
 
+    const writes = Object.entries(collections).flatMap(([collection, docs]) =>
+        Object.entries(docs).map(([id, doc]) => ({ path: `${collection}/${id}`, doc })));
     return { writes, season, boards };
-    } finally {
-        restoreFetch();
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -605,8 +406,8 @@ console.log(`  ${String(writes.length).padStart(5)}  TOTAL\n`);
  * A snapshot for the local build, instead of an upload.
  *
  * The seeder is not part of the app, and a local-only build still has to come up
- * with a draft class. Those two facts meet here: this process already produces
- * every document the app would have produced for itself, so it writes them to a
+ * with a draft class. Those two facts meet here: this process already makes
+ * every document, so it writes them to a
  * file and the local adapter hydrates from it on a first run. The app keeps no
  * seeding logic — no CSV parsing, no "if nothing is here, create the defaults",
  * no example evaluations, and no name matching, because the snapshot carries ids.

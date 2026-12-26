@@ -207,7 +207,10 @@ function playerRecords(found, read, sizesOf) {
         const numbered = Number.isFinite(n) && n > 0 && n <= ends[ends.length - 1];
         const stated = first(ranked, r => r.year) ?? first(ranked, r => r.arrived?.draftYear);
         const boardYear = first(best(mine.filter(r => r.source === 'board'), () => 0), r => r.season);
-        const team = first([...picks, ...ranked.filter(r => !picks.includes(r))], (r) => {
+        // A free-agency candidate is not yet anybody's: that list names the club
+        // only where nothing else does.
+        const others = ranked.filter(r => !picks.includes(r));
+        const team = first([...picks, ...others.filter(r => r.source !== 'fa'), ...others.filter(r => r.source === 'fa')], (r) => {
             if (r.source === 'picks' || r.source === 'udfa') return r.team && r.team !== '-' ? r.team : null;
             if (r.source === 'roster' || r.source === 'fa') return TEAM_CONFIG.abbreviation;
             return r.team;

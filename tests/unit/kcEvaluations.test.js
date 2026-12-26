@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseProspectCSV } from '../../src/utils/prospects';
 import { parseRankings } from '../../src/utils/dataParser';
 
-const text = readFileSync('seed-data/evaluations_kc_2026.csv', 'utf8');
+const text = readFileSync('tests/fixtures/evaluations_kc_2026.csv', 'utf8');
 
 describe('the Chiefs 2026 example evaluations', () => {
     it('reads back through Add Players with every remark on the right pile', () => {
@@ -24,10 +24,10 @@ describe('the Chiefs 2026 example evaluations', () => {
         expect(delane.notes[0]).toMatch(/grade 8.2/);
     });
 
-    it('is also a valid seed file', () => {
-        const seeded = parseRankings(text);
-        expect(seeded).toHaveLength(7);
-        expect(seeded.find(p => p.name === 'Peter Woods')).toMatchObject({ position: 'DL', school: 'Clemson', round: 1, tier: 2 });
-        expect(seeded.find(p => p.name === 'Mansoor Delane').isFavorite).toBe(true);
+    it('is also a valid board file', () => {
+        const rows = parseRankings(text);
+        expect(rows).toHaveLength(7);
+        expect(rows.find(p => p.name === 'Peter Woods')).toMatchObject({ position: 'DL', school: 'Clemson', round: 1, tier: 2 });
+        expect(rows.find(p => p.name === 'Mansoor Delane').isFavorite).toBe(true);
     });
 });

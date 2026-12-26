@@ -5,7 +5,7 @@ import { deserializeDraftState } from '../../src/utils/sessionSerializer';
 
 /** SPEC §2: sync brings in your picks and your UDFA signings, not the league's. */
 describe('sync with a whole league\x27s draft', () => {
-    const { draftedPlayers } = deserializeDraftState(readFileSync('seed-data/DraftBoard_Picks.csv', 'utf8'));
+    const { draftedPlayers } = deserializeDraftState(readFileSync('data-example/2026/picks.csv', 'utf8'));
     const league = draftedPlayers.map(p => ({ ...p, draftedByUs: p.team === 'KC' }));
     const empty = { positionConfig: { offense: [], defense: [] }, depthChart: { P: [], K: [], LS: [] }, reserve: [], cuts: [] };
 

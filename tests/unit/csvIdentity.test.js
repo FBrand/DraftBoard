@@ -66,6 +66,11 @@ describe('who is the same player', () => {
         expect(out.problems).toHaveLength(1);
     });
 
+    it('keeps a position it does not know in one piece when only one row states a year', () => {
+        expect(sizes(run([row('Al Ray', 'PK', 'X'), row('Al Ray', 'PK', 'X'), row('Al Ray', 'PK', 'X', { year: 2017 })]))).toEqual([3]);
+        expect(sizes(run([row('Al Ray', 'PK', 'X', { year: 2017 }), row('Al Ray', 'PK', 'X', { year: 2026 })]))).toEqual([1, 1]);
+    });
+
     it('says when one file has a player twice', () => {
         const out = run([row('Al Ray', 'QB', 'X'), row('Al Ray', 'QB', 'X')]);
         expect(out.problems).toEqual([{ file: 'f.csv', line: 3, text: expect.stringMatching(/twice/) }]);

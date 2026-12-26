@@ -1,5 +1,5 @@
 /**
- * Derives last season's roster from `seed-data/roster.csv`, the roster as it
+ * Derives last season's roster from `data-example/2026/roster.csv`, the roster as it
  * stands the day before cutdown: everybody on it who was not acquired since
  * that season ended. A player's arrival says which:
  *
@@ -16,13 +16,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseCsvLine } from '../src/utils/csvUtils.js';
 
-const file = name => new URL(`../seed-data/${name}`, import.meta.url);
-const [head, ...lines] = readFileSync(file('roster.csv'), 'utf8').split('\n').filter(l => l.trim());
+const file = path => new URL(`../${path}`, import.meta.url);
+const [head, ...lines] = readFileSync(file('data-example/2026/roster.csv'), 'utf8').split('\n').filter(l => l.trim());
 const at = parseCsvLine(head).indexOf('arrival');
 
 const holdovers = lines.filter((line) => {
     const arrival = String(parseCsvLine(line)[at] ?? '').trim().toUpperCase();
     return arrival !== 'FA' && arrival !== 'UDFA' && !/^\d{1,2}$/.test(arrival);
 });
-writeFileSync(file('roster_2025_end.csv'), `${[head, ...holdovers].join('\n')}\n`);
+writeFileSync(file('seed-data/roster_2025_end.csv'), `${[head, ...holdovers].join('\n')}\n`);
 console.log(`roster_2025_end.csv: ${holdovers.length} of ${lines.length} players`);

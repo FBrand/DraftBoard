@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parseCsvLine } from '../src/utils/csvUtils.js';
 
 const CACHE = new URL('../data/nfl_schools.json', import.meta.url);
-const ROSTER = new URL('../seed-data/roster.csv', import.meta.url);
+const ROSTER = new URL('../data-example/2026/roster.csv', import.meta.url);
 const SEARCH = (q) => `https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(q)}&limit=5`;
 const ATHLETE = (id) => `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/${id}`;
 

@@ -64,6 +64,18 @@ facts file, and from free agency only when nothing else names one.
 The consensus board has rounds and no tiers; old and new both keep its file's
 order. Nothing changes on the live project until somebody reseeds it.
 
+Built. Beyond the text above:
+
+- `checkRankings.mjs` and its test are gone: the compiler reports a player
+  listed twice, and a test holds it to that for boards.
+- `evaluations_kc_2026.csv` moved to `tests/fixtures/`: it is a test of the
+  import, not seed data.
+- A second compiler fault, found by the test without ids: rows with a position
+  it does not know (`PK`) were split into two players when only one stated a
+  draft year, and the facts row was dropped.
+- `csvCompile.test.js` no longer compares with the seed, which is now its own
+  output. It pins counts, the order within tiers and ids against no ids.
+
 ## Step 2. Nothing writes past the repository
 
 `evaluations.js`, `prospectStore.js`, `stageStore.js` and `seasonInit.js` use

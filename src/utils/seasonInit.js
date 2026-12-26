@@ -12,16 +12,13 @@
  *
  * So it is one question now, asked once per season and recorded:
  *
- *   - The season the app SHIPPED with reads the files in `public/`. They
- *     describe exactly that year — its class, its picks, the roster they
- *     produced — and they are not about any other.
+ *   - A season made from data files holds what they say about that year: its
+ *     class, its picks, the roster they produced. No other season reads them.
  *   - A season started in the app begins where an offseason begins. Free
  *     agency holds last season's roster, because those are the players whose
  *     futures are the question. The new roster keeps that roster's SHAPE — its
  *     position rows and slot counts — and none of its players, because the
- *     53 is what the offseason produces, not what it starts from. That is the
- *     same split the shipped files make: roster_2025_end.csv gives the
- *     structure, roster_predraft.csv gives free agency its candidates.
+ *     53 is what the offseason produces, not what it starts from.
  *
  * Recorded rather than inferred: "the draft is empty" and "the draft has not
  * been set up yet" look identical in storage, and treating the first as the
