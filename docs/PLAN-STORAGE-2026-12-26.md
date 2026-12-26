@@ -101,7 +101,13 @@ a. Measure (done, above).
 b. The module, own work and the queue on Firebase and CSV.
 c. The local build. **b and c are released together**, so people start fresh
    once. Before that release people have to be told to export.
-d. Persistence shown; the backup download, with a reminder of its age.
+d. Persistence shown; the backup download, with a reminder of its age. An import
+   files a viewer's work under **whoever is importing**: after all site data is
+   cleared, or deleted by Safari, the viewer is somebody new, and today's file
+   does not bring their roster and free agency back on Firebase or CSV (A25).
+   Test: all site data cleared, then import, shows own board, chart and draft on
+   all three builds. A viewer's file holds only their own work, so old files do
+   this too.
 e. Remove the size handling.
 f. Automatic backup copy to a chosen folder (Chrome and Edge on a computer).
 g. Installable app, for Safari's 7-day deletion.

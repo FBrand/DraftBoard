@@ -74,7 +74,6 @@ for (const [build, base] of Object.entries(BUILDS)) {
         await (await download).saveAs(file);
         mkdirSync('test-results/sessions', { recursive: true });
         copyFileSync(file, `test-results/sessions/${build}.json`);
-        console.log(`injured in ${build}: ${hurt}`);
 
         // Everything kept goes, as a new storage does. Who the viewer is stays: a
         // session file does not carry that, so it restores in the same browser.
