@@ -36,7 +36,7 @@ const nameOf = (entry) => (typeof entry === 'string' ? entry : entry?.name ?? nu
  */
 export function syncFromStages({ state, fa = null, draftedPlayers = [] }) {
     const ourPicks = (draftedPlayers || []).filter(p => p.draftedByUs && isDraftPick(p));
-    const udfaSignings = (draftedPlayers || []).filter(isUndraftedSigning);
+    const udfaSignings = (draftedPlayers || []).filter(p => p.draftedByUs && isUndraftedSigning(p));
 
     let placed = 0, noRow = 0, rowFull = 0, alreadyPresent = 0, spotTaken = 0;
     const elsewhere = [];
