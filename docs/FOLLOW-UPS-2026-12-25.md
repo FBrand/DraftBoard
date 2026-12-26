@@ -10,7 +10,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | # | What |
 |---|---|
 | N1 | (done 25 Dec) `firebase0.2` pushed up to `de1c075` and deployed. |
-| N2 | "Can't select official roster", reported again 26 Dec ("can only select/see my own roster while maintaining official"). Works in the emulator. Live could not be read: the day's free reads were used up. Check after 08:00 UTC. |
+| N2 | (explained 26 Dec, no fault) "Can only select my own roster while maintaining official": the 2027 official roster has never been published, and "Official" is offered only once something is. The show's 2026 season has both official charts. To get it: claim the 2027 official roster and press `Make official`. |
 
 ## A. Ready on your go, nothing to decide
 
