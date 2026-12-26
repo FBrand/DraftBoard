@@ -7,8 +7,7 @@
  * rather than duplicating them.
  *
  * This is a needs-and-candidates snapshot tool, not a signing tracker: no
- * timestamps, no deal terms, no event log. See
- * /home/dev/.claude/plans/structured-growing-cat.md section 3 for why.
+ * timestamps, no deal terms, no event log.
  */
 import { defaultState } from './rosterState';
 import { readChart, writeChart, hasChart, chartVersion, rowsPath, bandsPath } from '../data/depthChartStore';

@@ -30,6 +30,8 @@ import { getSessionTeam } from '../utils/appSettings';
 import { authorById } from '../utils/people';
 import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
+import { TEAM_CONFIG } from '../constants';
+import { downloadText } from '../utils/download';
 
 function CounterBox({ label, val, max, status, isLast, maxLabel }) {
     return (
@@ -397,22 +399,13 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
 
 
     const downloadTemplate = () => {
-        const url = URL.createObjectURL(new Blob([`${ROSTER_COLUMNS.join(',')}\n`], { type: 'text/csv' }));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'roster_template.csv';
-        a.click();
+        downloadText('roster_template.csv', `${ROSTER_COLUMNS.join(',')}\n`);
     };
 
 
     const handleExport = () => {
         const csv = formatRosterList(state);
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'roster.csv';
-        a.click();
+        downloadText('roster.csv', csv);
     };
 
     // Explicit, anytime-runnable, additive-only: pulls FA's candidates,
@@ -545,7 +538,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             {/* Toolbar — visually matches the Draft view's top-panel */}
             <div className="top-panel">
                 <div className="roster-brand">
-                    <span className="roster-brand-name">CHIEFS</span>
+                    <span className="roster-brand-name">{TEAM_CONFIG.nickname.toUpperCase()}</span>
                     <span className="roster-brand-sub">DEPTH CHART</span>
                 </div>
 
@@ -695,7 +688,7 @@ export default function RosterView(props) {
     const selector = <ChartSelector stage="rosterState" label="roster" scope={scope} onChange={setScope} />;
     if (!scope) return <OwnChart {...props} selector={selector} />;
     return (
-        <ViewedChart key={scope} stage="rosterState" scope={scope} brand="CHIEFS" title="DEPTH CHART"
+        <ViewedChart key={scope} stage="rosterState" scope={scope} brand={TEAM_CONFIG.nickname.toUpperCase()} title="DEPTH CHART"
             selector={selector} masterPlayers={props.masterPlayers} draftedPlayers={props.draftedPlayers}
             onInfoOpen={props.onInfoOpen} />
     );

@@ -18,33 +18,13 @@ import { viewedSeason } from '../utils/seasons';
 import { getColumnOrder } from '../utils/appSettings';
 import { rememberPref } from '../utils/prefs';
 
-// Which season's copy of this stage. Read at call time, never cached: the
-// answer changes when somebody switches season, and a stage holding the
-// previous answer would write one season's work into another's key.
-
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
 import { highestDraftPick, latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick, enteredElsewhen } from '../utils/draftPhase';
 import { resolveAll, setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
+import { findMatchingPlayerIndex, buildNameIndex, findMatchingIndex, indexOfPlayer } from '../utils/nameMatcher';
 
-/**
- * Whose pick this is, asked of the club that made it.
- *
- * The app used to answer this from picks.txt — the picks we owned going INTO
- * the draft — which is a different question. Picks get traded: five of the
- * nine in the shipped season went elsewhere, so Spencer Fano, taken ninth by
- * Cleveland, painted as a Chief on the board.
- */
-
-/**
- * Writes what a completed draft says about the players in it.
- *
- * A draft read from DraftBoard_Picks.csv never passes through draftPlayer, so
- * nothing recorded who took whom — the cards showed no team, no pick and no
- * round even though the draft was over. Resolved in one batch, because this
- * runs over every pick in the draft.
- */
 /**
  * Records what the draft says about each player, and hands back WHO each pick
  * was about.
@@ -112,8 +92,6 @@ function recordDraftFacts(drafted) {
     setFactsMany(updates);
     return ids;
 }
-import { findMatchingPlayerIndex, buildNameIndex, findMatchingIndex, indexOfPlayer } from '../utils/nameMatcher';
-
 const DRAFT_STORAGE_KEY = 'nfl_draft_board_state';
 const IS_LIVE_SYNC_KEY = 'nfl_draft_live_sync';
 

@@ -389,8 +389,7 @@ function DepthHeader({ showPracticeSquad = true }) {
  * @dnd-kit (mouse distance-activated, touch delay-activated so a quick swipe
  * still scrolls normally; see the sensors below). Originally RosterView.jsx's
  * own internals; extracted so Free Agency's candidate board can render the
- * identical grid against its own state, per
- * /home/dev/.claude/plans/structured-growing-cat.md.
+ * identical grid against its own state.
  *
  * Callers own their own state shape (positionConfig/depthChart/reserve/cuts)
  * and mutation logic — this component only renders and reports completed

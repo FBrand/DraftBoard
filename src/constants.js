@@ -21,6 +21,7 @@ export const DEFAULT_ROUND_SIZES = [32, 32, 36, 40, 41, 35, 41];
 
 export const TEAM_CONFIG = {
     name: "Kansas City Chiefs",
+    nickname: "Chiefs",
     abbreviation: "KC",
     espnId: "12",
     primaryColor: "#E31837",

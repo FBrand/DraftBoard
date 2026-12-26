@@ -32,6 +32,7 @@ import { isShared } from '../utils/session';
 import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
 import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
+import { downloadText } from '../utils/download';
 
 const TAG_FILTERS = [
     { id: 'all', label: 'All' },
@@ -233,9 +234,6 @@ export default function ScoutingView({ players }) {
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [effectivePlayers, tagFilter, entryById]);
-
-    // Already ordered by effective rank above.
-    const orderedPlayers = effectivePlayers;
 
     // Writes ONE player's placement. Not an ordering of the board: nobody else
     // moves and nobody else is written.
@@ -540,13 +538,6 @@ export default function ScoutingView({ players }) {
     };
 
     /**
-     * The spreadsheet format — round, tier, name, position, school, tag and
-     * an evaluation cell holding the +/-/• remarks. Unlike "Export Scouting
-     * CSV" this is meant to be READ and EDITED by a person in Google Sheets,
-     * and unlike "Export as Board CSV" it carries the analyst's evaluations
-     * rather than placement alone.
-     */
-    /**
      * Creates a board and, if a file was given, seeds it from that file.
      *
      * Seeding goes through the same parse the shipped rankings use, so a board
@@ -665,12 +656,7 @@ export default function ScoutingView({ players }) {
             remarksFor: (p) => (ownerId && p.id ? remarksFor(ownerId, p.id) : []),
             matrixFor: (p) => athleticMatrix.getScores(p.id),
         });
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `rankings_${boardById(activeBoard)?.slug ?? activeBoard}.csv`;
-        a.click();
+        downloadText(`rankings_${boardById(activeBoard)?.slug ?? activeBoard}.csv`, csv);
     };
 
     return (
@@ -783,7 +769,7 @@ export default function ScoutingView({ players }) {
             <div className="scouting-layout">
                 {showRanking && (
                 <ScoutingLeftPanel
-                    orderedPlayers={orderedPlayers}
+                    orderedPlayers={effectivePlayers}
                     selectedKey={selectedKey}
                     // Clicking the selected player again closes his card — the same
                     // gesture that opened it, which is how a toggle should behave.
@@ -810,9 +796,7 @@ export default function ScoutingView({ players }) {
                         players={visiblePlayers}
                         groupBy={groupBy}
                         selectedKey={selectedKey}
-                        // Clicking the selected player again closes his card — the same
-                    // gesture that opened it, which is how a toggle should behave.
-                    onSelect={toggleSelected}
+                        onSelect={toggleSelected}
                         tagFor={(name, qualifier) => entryFor(name, qualifier)?.tag ?? null}
                     />
                 )}
@@ -836,11 +820,7 @@ export default function ScoutingView({ players }) {
                         seasons={seasons}
                         onAddRemark={handleAddRemark}
                         onRemoveRemark={handleRemoveRemark}
-                        remarks={selectedRemarks}
-                    seasons={seasons}
-                    onAddRemark={handleAddRemark}
-                    onRemoveRemark={handleRemoveRemark}
-                    onPlayerSave={handlePlayerSave}
+                        onPlayerSave={handlePlayerSave}
                         onPlayerDelete={handlePlayerDelete}
                     />
                 )}

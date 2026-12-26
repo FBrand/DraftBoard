@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { TEAM_CONFIG } from '../constants';
 import useEscapeKey from '../hooks/useEscapeKey';
 
 const PicksModal = ({ isOpen, onClose, initialPicks, onSave }) => {
@@ -25,7 +26,7 @@ const PicksModal = ({ isOpen, onClose, initialPicks, onSave }) => {
                     <button className="close-btn" onClick={onClose}>&times;</button>
                 </div>
                 <div className="modal-body">
-                    <p>Enter the pick numbers assigned to the Chiefs, separated by commas.</p>
+                    <p>Enter the pick numbers assigned to the {TEAM_CONFIG.nickname}, separated by commas.</p>
                     <textarea
                         value={picksText}
                         onChange={(e) => setPicksText(e.target.value)}

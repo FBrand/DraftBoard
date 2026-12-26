@@ -33,6 +33,8 @@ import { resetTo, INIT_SEEDED, INIT_CLEAN } from './utils/appInit';
 import useUrlParam from './hooks/useUrlParam';
 import ErrorBoundary from './components/ErrorBoundary';
 import { rememberPref } from './utils/prefs';
+import { TEAM_CONFIG } from './constants';
+import { downloadText } from './utils/download';
 
 const TABS = [
   { id: 'fa', label: '💰 Free Agency' },
@@ -142,13 +144,7 @@ function App() {
   const unread = useStoreNotices(loading, setToast);
 
   const handleSessionExport = () => {
-    const blob = new Blob([exportSession()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = sessionFilename();
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadText(sessionFilename(), exportSession(), 'application/json');
     setToast({ message: 'Full session exported.', tone: 'success' });
   };
 
@@ -203,6 +199,8 @@ function App() {
   React.useEffect(() => {
     activeTabRef.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [view]);
+
+  const stageRefusal = editRefusal({ kind: 'stage' });
 
   return (
     <div className="app-container">
@@ -266,16 +264,14 @@ function App() {
           RosterView, and work fine with whatever's available so far. */}
       {view === 'fa' && <FreeAgencyView masterPlayers={players} draftedPlayers={draftedPlayers} onInfoOpen={setInfoPlayer} />}
 
-      {view === 'scouting' && (
-        loading
-          ? <div className="loading">Loading Chiefs Draft Board...</div>
-          : <ScoutingView key={seasonEpoch} players={players} columnOrder={columnOrder} />
+      {/* These three need the players. */}
+      {loading && ['scouting', 'draft', 'udfa'].includes(view) && (
+        <div className="loading">Loading {TEAM_CONFIG.nickname} Draft Board...</div>
       )}
 
-      {view === 'draft' && (
-        loading
-          ? <div className="loading">Loading Chiefs Draft Board...</div>
-          : (
+      {!loading && view === 'scouting' && <ScoutingView key={seasonEpoch} players={players} columnOrder={columnOrder} />}
+
+      {!loading && view === 'draft' && (
             <DraftView
               players={boardPlayers}
               ourPicksLeft={ourPicksLeft}
@@ -302,13 +298,9 @@ function App() {
               readAs={readAs}
               onInfoOpen={setInfoPlayer}
             />
-          )
       )}
 
-      {view === 'udfa' && (
-        loading
-          ? <div className="loading">Loading Chiefs Draft Board...</div>
-          : (
+      {!loading && view === 'udfa' && (
             <UdfaView
               players={boardPlayers}
               draftedPlayers={draftedPlayers}
@@ -320,7 +312,6 @@ function App() {
               currentPick={currentPick}
               onInfoOpen={setInfoPlayer}
             />
-          )
       )}
 
       {view === 'roster' && (
@@ -392,15 +383,15 @@ function App() {
         </div>
       )}
       {noData && <div className="season-banner" role="alert"><span>{noData}</span></div>}
-      {editRefusal({ kind: 'stage' })?.reason === 'unconfirmed' && (
+      {stageRefusal?.reason === 'unconfirmed' && (
         <div className="season-banner">
-          <span>{editRefusal({ kind: 'stage' }).message}</span>
+          <span>{stageRefusal.message}</span>
         </div>
       )}
-      {editRefusal({ kind: 'stage' })?.reason === 'archived-season' && (
+      {stageRefusal?.reason === 'archived-season' && (
         <div className="season-banner">
           <span>
-            {editRefusal({ kind: 'stage' }).message} Evaluations can still be added.
+            {stageRefusal.message} Evaluations can still be added.
           </span>
           <button
             type="button"
