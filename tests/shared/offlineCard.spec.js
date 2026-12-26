@@ -8,6 +8,8 @@ test('a card opened while offline leaves no banner once the connection is back',
     await page.locator('.sg-row').first().click();
     await expect.poll(() => traces.some(line => line.includes('Could not read evaluations/')), { timeout: 60_000 }).toBe(true);
     await page.context().setOffline(false);
+    // Time for a banner to be drawn: its absence is what is being asked.
+    await page.waitForTimeout(1000);
 
     await expect(page.locator('.side-panel.right-panel')).toBeVisible();
     await expect(page.getByText('something is missing here')).toHaveCount(0);
