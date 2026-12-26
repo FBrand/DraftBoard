@@ -63,6 +63,10 @@ rows and slot counts — and none of its players, because the 53 is what the
 offseason produces rather than what it starts from. Each expert moves on
 their own: you get an empty board, and the shared one is made if nobody has yet.
 
+The first expert into a season also creates its official boards, if the season
+left had an official roster: official free agency starts as that roster, and the
+official roster starts with the same position rows and nobody in them.
+
 A viewer can start a season too. It is theirs, kept in their browser. Once the
 experts' season of that year exists, or the files bring it, the two are one
 season: what is published, with the viewer's own changes on top.
