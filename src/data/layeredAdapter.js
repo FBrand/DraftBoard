@@ -46,9 +46,6 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
     // One key per backend, so a local build and a shared one cannot read each
     // other's.
     const OWN_KEY = `db_own_${remote.name}_v1`;
-    // Writes an older build left unsent. Held apart: sending them now would
-    // replay them over whatever has been written since, so a person decides.
-    let stranded = [];
     // Unsent writes found in the file. They stay in it until the repository says
     // its queue holds them.
     let leftover = [];
@@ -70,7 +67,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
         try {
             const own = ownWork();
             globalThis.localStorage?.setItem(OWN_KEY, JSON.stringify({
-                mine: Object.fromEntries(mine), stranded, unsent: leftover.length ? leftover : undefined, v: 4,
+                mine: Object.fromEntries(mine), unsent: leftover.length ? leftover : undefined, v: 4,
             }));
             kept = own;
             saved(null);
@@ -92,14 +89,14 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
             const file = globalThis.localStorage ? readStored(name) : null;
             if (!file) return;
             const isShared = !!remote.watch;
-            const old = isShared && !(file.v >= 2);
+            // Older than version 2 (before 22 December 2026): ignored.
+            if (isShared && !(file.v >= 2)) return;
             // Before version 4 a play-along pick was a private copy of the whole
             // player and of the turn, which hide the lead's from then on.
             const picked = isShared && !(file.v >= 4);
             const work = docs => Object.fromEntries(Object.entries(docs)
                 .filter(([, d]) => d?.k == null && d?.u == null));
-            stranded.push(...(file.stranded ?? []));
-            (old ? stranded : leftover).push(...(file.unsent ?? []).filter(c => c?.collection && c?.id !== undefined));
+            leftover.push(...(file.unsent ?? []).filter(c => c?.collection && c?.id !== undefined));
             Object.entries(file.mine ?? {}).forEach(([collection, docs]) => {
                 if (picked && collection === 'draft_state') return;
                 if (docs && typeof docs === 'object') mine.set(collection, picked && collection === 'players' ? work(docs) : docs);
@@ -277,13 +274,6 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
 
         /** This person's own layer, for what only it can answer. */
         own: {
-            stranded: () => [...stranded],
-            takeStranded() {
-                const out = stranded;
-                stranded = [];
-                rememberOwn({ now: true });
-                return out;
-            },
             /** Forgets this person's own copy of one document. */
             drop(collection, id) {
                 const layer = mine.get(collection);

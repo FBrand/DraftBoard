@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { syncState, followSync, sendStranded, discardStranded, retryNow, discardRefused } from '../utils/sync';
+import { syncState, followSync, retryNow, discardRefused } from '../utils/sync';
 import { ConfirmDialog } from './Dialogs';
 
 /**
@@ -33,33 +33,6 @@ export default function SyncStatus({ onExport }) {
     // every time, so "retrying" is a lie about it — and the old model, which
     // kept both in one queue and merged both into reads, could not tell you
     // which you had.
-    if (sync.state === 'stranded') {
-        return (
-            <div className="sync-status sync-status--failed" role="status">
-                <span className="sync-dot" aria-hidden="true" />
-                <span className="sync-label">
-                    {sync.stranded} change{sync.stranded === 1 ? '' : 's'} from an earlier version never saved
-                </span>
-                <button type="button" className="ap-link" onClick={() => sendStranded()}>
-                    Send them
-                </button>
-                <button type="button" className="ap-link" onClick={onExport}>Save to a file</button>
-                <button type="button" className="ap-link" onClick={() => setConfirmingDiscard(true)}>
-                    Discard them
-                </button>
-                {confirmingDiscard && (
-                    <ConfirmDialog
-                        title="Discard these changes?"
-                        message="They were never saved to the database, and newer work may have replaced what they changed. This cannot be undone."
-                        confirmLabel="Discard"
-                        onConfirm={() => { discardStranded(); setConfirmingDiscard(false); }}
-                        onCancel={() => setConfirmingDiscard(false)}
-                    />
-                )}
-            </div>
-        );
-    }
-
     const refusedCount = sync.refused ?? 0;
     const label = sync.unsaved ? 'Changes are not being kept' : {
         saving: 'Saving…',

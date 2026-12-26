@@ -99,17 +99,6 @@ export const rowsPath = (stage, seasonId, scopeId = myScope()) => `${chartAt(sta
 export const bandsPath = (stage, seasonId, scopeId = myScope()) => `${chartAt(stage, seasonId, scopeId)}/bands`;
 
 /**
- * Where every build before this one wrote: one chart per season, unscoped.
- *
- * Read, never written. Somebody who already has a roster there keeps seeing it
- * until he changes something, and the change lands in his own scope —
- * copy-on-write, the same migration shape the per-name board keys got. Nothing
- * is rewritten in place, so rolling the build back still finds its data.
- */
-export const legacyRowsPath = (stage, seasonId) => `seasons/${seasonId ?? '_'}/charts/${stage}/rows`;
-export const legacyBandsPath = (stage, seasonId) => `seasons/${seasonId ?? '_'}/charts/${stage}/bands`;
-
-/**
  * Who may see a person's chart, chosen like a board (SPEC §6): 'expert' unless
  * said otherwise, 'private' or 'public'. firestore.rules enforces it, on the
  * chart and on this list of them: a hidden chart is not listed either. So the
@@ -218,34 +207,22 @@ const ownPaths = (stage, seasonId, scopeId) => ({
 /**
  * Where a read for this scope actually comes from.
  *
- * His own if he has one; otherwise the OFFICIAL chart; otherwise whatever an
- * older build left at the unscoped path. That order is the whole of
- * copy-on-write: somebody with no chart of his own is looking at official, and
- * the first thing he changes is written into his own scope, where it wins from
- * then on. Nobody has to choose a starting point before starting.
+ * His own if he has one; otherwise the OFFICIAL chart. That order is the whole
+ * of copy-on-write: somebody with no chart of his own is looking at official,
+ * and the first thing he changes is written into his own scope, where it wins
+ * from then on. Nobody has to choose a starting point before starting.
  *
  * A write NEVER consults this. Falling back on the way in is how one person's
  * edit lands in everybody's chart.
  */
 function readFrom(stage, seasonId, scopeId) {
     const official = ownPaths(stage, seasonId, OFFICIAL);
-    // Nobody named yet: official, or the legacy path, and never a scope built
-    // out of a placeholder.
-    if (scopeId == null) {
-        if (setAt(official.rows).has(SCOPE)) return official;
-        const legacyOnly = { rows: legacyRowsPath(stage, seasonId), bands: legacyBandsPath(stage, seasonId) };
-        return setAt(legacyOnly.rows).has(SCOPE) ? legacyOnly : official;
-    }
+    // Nobody named yet: official, and never a scope built out of a placeholder.
+    if (scopeId == null) return official;
 
     const own = ownPaths(stage, seasonId, scopeId);
     if (setAt(own.rows).has(SCOPE)) return own;
-
-    if (scopeId !== OFFICIAL && setAt(official.rows).has(SCOPE)) return official;
-
-    const legacy = { rows: legacyRowsPath(stage, seasonId), bands: legacyBandsPath(stage, seasonId) };
-    if (setAt(legacy.rows).has(SCOPE)) return legacy;
-
-    return own;
+    return scopeId !== OFFICIAL && setAt(official.rows).has(SCOPE) ? official : own;
 }
 
 /**
@@ -273,14 +250,6 @@ export function openDepthCharts(seasonId, scopeId = myScope()) {
         rowsPath(stage, seasonId, sc),
         bandsPath(stage, seasonId, sc),
     ]));
-
-    // The unscoped path only matters where an older build of THIS app wrote
-    // one, which is a local store. Reading it on a shared backend would be two
-    // more collection reads per stage, per load, for data that cannot be there:
-    // the seeder writes official.
-    if (!repository.isLive()) {
-        CHART_STAGES.forEach(stage => paths.push(legacyRowsPath(stage, seasonId), legacyBandsPath(stage, seasonId)));
-    }
 
     return Promise.all(paths.map(path => repository.ready(path)));
 }
@@ -458,11 +427,6 @@ export function removeChart(stage, seasonId, scopeId = myScope()) {
     const targets = scopeId === ALL_SCOPES
         ? [ownPaths(stage, seasonId, myScope()), ownPaths(stage, seasonId, OFFICIAL)]
         : [ownPaths(stage, seasonId, scopeId)];
-    // Only a local store has charts from before scopes; the shared one refuses the path.
-    if (scopeId === ALL_SCOPES && !repository.isLive()) {
-        targets.push({ rows: legacyRowsPath(stage, seasonId), bands: legacyBandsPath(stage, seasonId) });
-    }
-
     const me = myScope();
     const unlisted = repository.isLive() && me != null && (scopeId === ALL_SCOPES || scopeId === me)
         ? [repository.remove(accessPath(seasonId), accessId(stage, me))] : [];

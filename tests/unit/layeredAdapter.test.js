@@ -268,14 +268,13 @@ describe('what older files held is not lost on the way over', () => {
 
     it('keeps what was in the second store\'s file through a reload that changes nothing', () => {
         localStorage.setItem('db_own_store(pushy)_v1', JSON.stringify({
-            v: 4, mine: { 'evaluations/p1/remarks': { me: { s1: {} } } }, stranded: [late],
+            v: 4, mine: { 'evaluations/p1/remarks': { me: { s1: {} } } },
         }));
         createLayeredAdapter(shared(), {});
 
         const again = createLayeredAdapter(shared(), {});
 
         expect(again.peek('evaluations/p1/remarks')).toEqual({ me: { s1: {} } });
-        expect(again.own.stranded()).toEqual([late]);
     });
 
     it.each(['db_own_pushy_v1', 'db_own_store(pushy)_v1'])('sends an unsent write from %s after a reload, when the queue could not be saved', async (file) => {

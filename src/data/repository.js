@@ -698,20 +698,6 @@ export function createRepository(adapter = localAdapter) {
         persistTimer ??= setTimeout(() => { persistTimer = null; persistQueue(); }, 0);
     }
 
-    /** Writes an older build never sent: a person chooses what happens to them. */
-    function sendStranded() {
-        (adapter.own?.takeStranded() ?? []).forEach(({ collection, id, doc, merge }) => {
-            enqueue({ collection, id, doc, merge, op: doc === null ? 'remove' : 'set' });
-        });
-        return flush();
-    }
-
-    function discardStranded() {
-        const n = adapter.own?.takeStranded().length ?? 0;
-        announce();
-        return n;
-    }
-
     function restoreQueue() {
         // What an older build left unsent in the adapter's own file joins the
         // queue, under anything the saved queue holds for the same document.
@@ -784,10 +770,6 @@ export function createRepository(adapter = localAdapter) {
     function syncState() {
         if (ownUnsaved || queueUnsaved) {
             return { state: 'failed', unsaved: true, pending: pending.size, refused: 0, error: null, advice: UNSAVED };
-        }
-        const stranded = adapter.own?.stranded().length ?? 0;
-        if (stranded && !refused.size && !pending.size && !inFlight && !gaveUp) {
-            return { state: 'stranded', stranded, pending: 0, refused: 0, error: null, advice: null };
         }
         if (refused.size) {
             return {
@@ -1245,7 +1227,7 @@ export function createRepository(adapter = localAdapter) {
 
     return {
         ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, follow, get, all,
-        refusedWrites, discardRefused, reread, dropPrivate, scope, unscope, sendStranded, discardStranded,
+        refusedWrites, discardRefused, reread, dropPrivate, scope, unscope, 
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         onWriteError, onSyncChange, syncState, retryNow, adapter,
         identity, newAuthorId, isExpert, isQueued, hasUnread,

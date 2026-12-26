@@ -76,16 +76,16 @@ describe('the shared write path', { timeout: 30_000 }, () => {
         expect([h.db.has('boards/b2'), h.db.has('authors/a2')]).toEqual([false, false]);
     });
 
-    it('holds an older build\'s unsent writes until somebody sends them', async () => {
+    it('ignores a file from before 22 December, unsent writes and all', async () => {
         localStorage.setItem('db_own_firebase_v1', JSON.stringify({
+            mine: { players: { p1: { n: 'Old' } } },
             unsent: [{ collection: 'players', id: 'p1', doc: { n: 'Old' } }],
         }));
         const { repository } = await chain();
-        expect(repository.syncState()).toMatchObject({ state: 'stranded', stranded: 1 });
-        expect(h.db.size).toBe(0);
-        await repository.sendStranded();
-        expect(h.db.get('players/p1')).toEqual({ n: 'Old' });
+        await repository.ready('players');
+        expect(repository.get('players', 'p1')).toBeFalsy();
         expect(repository.syncState().state).toBe('saved');
+        expect(h.db.size).toBe(0);
     });
 
     it('keeps both halves of two patches to one record', async () => {

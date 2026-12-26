@@ -73,12 +73,9 @@ describe('a cold load', () => {
         // walk the others.
         expect(opened.filter(p => p.startsWith('boards/'))).toHaveLength(boards.length);
 
-        // The charts open MINE and OFFICIAL for both stages, rows and bands
-        // each — eight — plus the legacy unscoped pair per stage on a local
-        // store. That is the price of the scope, and it is worth seeing written
-        // down rather than discovered on a bill.
+        // The charts open MINE and OFFICIAL for both stages, rows and bands each.
         const charts = opened.filter(p => p.includes('/charts/'));
-        expect(charts.length).toBeGreaterThanOrEqual(8);
+        expect(charts).toHaveLength(8);
 
         // NONE, and that is the migration showing up. The three prospect
         // collections moved onto the layered store, so they open through
@@ -87,15 +84,9 @@ describe('a cold load', () => {
         // over one backend.
         expect(opened.filter(p => p.includes('prospect')).length).toBe(0);
 
-        // The whole boot through the REPOSITORY: 16 collections for three boards
-        // and one season. It was 19 before the prospect collections moved to the
-        // layered store, and 8 before the chart scope and the prospect split.
-        // Four of those are the LEGACY unscoped chart paths, read only on a local
-        // store — the seeder writes official, so a shared project cannot have
-        // them — leaving 12 on Firestore.
-        //
+        // The whole boot through the REPOSITORY, for three boards and one season.
         // Documents are what Firestore bills, not collections; see
         // readBudgetDocuments.test.js for that number. This counts the seam.
-        expect(opened).toHaveLength(15);
+        expect(opened).toHaveLength(11);
     });
 });
