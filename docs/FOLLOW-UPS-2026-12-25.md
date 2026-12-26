@@ -9,7 +9,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 | # | What |
 |---|---|
-| N3 | No sign-in means everybody is a viewer (`PLAN-NOLOGIN-2026-12-26.md`): built, includes season rollover on the CSV build; not pushed. |
+| N3 | No sign-in means everybody is a viewer (`PLAN-NOLOGIN-2026-12-26.md`): live since 27 Dec (`90e7044`), includes season rollover on the CSV build. |
 | N4 | Your item: viewing the official roster or free agency while not maintaining it makes the switcher jump right (1243 px on Roster, 1172 px on Free Agency at 1600 px wide). Needs its own plan. |
 | N5 | Your item: visibility in your yellow style everywhere, owner in the older white one, clearly distinguishable. Needs its own plan. |
 | N6 | Your item: a new season creates the official free agency, empty. Needs its own plan, a rules change and your go for the rules deploy. |
