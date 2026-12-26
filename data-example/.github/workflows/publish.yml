@@ -22,7 +22,7 @@ jobs:
       - name: Write the file list
         run: |
           mkdir ../site
-          find . -name '*.csv' -not -path './.git*' | sed 's|^\./||' | LC_ALL=C sort > ../site/index.txt
+          find . -iname '*.csv' -not -path './.git*' | sed 's|^\./||' | LC_ALL=C sort > ../site/index.txt
           while IFS= read -r file; do
             mkdir -p "../site/$(dirname "$file")"
             cp "$file" "../site/$file"

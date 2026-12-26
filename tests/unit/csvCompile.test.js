@@ -93,16 +93,61 @@ describe('the example folder', () => {
 });
 
 describe('three seasons', () => {
-    // The plan's limit, on this machine; a phone is slower.
-    it('are compiled in under two seconds', () => {
-        const files = Object.fromEntries(['2024', '2025', '2026'].flatMap(year => Object.entries(withoutIds(example()))
-            .map(([path, text]) => [path.replace('2026', year), text])));
+    const seasons = years => Object.fromEntries(years.flatMap(year => Object.entries(withoutIds(example()))
+        .map(([path, text]) => [path.replace('2026', year), text])));
+    const timed = (files) => {
         const start = performance.now();
-        const { collections } = compile(files);
-        const took = performance.now() - start;
-        console.log(`three seasons: ${Math.round(took)} ms, ${Object.keys(collections.players).length} players`);
-        expect(Object.keys(collections.seasons)).toHaveLength(3);
-        // 1.4 s when alone; the full suite runs much else beside it.
-        expect(took).toBeLessThan(3500);
+        const built = compile(files);
+        return { built, took: performance.now() - start };
+    };
+
+    // About 1.4 s for three on this machine when alone. A full run slows everything
+    // alike, so what is held is that three cost no more than a few times one.
+    it('are compiled in a time that grows with the files, not with their square', () => {
+        const one = seasons(['2026']), three = seasons(['2024', '2025', '2026']);
+        timed(one);
+        const single = timed(one).took;
+        const { built, took } = timed(three);
+        console.log(`one season ${Math.round(single)} ms, three ${Math.round(took)} ms`);
+        expect(Object.keys(built.collections.seasons)).toHaveLength(3);
+        expect(took).toBeLessThan(single * 6);
+    });
+});
+
+describe('files as people write them', () => {
+    const picked = (files) => {
+        const { collections, problems } = compile(files);
+        return { players: Object.values(collections.players).map(d => playerFields.fat(d)), problems };
+    };
+
+    it('takes the later line of a player listed twice in the picks', () => {
+        const { players, problems } = picked({
+            '2026/picks.csv': 'name,position,school,overall,team\nAl Ray,QB,X,50,KC\nBo Day,CB,Y,1,LV\nAl Ray,QB,X,20,NYJ\n',
+        });
+        expect(players.find(p => p.name === 'Al Ray')).toMatchObject({ draftPick: 20, team: 'NYJ' });
+        expect(problems).toEqual([expect.objectContaining({ line: 4, text: expect.stringContaining('The last line') })]);
+    });
+
+    it('keeps a quote inside a cell a character', () => {
+        const { players, problems } = picked({
+            '2026/boards/dan.csv': 'name,position,school,round,evaluation\nEd "Ace Lee,QB,X,1,\nBo Day,CB,Y,1,6\'2" and long\nCy Oak,WR,Z,1,\n',
+        });
+        expect(players.map(p => p.name).sort()).toEqual(['Bo Day', 'Cy Oak', 'Ed "Ace Lee']);
+        expect(problems).toEqual([]);
+    });
+
+    it('names the line of a quote that is never closed, and keeps the rows after it', () => {
+        const { players, problems } = picked({
+            '2026/boards/dan.csv': 'name,position,school,round\n"Al Ray,QB,X,1\nBo Day,CB,Y,1\n',
+        });
+        expect(players.map(p => p.name)).toContain('Bo Day');
+        expect(problems).toEqual([expect.objectContaining({ line: 2, text: expect.stringContaining('never closed') })]);
+    });
+
+    it('says when a cell that should not have lines runs over several', () => {
+        const { problems } = picked({
+            '2026/boards/dan.csv': 'name,position,school,round\n"Al Ray,QB,X,1\nBo Day,CB,Y,1\nCy",WR,Z,1\n',
+        });
+        expect(problems).toEqual([expect.objectContaining({ line: 2, text: expect.stringContaining('stray quote') })]);
     });
 });

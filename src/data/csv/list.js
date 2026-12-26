@@ -9,8 +9,17 @@ const SEEN = 'csv_file_list';
 
 export async function getText(get, url) {
     const res = await get(url, { cache: 'no-cache', signal: AbortSignal.timeout(TIMEOUT) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.text();
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+    return decoded(await res.arrayBuffer());
+}
+
+/** UTF-8, or what a German Excel writes as plain "CSV". */
+function decoded(bytes) {
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+        return new TextDecoder('windows-1252').decode(bytes);
+    }
 }
 
 /** A relative path inside the folder, and nothing else. */

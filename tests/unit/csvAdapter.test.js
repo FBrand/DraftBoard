@@ -7,9 +7,10 @@ const ADDRESS = 'https://example.org/data';
 const board = 'id,name,position,school,round,tier\n,Al Ray,QB,X,1,1\n';
 const files = { 'index.txt': '# boards\n2026/boards/consensus.csv\n2027/boards/dan.csv\n../secret.csv\nhttps://elsewhere.org/x.csv\n',
     '2026/boards/consensus.csv': board, '2027/boards/dan.csv': board.replace('Al Ray', 'Bo Day') };
+const body = content => ({ ok: true, status: 200, arrayBuffer: async () => new Uint8Array(Buffer.from(content)).buffer });
 const serve = (held = files) => vi.fn(async (url) => {
     const path = decodeURIComponent(url.replace(`${ADDRESS}/`, ''));
-    return path in held ? { ok: true, status: 200, text: async () => held[path] } : { ok: false, status: 404 };
+    return held[path] !== undefined ? body(held[path]) : { ok: false, status: 404 };
 });
 const make = (get = serve()) => createCsvAdapter({ address: ADDRESS, identity: () => 'v_1', fetch: get });
 
@@ -48,7 +49,7 @@ describe('the CSV backend', () => {
         const adapter = make(serve({ ...files, '2027/boards/dan.csv': undefined, 'index.txt': '2026/boards/consensus.csv\n2027/boards/gone.csv\n' }));
         expect(Object.keys(await adapter.load('players'))).toHaveLength(1);
         expect(await adapter.report.list()).toEqual([
-            { file: '2027/boards/gone.csv', line: null, text: 'Could not be read (HTTP 404).' },
+            { file: '2027/boards/gone.csv', line: null, text: 'Could not be read (HTTP 404).', missed: false },
         ]);
     });
 
@@ -59,6 +60,26 @@ describe('the CSV backend', () => {
         expect(list).toHaveLength(1);
         expect(list[0].text).toMatch(/Kevin Lea, WR, Miami \(FL\) may be Kevin Lee|Kevin Lee, WR, Miami may be Kevin Lea/);
         expect(await adapter.report.failure()).toBeNull();
+    });
+
+    it('asks twice for a file that did not arrive, then says so to whoever is looking', async () => {
+        const get = serve();
+        const flaky = vi.fn(async url => (url.endsWith('dan.csv') ? { ok: false, status: 503 } : get(url)));
+        const adapter = make(flaky);
+        expect(await adapter.report.failure()).toBe('Some data could not be read (2027/boards/dan.csv). Reload to try again.');
+        expect(flaky.mock.calls.filter(c => c[0].endsWith('dan.csv'))).toHaveLength(2);
+    });
+
+    it('keeps a listed file that is not there for the list', async () => {
+        const adapter = make(serve({ ...files, '2027/boards/dan.csv': undefined }));
+        expect(await adapter.report.failure()).toBeNull();
+        expect(await adapter.report.list()).toHaveLength(1);
+    });
+
+    it('reads a file a German Excel saved as plain CSV', async () => {
+        const latin = Buffer.from('name,position,school,round\nJos\u00e9 M\u00fcller,QB,X,1\n', 'latin1');
+        const adapter = make(serve({ 'index.txt': '2026/boards/dan.csv', '2026/boards/dan.csv': latin }));
+        expect(Object.values(await adapter.load('players')).map(p => p.n)).toEqual(['Jos\u00e9 M\u00fcller']);
     });
 
     it('says so once when the list cannot be read', async () => {
@@ -74,7 +95,7 @@ describe('the CSV backend', () => {
 
 describe('the host\x27s own listing', () => {
     const tree = { tree: [{ type: 'blob', path: 'data/2026/boards/dan.csv' }, { type: 'blob', path: 'README.md' }, { type: 'tree', path: 'data' }] };
-    const api = vi.fn(async () => ({ ok: true, text: async () => JSON.stringify(tree) }));
+    const api = vi.fn(async () => body(JSON.stringify(tree)));
 
     it('takes the folder\x27s files from the tree and reads them from raw', async () => {
         expect(await LISTINGS.github(api, 'me/repo/main/data')).toEqual([

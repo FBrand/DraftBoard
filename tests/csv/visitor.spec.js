@@ -170,8 +170,8 @@ test('a visitor\x27s tag stays in this browser', async ({ page }) => {
     await row().click();
     await avoid().click();
     await expect(avoid()).toHaveClass(/active/);
+    await expect(row().getByTitle('Avoid')).toBeVisible();
     await page.reload();
     await loaded(page);
-    await row().click();
-    await expect(avoid()).toHaveClass(/active/);
+    await expect(row().getByTitle('Avoid')).toBeVisible();
 });

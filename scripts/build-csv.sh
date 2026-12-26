@@ -18,7 +18,7 @@ VITE_FIREBASE_EMULATOR= VITE_FIREBASE_AUTH_EMULATOR= VITE_FIREBASE_STORAGE_BUCKE
 # Starting data of the local build, not of this one.
 rm -f "$OUT/seed-snapshot.json"
 if [ "${VITE_DATA_URL:-data/}" = data/ ]; then
-  (cd data-example && find . -name '*.csv' | sed 's|^\./||' | LC_ALL=C sort) | while IFS= read -r file; do
+  (cd data-example && find . -iname '*.csv' | sed 's|^\./||' | LC_ALL=C sort) | while IFS= read -r file; do
     mkdir -p "$OUT/data/$(dirname "$file")"
     cp "data-example/$file" "$OUT/data/$file"
     echo "$file"

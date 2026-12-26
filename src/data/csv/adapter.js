@@ -17,6 +17,16 @@ export function createCsvAdapter({ address, listing = 'index', identity, fetch: 
     let duplicates = null;
     const scopes = new Map();
 
+    /** A file that is there but did not arrive is asked for once more. */
+    const fetched = async (url) => {
+        try {
+            return await getText(get, url);
+        } catch (err) {
+            if (err.status === 404) throw err;
+            return getText(get, url);
+        }
+    };
+
     async function build() {
         const problems = [];
         let files = {};
@@ -24,9 +34,11 @@ export function createCsvAdapter({ address, listing = 'index', identity, fetch: 
             const list = await LISTINGS[listing](get, address);
             const texts = await Promise.all(list.filter(f => /\.csv$/i.test(f.path)).map(async (file) => {
                 try {
-                    return [file.path, await getText(get, file.url)];
+                    return [file.path, await fetched(file.url)];
                 } catch (err) {
-                    problems.push({ file: file.path, line: null, text: `Could not be read (${err.message}).` });
+                    // Listed and not there is for whoever keeps the files; anything
+                    // else leaves a hole that whoever is looking should know of.
+                    problems.push({ file: file.path, line: null, text: `Could not be read (${err.message}).`, missed: err.status !== 404 });
                     return null;
                 }
             }));
@@ -35,14 +47,21 @@ export function createCsvAdapter({ address, listing = 'index', identity, fetch: 
             console.warn(`Could not read the data at ${address}.`, err.message);
             problems.push({ file: null, line: null, fatal: true, text: `Could not read the data at ${address}. Reload to try again.` });
         }
-        // Loaded here and not at the top: the readers import the player
-        // registry, which imports the repository, which imports the backends.
-        const { compile } = await import('./compile');
-        const out = compile(files);
+        let out;
+        try {
+            // Loaded here and not at the top: the readers import the player
+            // registry, which imports the repository, which imports the backends.
+            const { compile } = await import('./compile');
+            out = compile(files);
+        } catch (err) {
+            console.warn('Could not make sense of the data.', err);
+            out = { collections: {}, seen: new Map(), problems: [{ file: null, line: null, fatal: true, text: `Could not make sense of the data at ${address}.` }] };
+        }
         out.problems.unshift(...problems);
         return out;
     }
-    const data = () => (built ??= build().catch((err) => { built = null; throw err; }));
+    // Once per page, failed or not: every collection asks.
+    const data = () => (built ??= build());
 
     async function load(path) {
         const { collections } = await data();
@@ -84,8 +103,14 @@ export function createCsvAdapter({ address, listing = 'index', identity, fetch: 
                 duplicates ??= (await import('./duplicates')).likelyDuplicates(out);
                 return [...out.problems, ...duplicates];
             },
-            /** The one message when nothing could be read, or null. */
-            failure: async () => (await data()).problems.find(p => p.fatal)?.text ?? null,
+            /** The one message for whoever is looking, when something is missing. */
+            async failure() {
+                const { problems } = await data();
+                const fatal = problems.find(p => p.fatal);
+                if (fatal) return fatal.text;
+                const missed = problems.filter(p => p.missed).map(p => p.file);
+                return missed.length ? `Some data could not be read (${missed.join(', ')}). Reload to try again.` : null;
+            },
         },
     };
 }

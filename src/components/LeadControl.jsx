@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ConfirmDialog } from './Dialogs';
 import Menu from './Menu';
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending, hasOwnDraft } from '../utils/roles';
-import { isShared, myId } from '../utils/session';
+import { isShared, myId, isSharedBuild } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/people';
 import { currentUser } from '../utils/auth';
@@ -59,7 +59,8 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
         status = 'Your own draft';
         actions = [{ label: 'Follow the live draft', onClick: () => onIndependent(false), title: 'Yours is kept as it is.' }];
     } else if (!canLead) {
-        status = holder ? `Following ${holderName}` : 'No live draft yet';
+        // Where nobody can ever lead, there is nothing to say about it.
+        status = holder ? `Following ${holderName}` : isSharedBuild() ? 'No live draft yet' : null;
         actions = goAlone;
     } else if (mine) {
         status = <strong>You are leading</strong>;

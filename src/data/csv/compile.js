@@ -119,7 +119,8 @@ export function compile(files) {
     // ---- every row of every file -------------------------------------------
     const rows = [];
     const add = (file, source, row) => {
-        const line = file.csv.lineOf(row.name);
+        // The picks come sorted by number, so the number tells two lines of one name apart.
+        const line = file.csv.lineOf(row.name, row.pickNumber);
         const entry = {
             ...row,
             id: String(row.id ?? '').trim() || null,
@@ -141,6 +142,7 @@ export function compile(files) {
             problem(file.path, 1, 'No "name" column in the first line.');
             continue;
         }
+        file.csv.problems.forEach(p => problem(file.path, p.line, p.text));
         const nameAt = file.csv.header.indexOf('name');
         file.csv.rows.slice(1).filter(r => !r.cells[nameAt] && r.cells.some(Boolean))
             .forEach(r => problem(file.path, r.line, 'A row without a name.'));

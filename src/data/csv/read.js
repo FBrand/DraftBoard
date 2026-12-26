@@ -1,58 +1,110 @@
 /** A data file's text: the separator settled, and which line each row is on. */
 import { csvField, parseCsvLine } from '../../utils/csvUtils';
 
-/** Records with the line each starts on; a quoted cell may run over several. */
-function records(text) {
-    const out = [];
-    let current = '', start = 0, open = false;
-    text.split(/\r?\n/).forEach((line, i) => {
-        if (!current) start = i + 1;
-        current = current ? `${current}\n${line}` : line;
-        if ((line.match(/"/g) || []).length % 2 === 1) open = !open;
-        if (!open) {
-            if (current.trim()) out.push({ text: current, line: start });
-            current = '';
-        }
-    });
-    if (current.trim()) out.push({ text: current, line: start });
-    return out;
+/** The index of the quote that closes the cell opened at `from`, or -1. */
+function closing(text, from) {
+    for (let i = from + 1; i < text.length; i += 1) {
+        if (text[i] !== '"') continue;
+        if (text[i + 1] !== '"') return i;
+        i += 1;
+    }
+    return -1;
 }
 
-const isComment = record => record.text.trim().startsWith('#');
+/**
+ * The records, with the line each starts on. A quote opens a cell only at the
+ * cell's start: a nickname or an inch mark inside one is just a character, and
+ * a quote nobody closes must not swallow the rest of the file.
+ */
+function records(text, separator) {
+    const out = [];
+    const unclosed = [];
+    let i = 0, line = 1;
+    while (i < text.length) {
+        const start = line;
+        const end = text.indexOf('\n', i);
+        const whole = text.slice(i, end < 0 ? text.length : end);
+        if (whole.trim().startsWith('#')) {
+            out.push({ comment: whole, line });
+            i += whole.length + 1;
+            line += 1;
+            continue;
+        }
+        const cells = [];
+        let cell = '', atStart = true;
+        for (;;) {
+            if (atStart && text[i] === '"') {
+                const close = closing(text, i);
+                if (close >= 0) {
+                    cell = text.slice(i + 1, close).replace(/""/g, '"');
+                    line += cell.split('\n').length - 1;
+                    i = close + 1;
+                    atStart = false;
+                    continue;
+                }
+                unclosed.push(line);
+            }
+            atStart = false;
+            if (i >= text.length || text[i] === '\n') { i += 1; line += 1; break; }
+            if (text[i] === separator) {
+                cells.push(cell);
+                cell = '';
+                i += 1;
+                atStart = true;
+                continue;
+            }
+            cell += text[i];
+            i += 1;
+        }
+        cells.push(cell);
+        if (cells.some(c => c.trim())) out.push({ cells, line: start });
+    }
+    return { out, unclosed };
+}
 
 /**
- * @returns {{text: string, header: string[], lineOf: (name: string) => number|null}}
- *   `text` is comma separated, whatever the file used.
+ * @returns {{text: string, header: string[], rows: Array<{cells, line}>,
+ *   problems: Array<{line, text}>, lineOf: (name: string, also?: string) => number|null}}
+ *   `text` is well-formed and comma separated, whatever the file was.
  */
 export function readCsv(raw) {
-    let list = records(String(raw ?? '').replace(/^\uFEFF/, ''));
-    const first = list.find(r => !isComment(r))?.text ?? '';
+    const source = String(raw ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    const first = source.split('\n').find(l => l.trim() && !l.trim().startsWith('#')) ?? '';
     const separator = first.includes(';') && !first.includes(',') ? ';' : ',';
-    if (separator === ';') {
-        list = list.map(r => (isComment(r) ? r
-            : { ...r, text: parseCsvLine(r.text, ';').map(csvField).join(',') }));
-    }
-    const header = parseCsvLine(list.find(r => !isComment(r))?.text ?? '').map(h => h.trim().toLowerCase());
+    const { out, unclosed } = records(source, separator);
 
-    const rows = list.filter(r => !isComment(r)).map(r => ({ cells: parseCsvLine(r.text).map(c => c.trim()), line: r.line }));
+    const rows = out.filter(r => r.cells).map(r => ({ cells: r.cells.map(c => c.trim()), line: r.line }));
+    const header = (rows[0]?.cells ?? parseCsvLine('')).map(h => h.toLowerCase());
+
+    const problems = unclosed.map(line => ({ line, text: 'A quote opened on this line is never closed.' }));
+    rows.slice(1).forEach(({ cells, line }) => {
+        if (cells.some((c, i) => c.includes('\n') && header[i] !== 'evaluation')) {
+            problems.push({ line, text: 'A cell runs over several lines: look for a stray quote.' });
+        }
+    });
+
     // Name -> the lines holding it, in order; built on the first question.
     let lines = null;
     return {
-        text: list.map(r => r.text).join('\n'),
+        text: out.map(r => r.comment ?? r.cells.map(csvField).join(',')).join('\n'),
         header,
         rows,
-        /** The next line not yet asked for that holds this name. */
-        lineOf(name) {
+        problems,
+        /** The next line not yet asked for that holds this name, and `also` where given. */
+        lineOf(name, also) {
             if (!lines) {
                 lines = new Map();
-                rows.forEach((r) => {
-                    new Set(r.cells).forEach((cell) => {
-                        if (!lines.has(cell)) lines.set(cell, []);
-                        lines.get(cell).push(r.line);
+                rows.forEach((row) => {
+                    new Set(row.cells).forEach((value) => {
+                        if (!lines.has(value)) lines.set(value, []);
+                        lines.get(value).push(row);
                     });
                 });
             }
-            return lines.get(String(name).trim())?.shift() ?? null;
+            const held = lines.get(String(name).trim());
+            if (!held) return null;
+            const at = also === undefined ? 0 : Math.max(0, held.findIndex(r => r.cells.includes(String(also))));
+            return held.splice(at, 1)[0]?.line ?? null;
         },
     };
 }
