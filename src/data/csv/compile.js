@@ -5,7 +5,7 @@
  * Loaded on demand by the adapter: the readers used here import the player
  * registry, which leads back to the backends.
  */
-import { readCsv } from './read';
+import { readCsv } from '../../utils/csvFile';
 import { identify } from './identity';
 import layouts from '../../../seed-data/depth_chart_rows.json';
 import { boardsFromFolder } from '../../utils/boardFolder';

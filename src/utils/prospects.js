@@ -6,6 +6,7 @@
  * removed list, so "restore" has something to restore from.
  */
 import { byId, createPlayer } from './playerRegistry';
+import { normalisedCsv } from './csvFile';
 import { markSeason, leaveSeason } from './seasonPlayers';
 import { readHidden, removeHidden, writeHidden } from '../data/prospectStore';
 import { viewedSeason } from './seasons';
@@ -79,7 +80,7 @@ export function parseProspectCSV(text) {
     // evaluation cell holds several lines inside one quoted field, and a
     // player's name may contain a comma. Splitting on "," and "\n" turned
     // both into gibberish.
-    let records = splitRecords(String(text ?? '').split(/\r?\n/))
+    let records = splitRecords(normalisedCsv(text).split('\n'))
         .filter(l => l.trim() && !l.trim().startsWith('#'));
     // Columns go by the header. Without one, somebody typed it: no id column.
     const header = records.length ? parseCsvLine(records[0]).map(h => h.trim().toLowerCase()) : [];

@@ -24,6 +24,7 @@
  * "+ Elite arm talent" would error the moment somebody typed it by hand.
  */
 import { parseCsvLine, csvField } from './csvUtils';
+import { normalisedCsv } from './csvFile';
 import { tagById, PLAYER_TAGS } from './playerTags';
 
 // THE board format — one file in, one file out. "+ Add Players" imports it too,
@@ -95,10 +96,6 @@ export const tagFromCell = (cell) => {
 };
 
 /**
- * One board, in rank order. `remarksFor(player)` supplies that board's voice;
- * pass nothing to export placement only.
- */
-/**
  * One board, in rank order. `entryFor(player)` supplies that board's tag and
  * placement, `remarksFor(player)` its voice; pass neither to export the pool
  * alone.
@@ -132,52 +129,12 @@ export function exportBoardCSV(players, { entryFor, remarksFor, matrixFor } = {}
     return rows.join('\n');
 }
 
-const num = (v) => {
-    const n = parseInt(String(v ?? '').trim(), 10);
-    return Number.isFinite(n) ? n : null;
-};
-
-/**
- * Reads a board file. Column order is taken from the header when there is one,
- * so a spreadsheet that reorders columns still imports; without a header the
- * documented order is assumed.
- */
-export function parseBoardCSV(text) {
-    const lines = String(text ?? '').split(/\r?\n/);
-    // A quoted cell may span lines, so the file is re-joined and split by the
-    // CSV parser rather than by newline alone.
-    const records = splitRecords(lines);
-    if (!records.length) return [];
-
-    const first = parseCsvLine(records[0]).map(h => h.trim().toLowerCase());
-    const hasHeader = first.includes('name');
-    // Without a header somebody typed it, and nobody types ids.
-    const columns = hasHeader ? first : BOARD_CSV_COLUMNS.filter(c => c !== 'id');
-    const body = hasHeader ? records.slice(1) : records;
-
-    return body.map(record => {
-        const cells = parseCsvLine(record);
-        const row = Object.fromEntries(columns.map((c, i) => [c, cells[i] ?? '']));
-        if (!String(row.name ?? '').trim()) return null;
-        return {
-            id: String(row.id ?? '').trim() || null,
-            round: num(row.round),
-            tier: num(row.tier),
-            name: String(row.name).trim(),
-            position: String(row.position ?? '').trim().toUpperCase(),
-            school: String(row.school ?? '').trim(),
-            tag: tagFromCell(row.tag),
-            remarks: parseRemarksCell(row.evaluation),
-        };
-    }).filter(Boolean);
-}
-
 /**
  * One object per line, by the header's names. Without a header somebody typed it,
  * and nobody types ids. A column the file does not have is left undefined.
  */
 export function parseNamedRows(text, columns) {
-    const records = splitRecords(String(text ?? '').split(/\r?\n/))
+    const records = splitRecords(normalisedCsv(text).split('\n'))
         .filter(r => r.trim() && !r.trim().startsWith('#'));
     const header = records.length ? parseCsvLine(records[0]).map(h => h.trim().toLowerCase()) : [];
     const named = header.includes('name');

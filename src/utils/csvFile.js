@@ -1,5 +1,8 @@
-/** A data file's text: the separator settled, and which line each row is on. */
-import { csvField, parseCsvLine } from '../../utils/csvUtils';
+/**
+ * The one reader of a CSV file's text: the separator settled, stray quotes made
+ * harmless, and which line each row is on. Every import goes through it.
+ */
+import { csvField, parseCsvLine } from './csvUtils';
 
 /** The index of the quote that closes the cell opened at `from`, or -1. */
 function closing(text, from) {
@@ -108,3 +111,6 @@ export function readCsv(raw) {
         },
     };
 }
+
+/** The text as well-formed, comma separated CSV. */
+export const normalisedCsv = raw => readCsv(raw).text;

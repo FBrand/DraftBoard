@@ -1,5 +1,6 @@
 import { pickNumberOf } from './draftPhase';
 import { csvField, parseCsvLine } from './csvUtils';
+import { normalisedCsv } from './csvFile';
 
 const COLUMNS = ['id', 'name', 'position', 'school', 'overall', 'team'];
 // Picks files written before the columns were renamed; the seed file is one.
@@ -28,7 +29,7 @@ export const serializeDraftState = (draftedPlayers, ourPicksLeft) => {
  * Robust against missing columns or incomplete data.
  */
 export const deserializeDraftState = (csvText) => {
-    const lines = csvText.trim().split("\n");
+    const lines = normalisedCsv(csvText).split("\n");
     let ourPicksLeft = [];
     const draftedPlayers = [];
     // Without a header somebody typed it, and nobody types ids.

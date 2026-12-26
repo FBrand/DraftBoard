@@ -1,5 +1,6 @@
 import { parseTier } from './boardRanking';
 import { parseCsvLine } from './csvUtils';
+import { normalisedCsv } from './csvFile';
 import { splitRecords, parseRemarksCell, tagFromCell } from './boardCsv';
 
 /**
@@ -37,7 +38,7 @@ const num = (v) => {
 };
 
 export const parseRankings = (csvText) => {
-    const records = splitRecords(String(csvText ?? '').trim().split(/\r?\n/))
+    const records = splitRecords(normalisedCsv(csvText).split('\n'))
         .filter(r => r.trim() && !r.trim().startsWith('#'));
     if (!records.length) return [];
 
