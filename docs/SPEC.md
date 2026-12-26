@@ -188,7 +188,9 @@ and the closing roster that next free agency starts from.
 There is no single act that moves everybody. The first expert to enter a season
 creates it; everyone after him joins the one already there. He gets a fresh,
 empty board on arrival, because a new draft class is new people. The roster
-carries forward; free agency starts from it.
+carries forward; free agency starts from it. A viewer can start a season for
+themselves. Once the experts' season of that year exists, the two are one
+season: the experts' work, with the viewer's own changes on top.
 
 **The first rollover into a season also creates the consensus board.** It has no
 author, so nobody's arrival would otherwise produce it, and a season without one
@@ -235,9 +237,8 @@ Switching, rolling over and rolling back all live in one Seasons screen.
 
 ## 6. Multiple experts
 
-**This section describes the app with a shared backend in multi user mode** 
-The backend is swappable and one of the options is none at all (§12.0); in a local-only
-deployment nothing here applies — no sign-in, no sharing, no official version.
+**This section describes the app where people can sign in.** The backend is
+swappable (§12.0). Where nobody can sign in, everybody is a viewer.
 
 Several analysts keep their own boards. A board has one author; the consensus
 board has none, because it is a consensus rather than written by a person. Analysts
@@ -483,7 +484,7 @@ it survives.
 
 The app runs against a swappable backend, and **one of the options is local only**. 
 Local-only and shared are deployments of one product, not two branches of
-it. §6 applies where there is a backend and is silent otherwise.
+it. Where nobody can sign in, everybody is a viewer (§6).
 Backends might be: Firebase, custom SQL based backend, static file (CSV) ingestion.
 A file backend is read-only: everybody sees what the files hold, nobody signs in,
 and what a visitor changes stays in their browser.
@@ -503,8 +504,8 @@ description had the override right but never said what it overrides.
 
 ### 12.2 Accounts: yes, unless it is the local version
 
-§6 is right. Invitation-based expert sign-in is required wherever there is a
-backend. The user guide's "no login and no server" is correct about a local-only
+§6 is right. A backend says whether sign-in is possible; where it is, it is by
+invitation. The user guide's "no login and no server" is correct about a local-only
 deployment and wrong as a statement about the app.
 
 ### 12.3 Rolling over creates a board per author
