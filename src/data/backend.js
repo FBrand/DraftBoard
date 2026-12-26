@@ -33,6 +33,7 @@ import { createLayeredAdapter } from './layeredAdapter';
 import { createCsvAdapter } from './csv/adapter';
 import { visitorId } from './csv/visitor';
 import { isExpert, currentUserId } from './who';
+import { viewerLayer } from './viewerLayer';
 
 export const BACKENDS = ['local', 'memory', 'firebase', 'csv'];
 
@@ -62,6 +63,7 @@ export function createAdapter(name = backendName()) {
                 // the precedence written down instead of implied by a merge of
                 // two anonymous halves.
                 canWrite: isExpert,
+                layer: viewerLayer,
                 onRemoteError: (path, err) => {
                     console.warn(`Could not read ${path} from the shared store.`, err?.code ?? err);
                 },
@@ -76,6 +78,7 @@ export function createAdapter(name = backendName()) {
             {
                 // Nobody writes the files; every change is this visitor's own.
                 canWrite: () => false,
+                layer: viewerLayer,
                 onRemoteError: (path, err) => console.warn(`Could not read ${path} from the data files.`, err?.message ?? err),
             },
         );

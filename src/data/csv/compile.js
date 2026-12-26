@@ -263,7 +263,8 @@ function writeBoards(year, inSeason, { put, problem, author, records, remarks })
 
     boardsFromFolder(folder).forEach((board, order) => {
         const file = bySlug.get(board.slug);
-        const boardId = `b_${year}_${board.slug}`;
+        // The consensus board has the id a rollover gives it (seasonChange.js).
+        const boardId = board.shared ? `b_consensus_${seasonId(year)}` : `b_${year}_${board.slug}`;
         const authorId = board.shared ? null : author(board.label);
         put('boards', boardId, boardFields.lean({
             slug: board.slug, label: board.label, authorId, ownerId: null, seasonId: seasonId(year), order,

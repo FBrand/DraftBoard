@@ -29,8 +29,10 @@ const PATIENCE = 10_000;
  *   published. Asked on every write, never captured: signing in happens while the
  *   app is running.
  * @param {Function} [options.onRemoteError]
+ * @param {object} [options.layer]  how `mine` lies over `shared` (viewerLayer);
+ *   without it a document of one's own simply replaces the other
  */
-export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
+export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: rules } = {}) {
     const shared = new Map();
     const mine = new Map();
     const listeners = new Map();
@@ -126,7 +128,9 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
     const view = (collection) => {
         const out = { ...(shared.get(collection) ?? {}) };
         Object.entries(mine.get(collection) ?? {}).forEach(([id, doc]) => {
-            if (doc === null) delete out[id]; else out[id] = doc;
+            if (doc === null) delete out[id];
+            else if (!out[id] || !rules) out[id] = doc;
+            else if (!rules.covered(collection, doc, out[id])) out[id] = rules.read(collection, out[id], doc);
         });
         return out;
     };
@@ -154,8 +158,10 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
     const keep = (changes) => {
         changes.forEach(({ collection, id, doc, merge }) => {
             const layer = { ...(mine.get(collection) ?? {}) };
-            const under = layer[id] ?? shared.get(collection)?.[id];
-            layer[id] = merge && doc ? { ...(under ?? {}), ...doc } : doc;
+            // A patch is applied to the document as it is shown.
+            const under = view(collection)[id];
+            const next = merge && doc ? { ...(under ?? {}), ...doc } : doc;
+            layer[id] = next && rules ? rules.write(collection, next, shared.get(collection)?.[id]) : next;
             mine.set(collection, layer);
         });
         rememberOwn();
@@ -286,6 +292,16 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError } = {}) {
                 mine.set(collection, rest);
                 rememberOwn({ now: true });
                 announce(collection);
+            },
+            /** Forgets everything of this person's own that `match(path, id)` names. */
+            forget(match) {
+                [...mine].forEach(([path, docs]) => {
+                    const left = Object.entries(docs).filter(([id]) => !match(path, id));
+                    if (left.length === Object.keys(docs).length) return;
+                    if (left.length) mine.set(path, Object.fromEntries(left)); else mine.delete(path);
+                    announce(path);
+                });
+                rememberOwn({ now: true });
             },
             /** Hears when the work cannot be kept (the error), and when it can again (null). */
             onSave(fn) {

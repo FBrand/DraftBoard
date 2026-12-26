@@ -159,6 +159,8 @@ export const seasonFields = renamer({
     roundSizes: 'r',
     // Its players carry their season markers, so a client may load only those.
     marked: 'm',
+    // Started by somebody who is not an expert, in their own browser.
+    madeHere: 'h',
 }, 'season');
 
 /** A board record — the placements live under it. `id` is the key. */
@@ -177,6 +179,7 @@ export const boardFields = renamer({
     // themselves, so another device can decide whether its cached 328 are
     // worth re-reading by looking at one document it already has.
     entriesStampedAt: 'u',
+    madeHere: 'h',
 }, 'board');
 
 /** A person. `id` is the key. */
