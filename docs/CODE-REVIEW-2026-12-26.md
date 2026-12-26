@@ -63,7 +63,7 @@ elsewhere:
 | D4 | Unused exports, files, style classes (some classes are built at run time: check before deleting) | removed `3229f9d`, `0be1163`, `d3ce898` |
 | D5 | About 250 lines for data older than anything live | needs you (Q4) |
 | D6 | Live Sync is out of scope but still built in | needs you (Q5) |
-| D7 | 58 fixed waits in tests: slow, and they fail under load | open |
+| D7 | 58 fixed waits in tests: slow, and they fail under load | open; most precede a check that nothing happens. Test duration: Q4 in the follow-ups |
 
 ## Questions
 

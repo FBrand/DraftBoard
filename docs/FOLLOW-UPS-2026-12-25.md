@@ -16,7 +16,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 | # | What | Detail |
 |---|---|---|
-| A1 | Test run is over your limits (10 min in all, Playwright 5, unit 1) | Unit 15 s. Full run 6.9 min at best, browser part 6.5; 12.8 min when the machine swaps. |
+| A1 | Test run is over your limits (10 min in all, Playwright 5, unit 1) | 26 Dec, quiet machine: 12.6 min in all, browser 11.1, unit 58 s beside the builds. With other work beside it: up to 16 min, and unit and database tests time out. See Q4. |
 | A2 | Unreliable tests | One database test (more than one batch) failed once; two browser tests need internet for Google fonts; `openPage` (viewer follows the lead) has failed twice; two private-board tests timed out under load. The shared tests left their pages open until 25 Dec (fixed). The two-page lead test failed under load only; its picks arrive late, not never, and its limit is now 90 s. |
 | A3 | Vulnerable packages on `firebase0.2` | 48 reported: 4 critical, 19 high. Without development packages: 1 critical, 5 high, all under `firebase`; the critical one belongs to a part the app does not import. The built bundle was not inspected. Separate, tested commit, as you asked. Clearing `vitest` needs a major upgrade. |
 | A4 | Stale documents | `ROADMAP.md` still lists rollover, duplicate merging and the draft board following the store as not started. The open parts of `BUGS.md` and the coverage summary are old pictures. |
@@ -66,6 +66,19 @@ bar sideways. `More` now holds Claim, Release and Rename, and an expert also has
   yours to choose.
 - No: it stays, and the bar scrolls.
 - Suggestion: move the tag filters to a line of their own.
+
+**Q4. The full test run takes 12.6 minutes; your limit is 10.** Speeding up
+single tests will not close the gap: a shared-build test spends its time seeding,
+loading and signing in.
+
+- Run only the layout, touch and menu tests a second time at phone size: saves
+  about 2 minutes, gives about 10.5. The other flows are then only tested with a
+  mouse at desktop size.
+- Also replace the fixed waits in the shared-build tests: saves perhaps 1 more
+  minute. Each one precedes a check that nothing happens and needs its own signal.
+- Leave it: 15 minutes is the point at which you would call it borderline, if the
+  Reviewer quoted you correctly ("10 is ok, 15 borderline, 20 too long").
+- Suggestion: the first, then the second if it is still over.
 
 ## Open until going live is closer
 
