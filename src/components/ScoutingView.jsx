@@ -538,12 +538,9 @@ export default function ScoutingView({ players }) {
     };
 
     /**
-     * Creates a board and, if a file was given, seeds it from that file.
-     *
-     * Seeding goes through the same parse the shipped rankings use, so a board
-     * started from a CSV is indistinguishable from one that shipped with the
-     * app — and an empty board is a real option: every player shows unranked
-     * until somebody places him.
+     * Creates a board and, if a file was given, imports it onto it. An empty
+     * board is a real option: every player shows unranked until somebody places
+     * him.
      */
     const handleCreateBoard = async ({ label, authorName, visibility, file }) => {
         // Whoever makes a PERSONAL board owns it from the start — the gap

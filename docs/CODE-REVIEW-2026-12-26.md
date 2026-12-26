@@ -28,12 +28,12 @@ elsewhere:
 | 2 | Sync put every team's undrafted signings on your roster (372 signings, 26 yours); live since 25 December | fixed `59f4f05` |
 | 3 | With full browser storage a visitor's changes showed as saved and were gone after a reload | fixed `8c3a8f3` |
 | 4 | Any error, full storage included, blanked the whole app | fixed `1c836fe` |
-| 5 | Another team than KC set in Settings: your picks are saved as KC and stop being yours | open |
-| 6 | Deleting a row in free agency hides its players | open |
-| 7 | UDFA counts a signing with no club as yours | open |
-| 8 | A failed first load shows an empty draft that the next action would write over everybody's picks | open |
-| 9 | The picks column assumes 259 picks whatever the round sizes are | open |
-| 10 | Two players of one name collide in the draft list and the UDFA panel | open |
+| 5 | Another team than KC set in Settings: your picks are saved as KC and stop being yours | fixed `9c57564` |
+| 6 | Deleting a row in free agency hides its players | fixed `9c57564` |
+| 7 | UDFA counts a signing with no club as yours | fixed `9c57564` |
+| 8 | A failed first load shows an empty draft that the next action would write over everybody's picks | fixed `c792827` |
+| 9 | The picks column assumes 259 picks whatever the round sizes are | fixed `9c57564` |
+| 10 | Two players of one name collide in the draft list and the UDFA panel | fixed `9c57564` |
 | 11 | "Start Clean Slate" reloads the shipped season; its test asserts nothing | **needs you** (Q1) |
 
 ## Patched over, or more complicated than needed
@@ -45,22 +45,22 @@ elsewhere:
 | S3 | 9 places | `window.location.reload()` as state refresh; tick counters and 13 disabled lint rules | observable stores | needs you (Q2) |
 | S4 | `RosterView`, `FreeAgencyView` | chart editing twice (cause of bug 6) | one hook; held back, the roster view is fragile | needs you (Q2) |
 | S5 | `ScoutingControls`, `ScoutingView`, `PlayerInfoModal` | domain logic in views, a second board editor | move into modules and split | needs you (Q2) |
-| S6 | 18 modules | one import cycle, with workarounds for it (a proxy, retyped constants) | `backend.js` stops importing auth | open |
-| S7 | `contract.js` | a contract no backend implements; 30 method probes against 7 capability checks | one shape, drop the delta fields | open |
-| S8 | `repository.js` | `commit` and `commitMany` are the same code twice | one calls the other | open |
+| S6 | 18 modules | one import cycle, with workarounds for it (a proxy, retyped constants) | `backend.js` stops importing auth | open; changes start-up order around sign-in, so it belongs in the plan of Q2 |
+| S7 | `contract.js` | a contract no backend implements; 30 method probes against 7 capability checks | one shape, drop the delta fields | open; same, Q2 |
+| S8 | `repository.js` | `commit` and `commitMany` are the same code twice | one calls the other | fixed `c440abf` |
 | S9 | `seed-firestore.mjs`, `data/csv/compile.js` | the same files turned into data twice | the seeder uses the compiler | needs you (Q3) |
-| S10 | `compile.js` | 290 lines in one function | split by section | open |
-| S11 | five places | five CSV readers | `data/csv/read.js` becomes the one | open |
-| S12 | 9 places | the same download code | one helper | open |
+| S10 | `compile.js` | 290 lines in one function | split by section | fixed `b2ef88e` |
+| S11 | five places | five CSV readers | one reader, `utils/csvFile.js` | fixed `0b002f9` |
+| S12 | 9 places | the same download code | one helper | fixed `6e9d7cf` |
 
 ## Misleading or dead
 
 | # | What | Status |
 |---|---|---|
-| D1 | The test workflow has never run on this branch, though it says every push runs it | open |
+| D1 | The test workflow has never run on this branch, though it says every push runs it | fixed `56cbfb5` |
 | D2 | Rules still allow writing two collections nothing uses | open; needs a rules deploy |
-| D3 | Comments that are now false, 27 doc blocks describing nothing, references to files on one machine | open |
-| D4 | Unused exports, files, style classes (some classes are built at run time: check before deleting) | open |
+| D3 | Comments that are now false, 27 doc blocks describing nothing, references to files on one machine | fixed `96fba27`, `efae4d8`; `build-player-facts.mjs` still reads two files that exist only in your main checkout: commit them or delete the script |
+| D4 | Unused exports, files, style classes (some classes are built at run time: check before deleting) | removed `3229f9d`, `0be1163`, `d3ce898` |
 | D5 | About 250 lines for data older than anything live | needs you (Q4) |
 | D6 | Live Sync is out of scope but still built in | needs you (Q5) |
 | D7 | 58 fixed waits in tests: slow, and they fail under load | open |
@@ -96,6 +96,11 @@ that used `master` or early test builds.
 - Yes: gone, and in the history if wanted again.
 - No: it stays as a proof of concept.
 - Suggestion: yes.
+
+## Left as it is, on purpose
+
+- The CSV compiler marks roster players with the build's team: the team is a
+  browser setting, which a compiler cannot know.
 
 ## Not checked
 
