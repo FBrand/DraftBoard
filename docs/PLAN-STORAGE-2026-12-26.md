@@ -28,9 +28,11 @@ backup file.
    is one file each. Limit: on the same document the last tab still wins, and an
    open tab does not see the other's change until it reloads.
 4. The queue with two tabs: both load the same waiting changes and both send
-   them, which writes the same value twice and is harmless. Each queue record
-   carries a version, and a tab removes only exactly what it sent, so one tab's
-   confirmation cannot delete a newer change the other saved for that document.
+   them. Each queue record carries a version. A tab removes only exactly what it
+   sent, so its confirmation cannot delete a newer change the other saved. Before
+   sending it reads the record again and skips it if the version is no longer the
+   one it holds, or an older value would be sent over a newer one. A change the
+   other tab makes while a send is already under way can still be overtaken.
 5. When saving fails, every build does the same: the change stays on screen with
    "your changes are not being kept". Without any storage the app still opens.
    This closes C2, A9 and A10.
