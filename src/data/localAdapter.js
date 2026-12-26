@@ -145,8 +145,13 @@ export const localAdapter = {
 
     /** Unsent writes left in the file a second store once kept beside this one. */
     takeUnsent() {
-        const unsent = readStored('db_own_local_v1')?.unsent ?? [];
-        return unsent.filter(c => c?.collection && c?.id !== undefined);
+        // Asked while the app starts: a browser that gives no storage must not stop it.
+        try {
+            const unsent = readStored('db_own_local_v1')?.unsent ?? [];
+            return unsent.filter(c => c?.collection && c?.id !== undefined);
+        } catch {
+            return [];
+        }
     },
 
     /** The queue holds them now, so the file goes. */

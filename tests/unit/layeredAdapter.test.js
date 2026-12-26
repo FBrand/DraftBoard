@@ -292,6 +292,16 @@ describe('what older files held is not lost on the way over', () => {
         expect(commit).toHaveBeenCalledWith('boards', [expect.objectContaining({ id: 'b_2' })]);
     });
 
+    it('lets the app start where the browser gives no storage at all', async () => {
+        const { localAdapter } = await import('../../src/data/localAdapter');
+        const blocked = vi.spyOn(globalThis.localStorage, 'getItem').mockImplementation(() => {
+            throw Object.assign(new Error('blocked'), { name: 'SecurityError' });
+        });
+
+        expect(() => createRepository(localAdapter)).not.toThrow();
+        blocked.mockRestore();
+    });
+
     it('keeps the local build\'s file until the queue holds its writes', async () => {
         const { localAdapter } = await import('../../src/data/localAdapter');
         localStorage.setItem('db_own_local_v1', JSON.stringify({ v: 4, mine: {}, unsent: [late] }));
