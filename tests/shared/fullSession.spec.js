@@ -93,5 +93,14 @@ for (const [build, base] of Object.entries(BUILDS)) {
         await (await chooser).setFiles(file);
         await reloading(page, () => page.getByRole('button', { name: 'Replace everything' }).click());
         await shows(page, hurt);
+
+        // A browser with nothing of theirs left: cleared, or deleted by Safari. They are somebody new.
+        const fresh = await visit(browser, base, 'roster');
+        await expect(fresh.locator('.roster-grid .rv-slot.filled').first()).toBeVisible({ timeout: 30_000 });
+        const other = fresh.waitForEvent('filechooser');
+        await manage(fresh, 'Import Full Session…');
+        await (await other).setFiles(file);
+        await reloading(fresh, () => fresh.getByRole('button', { name: 'Replace everything' }).click());
+        await shows(fresh, hurt);
     });
 }

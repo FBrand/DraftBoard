@@ -25,7 +25,9 @@ import useStoreNotices from './hooks/useStoreNotices';
 import useBoardAccess from './hooks/useBoardAccess';
 import Toast from './components/Toast';
 import { ConfirmDialog } from './components/Dialogs';
-import { exportSession, importSession, sessionFilename } from './utils/appSession';
+import { exportSession, importSession, leftOut, sessionFilename } from './utils/appSession';
+import { noteBackup } from './utils/backup';
+import { BackupDialog, BackupReminder } from './components/Backup';
 import { unidentified, withIds } from './utils/sessionIds';
 import { createRow } from './utils/reviewRow';
 import ImportModal from './components/ImportModal';
@@ -136,6 +138,7 @@ function App() {
   const [pendingImport, setPendingImport] = useState(null);
   // Loading the current state throws away current work, so it confirms first.
   const [pendingInit, setPendingInit] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
 
   React.useEffect(() => {
     rememberPref('draft_board_view', view);
@@ -145,6 +148,7 @@ function App() {
 
   const handleSessionExport = () => {
     downloadText(sessionFilename(), exportSession(), 'application/json');
+    noteBackup();
     setToast({ message: 'Full session exported.', tone: 'success' });
   };
 
@@ -235,6 +239,7 @@ function App() {
               have open, a season is what the work belongs to. */}
           {/* Only speaks up when there is something to say — see SyncStatus. */}
           <SyncStatus onExport={handleSessionExport} />
+          <BackupReminder onOpen={() => setBackupOpen(true)} />
           {/* Silent on a local build and for a viewer who never signs in. */}
           <SessionUser />
           <Menu
@@ -248,6 +253,7 @@ function App() {
                 : null,
               hasProblems ? { label: 'Data problems…', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
               { label: 'Seasons…', onClick: () => setSeasonOpen(true), title: 'Switch season, roll over to a new one, or roll back' },
+              { label: 'Backup…', onClick: () => setBackupOpen(true), title: 'Whether the browser keeps your data, and a copy of it' },
               { label: 'Export Full Session…', onClick: handleSessionExport, title: 'Every stage — draft, roster, FA, scouting — in one JSON file' },
               { label: 'Import Full Session…', file: { accept: '.json', onFile: handleSessionFile }, title: 'Replaces all current state' },
               { label: 'Load Current State', onClick: () => setPendingInit(true), title: 'The real offseason as it happened — completed draft and the roster it produced' },
@@ -335,6 +341,8 @@ function App() {
         />
       )}
 
+      {backupOpen && <BackupDialog onDownload={handleSessionExport} onClose={() => setBackupOpen(false)} />}
+
       {pendingImport?.old && (
         <ImportModal
           title="Import full session?"
@@ -354,7 +362,7 @@ function App() {
       {pendingImport && !pendingImport.old && (
         <ConfirmDialog
           title="Import full session?"
-          message={`Restoring "${pendingImport.name}" replaces your current draft, roster, free agency, and scouting data. This cannot be undone.`}
+          message={`Restoring "${pendingImport.name}" replaces your current draft, roster, free agency, and scouting data. This cannot be undone. ${leftOut(pendingImport.text) ?? ''}`}
           confirmLabel="Replace everything"
           onConfirm={() => applySessionImport()}
           onCancel={() => setPendingImport(null)}

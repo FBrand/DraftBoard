@@ -1,6 +1,7 @@
 import { repository } from '../data/repository';
 import { ownedKeys } from './appStorage';
 import { device } from '../data/device';
+import { forgetBackups } from './backup';
 
 /**
  * Wipes all app data. Callers reload afterwards, and a local build fills the
@@ -11,6 +12,7 @@ export async function wipeAppData() {
     ownedKeys().forEach(k => {
         try { localStorage.removeItem(k); } catch { /* ignore */ }
     });
+    forgetBackups();
     // The repository keeps an in-memory copy, so clearing the keys underneath
     // it is not enough — without this the wiped collections would come
     // straight back from memory.

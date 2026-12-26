@@ -19,6 +19,7 @@
 import { ownedKeys, isOwnedKey } from './appStorage';
 import { device } from '../data/device';
 import { repository } from '../data/repository';
+import { noteImported } from './backup';
 
 export const SESSION_VERSION = 1;
 
@@ -76,8 +77,66 @@ export function exportSession() {
         format: 'draftboard-session',
         version: SESSION_VERSION,
         exportedAt: new Date().toISOString(),
+        owner: { id: repository.identity(), expert: repository.isExpert() },
         data,
     }, null, 2);
+}
+
+/** Every identity a file's chart paths, and its unsent writes' paths, name. */
+function identitiesIn(data) {
+    const found = new Set();
+    const scopes = path => [...String(path).matchAll(/\/scopes\/([^/]+)/g)].forEach(([, id]) => { if (id !== 'official') found.add(id); });
+    Object.entries(data).forEach(([name, value]) => {
+        try {
+            if (OWN.test(name)) Object.keys(JSON.parse(value).mine ?? {}).forEach(scopes);
+            if (name === QUEUE) JSON.parse(value).forEach(w => scopes(w?.collection));
+        } catch { /* a damaged entry is refused further on */ }
+    });
+    return [...found];
+}
+
+/**
+ * How a file is taken by whoever is here: `rename`, an identity in it that
+ * becomes theirs; `own` and `queue`, whether the work of its own and its unsent
+ * writes are taken at all.
+ *
+ * An expert takes only their own: their next edit would publish somebody
+ * else's. A visitor takes a file's work as theirs; unsent writes are an
+ * expert's and go to that expert alone.
+ */
+export function takenFrom(parsed) {
+    const me = repository.identity();
+    const ids = identitiesIn(parsed.data);
+    const owner = parsed.owner?.id ?? (ids.length === 1 ? ids[0] : null);
+    const mine = !!owner && owner === me;
+    if (repository.isExpert()) {
+        // A file from before owners were written, holding nothing that names one, is nobody else's to publish either.
+        return { rename: null, own: mine, queue: mine };
+    }
+    return { rename: owner && me && !mine ? [owner, me] : null, own: true, queue: mine };
+}
+
+/** What a file holds that will be left out, in words; null when everything is taken. */
+export function leftOut(text) {
+    let parsed;
+    try { parsed = JSON.parse(text); } catch { return null; }
+    if (!parsed?.data) return null;
+    const { own, queue } = takenFrom(parsed);
+    const has = test => Object.keys(parsed.data).some(test);
+    const lost = [!own && has(k => OWN.test(k)) && 'its own changes', !queue && has(k => k === QUEUE) && 'its unsent changes'].filter(Boolean);
+    return lost.length ? `The file is not from this account, so ${lost.join(' and ')} are not taken; what you have stays.` : null;
+}
+
+/** `value` with the identity `from` turned into `to`, wherever it stands. */
+function renamed(value, from, to) {
+    if (typeof value === 'string') {
+        if (value === from) return to;
+        if (value.includes('/')) return value.split('/').map(part => (part === from ? to : part)).join('/');
+        return value.endsWith(`_${from}`) ? `${value.slice(0, -from.length)}${to}` : value;
+    }
+    if (Array.isArray(value)) return value.map(v => renamed(v, from, to));
+    if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renamed(v, from, to)]));
+    return value;
 }
 
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -135,10 +194,15 @@ export async function importSession(text) {
     if (!toWrite.length) throw new Error('Session file contained no recognizable DraftBoard data.');
 
     // The file replaces what is held, so that a stage it does not mention does
-    // not linger. All of it in one write: the database takes all or none.
-    const before = kept();
+    // not linger — for the parts it is taken for: what it may not bring leaves
+    // what is here alone. All of it in one write: the database takes all or none.
+    const { rename, own, queue } = takenFrom(parsed);
+    const taken = ([area]) => (area.startsWith('mine:') ? own : area.startsWith('queue:') ? queue : true);
+    const before = kept().filter(r => taken(r.key));
     const puts = new Map(toWrite.filter(([k]) => k.startsWith('db_') || DRAFT.test(k) || k === QUEUE)
         .flatMap(([k, v]) => recordsOf(k, JSON.parse(v)))
+        .filter(r => taken(r.key))
+        .map(r => (rename ? { key: r.key.map(part => renamed(part, ...rename)), doc: renamed(r.doc, ...rename) } : r))
         .map(r => [JSON.stringify(r.key), r]));
     const replace = (held, next) => [
         ...held.filter(r => !next.has(JSON.stringify(r.key))).map(r => ({ key: r.key, gone: true })),
@@ -146,7 +210,7 @@ export async function importSession(text) {
     ];
     await device.write(replace(before, puts));
     if (device.problem()) {
-        await device.write(replace(kept(), new Map(before.map(r => [JSON.stringify(r.key), r]))));
+        await device.write(replace(kept().filter(r => taken(r.key)), new Map(before.map(r => [JSON.stringify(r.key), r]))));
         throw new Error('The session could not be stored (is the browser full?). Nothing was changed.');
     }
 
@@ -156,5 +220,6 @@ export async function importSession(text) {
         settings.forEach(([k, v]) => localStorage.setItem(k, v));
     } catch { /* a setting that cannot be kept is a setting at its default */ }
 
+    noteImported();
     return { restored: toWrite.map(([k]) => k) };
 }

@@ -1,0 +1,61 @@
+/**
+ * What only this browser holds, and when it was last put in a file.
+ *
+ * A download can only be started: whether the file was saved, the app never
+ * learns. "Backed up" means started.
+ */
+import { device } from '../data/device';
+
+const KEY = 'backup_v1';
+const DAY = 86_400_000;
+const QUIET = 7 * DAY;
+
+/** Areas of the device store that exist nowhere else. Unsent writes are counted from the queue itself. */
+const onlyHere = area => area === 'local' || area === 'draft' || area.startsWith('mine:');
+
+const read = () => {
+    try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }
+};
+const listeners = new Set();
+const save = (state) => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* full: the reminder is what is lost */ }
+    listeners.forEach(fn => fn());
+};
+
+/** Hears of changes to what backupState() says. Returns how to stop. */
+export function followBackup(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+}
+
+/** Starts noting changes. After the app's own start: what hydration writes is not anybody's change. */
+export function watchBackups() {
+    device.onWrite((changes) => {
+        if (!changes.some(c => onlyHere(c.key[0]))) return;
+        const now = Date.now();
+        const state = read();
+        save({ ...state, since: state.since ?? now, last: now });
+    });
+}
+
+/** A file holding everything was downloaded. */
+export const noteBackup = () => save({ at: Date.now() });
+/** What is here came out of a file, so a file holds it. */
+export const noteImported = () => save({ at: read().at });
+export const notNow = () => save({ ...read(), quiet: Date.now() });
+export const forgetBackups = () => {
+    try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+};
+
+/**
+ * `at`: when the last download was started. `due`: since when there is work a
+ * file does not hold, once that is worth saying; otherwise null.
+ */
+export function backupState(now = Date.now()) {
+    const { at = null, since, last = 0, quiet } = read();
+    const unsent = device.versions('queue:').map(v => v / 1000);
+    const oldest = Math.min(since ?? Infinity, ...unsent);
+    // "Not now" lasts a week, and after it only something new brings the line back.
+    const hushed = quiet && (now - quiet < QUIET || Math.max(last, ...unsent) <= quiet);
+    return { at, due: now - oldest > DAY && !hushed ? oldest : null };
+}

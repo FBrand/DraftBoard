@@ -13,6 +13,7 @@ import { requestPersistentStorage } from './utils/appStorage'
 // from everywhere already, so importing them here adds no edge to the graph.
 import { repository } from './data/repository'
 import { bindSharedSettings } from './data/settingsBinding'
+import { watchBackups } from './utils/backup'
 
 // Ask before the app writes anything: every board and every evaluation lives
 // in localStorage, which a browser is otherwise free to evict under disk
@@ -29,6 +30,7 @@ requestPersistentStorage()
 async function boot() {
   try {
     const result = await repository.start()
+    watchBackups()
     if (result?.hydrated) {
       console.info(`Loaded the shipped ${result.season?.year ?? ''} data: ${result.documents} documents.`)
       // The repository caches per collection, and hydration wrote underneath it.

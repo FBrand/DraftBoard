@@ -38,6 +38,7 @@ export function createDeviceStore(backing, {
     let highest = 0;   // the latest version seen, so that a clock set back changes nothing
     let page = 0;   // a send begun before the last open() answers to nobody
     const listeners = new Set();
+    const writers = new Set();
     const noteKey = `${NOTE}${tab}`;
 
     const report = (error) => {
@@ -109,6 +110,7 @@ export function createDeviceStore(backing, {
     /** Applies `changes` ({ key, doc } or { key, gone: true, ifV? }) as one. */
     function write(changes) {
         if (!changes.length) return Promise.resolve();
+        writers.forEach(fn => fn(changes));
         changes.forEach((change) => {
             const stamped = { ...change, doc: copy(change.doc), v: nextVersion() };
             apply(stamped);
@@ -172,6 +174,7 @@ export function createDeviceStore(backing, {
         queued = [];
         problem = null;
         read = true;
+        highest = 0;   // a new page learns it again from what it reads
     }
 
     const all = () => [...records.values()].flatMap(byId => [...byId.values()]);
@@ -199,6 +202,14 @@ export function createDeviceStore(backing, {
         },
         /** Whether the database has been read: without that, what is here is not what is kept. */
         readable: () => read,
+        /** Hears of every write made through this page. */
+        onWrite(fn) {
+            writers.add(fn);
+            return () => writers.delete(fn);
+        },
+        /** The versions of everything in areas of that name's beginning. */
+        versions: prefix => [...records].filter(([k]) => JSON.parse(k)[0].startsWith(prefix))
+            .flatMap(([, byId]) => [...byId.values()].map(r => r.v)),
         /** What stops changes being kept, or null. */
         problem: () => problem,
         /** Hears when the changes cannot be kept (the error), and when they can again (null). */

@@ -60,7 +60,8 @@ describe('exporting a session', () => {
             own_draft_s_2026: '{"on":true}',
             pending_writes_v1: '[{"collection":"boards","id":"b1","doc":{"l":"x"}}]',
         };
-        await put(all);
+        // Unsent writes go only to whoever's file it is.
+        await importSession(JSON.stringify({ format: 'draftboard-session', version: 1, owner: { id: 'local' }, data: all }));
         expect(Object.keys(held()).sort()).toEqual(Object.keys(all).sort());
         expect(JSON.parse(held().db_own_firebase_v1)).toEqual(JSON.parse(all.db_own_firebase_v1));
     });

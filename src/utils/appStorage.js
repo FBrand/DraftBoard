@@ -65,7 +65,27 @@ export function ownedKeys() {
  * Session is the only copy that survives the browser being wrong.
  */
 export function requestPersistentStorage() {
+    // Firefox asks the person, so there it waits for their click (askToKeep).
+    if (/firefox/i.test(globalThis.navigator?.userAgent ?? '')) return;
+    askToKeep();
+}
+
+/** 'granted', 'open' or 'unsupported'. Shows nothing to anybody. */
+export async function keptByBrowser() {
     try {
-        navigator.storage?.persist?.().catch(() => {});
-    } catch { /* not supported — the app works either way */ }
+        if (!navigator.storage?.persisted) return 'unsupported';
+        return await navigator.storage.persisted() ? 'granted' : 'open';
+    } catch {
+        return 'unsupported';
+    }
+}
+
+/** Asks the browser to keep this data: 'granted', 'refused' or 'unsupported'. */
+export async function askToKeep() {
+    try {
+        if (!navigator.storage?.persist) return 'unsupported';
+        return await navigator.storage.persist() ? 'granted' : 'refused';
+    } catch {
+        return 'unsupported';
+    }
 }
