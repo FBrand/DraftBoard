@@ -31,6 +31,10 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A13 | A refused write replaces a newer unanswered one of the same record in the saved queue (rare) | A reload at that moment forgets the newer edit. Older than the restructure. |
 | A14 | The first board switch after a page load shows every player unplaced for about 0.1 s | Seen by the Reviewer on the shared build; cause not found. Before the restructure the page reloaded there. |
 | A15 | "Start Clean Slate" is removed from the menu (26 Dec) | To be rebuilt for several users and several seasons. |
+| A16 | Six files import each other in a loop: `seasons`, `seasonInit`, `rosterState`, `chartState`, `permissions`, `boardRegistry` (was 18) | Code review S6. |
+| A17 | Tests still wait fixed times | Code review D7. Slow, and they fail under load. |
+| A18 | Never reviewed: the second half of `firestore.rules` line by line, phone performance, the look beyond the headers. Complexity not re-measured since the restructure | From the code review of 26 Dec. |
+| A19 | `scripts/build-player-facts.mjs` reads two files that exist only in the main checkout | Your answer (26 Dec): keep them local. |
 
 ## B. Going live
 
