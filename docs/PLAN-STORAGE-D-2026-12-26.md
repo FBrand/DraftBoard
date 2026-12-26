@@ -34,8 +34,8 @@ days of use without visiting.
 
 ## The reminder
 
-A line beside the save notice, "Not backed up: changes since <date>", opening the
-dialog. It shows only when **this browser holds work that exists nowhere else**,
+A line beside the save notice, "Not backed up: changes since <date>", with "Back
+up" (opens the dialog) and "Not now". Pictures: `plan-storage-d/`. It shows only when **this browser holds work that exists nowhere else**,
 changed since the last download, and the oldest such change is **more than a day
 old**. It has a **Not now**: gone for 7 days, and back only if something changed
 since. The date of the last backup stays in the dialog.
