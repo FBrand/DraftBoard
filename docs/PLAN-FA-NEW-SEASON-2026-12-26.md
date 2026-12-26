@@ -39,12 +39,24 @@ starts a season of their own, or on the local and CSV versions.
 ## How, without a rules change
 
 Any expert may already take a maintainer role nobody holds (SPEC §6). The
-rollover takes the two roles, writes the two charts and gives the roles back.
-Holding a role it looks again, and writes only a board that is still not there,
-so a second rollover cannot lay its own over the first.
-If the tab closes in between, the creating expert is left as maintainer and can
-press "Release". If two experts start the same year at once, the second finds
-the role taken and writes nothing.
+rollover takes the two roles, writes the two charts and gives the roles back,
+waiting for the store at each step:
+
+1. Read `maintainers`; claim; wait until the claim is answered; check that the
+   store names this expert.
+2. Holding the role, read the official chart from the store again. If it has
+   rows, only release.
+3. Write rows and bands; wait until none of them is queued or in flight; only
+   then release.
+
+So a second rollover writes nothing, whether it comes while the first holds the
+role or after it has released it. If two claim at the same instant, the second
+one's claim is refused and shows as "changes the database refused"; accepted.
+
+**Offline, or a write that does not land:** the rollover does not wait for ever.
+It finishes, nothing is released, and the creating expert stays maintainer, so
+no half-written board is handed over. They can press "Make official" or
+"Release".
 
 ## SPEC (needs your yes before it is edited)
 
@@ -74,7 +86,9 @@ marked: claim, write, release.
 
 - Unit: the two official charts after a creating rollover; nothing without an
   official roster, over an existing chart, or for a held role; nothing for a
-  viewer.
+  viewer. With a store that answers late, the release goes out only after the
+  last chart write is acknowledged; a second creator arriving after the release
+  writes nothing.
 - Browser, shared: after the first expert's rollover "Official" holds the last
   official roster's players on Free Agency and none on Roster, no write is
   refused and nobody is left maintaining. A second expert's rollover changes
