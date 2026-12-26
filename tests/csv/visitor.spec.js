@@ -175,3 +175,16 @@ test('a visitor\x27s tag stays in this browser', async ({ page }) => {
     await loaded(page);
     await expect(row().getByTitle('Avoid')).toBeVisible();
 });
+
+test('a draft that cannot be read is not written over', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('csv:own_draft_s_2026',
+        JSON.stringify({ on: true, draftedPlayers: [null], ourPicksLeft: [1], currentPick: 1 })));
+    await open(page, 'draft');
+    await expect(page.getByText('The draft could not be read')).toBeVisible();
+    const held = () => page.evaluate(() => window.localStorage.getItem('own_draft_s_2026'));
+    const before = await held();
+    expect(before).toContain('[null]');
+    await page.locator('.left-panel .player-card').first().click();
+    await page.waitForTimeout(500);
+    expect(await held()).toBe(before);
+});

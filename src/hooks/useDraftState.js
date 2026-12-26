@@ -229,10 +229,19 @@ export const useDraftState = () => {
     // Settled at load: switching reloads the page.
     const alone = useRef(false);
 
+    // What could not be read must not be written over: saving an empty draft
+    // clears the picks of everybody it does not list.
+    const unreadable = useRef(false);
+    const unread = useCallback((error) => {
+        console.error('Could not read the draft:', error);
+        unreadable.current = true;
+        setRefusal({ message: 'The draft could not be read, so it cannot be changed. Reload to try again.' });
+    }, []);
+
     // A season you are only looking at is a record. The lead's draft is shared,
     // so it also closes when the season viewers see has moved past it. Somebody
     // following has nothing of his own to change.
-    const editable = useCallback(() => canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
+    const editable = useCallback(() => !unreadable.current && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
         && (!repository.isLive() || iAmLead(seasonId()) || alone.current), [seasonId]);
 
     const saveHistory = useCallback(() => {
@@ -316,15 +325,15 @@ export const useDraftState = () => {
 
                         setRemotePicks(Array.isArray(parsedState.remotePicks) ? parsedState.remotePicks : []);
 
-                    } catch {
-                        console.warn("Corrupted localStorage, using fresh data");
+                    } catch (error) {
+                        unread(error);
                         setPlayers(parsedPlayers);
                     }
                 } else {
                     setPlayers(parsedPlayers);
                 }
             } catch (error) {
-                console.error("Error loading data:", error);
+                unread(error);
             } finally {
                 setLoading(false);
             }
