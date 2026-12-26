@@ -9,7 +9,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 | # | What |
 |---|---|
-| N3 | No sign-in means everybody is a viewer (`PLAN-NOLOGIN-2026-12-26.md`): live since 27 Dec (`90e7044`), includes season rollover on the CSV build. |
+| N3 | No sign-in means everybody is a viewer (`PLAN-NOLOGIN-2026-12-26.md`): live since 26 Dec (`90e7044`), includes season rollover on the CSV build. |
 | N4 | Your item: viewing the official roster or free agency while not maintaining it makes the switcher jump right (1243 px on Roster, 1172 px on Free Agency at 1600 px wide). Needs its own plan. |
 | N5 | Your item: visibility in your yellow style everywhere, owner in the older white one, clearly distinguishable. Needs its own plan. |
 | N6 | Your item: a new season creates the official free agency, empty. Needs its own plan, a rules change and your go for the rules deploy. |
@@ -35,11 +35,11 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A13 | A refused write replaces a newer unanswered one of the same record in the saved queue (rare) | A reload at that moment forgets the newer edit. Older than the restructure. |
 | A14 | The first board switch after a page load shows every player unplaced for about 0.1 s | Seen by the Reviewer on the shared build; cause not found. Before the restructure the page reloaded there. |
 | A15 | "Start Clean Slate" is removed from the menu (26 Dec) | To be rebuilt for several users and several seasons. |
-| A16 | (fixed: no import loop left, measured 27 Dec over 168 files) Six files imported each other in a loop | Code review S6. |
+| A16 | (fixed: no import loop left, measured 26 Dec over 168 files) Six files imported each other in a loop | Code review S6. |
 | A17 | Tests still wait fixed times | Code review D7. Slow, and they fail under load. |
 | A18 | Never reviewed: the second half of `firestore.rules` line by line, phone performance, the look beyond the headers. Complexity not re-measured since the restructure | From the code review of 26 Dec. |
 | A19 | `scripts/build-player-facts.mjs` reads two files that exist only in the main checkout | Your answer (26 Dec): keep them local. |
-| A20 | Oversized functions, measured 27 Dec: `createRepository` 710 lines, `ScoutingView` 413 lines and complexity 63, `ScoutingControls` complexity 69, the roster chart screen 361 lines; 15 functions over 150 lines | Named in the review summary, never fixed. |
+| A20 | Oversized functions, measured 26 Dec: `createRepository` 710 lines, `ScoutingView` 413 lines and complexity 63, `ScoutingControls` complexity 69, the roster chart screen 361 lines; 15 functions over 150 lines | Named in the review summary, never fixed. |
 | A21 | 12 lint rules switched off in the source (13 at the review) | Part of review S3, which was reported done. Mostly hook dependency lists. |
 | A22 | A corrected player name never reaches Roster or Free Agency, for anybody | The charts show the name stored in the slot (`formatName.js`, `DepthChartGrid`). Found by the Reviewer. |
 
