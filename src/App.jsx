@@ -31,6 +31,8 @@ import { createRow } from './utils/reviewRow';
 import ImportModal from './components/ImportModal';
 import { resetTo, INIT_SEEDED, INIT_CLEAN } from './utils/appInit';
 import useUrlParam from './hooks/useUrlParam';
+import ErrorBoundary from './components/ErrorBoundary';
+import { rememberPref } from './utils/prefs';
 
 const TABS = [
   { id: 'fa', label: '💰 Free Agency' },
@@ -134,7 +136,7 @@ function App() {
   const [pendingInit, setPendingInit] = useState(null); // INIT_SEEDED | INIT_CLEAN | null
 
   React.useEffect(() => {
-    localStorage.setItem('draft_board_view', view);
+    rememberPref('draft_board_view', view);
   }, [view]);
 
   const unread = useStoreNotices(loading, setToast);
@@ -257,6 +259,8 @@ function App() {
         </div>
       </div>
 
+      {/* Keyed by stage, so leaving a broken one clears the message. */}
+      <ErrorBoundary key={view} onExport={handleSessionExport}>
       {/* Like Roster, doesn't gate on Draft's loading state — masterPlayers/
           draftedPlayers are only used for name-display metadata, same as
           RosterView, and work fine with whatever's available so far. */}
@@ -322,6 +326,7 @@ function App() {
       {view === 'roster' && (
         <RosterView masterPlayers={players} draftedPlayers={draftedPlayers} currentPick={currentPick} onInfoOpen={setInfoPlayer} />
       )}
+      </ErrorBoundary>
 
       <PlayerInfoModal
         key={infoPlayer?.name ?? 'none'}

@@ -16,6 +16,7 @@ import { reconcileDraft } from '../utils/draftReconcile';
 import { openSetup } from '../utils/seasonInit';
 import { viewedSeason } from '../utils/seasons';
 import { getColumnOrder } from '../utils/appSettings';
+import { rememberPref } from '../utils/prefs';
 
 // Which season's copy of this stage. Read at call time, never cached: the
 // answer changes when somebody switches season, and a stage holding the
@@ -122,6 +123,8 @@ chimeAudio.volume = 0.4;
 
 const chopAudio = new Audio(`${import.meta.env.BASE_URL}chiefs_tomahawk_chop.mp3`);
 chopAudio.volume = 0.6;
+
+const NOT_KEPT = { message: 'Your own draft cannot be saved: this browser\'s storage is full.' };
 
 export const useDraftState = () => {
     // The rankings pool, resolved against the registry once at load — see
@@ -376,14 +379,14 @@ export const useDraftState = () => {
         if (!loading && acted.current) {
             acted.current = false;
             const state = { players, ourPicksLeft, currentPick, draftedPlayers, yourPicks, remotePicks };
-            if (alone.current) writeOwnDraft(seasonId(), { ...state, on: true });
-            else writeDraft(seasonId(), state);
+            if (!alone.current) writeDraft(seasonId(), state);
+            else if (!writeOwnDraft(seasonId(), { ...state, on: true })) setRefusal(NOT_KEPT);
         }
     }, [players, ourPicksLeft, currentPick, draftedPlayers, yourPicks, remotePicks, loading]);
 
     // Persist Live Sync setting
     useEffect(() => {
-        localStorage.setItem(IS_LIVE_SYNC_KEY, isLiveSync);
+        rememberPref(IS_LIVE_SYNC_KEY, isLiveSync);
     }, [isLiveSync]);
 
     /** Whether a pick is already recorded for him, whatever the card says. */
@@ -612,7 +615,8 @@ export const useDraftState = () => {
     const setIndependent = useCallback((on, { fresh = false } = {}) => {
         const sid = seasonId();
         const own = (fresh ? null : readOwnDraft(sid)) ?? { draftedPlayers, ourPicksLeft, currentPick, remotePicks };
-        writeOwnDraft(sid, { ...own, on });
+        // Without it the reloaded page would not have the draft, so it stays.
+        if (!writeOwnDraft(sid, { ...own, on })) { setRefusal(NOT_KEPT); return; }
         window.location.reload();
     }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, seasonId]);
 

@@ -16,6 +16,7 @@ import { draftYear } from '../utils/appSettings';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../utils/draftPhase';
 import usePlayerTags from '../hooks/usePlayerTags';
+import { rememberPref } from '../utils/prefs';
 
 // Owns all Draft-view-local UI state (focus mode, sidebar toggles, modals) —
 // previously lived at App level, which doesn't scale as more top-level
@@ -87,7 +88,7 @@ export default function DraftView({
     const [showRightSidebar, setShowRightSidebar] = useState(false);
 
     React.useEffect(() => {
-        localStorage.setItem('draft_board_focus', isFocusMode);
+        rememberPref('draft_board_focus', isFocusMode);
     }, [isFocusMode]);
 
     const currentPickData = remotePicks.find(p => p.overall === currentPick);
