@@ -57,7 +57,15 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 ## Needs you
 
-Nothing now.
+**Q3. The Scouting header does not fit an ordinary laptop.** At 1280 pixels it
+is 188 pixels too wide, so `Undo` and `More` are reached only by scrolling the
+bar sideways. `More` now holds Claim, Release and Rename, and an expert also has
+"Maintain it" in the bar. Not new, measured by the Reviewer on 26 December.
+
+- Yes, change it: something moves to a second line or into `More`; which is
+  yours to choose.
+- No: it stays, and the bar scrolls.
+- Suggestion: move the tag filters to a line of their own.
 
 ## Open until going live is closer
 
