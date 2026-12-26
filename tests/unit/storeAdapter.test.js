@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createStoreAdapter } from '../../src/data/storeAdapter';
+import { createRepository } from '../../src/data/repository';
 import { fromLegacyAdapter } from '../../src/data/contract';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
 
@@ -181,5 +182,27 @@ describe('a read that failed', () => {
         load.mockImplementation(real);
         expect(await adapter.load(BOARD)).toEqual({ p1: { r: 1 } });
         expect(errors).toHaveLength(1);
+    });
+});
+
+describe('when the browser has no room for his own work', () => {
+    it('says so rather than showing it as saved, and recovers when there is room', async () => {
+        const repo = createRepository(adapter);
+        const real = globalThis.localStorage.setItem.bind(globalThis.localStorage);
+        const full = vi.spyOn(globalThis.localStorage, 'setItem').mockImplementation((key, value) => {
+            if (key.startsWith('db_own')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+            real(key, value);
+        });
+        const tick = () => new Promise(r => setTimeout(r, 5));
+
+        await repo.set(BOARD, 'p_1', { r: 5 });
+        await tick();
+        expect(repo.syncState()).toMatchObject({ state: 'failed', unsaved: true });
+        expect(repo.syncState().advice).toMatch(/not being kept/);
+
+        full.mockRestore();
+        repo.retryNow();
+        await tick();
+        expect(repo.syncState().state).toBe('saved');
     });
 });

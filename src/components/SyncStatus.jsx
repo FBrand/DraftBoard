@@ -61,7 +61,7 @@ export default function SyncStatus({ onExport }) {
     }
 
     const refusedCount = sync.refused ?? 0;
-    const label = {
+    const label = sync.unsaved ? 'Changes are not being kept' : {
         saving: 'Saving…',
         retrying: `${sync.pending} unsaved — retrying`,
         failed: refusedCount
@@ -90,9 +90,13 @@ export default function SyncStatus({ onExport }) {
                     <button type="button" className="ap-link" onClick={() => retryNow()}>
                         Try again
                     </button>
-                    <button type="button" className="ap-link" onClick={onExport}>
-                        Save to a file
-                    </button>
+                    {/* The file is written from the browser's storage, which
+                        is what did not take these. */}
+                    {!sync.unsaved && (
+                        <button type="button" className="ap-link" onClick={onExport}>
+                            Save to a file
+                        </button>
+                    )}
                 </>
             )}
 
@@ -101,7 +105,7 @@ export default function SyncStatus({ onExport }) {
                 offering to lose work that was never actually lost. A refused
                 write is different: it can neither land nor leave, and it sits
                 on top of what the store says until somebody drops it. */}
-            {sync.state === 'failed' && (
+            {sync.state === 'failed' && !sync.unsaved && (
                 <button type="button" className="ap-link" onClick={() => setConfirmingDiscard(true)}>
                     Discard them
                 </button>

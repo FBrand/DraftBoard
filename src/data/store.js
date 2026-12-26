@@ -139,6 +139,15 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
     // eslint-disable-next-line no-unused-vars
     const bare = ({ src, ...change }) => change;
 
+    // A full browser must not break a write, and must not pass for a saved one.
+    const saveListeners = new Set();
+    let saveError = null;
+    const saved = (error) => {
+        if (!error && !saveError) return;
+        saveError = error;
+        saveListeners.forEach(fn => fn(error));
+    };
+
     const writeOwn = () => {
         pending = null;
         try {
@@ -148,7 +157,8 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
                 stranded,
                 v: 4,
             }));
-        } catch { /* a full quota must not break a write */ }
+            saved(null);
+        } catch (err) { saved(err); }
     };
     const rememberOwn = ({ now = false } = {}) => {
         if (now) { if (pending) clearTimeout(pending); writeOwn(); return; }
@@ -425,6 +435,16 @@ export function createStore(backend, { onWatchError, canWrite } = {}) {
                 announce(collection);
             }
         },
+
+        /** Hears when this person's own work cannot be kept (the error), and when it can again (null). */
+        onOwnSave(fn) {
+            saveListeners.add(fn);
+            if (saveError) fn(saveError);
+            return () => saveListeners.delete(fn);
+        },
+
+        /** Writes this person's own work now. */
+        saveOwn() { rememberOwn({ now: true }); },
 
         stranded() {
             return [...stranded];

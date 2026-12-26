@@ -771,8 +771,12 @@ export function createRepository(adapter = localAdapter) {
 
     const keyOf = (collection, id) => `${collection}\u0000${id}`;
 
+    // This person's own work that the browser would not keep.
+    let unsaved = null;
+
     /** What the UI shows: are we saved, saving, behind, or beaten. */
     function syncState() {
+        if (unsaved) return { state: 'failed', unsaved: true, pending: pending.size, refused: 0, error: null, advice: unsaved };
         const stranded = adapter.store?.stranded().length ?? 0;
         if (stranded && !refused.size && !pending.size && !inFlight && !gaveUp) {
             return { state: 'stranded', stranded, pending: 0, refused: 0, error: null, advice: null };
@@ -1060,6 +1064,7 @@ export function createRepository(adapter = localAdapter) {
 
     /** Try again now, from a button. */
     function retryNow() {
+        adapter.store?.saveOwn?.();
         gaveUp = false;
         lastAdvice = null;
         // Refusals come back into the queue, because "the world may have
@@ -1303,6 +1308,12 @@ export function createRepository(adapter = localAdapter) {
     // Anything left from a previous visit is picked up before anything else
     // happens, so a reload resumes rather than forgets.
     restoreQueue();
+    adapter.store?.onOwnSave?.((error) => {
+        unsaved = error
+            ? 'This browser\'s storage is full, so your changes are not being kept. Free some space, then try again.'
+            : null;
+        announce();
+    });
 
     return {
         ready, readyVia, ensureLoaded, docs, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, follow, get, all, query,
