@@ -464,24 +464,6 @@ test.describe('what he plays and where he stands', () => {
     }
 });
 
-test.describe('session and init', () => {
-    test('a clean slate empties every stage and survives a reload', async ({ page }) => {
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-
-        await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-        await page.getByRole('menuitem', { name: /Start Clean Slate/i }).click();
-        // It asks first — this is the one irreversible action.
-        await page.getByRole('button', { name: 'Start clean' }).click();
-        await page.waitForTimeout(1500);
-
-        await page.reload();
-        await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
-        await gotoTab(page, 'draft');
-        await expect(page.locator('.view-tab.active')).toHaveText(TABS.draft);
-    });
-});
-
 test.describe('the draft board in normal view', () => {
     test('scrolls down its own column without taking the side panels with it', async ({ page }) => {
         await openWarm(page, 'draft', { full: true });

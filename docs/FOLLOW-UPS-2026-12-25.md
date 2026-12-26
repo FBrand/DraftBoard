@@ -28,6 +28,9 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A10 | Where storage is blocked, the notice says it is full | Same cause as A9. |
 | A11 | A page reload during sign-in, seen twice in a test, not reproduced in about 100 repeats | Probably `App.jsx` reloading for another season; a trace there now says which two seasons. |
 | A12 | `seed-data/roster_2025_end.csv` and the script that builds it feed nothing since the setup script reads `data-example/` | Delete both, or keep for next season. |
+| A13 | A refused write replaces a newer unanswered one of the same record in the saved queue (rare) | A reload at that moment forgets the newer edit. Older than the restructure. |
+| A14 | The first board switch after a page load shows every player unplaced for about 0.1 s | Seen by the Reviewer on the shared build; cause not found. Before the restructure the page reloaded there. |
+| A15 | "Start Clean Slate" is removed from the menu (26 Dec) | To be rebuilt for several users and several seasons. |
 
 ## B. Going live
 

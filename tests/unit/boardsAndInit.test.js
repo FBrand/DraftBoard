@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
 import {
-    getInitMode, setInitMode, resetTo, INIT_SEEDED, INIT_CLEAN,
+    wipeAppData,
 } from '../../src/utils/appInit';
 import { loadState, saveState, makeEntry } from '../../src/utils/scoutingState';
 import { allBoards } from '../../src/utils/boardRegistry';
@@ -19,26 +19,6 @@ beforeEach(async () => {
     await seedApp();
 });
 
-describe('which way the app comes back up', () => {
-    // `shouldSeed()` is gone with the seeding it gated. The app does not seed
-    // at all now — a local store is filled from the snapshot the seeder built —
-    // so what survives here is the MODE, which still decides whether a wipe
-    // comes back up with the shipped data or empty.
-    it('comes up in seeded mode by default', () => {
-        expect(getInitMode()).toBe(INIT_SEEDED);
-    });
-
-    it('remembers a clean slate', () => {
-        setInitMode(INIT_CLEAN);
-        expect(getInitMode()).toBe(INIT_CLEAN);
-    });
-
-    it('treats anything it does not recognise as seeded rather than empty', () => {
-        localStorage.setItem('draftboard_init_mode', 'nonsense');
-        expect(getInitMode()).toBe(INIT_SEEDED);
-    });
-});
-
 describe('wiping', () => {
     // Every collection is a path under db_. The per-stage keys these used to
     // name belonged to the pre-repository shapes, and nothing writes them.
@@ -54,7 +34,7 @@ describe('wiping', () => {
         const board = allBoards()[0];
         saveState(board.id, { version: 1, entries: [makeEntry('Arvell Reese', 'EDGE')] });
 
-        resetTo(INIT_CLEAN);
+        wipeAppData();
 
         stageKeys.forEach(k => expect(localStorage.getItem(k), k).toBeNull());
         // The boards are the ones that got left behind before, because their
@@ -62,19 +42,11 @@ describe('wiping', () => {
         expect(localStorage.getItem(`db_boards/${board.id}/entries`)).toBeNull();
     });
 
-    it('keeps the init mode itself, which is what the reload reads', () => {
-        resetTo(INIT_CLEAN);
-        expect(getInitMode()).toBe(INIT_CLEAN);
-
-        resetTo(INIT_SEEDED);
-        expect(getInitMode()).toBe(INIT_SEEDED);
-    });
-
     it('empties the repository’s memory too, not only the keys under it', () => {
         // Clearing storage alone left the in-memory copy intact, so the wiped
         // collections came straight back on the next read.
         expect(allBoards().length).toBeGreaterThan(0);
-        resetTo(INIT_CLEAN);
+        wipeAppData();
         expect(repository.all('boards')).toEqual([]);
     });
 });
