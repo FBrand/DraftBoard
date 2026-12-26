@@ -191,6 +191,9 @@ function locate(doc, handle) {
 
 
 
+/** Where a player's remarks are, those of records merged into theirs included. */
+export const remarkPaths = playerId => (playerId ? [playerId, ...mergedIds(playerId)].map(remarksPath) : []);
+
 /**
  * Loads the remarks for the players named, so a synchronous read can answer.
  *

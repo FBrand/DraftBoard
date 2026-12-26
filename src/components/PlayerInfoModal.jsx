@@ -8,7 +8,8 @@ import useBoardRankings from '../hooks/useBoardRankings';
 import { allBoards, boardById, boardBySlug } from '../utils/boardRegistry';
 import { voiceName } from '../utils/people';
 import { currentSeason, listSeasons } from '../utils/seasons';
-import { myVoice, remarksFor, voicesFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
+import { myVoice, remarksFor, voicesFor, addRemark, removeRemark, openEvaluations, remarkPaths } from '../utils/evaluations';
+import useStoreChanges from '../hooks/useStoreChanges';
 
 // The player card, opened by right-click / long-press on a player anywhere
 // OUTSIDE Scouting — the draft board, UDFA, and the Roster/FA depth charts.
@@ -51,9 +52,6 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     // into past scouting is the point of keeping old boards at all.
     const [boardList] = useState(() => allBoards());
     const [boards, setBoards] = useState(() => Object.fromEntries(boardList.map(b => [b.id, scoutingState.loadState(b.id)])));
-    // Bumped when a remark is written, so the list re-reads. Remarks live in
-    // their own collection, not in this component's state.
-    const [remarkTick, setRemarkTick] = useState(0);
 
     // Nothing may be saved over a board that was never read.
     useEffect(() => {
@@ -100,6 +98,7 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
         return (asked && ranked.find(p => p.id === asked)) || { ...player, id: asked };
     }, [player, asked, ranked]);
     const playerId = asked;
+    const remarksChanged = useStoreChanges(remarkPaths(playerId));
 
     // Load this player's remarks when the card opens.
     //
@@ -121,10 +120,7 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     // followed: a remark is not a draft pick, and a listener per open card
     // for something written on another screen is not worth the stream.
     useEffect(() => {
-        if (!playerId) return undefined;
-        let cancelled = false;
-        openEvaluations([playerId]).then(() => { if (!cancelled) setRemarkTick(t => t + 1); });
-        return () => { cancelled = true; };
+        if (playerId) openEvaluations([playerId]);
     }, [playerId]);
 
     /**
@@ -190,9 +186,9 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
             // Mine first, then by name: the one you are most likely to be
             // looking for, and a stable order for the rest.
             .sort((a, b) => (a.voiceId === me ? -1 : b.voiceId === me ? 1 : a.label.localeCompare(b.label)));
-        // remarkTick: the store changed under us.
+        // The count stands for what is in the store.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [player, playerId, remarkTick]);
+    }, [player, playerId, remarksChanged]);
 
 
     /**
@@ -219,9 +215,8 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     const myId = myVoice();
     const remarks = useMemo(
         () => (myId && playerId ? remarksFor(myId, playerId) : []),
-        // remarkTick is the dependency that matters — the store changed.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [myId, playerId, remarkTick],
+        [myId, playerId, remarksChanged],
     );
 
     const handleAddRemark = useCallback((kind, text) => {
@@ -229,13 +224,11 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
         // Stamped with the CURRENT season, not the season of the board being
         // looked at: a note written today is a note from today.
         addRemark(myId, playerId, kind, text, currentSeason()?.id ?? null);
-        setRemarkTick(t => t + 1);
     }, [myId, playerId]);
 
     const handleRemoveRemark = useCallback((remarkId) => {
         if (!myId || !playerId) return;
         removeRemark(myId, playerId, remarkId);
-        setRemarkTick(t => t + 1);
     }, [myId, playerId]);
 
     if (!player) return null;

@@ -9,7 +9,7 @@ import ImportModal from './ImportModal';
 import {
     loadState, saveState, defaultState, followState, followPath,
     loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
-    canPublish,
+    canPublish, paths as chartPaths,
     formRows, deletePositionRow,
     SPECIALIST_IDS, hasRosterSourceAdapter, fetchAdapterRoster, parseHTMLToRoster
 } from '../utils/rosterState';
@@ -34,6 +34,8 @@ import useUndoableState from '../hooks/useUndoableState';
 import { TEAM_CONFIG } from '../constants';
 import { downloadText } from '../utils/download';
 import { readCsvFile } from '../utils/csvFile';
+import useStoreChanges from '../hooks/useStoreChanges';
+import { MAINTAINERS } from '../utils/roles';
 
 function CounterBox({ label, val, max, status, isLast, maxLabel }) {
     return (
@@ -56,17 +58,15 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     // the blocking bootstrap screen are in this view's menu instead.
     const [seeding, setSeeding] = useState(() => loadState() === null);
     const [pendingImport, setPendingImport] = useState(null);
-    // Drawn again when the maintainer changes: publishing follows him.
-    const [, setRoleHeard] = useState(0);
     const [isSignModalOpen, setIsSignModalOpen] = useState(false);
     const [isPasting, setIsPasting] = useState(false);
     const [pastedHtml, setPastedHtml] = useState('');
     const [addPositionPhase, setAddPositionPhase] = useState(null); // 'offense' | 'defense' | null
     const [showResetConfirm, setShowResetConfirm] = useState(false);
     const [toast, setToast] = useState(null); // { message, tone }
-    // Bumped after anything touches the official chart. The bar reads through
-    // the store, which React has no way to notice on its own.
-    const [officialTick, setOfficialTick] = useState(0);
+    // The official bar and the publish button read the store while drawing, and
+    // publishing follows whoever maintains the chart.
+    useStoreChanges([MAINTAINERS, ...chartPaths()]);
     // Stable identity: Toast's auto-dismiss timer keys off this, so an inline
     // arrow would restart the countdown on every render.
     const dismissToast = useCallback(() => setToast(null), []);
@@ -296,7 +296,6 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             setToast({ message: 'Could not publish this roster as official.', tone: 'error' });
             return;
         }
-        setOfficialTick(t => t + 1);
         setToast({ message: 'This is now the official roster.', tone: 'success' });
     };
 
@@ -308,7 +307,6 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         }
         const fresh = loadState();
         if (fresh) history.reset(fresh);
-        setOfficialTick(t => t + 1);
         setToast({
             message: result.displaced
                 ? `Took the official roster — ${result.displaced} player${result.displaced === 1 ? '' : 's'} moved to the cut panel.`
@@ -325,7 +323,6 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         }
         const fresh = loadState();
         if (fresh) history.reset(fresh);
-        setOfficialTick(t => t + 1);
         setToast({
             message: result.filled ? `Filled ${result.filled} empty slot${result.filled === 1 ? '' : 's'} from official.` : 'Nothing to fill — every slot official has is already taken.',
             tone: result.filled ? 'success' : 'info',
@@ -483,7 +480,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             )}
 
             <MaintainerControl seasonId={viewedSeason()?.id ?? null} role="rosterState"
-                label="official roster" onChange={() => setRoleHeard(n => n + 1)} />
+                label="official roster" />
             <OfficialBar
                 stageLabel="roster"
                 isOwn={isOwn()}
@@ -495,7 +492,6 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 onAdopt={handleAdopt}
                 onFill={handleFill}
                 displacedCount={countDisplaced()}
-                key={officialTick}
             />
 
             <DepthChartGrid

@@ -4,7 +4,7 @@ import { MAINTAINERS, roleId, holderOf, iHold, maintains, pendingOn, claim, rele
 import { readOwnDraft } from '../data/ownDraft';
 import { isShared } from './session';
 
-export { draftLead, iAmLead, claimLead, releaseLead, leadPending, followMaintainers };
+export { draftLead, iAmLead, claimLead, releaseLead, leadPending, followMaintainers, MAINTAINERS };
 
 export const mayPublish = maintains;
 

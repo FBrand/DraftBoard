@@ -2,7 +2,7 @@
  * One stage's depth chart in the store: the roster's and free agency's are kept,
  * followed, saved and published the same way.
  */
-import { readChart, writeChart, hasChart, chartVersion, rowsPath, bandsPath } from '../data/depthChartStore';
+import { readChart, writeChart, hasChart, chartVersion, rowsPath, bandsPath, OFFICIAL } from '../data/depthChartStore';
 import { repository } from '../data/repository';
 import { viewedSeason } from './seasons';
 import { canEdit } from './permissions';
@@ -30,6 +30,12 @@ const seasonId = () => viewedSeason()?.id ?? null;
  * @param {boolean} [options.isRoster]  it has a practice squad, and its reserve is injured reserve
  */
 export function createChartState(stage, { isRoster = false } = {}) {
+    /** Every collection a view of this chart reads: your own and the official one. */
+    function paths() {
+        const sid = seasonId();
+        return [rowsPath, bandsPath].flatMap(path => [path(stage, sid), path(stage, sid, OFFICIAL)]);
+    }
+
     /** What `followState` would watch now: it changes with the season and the person. */
     function followPath() {
         const sid = seasonId();
@@ -84,6 +90,7 @@ export function createChartState(stage, { isRoster = false } = {}) {
 
     return {
         ...official,
+        paths,
         followPath,
         followState,
         hasSavedState,

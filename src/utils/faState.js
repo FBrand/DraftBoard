@@ -14,7 +14,7 @@ import { createChartState, STATE_VERSION } from './chartState';
 
 const chart = createChartState('fa_state_v1');
 export const {
-    followPath, followState, hasSavedState, saveState,
+    paths, followPath, followState, hasSavedState, saveState,
     loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
 } = chart;
 export { STATE_VERSION };

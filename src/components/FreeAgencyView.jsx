@@ -29,14 +29,14 @@ import UnrankedModal from './UnrankedModal';
 import { setFacts } from '../utils/playerRegistry';
 import { downloadText } from '../utils/download';
 import { readCsvFile } from '../utils/csvFile';
+import useStoreChanges from '../hooks/useStoreChanges';
+import { MAINTAINERS } from '../utils/roles';
 
 // Needs + candidates snapshot — not a signing tracker (see faState.js).
 // Renders the same DepthChartGrid Roster uses, against FA's own candidate
 // pool. Roster's real depth chart is read fresh on every render (cheap,
 // always current) purely to compute need indicators — never written to.
 function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
-    // Drawn again when the maintainer changes: publishing follows him.
-    const [, setRoleHeard] = useState(0);
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [pendingImport, setPendingImport] = useState(null);
     const [addPositionPhase, setAddPositionPhase] = useState(null);
@@ -46,10 +46,9 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     const isMobile = useIsMobile();
     const [zoomLevel, setZoomLevel] = useState(1);
 
-    // Every write goes through setState, so wrapping it here is all undo needs.
-    // Bumped after anything touches the official board, which the bar reads
-    // through the store — React cannot notice that on its own.
-    const [officialTick, setOfficialTick] = useState(0);
+    // The official bar and the publish button read the store while drawing, and
+    // publishing follows whoever maintains the chart.
+    useStoreChanges([MAINTAINERS, ...faState.paths()]);
     const [officialNote, setOfficialNote] = useState(null);
     const [toast, setToast] = useState(null);
     const dismissToast = useCallback(() => setToast(null), []);
@@ -281,7 +280,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 board is the normal case here and official is what the show
                 settled on. Same three actions as the roster, same component. */}
             <MaintainerControl seasonId={viewedSeason()?.id ?? null} role="fa_state_v1"
-                label="official free agency board" onChange={() => setRoleHeard(n => n + 1)} />
+                label="official free agency board" />
             <OfficialBar
                 stageLabel="free agency board"
                 isOwn={faState.isOwn()}
@@ -291,14 +290,12 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 canPublish={canEdit({ kind: 'stage' }) && canPublish() && mayPublish(viewedSeason()?.id, 'fa_state_v1')}
                 onPublish={() => {
                     const ok = faState.publishOfficial(state);
-                    setOfficialTick(t => t + 1);
                     setOfficialNote(ok ? 'This is now the official free agency board.' : 'Could not publish it.');
                 }}
                 onAdopt={() => {
                     const result = faState.adoptOfficial();
                     const fresh = faState.loadState();
                     if (fresh) history.reset(fresh);
-                    setOfficialTick(t => t + 1);
                     setOfficialNote(result
                         ? (result.displaced
                             ? `Took the official board — ${result.displaced} candidate${result.displaced === 1 ? '' : 's'} moved to the cut panel.`
@@ -309,13 +306,11 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                     const result = faState.fillFromOfficial();
                     const fresh = faState.loadState();
                     if (fresh) history.reset(fresh);
-                    setOfficialTick(t => t + 1);
                     setOfficialNote(result
                         ? (result.filled ? `Filled ${result.filled} empty slot${result.filled === 1 ? '' : 's'} from official.` : 'Nothing to fill.')
                         : 'There is no official board to fill from.');
                 }}
                 displacedCount={faState.countDisplaced()}
-                key={officialTick}
             />
             {officialNote ? <div className="official-bar-note" role="status">{officialNote}</div> : null}
             <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />

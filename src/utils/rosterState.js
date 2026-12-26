@@ -65,7 +65,7 @@ export const POS_TRANSLATIONS = {
 
 const chart = createChartState('rosterState', { isRoster: true });
 export const {
-    followPath, followState, loadState, saveState,
+    paths, followPath, followState, loadState, saveState,
     loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
 } = chart;
 export { STATE_VERSION };

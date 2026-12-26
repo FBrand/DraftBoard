@@ -33,9 +33,11 @@ import { followAdmins, followInvites, isAdminEmail } from '../utils/people';
 import { isShared } from '../utils/session';
 import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
-import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations } from '../utils/evaluations';
+import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations, remarkPaths } from '../utils/evaluations';
 import { downloadText } from '../utils/download';
 import { readCsvFile } from '../utils/csvFile';
+import useStoreChanges from '../hooks/useStoreChanges';
+import { MAINTAINERS } from '../utils/roles';
 
 const TAG_FILTERS = [
     { id: 'all', label: 'All' },
@@ -110,11 +112,8 @@ export default function ScoutingView({ players }) {
     // the board — tapping a player looked like it did nothing. Present it as
     // a modal there instead. Still fully editable: this is Scouting.
     const { showRanking, showSidePanel } = useScoutingLayout();
-    // An archived board is a record of what somebody thought at the time. The
-    // store refuses the write either way; this is what stops the controls
-    // offering a change that will not happen.
-    // Who holds the shared board decides what may be edited; heard, so drawn again.
-    const [, setRoleHeard] = useState(0);
+    // Who holds the shared board decides what may be edited.
+    useStoreChanges([MAINTAINERS]);
     const readOnly = !canEdit({
         kind: 'placement', ownerId: boardById(activeBoard)?.ownerId, shared: !boardById(activeBoard)?.authorId,
     });
@@ -186,44 +185,34 @@ export default function ScoutingView({ players }) {
     // Remarks belong to whoever wrote them, not to the board — so they survive
     // the board freezing, and one man's view of a player runs across every
     // season he watches him. See utils/evaluations.js.
-    const [remarkTick, setRemarkTick] = useState(0);
     const seasons = listSeasons();
     // Mine, not the board's. What is shown here while building a board is
     // what THIS analyst has written; everybody else's is on the player card,
     // grouped by author, which is what SPEC.md asks for.
     const ownerId = myVoice();
-    // A remark collection is per player and is not loaded until somebody asks
-    // for that player. Against localStorage the synchronous read below answers
-    // straight away; against a store that answers later it returns nothing, and
-    // the card shows an analyst no remarks on a player he has written about.
-    // Asking, then bumping the tick, is what the tick is for.
+    const selectedRemarksChanged = useStoreChanges(remarkPaths(selectedId));
+    // A player's remarks are loaded when somebody asks for him; their arrival,
+    // and every change to them, draws the card again.
     useEffect(() => {
-        if (!selectedId) return undefined;
-        let cancelled = false;
-        openEvaluations([selectedId]).then(() => { if (!cancelled) setRemarkTick(t => t + 1); });
-        return () => { cancelled = true; };
+        if (selectedId) openEvaluations([selectedId]);
     }, [selectedId]);
 
     const selectedRemarks = useMemo(
         () => (ownerId && selectedId ? remarksFor(ownerId, selectedId) : []),
+        // The count stands for what is in the store.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [ownerId, selectedId, remarkTick],
+        [ownerId, selectedId, selectedRemarksChanged],
     );
 
     const handleAddRemark = (kind, text) => {
-        const id = selectedId;
-        if (!ownerId || !id) return;
+        if (!ownerId || !selectedId) return;
         // Stamped with the CURRENT season, not the board's: a note written
         // today is a note from today, even while an old board is on screen.
-        addRemark(ownerId, id, kind, text, currentSeason()?.id ?? null);
-        setRemarkTick(t => t + 1);
+        addRemark(ownerId, selectedId, kind, text, currentSeason()?.id ?? null);
     };
 
     const handleRemoveRemark = (remarkId) => {
-        const id = selectedId;
-        if (!ownerId || !id) return;
-        removeRemark(ownerId, id, remarkId);
-        setRemarkTick(t => t + 1);
+        if (ownerId && selectedId) removeRemark(ownerId, selectedId, remarkId);
     };
 
     const visiblePlayers = useMemo(() => {
@@ -528,7 +517,7 @@ export default function ScoutingView({ players }) {
 
                 {boardById(activeBoard) && !boardById(activeBoard).authorId && (
                     <MaintainerControl seasonId={boardById(activeBoard).seasonId} role="consensus"
-                        label="shared board" onChange={() => setRoleHeard(n => n + 1)} />
+                        label="shared board" />
                 )}
 
                 {/* Only the actual owner — matches what firestore.rules

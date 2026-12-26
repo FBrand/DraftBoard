@@ -10,11 +10,11 @@ import { currentUser } from '../utils/auth';
  * Who publishes the consensus board or an official chart, and the way to take
  * or give up that role. Experts on the shared build only.
  */
-export default function MaintainerControl({ seasonId, role, label, onChange }) {
+export default function MaintainerControl({ seasonId, role, label }) {
     const shown = isShared() && isExpert() && !!seasonId;
     const [, setHeard] = useState(0);
     const [releasing, setReleasing] = useState(false);
-    const again = () => { setHeard(n => n + 1); onChange?.(); };
+    const again = () => setHeard(n => n + 1);
 
     useEffect(() => {
         if (!shown) return undefined;
