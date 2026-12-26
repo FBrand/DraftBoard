@@ -16,22 +16,29 @@ So two things have to be solved: the **limit** (about 5 MB) and the browser
 IndexedDB, the browser's persistent-storage permission shown to the user, and a
 backup file.
 
-1. One small module replaces the three users of localStorage for data: the local
-   store, the layered store's own work, and the repository's queue of unsent
-   writes. One record per document; one database per build. No new dependency.
+1. One small module replaces the four users of localStorage for data: the local
+   store, the layered store's own work, the repository's queue of unsent writes,
+   and a viewer's own draft (`ownDraft.js`, `own_draft_<season>`). One record per
+   document; one database per build. No new dependency.
 2. Everything is loaded into memory at start, so reading stays as it is. The two
    places that read storage when they are created (the queue and own work) move
    behind start.
 3. Writes are per document, several together in one transaction. Two tabs then no
-   longer overwrite each other's own work, which today is one file each.
-4. When saving fails, every build does the same: the change stays on screen with
+   longer overwrite each other's own work on **different** documents, which today
+   is one file each. Limit: on the same document the last tab still wins, and an
+   open tab does not see the other's change until it reloads.
+4. The queue with two tabs: both load the same waiting changes and both send
+   them, which writes the same value twice and is harmless. Each queue record
+   carries a version, and a tab removes only exactly what it sent, so one tab's
+   confirmation cannot delete a newer change the other saved for that document.
+5. When saving fails, every build does the same: the change stays on screen with
    "your changes are not being kept". Without any storage the app still opens.
    This closes C2, A9 and A10.
-5. Deletion: the app says whether the browser granted persistence (it asks today
+6. Deletion: the app says whether the browser granted persistence (it asks today
    and throws the answer away), and offers a backup file. Export Full Session is
    its base and keeps reading today's files.
-6. Small settings (view, focus, team, viewed season) stay in localStorage.
-7. `storageBudget.js` and `seasonStorage.js` (396 lines) exist because of the
+7. Small settings (view, focus, team, viewed season) stay in localStorage.
+8. `storageBudget.js` and `seasonStorage.js` (396 lines) exist because of the
    5 MB and go, as far as nothing else needs them.
 
 ## The main risk
@@ -49,6 +56,10 @@ c. The local build, and moving existing data over.
 d. Persistence shown, backup file.
 e. Remove the size handling.
 
+Moving data over (step c, and own work and the queue in b): a page still open on
+the old version keeps writing to localStorage after the copy. Entries that
+changed since the copy are copied again at the next start.
+
 Each step gets its tests; 69 test files use localStorage, so shared helpers come
 first.
 
@@ -61,8 +72,15 @@ Firestore's own offline cache: it would add a second queue beside the app's.
 1. **Data people already have:** copy it over, or start fresh? Recommended:
    copy, once, into an empty database, keeping the old entries for one release.
    Starting fresh is less work, and viewers lose what they did.
-2. **Backup:** a download button is enough, or also an automatic copy to a folder
-   you choose? The automatic one works only in Chrome and Edge on a computer.
-   Recommended: the download first.
+2. **Backup, and what can still be lost.** No browser storage is safe from the
+   person clearing it, and a browser may refuse persistence.
+   - *Download button, with a reminder of how old the last backup is:* everything
+     changed since the last download is gone if the data is cleared, or dropped
+     by a browser that refused persistence.
+   - *Also an automatic copy to a folder you choose:* at most the changes not yet
+     written out are lost. Chrome and Edge on a computer only; elsewhere it is
+     the download case.
+
+   Recommended: the download with its reminder first, the folder after it.
 
 An installable app is a further option against deletion, not planned here.
