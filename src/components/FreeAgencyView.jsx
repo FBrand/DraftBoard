@@ -26,6 +26,7 @@ import { canPublish } from '../utils/officialVersion';
 import useUndoableState from '../hooks/useUndoableState';
 import UnrankedModal from './UnrankedModal';
 import { setFacts } from '../utils/playerRegistry';
+import { downloadText } from '../utils/download';
 
 // Needs + candidates snapshot — not a signing tracker (see faState.js).
 // Renders the same DepthChartGrid Roster uses, against FA's own candidate
@@ -256,19 +257,10 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
 
     const handleExport = () => {
         const csv = formatRosterList(state);
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'fa_candidates.csv';
-        a.click();
+        downloadText('fa_candidates.csv', csv);
     };
     const downloadTemplate = () => {
-        const url = URL.createObjectURL(new Blob([`${ROSTER_COLUMNS.join(',')}\n`], { type: 'text/csv' }));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'fa_candidates_template.csv';
-        a.click();
+        downloadText('fa_candidates_template.csv', `${ROSTER_COLUMNS.join(',')}\n`);
     };
 
 

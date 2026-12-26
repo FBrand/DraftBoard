@@ -8,6 +8,7 @@ import { createRow, refresh, isPlayer, repeats, unresolved, reviewHeading } from
 import { draftYear as classYear } from '../utils/appSettings';
 import ImportReview from './ImportReview';
 import { loadRegistry } from '../utils/playerRegistry';
+import { downloadText } from '../utils/download';
 
 /**
  * Adding prospects, in two steps.
@@ -157,12 +158,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
     };
 
     const downloadTemplate = () => {
-        const url = URL.createObjectURL(new Blob([CSV_TEMPLATE], { type: 'text/csv' }));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'prospects_template.csv';
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadText('prospects_template.csv', CSV_TEMPLATE);
     };
 
     // ---- step 2: verification ----------------------------------------------

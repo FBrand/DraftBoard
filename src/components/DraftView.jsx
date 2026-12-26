@@ -17,6 +17,7 @@ import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../utils/draftPhase';
 import usePlayerTags from '../hooks/usePlayerTags';
 import { rememberPref } from '../utils/prefs';
+import { downloadText } from '../utils/download';
 
 // Owns all Draft-view-local UI state (focus mode, sidebar toggles, modals) —
 // previously lived at App level, which doesn't scale as more top-level
@@ -46,12 +47,7 @@ export default function DraftView({
 
     const handleSavePicks = () => {
         const csv = serializeDraftState(draftedPlayers, ourPicksLeft);
-        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = getExportFilename();
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadText(getExportFilename(), csv);
     };
 
     const handleLoadPicks = () => picksFileRef.current?.click();

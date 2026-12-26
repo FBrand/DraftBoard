@@ -12,6 +12,7 @@ import { formatUdfaList, parseUdfaList, reviewUdfaRows, signingsFrom } from '../
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import ImportModal from './ImportModal';
 import Toast from './Toast';
+import { downloadText } from '../utils/download';
 
 // UDFA reuses the exact board-grid Draft uses (see CenterBoard.jsx) — "who's
 // left" is already what its default Normal view (isFocusMode=false) shows,
@@ -40,11 +41,7 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
     );
 
     const exportSigned = () => {
-        const url = URL.createObjectURL(new Blob([formatUdfaList(signed)], { type: 'text/csv' }));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `udfa_${team.toLowerCase()}.csv`;
-        a.click();
+        downloadText(`udfa_${team.toLowerCase()}.csv`, formatUdfaList(signed));
     };
 
     // An import is a proposal: every row is reviewed before anybody is signed.
