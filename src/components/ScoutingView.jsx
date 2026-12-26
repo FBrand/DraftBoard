@@ -704,7 +704,7 @@ export default function ScoutingView({ players }) {
                     && boardById(activeBoard)?.ownerId === getCurrentUser()?.id && (
                     <label className="board-switcher">
                         <span className="switcher-label">VISIBLE TO</span>
-                        <select className="rv-ctrl-btn header-select" aria-label="Who can see this board"
+                        <select className="header-select" aria-label="Who can see this board"
                             value={boardById(activeBoard)?.visibility ?? 'expert'}
                             onChange={(e) => {
                                 setBoardVisibility(activeBoard, e.target.value);
@@ -730,7 +730,7 @@ export default function ScoutingView({ players }) {
 
                 <label className="board-switcher">
                     <span className="switcher-label">GROUP BY</span>
-                    <select className="rv-ctrl-btn header-select" aria-label="Group by" value={groupBy}
+                    <select className="header-select" aria-label="Group by" value={groupBy}
                         onChange={e => setGroupBy(e.target.value)}>
                         {GROUPINGS.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}
                     </select>

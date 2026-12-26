@@ -80,17 +80,18 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                     </div>
                 </div>
                 <div style={{ width: '10px' }} />
+                <BoardSwitcher
+                    boards={boards}
+                    activeId={boards.find(isActive)?.id ?? null}
+                    onSelect={chooseBoard}
+                />
+                <div style={{ width: '10px' }} />
                 <div className="our-picks-tracker">
                     <span className="tracker-label">OUR PICKS LEFT</span>
                     <div className="picks-list">
                         {picksPills}
                     </div>
                 </div>
-                <BoardSwitcher
-                    boards={boards}
-                    activeId={boards.find(isActive)?.id ?? null}
-                    onSelect={chooseBoard}
-                />
                 <div className="top-actions">
                     <button className="action-pill trade-pill" onClick={onUpdatePicks} disabled={!draftEditable}>Update Picks</button>
                     <button className="action-pill" onClick={onDraftUnranked} disabled={!draftEditable}>+ Draft Unranked Player</button>
@@ -118,6 +119,12 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
                 {!draftComplete && ourPicksLeft.includes(currentPick) && <span className="our-pick-badge">OURS</span>}
             </div>
             <div style={{ width: '5px' }} />
+            <BoardSwitcher
+                boards={boards}
+                activeId={boards.find(isActive)?.id ?? null}
+                onSelect={chooseBoard}
+            />
+            <div style={{ width: '5px' }} />
 
             <div className="our-picks-tracker">
                 <span className="tracker-label">OUR PICKS LEFT</span>
@@ -127,11 +134,6 @@ const TopPanel = ({ currentPick, currentPickStatus, draftComplete = false, ourPi
             </div>
 
             <div className="top-actions">
-                <BoardSwitcher
-                    boards={boards}
-                    activeId={boards.find(isActive)?.id ?? null}
-                    onSelect={chooseBoard}
-                />
                 {canLiveSync && (
                     <label className="sync-toggle">
                         <input

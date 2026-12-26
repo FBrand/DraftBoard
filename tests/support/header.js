@@ -1,10 +1,11 @@
 import { expect } from '@playwright/test';
 
-/** The header's drop-downs and its More menu. */
-export const board = page => page.getByRole('combobox', { name: 'Board', exact: true });
-export const boardOption = (page, name) => board(page).locator('option', { hasText: name });
-export const pickBoard = (page, name) => board(page).selectOption({ label: name });
-export const showing = (page, name) => expect(board(page).locator('option:checked')).toHaveText(name, { timeout: 30_000 });
+/** The header's switchers (whose board, roster, free agency) and its More menu. */
+export const switcher = (page, name) => page.getByRole('group', { name, exact: true });
+export const board = page => switcher(page, 'Board');
+export const boardOption = (page, name) => board(page).getByRole('button', { name, exact: true });
+export const pickBoard = (page, name) => boardOption(page, name).click();
+export const showing = (page, name) => expect(board(page).locator('.switcher-btn.active')).toHaveText(name, { timeout: 30_000 });
 
 export const openMore = page => page.locator('.top-panel').getByRole('button', { name: /^More/ }).click();
 export const moreItem = (page, name) => page.getByRole('menuitem', { name });

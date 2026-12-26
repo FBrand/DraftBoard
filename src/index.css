@@ -4509,7 +4509,17 @@ body.export-mode .card-glow {
 
 .action-button:disabled { opacity: 0.45; cursor: default; }
 
-.header-select { width: auto; height: 28px; max-width: 180px; padding: 0 6px; }
+.header-select {
+    height: 30px;
+    max-width: 180px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-color);
+    color: var(--text-main);
+    font: 600 0.85rem inherit;
+    cursor: pointer;
+}
 
 /* The review of an import or of added players: one scrolling list, one block each. */
 .ap-title { margin-left: 12px; font-size: 0.8rem; font-weight: 400; color: var(--text-dim); }

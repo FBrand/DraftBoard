@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { chartChoices, openChoices, followChoices, myVisibility, setMyVisibility } from '../utils/sharedCharts';
 import { isShared, myId } from '../utils/session';
 import { isExpert } from '../utils/permissions';
+import BoardSwitcher from './BoardSwitcher';
 
 /** Whose chart is on screen and, for an expert's own, who may see it. */
 export default function ChartSelector({ stage, label, scope, onChange }) {
@@ -31,18 +32,16 @@ export default function ChartSelector({ stage, label, scope, onChange }) {
 
     return (
         <>
-            <label className="board-switcher">
-                <span className="switcher-label">{label.toUpperCase()}</span>
-                <select className="rv-ctrl-btn header-select" aria-label={`Whose ${label}`}
-                    value={scope ?? ''} onChange={e => onChange(e.target.value || null)}>
-                    <option value="">Yours</option>
-                    {choices.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-            </label>
+            <BoardSwitcher label={label.toUpperCase()} name={`Whose ${label}`}
+                boards={[{ id: 'mine', label: 'Yours' }, ...choices.map(c => ({
+                    id: c.id, label: c.name, authorId: c.id === 'official' ? null : c.id,
+                }))]}
+                activeId={scope ?? 'mine'}
+                onSelect={b => onChange(b.id === 'mine' ? null : b.id)} />
             {!scope && expert && known && (
                 <label className="board-switcher">
                     <span className="switcher-label">VISIBLE TO</span>
-                    <select className="rv-ctrl-btn header-select" aria-label={`Who can see your ${label}`}
+                    <select className="header-select" aria-label={`Who can see your ${label}`}
                         value={myVisibility(stage)}
                         onChange={e => { setMyVisibility(stage, e.target.value); again(); }}>
                         <option value="expert">Experts only</option>

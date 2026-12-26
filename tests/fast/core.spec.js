@@ -584,7 +584,7 @@ test.describe('seasons', () => {
         await openWarm(page, 'scouting');
         await page.waitForSelector('.sg-row', { timeout: 30_000 });
 
-        const boards = () => board(page).locator('option').allInnerTexts();
+        const boards = () => board(page).locator('.switcher-btn').allInnerTexts();
         const before = await boards();
         expect(before).toContain('Consensus');
 
@@ -601,7 +601,7 @@ test.describe('seasons', () => {
         const settle = async () => {
             await page.waitForLoadState('load');
             await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
-            await page.waitForSelector('.board-select, .scouting-empty', { timeout: 45_000 });
+            await page.waitForSelector('[aria-label="Board"], .scouting-empty', { timeout: 45_000 });
         };
 
         // Rolling over starts a season with only the shared board: last year's
