@@ -41,9 +41,6 @@ export function voiceName(id) {
     return authorById(id)?.name ?? null;
 }
 
-/** Loads the published names, so a synchronous read can answer for them. */
-export const openAuthorNames = () => repository.ready(AUTHOR_NAMES);
-
 export function authorOf(board) {
     return board?.authorId ? oneOf(AUTHORS, 'author', board.authorId) : null;
 }

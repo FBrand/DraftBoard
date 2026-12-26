@@ -128,36 +128,6 @@ export function makeSlot(name, zone = '53', arrival = null, playerId = null) {
 }
 
 /**
- * Removes a position row, and keeps whoever was standing in it.
- *
- * Deleting a row used to drop it from positionConfig alone, which orphaned its
- * occupants: not rendered anywhere, not removed from state either, just gone
- * from the screen. They go to Cuts instead — the same never-truly-lose-a-player
- * net that IR and Cuts already are.
- *
- * The SLOTS move, not their names. A slot carries how the player arrived, and
- * rebuilding him from a name downstream turns a free agent back into a plain
- * veteran.
- */
-/**
- * The first place a player can stand in a position row: 53-man, then the
- * practice squad, then the reserves behind it. One ladder, used by signing
- * somebody and by bringing somebody back off injured reserve, so the two
- * cannot disagree about where a new arrival goes.
- */
-export function firstFreeSlot(slots, limit53) {
-    const arr = slots ?? [];
-    const limit = Math.max(1, limit53 ?? 2);
-
-    for (let i = 0; i < limit; i += 1) if (!arr[i]) return { index: i, zone: '53', label: '53-man' };
-    for (let i = limit; i < limit + 3; i += 1) if (!arr[i]) return { index: i, zone: 'ps', label: 'practice squad' };
-
-    let i = limit + 3;
-    while (arr[i]) i += 1;
-    return { index: i, zone: 'r', label: 'reserve' };
-}
-
-/**
  * The arrival a player keeps when he comes off injured reserve.
  *
  * "IR" as an arrival only ever meant the file had nothing else to say about
@@ -170,6 +140,10 @@ export function clearInjuryArrival(arrival) {
     return arrival === 'IR' ? null : (arrival ?? null);
 }
 
+/**
+ * Removes a position row, and keeps whoever was standing in it: they go to Cuts.
+ * The slots move, not their names, so how a player arrived is not lost.
+ */
 export function deletePositionRow(state, phase, posId) {
     const occupants = (state.depthChart[posId] ?? []).filter(Boolean);
     const depthChart = { ...state.depthChart };

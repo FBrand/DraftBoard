@@ -25,7 +25,7 @@ import { claim, release, holderOf, iHold, pendingOn } from './holding';
 import { getSessionTeam } from '../utils/appSettings';
 import { seasonFields } from './fieldNames';
 import {
-    PLAYERS, byId, loadRegistry, setFactsMany, factsFor, resolveAll,
+    PLAYERS, loadRegistry, setFactsMany, factsFor, resolveAll,
 } from '../utils/playerRegistry';
 import { isDraftPick, roundForPick } from '../utils/draftPhase';
 import { markSeason } from '../utils/seasonPlayers';
@@ -326,10 +326,4 @@ export function removeDraft(seasonId) {
         })), { mine: someoneElseLeads(seasonId) });
     }
     return repository.remove(DRAFT_STATE, draftScope(seasonId), { mine: someoneElseLeads(seasonId) });
-}
-
-/** Kept so a caller can ask about one player without reading the whole draft. */
-export function pickFor(playerId) {
-    const record = byId(playerId);
-    return record && (record.draftPick != null || record.isUdfa === true) ? asPick(record) : null;
 }

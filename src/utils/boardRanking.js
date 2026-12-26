@@ -40,12 +40,6 @@ export function basePosition(position) {
     return String(position ?? '').split('.', 1)[0];
 }
 
-export function positionValueIndex(position) {
-    const { map, size } = positionValueIndexMap();
-    const idx = map.get(basePosition(position));
-    return idx === undefined ? size : idx;
-}
-
 /**
  * A player's place on a board is a round and a tier: two numbers, stored as
  * two numbers. They were once fused into a single "1.3" string because that is

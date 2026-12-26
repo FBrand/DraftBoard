@@ -36,14 +36,6 @@ const EXACT = [
 const PREFIXES = ['db_', 'own_draft_'];
 
 /**
- * Where one board's work is stored. Here rather than in scoutingState because
- * boardRegistry needs it too — to drop a scrapped season's boards — and cannot
- * import scoutingState, which imports boardRegistry. Two copies of this string
- * is how the session bundle came to name boards that no longer existed.
- */
-export const boardStateKey = (boardId) => `scouting_board_v1__${boardId}`;
-
-/**
  * A stage's storage key, for one season.
  *
  * The roster, free agency, the draft and the prospect pool were single global

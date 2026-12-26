@@ -59,9 +59,6 @@ export function voicesOn(player) {
         }));
 }
 
-/** True when nobody has placed him and nobody has written about him. */
-export const isUntouched = (player) => workOn(player).length === 0 && voicesOn(player).length === 0;
-
 /**
  * A short list of who has, for telling somebody why they can't delete him.
  *

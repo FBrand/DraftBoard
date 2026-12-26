@@ -179,11 +179,3 @@ async function openConnection() {
 
     return { app, firestore, auth };
 }
-
-/** Drops the connection. Tests use it; the app has no reason to. */
-export function resetConnection() {
-    app = null;
-    firestore = null;
-    auth = null;
-    connecting = null;
-}

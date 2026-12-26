@@ -94,15 +94,6 @@ export const ALL_SCOPES = Symbol('all scopes');
  */
 export const myScope = () => repository.identity();
 
-/**
- * Whether anybody can be named yet.
- *
- * The distinction a stage needs before it decides it has no chart: "there is
- * nothing of yours" and "I do not yet know who you are" are the same absence
- * and must not be the same decision, because one of them seeds.
- */
-export const scopeKnown = () => myScope() != null;
-
 const chartAt = (stage, seasonId, scopeId) => `seasons/${seasonId ?? '_'}/charts/${stage}/scopes/${scopeId}`;
 export const rowsPath = (stage, seasonId, scopeId = myScope()) => `${chartAt(stage, seasonId, scopeId)}/rows`;
 export const bandsPath = (stage, seasonId, scopeId = myScope()) => `${chartAt(stage, seasonId, scopeId)}/bands`;

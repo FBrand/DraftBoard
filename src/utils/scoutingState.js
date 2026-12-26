@@ -23,8 +23,6 @@
  * rank the pool under the board it's displaying — see PlayerInfoModal, which
  * re-ranks when you page between analysts.
  */
-import { parseCsvLine } from './csvUtils';
-import { parseTier } from './boardRanking';
 import { readEntries, writeEntries, hasEntries, openBoardEntries } from '../data/boardEntries';
 import { boardById } from './boardRegistry';
 import { BOARDS_COLLECTION } from './records';
@@ -74,28 +72,6 @@ export function makeEntry(name, position, school = '', playerId = null) {
     };
 }
 
-function toIntOrNull(v) {
-    if (v === null || v === undefined || v === '') return null;
-    const n = parseInt(v, 10);
-    return isNaN(n) ? null : n;
-}
-
-// Bullet-list fields are JSON-encoded within their CSV field rather than
-// joined on a delimiter (e.g. '|') — parseCSV splits the whole file on '\n'
-// before parseCsvLine ever sees a line, so a literal separator inside one
-// bullet couldn't be told apart from the list's own boundary. csvField's
-// RFC-4180 quoting already escapes whatever the JSON string contains
-// (commas, quotes), so this rides the existing quoting for free.
-function parseListField(raw) {
-    if (!raw) return [];
-    try {
-        const arr = JSON.parse(raw);
-        return Array.isArray(arr) ? arr.filter(Boolean) : [];
-    } catch {
-        return [];
-    }
-}
-
 export function loadState(boardId) {
     // `seeded` comes from the board record: entries are loaded per board, so
     // none in memory may only mean nobody has read it yet.
@@ -127,46 +103,6 @@ export function saveState(boardId, state) {
         repository.update(BOARDS_COLLECTION, boardId, boardFields.lean({ seeded: true }));
     }
 }
-
-export function parseCSV(csvText) {
-    const lines = csvText
-        .trim()
-        .split('\n')
-        .map(l => l.trim())
-        .filter(l => l && !l.toLowerCase().startsWith('#') && !l.toLowerCase().startsWith('name,'));
-
-    const entries = lines.map(line => {
-        const [
-            name, position, school, group, tag, withinGroup,
-            athleticMatrixTotal, athleticMatrixPosition,
-            strengths, weaknesses, notes, updatedAt,
-        ] = parseCsvLine(line);
-        return {
-            name: (name ?? '').trim(),
-            position: (position ?? '').trim(),
-            school: (school ?? '').trim(),
-            ...parseTier(group),
-            tag: tag && tag.trim() ? tag.trim() : null,
-            withinGroup: toIntOrNull(withinGroup),
-            athleticMatrixTotal: toIntOrNull(athleticMatrixTotal),
-            athleticMatrixPosition: toIntOrNull(athleticMatrixPosition),
-            strengths: parseListField(strengths),
-            weaknesses: parseListField(weaknesses),
-            notes: parseListField(notes),
-            updatedAt: updatedAt && updatedAt.trim() ? updatedAt.trim() : new Date().toISOString(),
-        };
-    }).filter(e => e.name);
-
-    return { version: 1, seeded: true, entries };
-}
-
-// Board-ready export: just group,name,position.
-//
-// Takes the view's *effective* players (rankings with this board's rank/group
-// overrides already applied, sorted by effective rank) rather than the
-// overlay entries alone: the exported board is then exactly the board on
-// screen, including every player the analyst never explicitly touched. An
-// entries-only export silently dropped those.
 
 export const openBoardStates = boardIds => openBoardEntries(boardIds);
 
