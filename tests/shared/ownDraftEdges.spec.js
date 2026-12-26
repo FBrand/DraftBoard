@@ -1,4 +1,4 @@
-import { collection, doc, put, putAll } from './emulator.mjs';
+import { collection, doc, patch, put, putAll } from './emulator.mjs';
 import { test, expect, open, loaded, pick } from './harness';
 import { more } from '../support/header';
 

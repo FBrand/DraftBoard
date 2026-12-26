@@ -37,6 +37,6 @@ test('an old session file asks who is meant and stores his id', async ({ page })
         modal.getByRole('button', { name: 'Import', exact: true }).click(),
     ]);
 
-    await expect.poll(() => page.evaluate(([k, n]) => Object.values(JSON.parse(localStorage.getItem(k)))
+    await expect.poll(() => inStore(page, ([k, n]) => Object.values(JSON.parse(localStorage.getItem(k) ?? '{}'))
         .flatMap(d => d.s).find(s => s?.n === n)?.i, [key, name])).toBe(id);
 });

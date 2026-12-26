@@ -20,6 +20,7 @@ import {
 import { playerFields } from '../../src/data/fieldNames.js';
 import { board, pickBoard } from '../support/header';
 import { inStore } from '../support/kept';
+import { reloading } from '../support/viewer';
 
 test.describe('rendering', () => {
     test('every tab renders and the guide opens, with no console errors and no native dialogs', async ({ page }) => {
@@ -591,7 +592,7 @@ test.describe('seasons', () => {
         // placements are about players who have left.
         await openSeasons();
         await page.locator('#season-year').fill('2031');
-        await page.getByRole('button', { name: /Roll over/i }).click();
+        await reloading(page, () => page.getByRole('button', { name: /Roll over/i }).click());
         await settle();
         expect(await boards(), 'a new season arrived with last year\'s boards').not.toContain('Dan');
 
@@ -600,7 +601,7 @@ test.describe('seasons', () => {
         await openSeasons();
         await page.getByRole('button', { name: /Roll back to/i }).click();
         await expect(page.locator('.season-warning')).toContainText('is removed');
-        await page.getByRole('button', { name: /^Leave /i }).click();
+        await reloading(page, () => page.getByRole('button', { name: /^Leave /i }).click());
         await settle();
 
         expect(await boards()).toEqual(before);
@@ -608,123 +609,54 @@ test.describe('seasons', () => {
 });
 
 test.describe('when the store refuses', () => {
-    test('the change is kept, the queue retries, and it lands when the store returns', async ({ page, isMobile }) => {
-    test.skip(isMobile, 'drags with a mouse, which a phone has not; touchDrag.spec covers a finger');
-        // A drag, a queue, a backoff and a reload. Long on an idle box and
-        // longer with four workers on it.
-        test.slow();
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
+    /** The database takes nothing more, until the page is left or it is repaired. */
+    const breakDatabase = page => page.evaluate(() => {
+        window.__realPut = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = () => {
+            window.__refused = (window.__refused ?? 0) + 1;
+            throw new DOMException('quota', 'QuotaExceededError');
+        };
+    });
+    const moveOne = async (page) => {
         const before = await slotNames(page);
-
-        // An unreachable store. Locally the only real way to fail is a full
-        // quota; this is what offline looks like from in here.
-        await inStore(page, () => {
-            window.__realSet = Storage.prototype.setItem;
-            Storage.prototype.setItem = function (k, v) {
-                // Anything the depth chart writes, wherever it lives.
-                //
-                // This has been wrong FOUR times by naming something that then
-                // moved: db_depth_rows, a flattened path, db_seasons, and the
-                // literal "slots" once field names were shortened. Every time,
-                // the injection matched nothing, the write succeeded, and the
-                // test went on asserting that a sync indicator appears for a
-                // save that worked — passing for the wrong reason.
-                //
-                // So it counts. __refused is asserted below: if this predicate
-                // ever stops matching, the test fails saying so rather than
-                // quietly testing nothing.
-                if (window.__broken && /^db_seasons\/.*\/charts\//.test(String(k))) {
-                    window.__refused = (window.__refused ?? 0) + 1;
-                    throw new Error('backend unreachable');
-                }
-                return window.__realSet.call(this, k, v);
-            };
-            window.__broken = true;
-        });
-
         await dragTo(page, page.locator('.rv-slot-name').first(), page.locator('.rv-slot-name').nth(2));
-
-        // Prove the drag landed BEFORE asserting anything about syncing.
-        // Otherwise a drag that did not take under load reads as a sync bug,
-        // which is a wrong diagnosis printed with total confidence.
-        await expect.poll(() => slotNames(page), { timeout: 20_000 })
-            .not.toEqual(before);
-
-        // Kept, not rolled back. Losing the work is the thing being guarded
-        // against, not an acceptable response to it.
-        expect(await page.evaluate(() => window.__refused ?? 0),
+        // Proven before anything about saving is asserted.
+        await expect.poll(() => slotNames(page), { timeout: 20_000 }).not.toEqual(before);
+        await expect.poll(() => page.evaluate(() => window.__refused ?? 0),
             'the failure injection never matched a write — this test would pass for the wrong reason')
             .toBeGreaterThan(0);
-        await expect(page.locator('.sync-status')).toContainText('unsaved', { timeout: 20_000 });
-        const moved = await slotNames(page);
+        await expect(page.locator('.sync-status')).toContainText('not being kept', { timeout: 20_000 });
+        return { before, moved: await slotNames(page) };
+    };
+    const opened = async (page, isMobile) => {
+        test.skip(isMobile, 'drags with a mouse, which a phone has not; touchDrag.spec covers a finger');
+        await openWarm(page, 'roster');
+        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
+    };
 
-        // Both ways out are offered while it is still trying.
+    test('the change is kept, and it is stored when the store returns', async ({ page, isMobile }) => {
+        await opened(page, isMobile);
+        await breakDatabase(page);
+        const { moved } = await moveOne(page);
         await expect(page.locator('.sync-status .ap-link')).toHaveText(['Try again', 'Save to a file']);
 
-        await page.evaluate(() => { window.__broken = false; });
-
-        // Either the button or the backoff gets there first, and which one is
-        // a race this test has no business caring about — pressing it is a
-        // shortcut through the wait, not a different code path.
-        const tryAgain = page.getByRole('button', { name: /Try again/i });
-        if (await tryAgain.count()) await tryAgain.click().catch(() => {});
+        await page.evaluate(() => { IDBObjectStore.prototype.put = window.__realPut; });
+        await page.getByRole('button', { name: /Try again/i }).click();
         await expect(page.locator('.sync-status')).toHaveCount(0, { timeout: 30_000 });
 
         await page.reload();
         await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-        expect(await slotNames(page), 'the queued write never landed').toEqual(moved);
+        expect(await slotNames(page), 'the change never landed').toEqual(moved);
     });
 
     test('unsaved work survives the reload somebody does when it looks stuck', async ({ page, isMobile }) => {
-    test.skip(isMobile, 'drags with a mouse, which a phone has not; touchDrag.spec covers a finger');
-        test.slow();
-        await openWarm(page, 'roster');
-        await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-        const before = await slotNames(page);
+        await opened(page, isMobile);
+        await breakDatabase(page);
+        const { before, moved } = await moveOne(page);
 
-        await inStore(page, () => {
-            window.__realSet = Storage.prototype.setItem;
-            Storage.prototype.setItem = function (k, v) {
-                // Anything the depth chart writes, wherever it lives.
-                //
-                // This has been wrong FOUR times by naming something that then
-                // moved: db_depth_rows, a flattened path, db_seasons, and the
-                // literal "slots" once field names were shortened. Every time,
-                // the injection matched nothing, the write succeeded, and the
-                // test went on asserting that a sync indicator appears for a
-                // save that worked — passing for the wrong reason.
-                //
-                // So it counts. __refused is asserted below: if this predicate
-                // ever stops matching, the test fails saying so rather than
-                // quietly testing nothing.
-                if (window.__broken && /^db_seasons\/.*\/charts\//.test(String(k))) {
-                    window.__refused = (window.__refused ?? 0) + 1;
-                    throw new Error('backend unreachable');
-                }
-                return window.__realSet.call(this, k, v);
-            };
-            window.__broken = true;
-        });
-
-        await dragTo(page, page.locator('.rv-slot-name').first(), page.locator('.rv-slot-name').nth(2));
-        await expect.poll(() => slotNames(page), { timeout: 20_000 }).not.toEqual(before);
-        const moved = await slotNames(page);
-        expect(await page.evaluate(() => window.__refused ?? 0),
-            'the failure injection never matched a write — this test would pass for the wrong reason')
-            .toBeGreaterThan(0);
-        await expect(page.locator('.sync-status')).toContainText('unsaved', { timeout: 20_000 });
-
-        // A queue in memory is a queue a reload throws away — and a reload is
-        // exactly what somebody does when the app seems stuck.
+        // The note beside the database is what carries it across.
         await page.reload();
         await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-
-        // Two ways this went wrong before. Seeding the cache from the restored
-        // queue made ready() think the collection was loaded, and a reload
-        // with one unsaved change dropped 84 of 91 players. Then merging only
-        // on the async path left the synchronous one — the door the app
-        // actually uses — showing the old value while the queue wrote the new.
         await expect.poll(() => slotNames(page).then(n => n.length), { timeout: 20_000 }).toBe(before.length);
         expect(await slotNames(page), 'the unsaved change was lost on reload').toEqual(moved);
     });

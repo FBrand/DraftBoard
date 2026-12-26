@@ -905,9 +905,9 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
         if (adapter.own) adapter.own.forget(match);
         else {
             for (const path of await adapter.collections()) {
-                for (const id of Object.keys(await adapter.load(path))) {
-                    if (match(path, id)) await adapter.remove(path, id);
-                }
+                // One write a collection: one each is a transaction each.
+                const gone = Object.keys(await adapter.load(path)).filter(id => match(path, id));
+                if (gone.length) await adapter.commit(path, gone.map(id => ({ id, doc: null })));
             }
         }
         [...cache.keys()].forEach(path => invalidate(path));

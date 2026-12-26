@@ -3990,7 +3990,10 @@ body.export-mode .card-glow {
 .sync-advice {
   font-size: 0.7rem;
   opacity: 0.85;
-  max-width: 34ch;
+  max-width: 60ch;
+  /* The notice does not wrap; its explanation must, or it lies over the buttons. */
+  white-space: normal;
+  line-height: 1.15;
 }
 
 @media (max-width: 900px) {
