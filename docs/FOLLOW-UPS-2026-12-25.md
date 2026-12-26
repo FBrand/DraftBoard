@@ -10,17 +10,17 @@ table. The plan is built except the relay (K), the reading half of publishing
 | # | What |
 |---|---|
 | N1 | (done 25 Dec) `firebase0.2` pushed up to `de1c075` and deployed. |
-| N2 | You retry "can't select official roster" on the version now served. Not reproduced so far. |
+| N2 | "Can't select official roster", reported again 26 Dec ("can only select/see my own roster while maintaining official"). Works in the emulator. Live could not be read: the day's free reads were used up. Check after 08:00 UTC. |
 
 ## A. Ready on your go, nothing to decide
 
 | # | What | Detail |
 |---|---|---|
 | A1 | Test run is over your limits (10 min in all, Playwright 5, unit 1) | Unit 15 s. Full run 6.9 min at best, browser part 6.5; 12.8 min when the machine swaps. |
-| A2 | Unreliable tests | One database test (more than one batch) failed once; two browser tests need internet for Google fonts; `openPage` (viewer follows the lead) has failed twice; two private-board tests timed out under load. The shared tests left their pages open until 25 Dec (fixed); not seen since whether that was the cause. |
+| A2 | Unreliable tests | One database test (more than one batch) failed once; two browser tests need internet for Google fonts; `openPage` (viewer follows the lead) has failed twice; two private-board tests timed out under load. The shared tests left their pages open until 25 Dec (fixed). The two-page lead test failed under load only; its picks arrive late, not never, and its limit is now 90 s. |
 | A3 | Vulnerable packages on `firebase0.2` | 48 reported: 4 critical, 19 high. Without development packages: 1 critical, 5 high, all under `firebase`; the critical one belongs to a part the app does not import. The built bundle was not inspected. Separate, tested commit, as you asked. Clearing `vitest` needs a major upgrade. |
 | A4 | Stale documents | `ROADMAP.md` still lists rollover, duplicate merging and the draft board following the store as not started. The open parts of `BUGS.md` and the coverage summary are old pictures. |
-| A5 | A lead's pick once did not register (own draft) | Seen by the Reviewer, unexplained. |
+| A5 | A lead's pick once did not register (own draft) | Seen by the Reviewer, unexplained. Under load the picks of a second lead page arrive seconds late, which may be it. |
 | A6 | Reads per first visit | About 1,770 on the seed data. Not re-measured against what the app loads now. |
 | A7 | Phone test configuration | Most specs failed under `playwright.phone.config.js` for mechanical reasons. Not re-run since September. |
 | A8 | Local build wrote 7 records of its own after loading the snapshot | Noted 30 Sep, not re-checked. |
@@ -42,7 +42,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | C1 | Replace `localStorage` (IndexedDB or other) | you |
 | C2 | Then: discard cached remarks (I5), show storage in use, keep unsaved changes when storage is full, and the limit of three to five seasons per browser | C1 |
 | C3 | Relay and snapshot host (K, and the reading half of O). Not needed for going live (your answer, 25 Dec). | you |
-| C4 | Version that reads CSV files and writes nothing back; planned in `PLAN-CSV-2026-12-25.md` | your go |
+| C4 | Version that reads CSV files and writes nothing back. Built 26 Dec (`PLAN-CSV-2026-12-25.md`); test address `/csv/` once pushed. Open: the data repository, and what the root address shows. | you |
 | C5 | Other backends (Postgres, SQLite, MongoDB, Redis, S3, Supabase, own JSON store) | you |
 | C6 | Review screen: preselect by how good the match is, instead of always asking you to choose | you ("choose for now") |
 | C7 | An expert who changes account keeps remarks and boards | you |
