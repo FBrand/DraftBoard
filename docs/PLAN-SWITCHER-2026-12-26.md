@@ -8,7 +8,11 @@ jump tp the right."
 The switcher starts at x = 214 on your own roster and 285 on your own free
 agency. Viewing the official one it starts at 1457 on both.
 
-## Cause
+## Cause (proven by the Reviewer)
+
+With the line below put in and measured on local, shared and CSV at 1600, 1280
+and 390 px, the switcher does not move from your own chart to the official one,
+across or down, on Roster or Free Agency (18 cases).
 
 `.top-panel` spreads its children apart (`justify-content: space-between`,
 `src/index.css`). Your own chart has stretching spacers after the switcher.
@@ -23,9 +27,9 @@ One line in `src/components/ViewedChart.jsx`: the same stretching spacer after
 
 ## Test
 
-One browser test, run on the local, shared and CSV builds: the switcher's left
-edge on your own chart and on the official one is the same, on Roster and on
-Free Agency. It fails before the change.
+One browser test as a viewer, one desktop width, on the local, shared and CSV
+builds: the switcher's left and top edges are the same on your own chart and on
+the official one, on Roster and on Free Agency. It fails before the change.
 
 ## Not changed
 
