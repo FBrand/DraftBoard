@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
+import { asExpert } from '../support/asExpert';
 import { repository } from '../../src/data/repository';
 import { currentSeason } from '../../src/utils/seasons';
 import { openDepthCharts } from '../../src/data/depthChartStore';
@@ -39,6 +40,9 @@ beforeEach(async () => {
     await seedApp();
     await openDepthCharts(currentSeason()?.id);
 });
+
+// Publishing is for whoever holds the role.
+asExpert({ maintains: ['rosterState'] });
 
 describe('publishing a roster as official', () => {
     it('records who did it and when, because it overwrites somebody else’s', () => {

@@ -78,7 +78,7 @@ export async function openBoards() {
         // expert — which is the audience.
         repository.ready(AUTHOR_NAMES),
         // Who maintains the shared board and the official charts.
-        ...(repository.isLive() ? [repository.ready(MAINTAINERS)] : []),
+        repository.ready(MAINTAINERS),
     ]);
 }
 
@@ -347,7 +347,6 @@ export async function orphanBoard(id, ownerId) {
  * adapter cannot change behind the app's back, so there is nothing to hear.
  */
 export function followBoards(onChange) {
-    if (!repository.isLive()) return () => {};
     byQueries();
     return repository.follow(BOARDS_COLLECTION, onChange);
 }

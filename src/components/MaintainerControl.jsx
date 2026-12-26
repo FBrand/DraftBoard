@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ConfirmDialog } from './Dialogs';
 import { maintainerOf, followMaintainers } from '../utils/roles';
-import { isShared } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/people';
 import { currentUser } from '../utils/auth';
@@ -11,7 +10,7 @@ import { currentUser } from '../utils/auth';
  * or give up that role. Experts on the shared build only.
  */
 export default function MaintainerControl({ seasonId, role, label }) {
-    const shown = isShared() && isExpert() && !!seasonId;
+    const shown = isExpert() && !!seasonId;
     const [, setHeard] = useState(0);
     const [releasing, setReleasing] = useState(false);
     const again = () => setHeard(n => n + 1);

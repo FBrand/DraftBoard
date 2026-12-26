@@ -39,7 +39,7 @@ export function createChartState(stage, { isRoster = false } = {}) {
     /** What `followState` would watch now: it changes with the season and the person. */
     function followPath() {
         const sid = seasonId();
-        return sid && repository.isLive() ? rowsPath(stage, sid) : null;
+        return sid ? rowsPath(stage, sid) : null;
     }
 
     /**
@@ -48,7 +48,7 @@ export function createChartState(stage, { isRoster = false } = {}) {
      */
     function followState(onChange) {
         const sid = seasonId();
-        if (!sid || !repository.isLive()) return () => {};
+        if (!sid) return () => {};
         const stops = [rowsPath(stage, sid), bandsPath(stage, sid)].map(path => repository.follow(path, onChange));
         return () => stops.forEach(stop => stop());
     }

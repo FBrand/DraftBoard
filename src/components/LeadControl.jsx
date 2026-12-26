@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ConfirmDialog } from './Dialogs';
 import Menu from './Menu';
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending, hasOwnDraft } from '../utils/roles';
-import { isShared, myId, isSharedBuild } from '../utils/session';
+import { canSignIn, myId } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/people';
 import { viewedSeason } from '../utils/seasons';
@@ -28,14 +28,14 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     const canLead = !!me && isExpert();
 
     // Whether the holder still has his invite, which only an expert may read.
-    const othersLead = isShared() && canLead && !!holder && !mine;
+    const othersLead = canLead && !!holder && !mine;
     const [, setHeard] = useState(0);
     const [releasing, setReleasing] = useState(false);
     const [restarting, setRestarting] = useState(false);
     useEffect(() => (othersLead ? followInvites(() => setHeard(n => n + 1)) : undefined), [othersLead]);
     useEffect(() => (othersLead ? followAdmins(() => setHeard(n => n + 1)) : undefined), [othersLead]);
 
-    if (!isShared() || !seasonId) return <Menu items={items} />;
+    if (!seasonId) return <Menu items={items} />;
 
     // A name where the holder has an author record, the raw id otherwise.
     const holderName = holder ? (authorById(holder)?.name ?? holder) : null;
@@ -62,7 +62,7 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
         actions = [!viewedSeason()?.madeHere && { label: 'Follow the live draft', onClick: () => onIndependent(false), title: 'Yours is kept as it is.' }];
     } else if (!canLead) {
         // Where nobody can ever lead, there is nothing to say about it.
-        status = holder ? `Following ${holderName}` : isSharedBuild() ? 'No live draft yet' : null;
+        status = holder ? `Following ${holderName}` : canSignIn() ? 'No live draft yet' : null;
         actions = goAlone;
     } else if (mine) {
         status = <strong>You are leading</strong>;

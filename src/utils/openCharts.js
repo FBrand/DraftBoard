@@ -3,7 +3,6 @@ import { openDepthCharts } from '../data/depthChartStore';
 import { whenIdentityKnown } from '../data/identityReady';
 import { openBoards } from './boardRegistry';
 import { viewedSeason } from './seasons';
-import { isShared } from './session';
 
 /** False on a shared store where nobody could be named: only the official charts are in. */
 export async function openMyCharts() {
@@ -13,5 +12,5 @@ export async function openMyCharts() {
     // Who is looking arrives later still, and a chart is filed under the person.
     const named = await whenIdentityKnown();
     await openDepthCharts(viewedSeason()?.id ?? null);
-    return named || !isShared();
+    return named;
 }

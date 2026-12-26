@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listBoards, followBoards } from '../utils/boardRegistry';
 import * as scoutingState from '../utils/scoutingState';
-import { isShared } from '../utils/session';
 
 const every = () => listBoards(null, { all: true });
 
@@ -29,7 +28,7 @@ export function useBoardStates(pools, activeBoard, reread) {
     // Somebody else's move arrives while the page is open. Only the board being
     // looked at, and only where there is something to follow.
     useEffect(() => {
-        if (!pools || !activeBoard || !isShared()) return undefined;
+        if (!pools || !activeBoard) return undefined;
         return scoutingState.followBoardState(activeBoard,
             state => setBoards(prev => ({ ...prev, [activeBoard]: state })));
     }, [pools, activeBoard]);

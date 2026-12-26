@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { chartChoices, openChoices, followChoices, myVisibility, setMyVisibility } from '../utils/sharedCharts';
-import { isShared, myId } from '../utils/session';
+import { myId } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import BoardSwitcher from './BoardSwitcher';
 
@@ -12,7 +12,6 @@ export default function ChartSelector({ stage, label, scope, onChange }) {
     const me = myId(), expert = isExpert();
 
     useEffect(() => {
-        if (!isShared()) return undefined;
         let stop = () => {}, left = false;
         openChoices().then(() => {
             if (left) return;
@@ -28,7 +27,8 @@ export default function ChartSelector({ stage, label, scope, onChange }) {
     const gone = known && !!scope && !choices.some(c => c.id === scope);
     useEffect(() => { if (gone) onChange(null); }, [gone, onChange]);
 
-    if (!isShared()) return null;
+    // Nothing to choose between, and nothing of one's own to hide.
+    if (!choices.length && !expert) return null;
 
     return (
         <>

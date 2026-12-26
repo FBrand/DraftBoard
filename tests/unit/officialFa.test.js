@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
+import { asExpert } from '../support/asExpert';
 import { repository } from '../../src/data/repository';
 import { currentSeason } from '../../src/utils/seasons';
 import { openDepthCharts } from '../../src/data/depthChartStore';
@@ -33,6 +34,9 @@ beforeEach(async () => {
     await seedApp();
     await openDepthCharts(currentSeason()?.id);
 });
+
+// Publishing is for whoever holds the role.
+asExpert({ maintains: ['fa_state_v1'] });
 
 describe('the official free agency board', () => {
     it('is separate from mine, and stamped when published', () => {

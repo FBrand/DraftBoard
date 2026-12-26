@@ -15,8 +15,8 @@ export function iHold(collection, id) {
     return !!me && holderOf(collection, id) === me;
 }
 
-/** Whether this person may publish under the key. A local build has one person, who may. */
-export const maintains = (seasonId, key) => !repository.isLive() || iHold(MAINTAINERS, roleId(seasonId, key));
+/** Whether this person may publish under the key. */
+export const maintains = (seasonId, key) => iHold(MAINTAINERS, roleId(seasonId, key));
 
 /** Hears of every role taken or given up while it listens. */
 export function followMaintainers(fn) {

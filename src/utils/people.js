@@ -118,9 +118,9 @@ export function ownerRevokedLocally(ownerId) {
     return !Object.prototype.hasOwnProperty.call(invites, String(email).trim().toLowerCase());
 }
 
-/** Whether the person at this screen is an admin. One person, locally, who may do everything. */
+/** Whether the person at this screen is an admin. */
 export async function amAdmin() {
-    if (!repository.isLive()) return true;
+    if (!repository.isExpert()) return false;
     await repository.ready(ADMINS);
     return isAdminEmail(oneOf(AUTHORS, 'author', repository.identity())?.email);
 }

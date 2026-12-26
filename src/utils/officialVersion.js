@@ -39,7 +39,7 @@ import { slotIdentity } from './formatName';
  * On a local build there is nobody else and no rules to answer to, so the one
  * person here may publish to his own store.
  */
-export const canPublish = () => !repository.isLive() || !!repository.isExpert?.();
+export const canPublish = () => repository.isExpert();
 
 /**
  * How two charts are compared, player by player.

@@ -46,7 +46,6 @@ export function moveShow(seasonId) {
 export const readShow = () => (repository.hasRead(SETTINGS) ? showSeason() : null);
 
 export function followShow(onChange) {
-    if (!repository.isLive()) return () => {};
     const stops = [repository.follow(SETTINGS, onChange), repository.follow(SEASONS, onChange)];
     return () => stops.forEach(stop => stop());
 }

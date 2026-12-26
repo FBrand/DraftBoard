@@ -17,80 +17,13 @@ import { viewedSeason } from '../utils/seasons';
 import { getColumnOrder } from '../utils/appSettings';
 
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
-import { latestDraftPick, isUndraftedSigning, roundForPick, enteredElsewhen } from '../utils/draftPhase';
+import { latestDraftPick, roundForPick, enteredElsewhen } from '../utils/draftPhase';
 import * as moves from '../utils/draftMoves';
-import { resolveAll, setFacts, setFactsMany, byId } from '../utils/playerRegistry';
+import { setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 import { ensureAllPlayers, ensureOwnPlayers } from '../utils/seasonPlayers';
 import { indexOfPlayer } from '../utils/nameMatcher';
 
-/**
- * Records what the draft says about each player, and hands back WHO each pick
- * was about.
- *
- * It was already resolving every pick to a registry record in order to write
- * the facts, and then throwing the ids away — so a draft loaded from a file
- * produced picks that knew a name and nothing else. The board in this hook is
- * parsed straight from the rankings CSV and carries no ids of its own, unlike
- * the Scouting pool, so this is the only place the two are brought together.
- *
- * @returns {Array<string|null>} ids, positionally matching `drafted`
- */
-function recordDraftFacts(drafted) {
-    if (!drafted?.length) return [];
-
-    // A pick that already knows who it is about does not need finding again.
-    //
-    // Resolving by name is the expensive half of a cold start, and this ran it
-    // for EVERY pick on every boot — then threw the answer away for the ones
-    // that already carried a playerId, two lines below, where `identified`
-    // keeps `p.playerId` when it is there. The id is written down precisely so
-    // the matching happens once; see playerRegistry's header, which says the
-    // fuzzy match belongs at first resolution "and never again on the read
-    // path". This is the read path.
-    const ids = drafted.map(p => p.playerId ?? null);
-    const unknown = [];
-    ids.forEach((id, i) => { if (!id) unknown.push(i); });
-    if (unknown.length) {
-        const found = resolveAll(unknown.map(i => ({
-            name: drafted[i].name, position: drafted[i].position, school: drafted[i].school,
-        })), { create: false });
-        unknown.forEach((at, j) => { ids[at] = found[j] ?? null; });
-        const lost = unknown.filter(i => !ids[i]).map(i => drafted[i].name);
-        if (lost.length) console.warn(`No player record for ${lost.length} pick(s): ${lost.join(', ')}`);
-    }
-    if (import.meta.env.DEV || globalThis.__DB_TRACE) {
-        console.log(`[trace] recordDraftFacts: ${drafted.length} picks, ${unknown.length} needed resolving by name`);
-    }
-
-    // One write for the whole draft. Per player, this was 639 serialisations
-    // of the entire players collection on every cold start.
-    const updates = [];
-    drafted.forEach((p, i) => {
-        const id = ids[i];
-        if (!id) return;
-
-        if (isUndraftedSigning(p)) {
-            updates.push({ id, patch: { isUdfa: true, draftYear: draftYear(), team: p.team || null } });
-            return;
-        }
-
-        const pick = Number(p.pickNumber);
-        if (!Number.isFinite(pick)) return;
-        updates.push({
-            id,
-            patch: {
-                isUdfa: false,
-                draftYear: draftYear(),
-                draftPick: pick,
-                draftRound: roundForPick(pick),
-                team: p.team || null,
-            },
-        });
-    });
-    setFactsMany(updates);
-    return ids;
-}
 const DRAFT_STORAGE_KEY = 'nfl_draft_board_state';
 
 const chimeAudio = new Audio(`${import.meta.env.BASE_URL}nfl-draft-chime.mp3`);
@@ -197,7 +130,7 @@ export const useDraftState = () => {
     // so it also closes when the season viewers see has moved past it. Somebody
     // following has nothing of his own to change.
     const editable = useCallback(() => !unreadable.current && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
-        && (!repository.isLive() || iAmLead(seasonId()) || alone), [seasonId, alone]);
+        && (iAmLead(seasonId()) || alone), [seasonId, alone]);
 
     /** Makes a move of this person's own: only those are written. */
     const act = useCallback((next) => {
@@ -247,16 +180,8 @@ export const useDraftState = () => {
                     const saved = Array.isArray(savedState.draftedPlayers) ? savedState.draftedPlayers : [];
                     const enriched = reconcileDraft(parsedPlayers, saved).draftedPlayers;
 
-                    // A draft loaded from file never passed through draftPlayer,
-                    // so nothing had recorded what it says about these players.
-                    // Resolving them also gives each pick the id it is ABOUT, so
-                    // this runs before the state is set. Only a local store can
-                    // hold picks that are not yet on their players; a shared one
-                    // derives them from there.
-                    const ids = repository.isLive() ? enriched.map(p => p.playerId ?? null) : recordDraftFacts(enriched);
-
                     setDraft({
-                        drafted: enriched.map((p, i) => (p.playerId ? p : { ...p, playerId: ids[i] ?? null })),
+                        drafted: enriched.map(p => ({ ...p, playerId: p.playerId ?? null })),
                         ourPicksLeft: Array.isArray(savedState.ourPicksLeft) ? savedState.ourPicksLeft : [],
                         currentPick: typeof savedState.currentPick === 'number' ? savedState.currentPick : 1,
                     });
@@ -277,7 +202,7 @@ export const useDraftState = () => {
     // THE PLAYER); `draft_state` holds whose turn it is. A pick that arrives
     // carries its player's record, so there is nothing to resolve.
     useEffect(() => {
-        if (loading || !repository.isLive() || alone) return undefined;
+        if (loading || alone) return undefined;
         const sid = seasonId();
 
         const adopt = () => {
@@ -473,7 +398,7 @@ export const useDraftState = () => {
         draftRefusal: refusal,
         independent: alone,
         // Watching the lead's draft, with nothing of one's own to change.
-        following: !loading && !alone && repository.isLive() && !iAmLead(seasonId())
+        following: !loading && !alone && !iAmLead(seasonId())
             && canEdit({ kind: 'stage' }),
         setIndependent,
         columnOrder: getColumnOrder(),

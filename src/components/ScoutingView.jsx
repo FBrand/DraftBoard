@@ -30,7 +30,6 @@ import * as playerRegistry from '../utils/playerRegistry';
 import { createBoard, mayViewBoard, boardBySlug, boardById, renameBoard, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy } from '../utils/boardRegistry';
 import { listSeasons, currentSeason } from '../utils/seasons';
 import { followAdmins, followInvites, isAdminEmail } from '../utils/people';
-import { isShared } from '../utils/session';
 import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
 import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations, remarkPaths } from '../utils/evaluations';
@@ -129,7 +128,7 @@ export default function ScoutingView({ players }) {
     // rather than offering one that would fail. See ownerRevokedLocally.
     const [invitesLoaded, setInvitesLoaded] = useState(0);
     useEffect(() => {
-        if (!isShared() || !isExpert()) return undefined;
+        if (!isExpert()) return undefined;
         const stops = [followInvites, followAdmins].map(follow => follow(() => setInvitesLoaded(n => n + 1)));
         return () => stops.forEach(stop => stop());
     }, [activeBoard]);
@@ -404,7 +403,7 @@ export default function ScoutingView({ players }) {
         // no uid to strand it against. Only on a live backend, and imported
         // dynamically, so a local build never pulls the Firebase SDK in for
         // a check that has nothing to check.
-        if (isPersonal && isShared()) {
+        if (isPersonal && isExpert()) {
             const { ensureAuthorRecordNow } = await import('../utils/auth');
             if (!await ensureAuthorRecordNow()) {
                 // Thrown rather than returned: CreateBoardModal keeps itself
@@ -581,7 +580,7 @@ export default function ScoutingView({ players }) {
                                 : claimable && { label: 'Claim This Board', onClick: handleClaimBoard, title: boardById(activeBoard)?.ownerId
                                     ? 'The expert who held this board no longer has access' : 'Nobody owns this board yet' }
                         ),
-                        (isExpert() || !isShared()) && !readOnly && boardById(activeBoard)
+                        !readOnly && (isExpert() || boardById(activeBoard)?.madeHere) && boardById(activeBoard)
                             && { label: 'Rename Board…', onClick: () => setRenaming(activeBoard) },
                         { label: 'Export Board CSV…', onClick: handleExportSpreadsheet, title: 'The whole board, editable in Sheets and importable again' },
                         { label: 'New Board…', onClick: () => setNewBoardOpen(true), title: 'A board for another analyst — optionally seeded from a CSV' },

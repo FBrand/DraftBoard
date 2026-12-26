@@ -485,7 +485,7 @@ export function setFacts(id, patch, opts) {
 /** A pick made, changed or taken back in the live draft goes to the publisher. */
 function announcePick(record, changed, opts) {
     // Somebody's own draft on a shared build is not the show's.
-    if (!('draftPick' in changed) || (opts?.mine && repository.isLive())) return;
+    if (!('draftPick' in changed) || opts?.mine) return;
     const after = { ...record, ...changed };
     publishPick({
         playerId: record.id, draftPick: after.draftPick ?? null,

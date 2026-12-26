@@ -2,7 +2,6 @@
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending } from '../data/draftStore';
 import { MAINTAINERS, roleId, holderOf, iHold, maintains, pendingOn, claim, release, followMaintainers } from '../data/holding';
 import { readOwnDraft } from '../data/ownDraft';
-import { isShared } from './session';
 
 export { draftLead, iAmLead, claimLead, releaseLead, leadPending, followMaintainers, MAINTAINERS };
 
@@ -23,4 +22,4 @@ export function maintainerOf(seasonId, key) {
 
 /** Who was picked where in the show's draft is the lead drafter's to say (firestore.rules). */
 export const pickIsLeads = (record, show) =>
-    isShared() && !!show && record?.draftYear === show.year && !iAmLead(show.id);
+    !!show && record?.draftYear === show.year && !iAmLead(show.id);

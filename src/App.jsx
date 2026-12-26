@@ -19,7 +19,7 @@ import { createBoard, hasSharedBoard } from './utils/boardRegistry';
 import { invalidateBoards } from './hooks/useBoardRankings';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
-import { isSharedBuild, dataReport } from './utils/session';
+import { dataReport } from './utils/session';
 import DataProblems from './components/DataProblems';
 import useStoreNotices from './hooks/useStoreNotices';
 import useBoardAccess from './hooks/useBoardAccess';
@@ -80,6 +80,9 @@ function App() {
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [noData, setNoData] = useState(null);
   React.useEffect(() => { report?.failure().then(setNoData); }, [report]);
+  // Offered where there is something to list, whichever store it comes from.
+  const [hasProblems, setHasProblems] = useState(false);
+  React.useEffect(() => { report?.list().then(found => setHasProblems(found.length > 0)); }, [report]);
 
   // Subscribed directly (not read once) so "Manage Experts…" appears the
   // moment sign-in actually resolves, rather than staying hidden until some
@@ -87,7 +90,7 @@ function App() {
   // as SessionUser's own subscription — onAuthChange never touches the SDK.
   const [authUser, setAuthUser] = useState(null);
   React.useEffect(() => onAuthChange(setAuthUser), []);
-  const isExpertNow = isSharedBuild() && !!authUser?.isAllowed;
+  const isExpertNow = !!authUser?.isAllowed;
 
   const activeTabRef = React.useRef(null);
 
@@ -243,7 +246,7 @@ function App() {
               isExpertNow && !hasSharedBoard()
                 ? { label: 'New Consensus Board', onClick: handleCreateConsensus, title: 'A shared board nobody owns individually — offered once, when the season has none yet' }
                 : null,
-              report ? { label: 'Data problems…', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
+              hasProblems ? { label: 'Data problems…', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
               { label: 'Seasons…', onClick: () => setSeasonOpen(true), title: 'Switch season, roll over to a new one, or roll back' },
               { label: 'Export Full Session…', onClick: handleSessionExport, title: 'Every stage — draft, roster, FA, scouting — in one JSON file' },
               { label: 'Import Full Session…', file: { accept: '.json', onFile: handleSessionFile }, title: 'Replaces all current state' },

@@ -30,8 +30,8 @@ export const identityKnown = () => repository.identity() != null;
  */
 export async function whenIdentityKnown({ timeout = 8000 } = {}) {
     if (identityKnown()) return true;
-    // A store with no notion of identity at all — nothing to wait for.
-    if (!repository.isLive()) return identityKnown();
+    // Where nobody can sign in there is no session to wait for.
+    if (!repository.canSignIn()) return identityKnown();
 
     let stop = () => {};
     const arrived = new Promise((resolve) => {

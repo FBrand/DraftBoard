@@ -80,7 +80,7 @@ export default function usePlayerTags(board = null) {
     // re-reads once and then records whatever it finds, including undefined
     // — so it settles rather than re-reading forever.
     useEffect(() => {
-        if (!key || !repository.isLive()) return undefined;
+        if (!key) return undefined;
         const stamp = repository.get('boards', key)?.u ?? null;
         if (seenStamp.current.get(key) === stamp) return undefined;
 

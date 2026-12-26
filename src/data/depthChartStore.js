@@ -121,7 +121,7 @@ export function listOwnChart(stage, seasonId) {
     const me = myScope();
     const path = accessPath(seasonId);
     // Unread is not absent: the choice already made must not be written over.
-    if (!repository.isLive() || me == null || !repository.hasRead(path)) return;
+    if (!repository.isExpert() || me == null || !repository.hasRead(path)) return;
     if (!repository.get(path, accessId(stage, me)) && hasOwnChart(stage, seasonId)) {
         setChartVisibility(stage, seasonId, 'expert');
     }
@@ -143,14 +143,12 @@ export const openChart = (stage, seasonId, scopeId) => Promise.all(
 
 /** Hears of changes to that chart. Returns how to stop. */
 export function followChart(stage, seasonId, scopeId, onChange) {
-    if (!repository.isLive()) return () => {};
     const stops = [rowsPath(stage, seasonId, scopeId), bandsPath(stage, seasonId, scopeId)]
         .map(path => repository.follow(path, onChange));
     return () => stops.forEach(stop => stop());
 }
 
-export const followChartList = (seasonId, onChange) =>
-    (repository.isLive() ? repository.follow(accessPath(seasonId), onChange) : () => {});
+export const followChartList = (seasonId, onChange) => repository.follow(accessPath(seasonId), onChange);
 
 // One docSet per chart, made once and kept. The scope it is given is a
 // formality now — the path already says which chart this is — so every call
@@ -428,7 +426,7 @@ export function removeChart(stage, seasonId, scopeId = myScope()) {
         ? [ownPaths(stage, seasonId, myScope()), ownPaths(stage, seasonId, OFFICIAL)]
         : [ownPaths(stage, seasonId, scopeId)];
     const me = myScope();
-    const unlisted = repository.isLive() && me != null && (scopeId === ALL_SCOPES || scopeId === me)
+    const unlisted = repository.isExpert() && me != null && (scopeId === ALL_SCOPES || scopeId === me)
         ? [repository.remove(accessPath(seasonId), accessId(stage, me))] : [];
 
     return Promise.all(unlisted.concat(targets.flatMap(({ rows, bands }) => [
