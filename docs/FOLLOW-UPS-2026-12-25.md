@@ -17,7 +17,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | # | What | Detail |
 |---|---|---|
 | A1 | Test run is over your limits (10 min in all, Playwright 5, unit 1) | 26 Dec, quiet machine: 12.6 min in all, browser 11.1, unit 58 s beside the builds. With other work beside it: up to 16 min, and unit and database tests time out. |
-| A2 | Unreliable tests | One database test (more than one batch) failed once; two browser tests need internet for Google fonts; `openPage` (viewer follows the lead) has failed twice; two private-board tests timed out under load. The shared tests left their pages open until 25 Dec (fixed). The two-page lead test failed under load only; its picks arrive late, not never, and its limit is now 90 s. |
+| A2 | Unreliable tests | One database test (more than one batch) failed once; two browser tests need internet for Google fonts; `openPage` (viewer follows the lead) has failed twice; two private-board tests timed out under load. The shared tests left their pages open until 25 Dec (fixed). The two-page lead test failed under load only; its picks arrive late, not never, and its limit is now 90 s. On 26 Dec eight rules tests timed out beside the other parts of a full run; alone 189 of 189 passed. |
 | A3 | Vulnerable packages on `firebase0.2` | 48 reported: 4 critical, 19 high. Without development packages: 1 critical, 5 high, all under `firebase`; the critical one belongs to a part the app does not import. The built bundle was not inspected. Separate, tested commit, as you asked. Clearing `vitest` needs a major upgrade. |
 | A4 | Stale documents | `ROADMAP.md` still lists rollover, duplicate merging and the draft board following the store as not started. The open parts of `BUGS.md` and the coverage summary are old pictures. |
 | A5 | (fixed 26 Dec, a52dbb6) A lead's pick once did not register | The save of the render before the click wrote the old draft over the new pick. |
@@ -64,7 +64,8 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 ## Needs you
 
-Nothing is waiting on you at the moment.
+- `CLAUDE.md` has outdated lines (restructure and Live Sync). Replacement text
+  was sent to you in the chat on 26 December; it is yours to apply or approve.
 
 ## Open until going live is closer
 
