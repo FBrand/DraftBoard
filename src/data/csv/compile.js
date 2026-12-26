@@ -36,6 +36,8 @@ const num = (v) => {
     return Number.isFinite(n) ? n : null;
 };
 const known = position => !!COVERS[canonicalPosition(position)];
+const seasonId = year => `s_${year}`;
+const stamp = year => `${year}-01-01T00:00:00.000Z`;
 
 /** What a path in the folder is, or null. */
 function kindOf(path) {
@@ -60,22 +62,8 @@ const RANK = { picks: 0, udfa: 1, roster: 2, fa: 3, players: 4, board: 5 };
 /** Whose word a base position is taken from (SPEC §12.1: a board keeps its own reading). */
 const BASE = { consensus: 0, board: 1, roster: 2, fa: 3, picks: 4, udfa: 5, players: 6 };
 
-/**
- * @param {Record<string, string>} files path in the data folder -> text
- * @returns {{collections: object, problems: Array<{file, line, text}>, seen: Map<string, {file, line}>}}
- *   `seen` is one place each player is named in, by id.
- */
-export function compile(files) {
-    const problems = [];
-    const problem = (file, line, text) => problems.push({ file, line, text });
-    const collections = {};
-    const put = (path, id, doc) => { (collections[path] ??= {})[id] = doc; };
-
-    const paths = Object.keys(files).filter(p => /\.csv$/i.test(p)).sort();
-    const read = paths.map(path => ({ path, ...kindOf(path), csv: readCsv(files[path]) }));
-    read.filter(f => !f.kind).forEach(f => problem(f.path, null, 'Not a file the app reads.'));
-
-    // ---- settings ---------------------------------------------------------
+/** The settings files: what goes into the settings document, the round sizes and the compatible positions. */
+function readSettings(read, problem) {
     const app = {};
     const sizes = new Map();
     let pairs = DEFAULT_COMPATIBLE;
@@ -114,9 +102,11 @@ export function compile(files) {
         });
         app.position_lineup_v1 = JSON.stringify(table);
     }
-    if (Object.keys(app).length) put('settings', 'app', app);
+    return { app, sizes, pairs };
+}
 
-    // ---- every row of every file -------------------------------------------
+/** Every row of every data file, in one shape. */
+function readRows(read, problem) {
     const rows = [];
     const add = (file, source, row) => {
         // The picks come sorted by number, so the number tells two lines of one name apart.
@@ -177,52 +167,24 @@ export function compile(files) {
                 .map(r => add(file, 'players', { ...r, year: num(r.draftYear) }));
         }
     }
+    return rows;
+}
 
-    const found = identify(rows, { pairs });
-    problems.push(...found.problems);
-    found.players.forEach(p => p.rows.forEach((r) => { r.pid = p.id; }));
-
-    // ---- seasons, authors, boards ------------------------------------------
-    const years = [...new Set(read.filter(f => f.kind && f.year).map(f => f.year))].sort();
-    const newest = years[years.length - 1];
-    const seasonId = year => `s_${year}`;
-    const stamp = year => `${year}-01-01T00:00:00.000Z`;
-    const sizesOf = year => sizes.get(year) ?? sizes.get(null) ?? DEFAULT_ROUND_SIZES;
-    years.forEach((year) => {
-        put('seasons', seasonId(year), seasonFields.lean({
-            year, status: year === newest ? 'current' : 'open', seeded: true, marked: true, createdAt: stamp(year),
-            ...(sizes.size ? { roundSizes: sizesOf(year) } : {}),
-        }));
-    });
-    if (newest) {
-        put('settings', 'show', { s: seasonId(newest), f: seasonId(years[0]), by: 'csv', at: stamp(newest) });
+const best = (list, rank) => [...list].sort((a, b) => b.season - a.season
+    || rank(a) - rank(b) || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
+const first = (list, value) => {
+    for (const row of list) {
+        const v = value(row);
+        if (v !== undefined && v !== null && v !== '') return v;
     }
+    return null;
+};
+const baseRank = r => (r.source === 'board'
+    ? (stemOf(r.file).replace(/^rankings_/i, '').toLowerCase() === 'consensus' ? BASE.consensus : BASE.board)
+    : BASE[r.source]);
 
-    const author = (name) => {
-        const slug = slugOf(name);
-        const id = `a_${slug}`;
-        if (!collections.authors?.[id]) {
-            const label = name.charAt(0).toUpperCase() + name.slice(1);
-            put('authors', id, { n: label });
-            put('author_names', id, { n: label });
-        }
-        return id;
-    };
-
-    // ---- players -------------------------------------------------------------
-    const best = (list, rank) => [...list].sort((a, b) => b.season - a.season
-        || rank(a) - rank(b) || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
-    const first = (list, value) => {
-        for (const row of list) {
-            const v = value(row);
-            if (v !== undefined && v !== null && v !== '') return v;
-        }
-        return null;
-    };
-    const baseRank = r => (r.source === 'board'
-        ? (stemOf(r.file).replace(/^rankings_/i, '').toLowerCase() === 'consensus' ? BASE.consensus : BASE.board)
-        : BASE[r.source]);
-
+/** What the rows of each player add up to, by id. */
+function playerRecords(found, read, sizesOf) {
     const records = new Map();
     // Where a season has a pick or signing file, it alone says who was drafted or
     // signed that year: a chart's "UDFA" says how he came, not when.
@@ -278,109 +240,171 @@ export function compile(files) {
             if (record[k] === null || (Array.isArray(record[k]) && !record[k].length)) delete record[k];
         });
         records.set(id, record);
-        put('players', id, playerFields.lean({ ...record, createdAt: at, updatedAt: at }));
+        record.at = at;
+    }
+    return records;
+}
+
+/** The boards of one season, their entries, and what their authors wrote. */
+function writeBoards(year, inSeason, { put, problem, author, records, remarks }) {
+    const boardFiles = inSeason.filter(f => f.kind === 'board');
+    const bySlug = new Map();
+    const folder = {};
+    boardFiles.forEach((file) => {
+        const name = `${stemOf(file.path).replace(/^rankings_/i, '')}.csv`;
+        const slug = slugOf(name.slice(0, -4));
+        if (bySlug.has(slug)) problem(file.path, null, `A second board of this name; ${bySlug.get(slug).path} is used.`);
+        else { bySlug.set(slug, file); folder[name] = file.csv.text; }
+    });
+    const cast = [...new Set(boardFiles.flatMap(f => f.entries.map(r => r.pid)))].sort();
+
+    boardsFromFolder(folder).forEach((board, order) => {
+        const file = bySlug.get(board.slug);
+        const boardId = `b_${year}_${board.slug}`;
+        const authorId = board.shared ? null : author(board.label);
+        put('boards', boardId, boardFields.lean({
+            slug: board.slug, label: board.label, authorId, ownerId: null, seasonId: seasonId(year), order,
+            createdAt: stamp(year), seeded: true, entriesStampedAt: Date.parse(stamp(year)),
+            ...(authorId ? { visibility: 'public' } : {}),
+        }));
+        const own = new Map();
+        file.entries.forEach((r) => { if (!own.has(r.pid)) own.set(r.pid, r); });
+        cast.forEach((pid) => {
+            const mine = own.get(pid);
+            const entry = {
+                position: (mine && known(mine.position) ? mine.position : records.get(pid).position) || null,
+                round: mine?.round ?? null,
+                tier: mine?.tier ?? null,
+                withinGroup: mine?.withinGroup ?? null,
+                tag: mine?.tag ?? (mine?.isFavorite ? 'like' : null),
+                updatedAt: Date.parse(stamp(year)),
+            };
+            Object.keys(entry).forEach((k) => { if (entry[k] === null) delete entry[k]; });
+            put(`boards/${boardId}/entries`, pid, entryFields.lean(entry));
+
+            if (!mine?.remarks?.length) return;
+            if (!authorId) {
+                problem(file.path, mine.line, `Remarks on ${mine.name}: the consensus board has no author, so they are not shown.`);
+                return;
+            }
+            const key = `${pid} ${authorId}`;
+            if (!remarks.has(key)) remarks.set(key, { pid, authorId, doc: {}, n: 0 });
+            const said = remarks.get(key);
+            mine.remarks.forEach((r) => {
+                said.n += 1;
+                const kind = { strength: 's', weakness: 'w', note: 'n' }[r.kind] ?? 'n';
+                ((said.doc[seasonId(year)] ??= {})[kind] ??= [])
+                    .push({ n: said.n, t: r.text, a: Date.parse(stamp(year)) + said.n });
+            });
+        });
+    });
+}
+
+/** The official charts of one season, and the experts' own. */
+function writeCharts(year, inSeason, { put, problem, author }) {
+    const chartFiles = inSeason.filter(f => f.kind === 'chart');
+    const taken = new Set();
+    chartFiles.forEach((file) => {
+        const scope = file.owner ? author(file.owner) : 'official';
+        const key = `${file.stage} ${scope}`;
+        if (taken.has(key)) { problem(file.path, null, 'A second chart of this name is ignored.'); return; }
+        taken.add(key);
+        const base = `seasons/${seasonId(year)}/charts/${file.stage}/scopes/${scope}`;
+        const { positionConfig, depthChart, reserve, cuts } = chartOf(file, layouts[CHARTS[file.stage]]);
+
+        let order = 0;
+        const row = (id, label, slots53, phase) => {
+            put(`${base}/rows`, id, {
+                order: order++,
+                ...rowFields.lean({
+                    label, slots53, phase,
+                    slots: slots(depthChart[id]),
+                }),
+            });
+        };
+        ['offense', 'defense'].forEach(phase => positionConfig[phase]
+            .forEach(chip => row(chip.id, chip.label, chip.slots53, phase)));
+        SPECIAL.forEach(id => row(id, id, 1, null));
+        if (reserve.length) put(`${base}/bands`, 'reserve', { s: slots(reserve) });
+        if (cuts.length) put(`${base}/bands`, 'cuts', { s: slots(cuts) });
+        put(`${base}/bands`, 'meta', { v: 1 });
+        if (file.owner) {
+            put(`seasons/${seasonId(year)}/chart_access`, `${file.stage}_${scope}`, { v: 'public', o: scope });
+        }
+    });
+}
+
+/** Where the season's draft stands. */
+function writeDraftState(year, inSeason, { put }) {
+    const picked = inSeason.filter(f => f.kind === 'picks');
+    picked.forEach((file) => {
+        const numbers = file.entries.map(r => Number(r.pickNumber)).filter(Number.isFinite);
+        put('draft_state', seasonId(year), {
+            value: {
+                currentPick: Math.max(0, ...numbers) + 1,
+                ourPicksLeft: file.ourPicksLeft,
+                remotePicks: [],
+            },
+        });
+    });
+}
+
+/**
+ * @param {Record<string, string>} files path in the data folder -> text
+ * @returns {{collections: object, problems: Array<{file, line, text}>, seen: Map<string, {file, line}>}}
+ *   `seen` is one place each player is named in, by id.
+ */
+export function compile(files) {
+    const problems = [];
+    const problem = (file, line, text) => problems.push({ file, line, text });
+    const collections = {};
+    const put = (path, id, doc) => { (collections[path] ??= {})[id] = doc; };
+
+    const paths = Object.keys(files).filter(p => /\.csv$/i.test(p)).sort();
+    const read = paths.map(path => ({ path, ...kindOf(path), csv: readCsv(files[path]) }));
+    read.filter(f => !f.kind).forEach(f => problem(f.path, null, 'Not a file the app reads.'));
+
+    const { app, sizes, pairs } = readSettings(read, problem);
+    if (Object.keys(app).length) put('settings', 'app', app);
+
+    const rows = readRows(read, problem);
+    const found = identify(rows, { pairs });
+    problems.push(...found.problems);
+    found.players.forEach(p => p.rows.forEach((r) => { r.pid = p.id; }));
+
+    const years = [...new Set(read.filter(f => f.kind && f.year).map(f => f.year))].sort();
+    const newest = years[years.length - 1];
+    const sizesOf = year => sizes.get(year) ?? sizes.get(null) ?? DEFAULT_ROUND_SIZES;
+    years.forEach((year) => {
+        put('seasons', seasonId(year), seasonFields.lean({
+            year, status: year === newest ? 'current' : 'open', seeded: true, marked: true, createdAt: stamp(year),
+            ...(sizes.size ? { roundSizes: sizesOf(year) } : {}),
+        }));
+    });
+    if (newest) {
+        put('settings', 'show', { s: seasonId(newest), f: seasonId(years[0]), by: 'csv', at: stamp(newest) });
     }
 
-    // ---- boards, their entries, what is said -----------------------------------
+    const records = playerRecords(found, read, sizesOf);
+    records.forEach(({ at, ...record }, id) => put('players', id, playerFields.lean({ ...record, createdAt: at, updatedAt: at })));
+
+    const author = (name) => {
+        const slug = slugOf(name);
+        const id = `a_${slug}`;
+        if (!collections.authors?.[id]) {
+            const label = name.charAt(0).toUpperCase() + name.slice(1);
+            put('authors', id, { n: label });
+            put('author_names', id, { n: label });
+        }
+        return id;
+    };
     const remarks = new Map();
     for (const year of years) {
         const inSeason = read.filter(f => f.year === year && f.entries);
-        const boardFiles = inSeason.filter(f => f.kind === 'board');
-        const bySlug = new Map();
-        const folder = {};
-        boardFiles.forEach((file) => {
-            const name = `${stemOf(file.path).replace(/^rankings_/i, '')}.csv`;
-            const slug = slugOf(name.slice(0, -4));
-            if (bySlug.has(slug)) problem(file.path, null, `A second board of this name; ${bySlug.get(slug).path} is used.`);
-            else { bySlug.set(slug, file); folder[name] = file.csv.text; }
-        });
-        const cast = [...new Set(boardFiles.flatMap(f => f.entries.map(r => r.pid)))].sort();
-
-        boardsFromFolder(folder).forEach((board, order) => {
-            const file = bySlug.get(board.slug);
-            const boardId = `b_${year}_${board.slug}`;
-            const authorId = board.shared ? null : author(board.label);
-            put('boards', boardId, boardFields.lean({
-                slug: board.slug, label: board.label, authorId, ownerId: null, seasonId: seasonId(year), order,
-                createdAt: stamp(year), seeded: true, entriesStampedAt: Date.parse(stamp(year)),
-                ...(authorId ? { visibility: 'public' } : {}),
-            }));
-            const own = new Map();
-            file.entries.forEach((r) => { if (!own.has(r.pid)) own.set(r.pid, r); });
-            cast.forEach((pid) => {
-                const mine = own.get(pid);
-                const entry = {
-                    position: (mine && known(mine.position) ? mine.position : records.get(pid).position) || null,
-                    round: mine?.round ?? null,
-                    tier: mine?.tier ?? null,
-                    withinGroup: mine?.withinGroup ?? null,
-                    tag: mine?.tag ?? (mine?.isFavorite ? 'like' : null),
-                    updatedAt: Date.parse(stamp(year)),
-                };
-                Object.keys(entry).forEach((k) => { if (entry[k] === null) delete entry[k]; });
-                put(`boards/${boardId}/entries`, pid, entryFields.lean(entry));
-
-                if (!mine?.remarks?.length) return;
-                if (!authorId) {
-                    problem(file.path, mine.line, `Remarks on ${mine.name}: the consensus board has no author, so they are not shown.`);
-                    return;
-                }
-                const key = `${pid} ${authorId}`;
-                if (!remarks.has(key)) remarks.set(key, { pid, authorId, doc: {}, n: 0 });
-                const said = remarks.get(key);
-                mine.remarks.forEach((r) => {
-                    said.n += 1;
-                    const kind = { strength: 's', weakness: 'w', note: 'n' }[r.kind] ?? 'n';
-                    ((said.doc[seasonId(year)] ??= {})[kind] ??= [])
-                        .push({ n: said.n, t: r.text, a: Date.parse(stamp(year)) + said.n });
-                });
-            });
-        });
-
-        // ---- the charts ------------------------------------------------------
-        const chartFiles = inSeason.filter(f => f.kind === 'chart');
-        const taken = new Set();
-        chartFiles.forEach((file) => {
-            const scope = file.owner ? author(file.owner) : 'official';
-            const key = `${file.stage} ${scope}`;
-            if (taken.has(key)) { problem(file.path, null, 'A second chart of this name is ignored.'); return; }
-            taken.add(key);
-            const base = `seasons/${seasonId(year)}/charts/${file.stage}/scopes/${scope}`;
-            const { positionConfig, depthChart, reserve, cuts } = chartOf(file, layouts[CHARTS[file.stage]]);
-
-            let order = 0;
-            const row = (id, label, slots53, phase) => {
-                put(`${base}/rows`, id, {
-                    order: order++,
-                    ...rowFields.lean({
-                        label, slots53, phase,
-                        slots: slots(depthChart[id]),
-                    }),
-                });
-            };
-            ['offense', 'defense'].forEach(phase => positionConfig[phase]
-                .forEach(chip => row(chip.id, chip.label, chip.slots53, phase)));
-            SPECIAL.forEach(id => row(id, id, 1, null));
-            if (reserve.length) put(`${base}/bands`, 'reserve', { s: slots(reserve) });
-            if (cuts.length) put(`${base}/bands`, 'cuts', { s: slots(cuts) });
-            put(`${base}/bands`, 'meta', { v: 1 });
-            if (file.owner) {
-                put(`seasons/${seasonId(year)}/chart_access`, `${file.stage}_${scope}`, { v: 'public', o: scope });
-            }
-        });
-
-        // ---- the draft -------------------------------------------------------
-        const picked = inSeason.filter(f => f.kind === 'picks');
-        picked.forEach((file) => {
-            const numbers = file.entries.map(r => Number(r.pickNumber)).filter(Number.isFinite);
-            put('draft_state', seasonId(year), {
-                value: {
-                    currentPick: Math.max(0, ...numbers) + 1,
-                    ourPicksLeft: file.ourPicksLeft,
-                    remotePicks: [],
-                },
-            });
-        });
+        const context = { put, problem, author, records, remarks };
+        writeBoards(year, inSeason, context);
+        writeCharts(year, inSeason, context);
+        writeDraftState(year, inSeason, context);
     }
     remarks.forEach(({ pid, authorId, doc }) => put(`evaluations/${pid}/remarks`, authorId, doc));
 
