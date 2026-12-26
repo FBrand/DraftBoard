@@ -11,7 +11,7 @@ import { playerKey } from '../utils/playerKey';
 // Generalized board-grid primitive: position columns x round/tier rows,
 // derived purely from `players`' own position/group/drafted fields. Reused
 // across Draft (onAction = draft the player), UDFA (onAction = sign them),
-// and Scouting (onAction = open tag/rank/notes controls) —
+// and Scouting (onAction = open tag/rank/notes controls).
 /**
  * `editable` turns the grid into something an analyst can rearrange: cards
  * become draggable and tier rows become drop targets, and `onPlace(player,

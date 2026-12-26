@@ -139,7 +139,7 @@ test('an export dropped into the folder shows the same', async ({ page }) => {
     const fa = await saved(/Export Candidates CSV/);
     await open(page, 'draft');
     const picks = await saved(/Save Picks/);
-    const yours = await names(page.locator('.bottom-panel .player-card, .bottom-panel .pick-card'));
+    const yours = await names(page.locator('.bottom-panel .player-card'));
 
     await serve(page, {
         '2026/boards/rankings_consensus.csv': consensus.text,
@@ -160,7 +160,7 @@ test('an export dropped into the folder shows the same', async ({ page }) => {
     await expect(page.locator('.rv-slot.filled').first()).toBeVisible();
     expect(await names(page.locator('.rv-slot.filled'))).toEqual(inFa);
     await open(page, 'draft');
-    await expect.poll(() => names(page.locator('.bottom-panel .player-card, .bottom-panel .pick-card'))).toEqual(yours);
+    await expect.poll(() => names(page.locator('.bottom-panel .player-card'))).toEqual(yours);
 });
 
 test('a visitor\x27s tag stays in this browser', async ({ page }) => {
