@@ -5,7 +5,6 @@ import {
 } from '../../src/utils/evaluations';
 import { repository } from '../../src/data/repository';
 // Evaluations moved to the layered store; this is where they live now.
-import { store } from '../../src/data/appStore';
 
 /**
  * Where a remark actually lives.
@@ -42,12 +41,11 @@ const S27 = 's_2027';
 beforeEach(async () => {
     globalThis.resetStorage();
     repository.invalidate();
-    store.forget();
     await openEvaluations();
 });
 
-const stored = (owner = OWNER) => store.view(remarksPath(PLAYER))[owner];
-const ownerIds = () => Object.keys(store.view(remarksPath(PLAYER)));
+const stored = (owner = OWNER) => repository.view(remarksPath(PLAYER))[owner];
+const ownerIds = () => Object.keys(repository.view(remarksPath(PLAYER)));
 
 describe('the address', () => {
     it('is one collection per player, one document per owner', () => {

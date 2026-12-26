@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 // values — ranking, identity, draft phase, storage — belongs here, where it
 // runs in milliseconds instead of a 20-second app boot.
 const ALONE = [
-    'auth', 'firebaseAdapter', 'ids', 'seasonModel', 'sharedWritePath', 'draftPhase', 'storeFollow',
+    'auth', 'firebaseAdapter', 'ids', 'seasonModel', 'sharedWritePath', 'draftPhase', 'storeFollow', 'layeredReads',
 ].map(name => `tests/unit/${name}.test.js`);
 
 export default defineConfig({

@@ -44,7 +44,7 @@ test('scouting: what you write appears once, and is still there after a reload',
 /**
  * The shipped example is attributed, and attributed to a person.
  *
- * It is filed under Dan (see utils/exampleEvaluations.js), so the card has to
+ * It is filed under Dan (it is in his board file), so the card has to
  * find it by looking up who that voice IS. Nothing about the board being
  * viewed can tell it, which is the whole point: the player card here is opened
  * from the DRAFT board, which has no author at all.

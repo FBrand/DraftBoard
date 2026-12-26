@@ -50,23 +50,6 @@ describe('both adapters satisfy the same interface', () => {
                 await repo.ready('players');
                 expect(repo.all('players')).toHaveLength(2);
             });
-
-            it('queries with where and orderBy', async () => {
-                globalThis.resetStorage();
-                const repo = createRepository(make());
-                await repo.commit('players', [
-                    { id: 'a', doc: { id: 'a', name: 'One', position: 'QB', rank: 2 } },
-                    { id: 'b', doc: { id: 'b', name: 'Two', position: 'QB', rank: 1 } },
-                    { id: 'c', doc: { id: 'c', name: 'Three', position: 'WR', rank: 3 } },
-                ]);
-                await repo.ready('players');
-
-                const qbs = repo.query('players', {
-                    where: [['position', '==', 'QB']],
-                    orderBy: { field: 'rank' },
-                });
-                expect(qbs.map(p => p.name)).toEqual(['Two', 'One']);
-            });
         });
     }
 });

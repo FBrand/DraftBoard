@@ -27,7 +27,7 @@
 
 import { hasChart, hasOwnChart, readChart, writeChart } from '../data/depthChartStore';
 import { STATE_VERSION as ROSTER_VERSION } from './rosterState';
-import { store } from '../data/appStore';
+import { repository } from '../data/repository';
 
 /**
  * Which stages of a season have been set up. Kept in the shared store and not in
@@ -43,13 +43,13 @@ const MARKER = 'season';
 
 /** Whether this season's stages have been set up — by anyone, anywhere. */
 export function isInitialised(seasonId) {
-    return !!seasonId && !!store.view(setupPath(seasonId))[MARKER];
+    return !!seasonId && !!repository.view(setupPath(seasonId))[MARKER];
 }
 
 export function markInitialised(seasonId) {
     if (!seasonId || isInitialised(seasonId)) return;
     // The body is when. The season and what this marks are the address.
-    store.write([{ collection: setupPath(seasonId), id: MARKER, doc: { at: Date.now() } }]);
+    repository.commitMany([{ collection: setupPath(seasonId), id: MARKER, doc: { at: Date.now() } }]);
 }
 
 /**
@@ -58,25 +58,21 @@ export function markInitialised(seasonId) {
  * This used to return a resolved promise and load nothing, on the reasoning
  * that the markers "load on demand". Against localStorage that holds, because
  * `loadSync` fills the collection the instant anything asks. Against a store
- * that answers later, `isInitialised` and `factsSeeded` read an unloaded
- * collection, get nothing, and NOTHING reads as NOT DONE YET — which is the
- * one thing these markers exist to prevent. The season is set up again, and
- * the shipped facts are laid back over a draft somebody deliberately cleared:
- * "Null out a player's pick, reload, and the file puts it straight back."
+ * that answers later, `isInitialised` reads an unloaded collection, gets
+ * nothing, and NOTHING reads as NOT DONE YET — which is the one thing these
+ * markers exist to prevent: the season is set up again, over what somebody
+ * deliberately cleared.
  *
  * The same mistake as `openBoardEntries`, which returned a resolved promise
  * for the same stated reason and cost an expert's board its audience.
  */
 export function openSetup(seasonId) {
-    return seasonId ? store.ready(setupPath(seasonId)) : Promise.resolve();
+    return seasonId ? repository.reread(setupPath(seasonId)) : Promise.resolve();
 }
 
 /** Forgets one season, so scrapping it does not leave its id behind forever. */
 export function forgetSeason(seasonId) {
-    store.write([{ collection: setupPath(seasonId), id: MARKER, doc: null }]);
-    // The shipped facts were laid over this season once; a season that no
-    // longer exists has not been seeded. See playerFacts.factsSeeded.
-    store.write([{ collection: setupPath(seasonId), id: 'facts', doc: null }]);
+    repository.commitMany([{ collection: setupPath(seasonId), id: MARKER, doc: null }]);
 }
 
 /**

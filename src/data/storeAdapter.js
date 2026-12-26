@@ -62,6 +62,9 @@ export function createStoreAdapter(backend, { canWrite, onRemoteError } = {}) {
     const adapter = {
         name: `store(${backend.name})`,
 
+        /** What is known of a collection now, without asking: this person's own included. */
+        peek: path => store.view(path),
+
         /**
          * Every layer, merged in the stated order.
          *

@@ -18,11 +18,7 @@
  * player. Nothing here takes a board, and nothing here can: a board is not a
  * party to the question "who said this".
  */
-// Moved onto the layered store — the first collection to cross. Nothing
-// outside this module reads evaluations, which is what makes it safe to move
-// alone: a collection served by both stores would have two caches over one
-// backend, and they would drift. See data/appStore.js.
-import { store } from '../data/appStore';
+import { repository } from '../data/repository';
 import { mergedIds } from './playerRegistry';
 import { canEdit } from './permissions';
 
@@ -43,7 +39,7 @@ export const EVALUATIONS = 'evaluations';
  */
 export function voicesFor(playerId) {
     if (!playerId) return [];
-    const docs = store.view(remarksPath(playerId));
+    const docs = repository.view(remarksPath(playerId));
     return Object.keys(docs)
         .sort()
         .map(voiceId => ({ voiceId, remarks: expand(voiceId, docs[voiceId]) }))
@@ -70,7 +66,7 @@ export function voicesFor(playerId) {
  * local identity, so the single user has one voice and keeps it.
  */
 export function myVoice() {
-    return store.backend.identity?.() ?? null;
+    return repository.identity();
 }
 
 /** The three kinds, in the order a card shows them. */
@@ -210,19 +206,23 @@ function locate(doc, handle) {
  * local overlay makes it WIN. A viewer opened a card and read the example
  * instead of the expert.
  *
+ * Read again on every call: what somebody else has written since is there when
+ * a card is opened again.
+ *
  * @returns {Promise<boolean>} false when any of them could not be read
  */
 export async function openEvaluations(playerIds) {
     const ids = (playerIds == null ? [] : [].concat(playerIds).filter(Boolean))
         .flatMap(id => [id, ...mergedIds(id)]);
-    await Promise.all(ids.map(id => store.ready(remarksPath(id))));
-    return ids.every(id => !store.readiness(remarksPath(id)).failed);
+    const read = await Promise.all(ids.map(id => repository.reread(remarksPath(id))
+        .then(() => !repository.loadFailed(remarksPath(id)), () => false)));
+    return read.every(Boolean);
 }
 
 /** One owner's remarks, including any written under a record since merged in. */
 function docFor(playerId, ownerId) {
     const docs = [playerId, ...mergedIds(playerId)]
-        .map(id => store.view(remarksPath(id))[ownerId] ?? {});
+        .map(id => repository.view(remarksPath(id))[ownerId] ?? {});
     if (docs.length === 1) return docs[0];
 
     const lines = doc => Object.values(doc).flatMap(kinds => Object.values(kinds ?? {}));
@@ -248,7 +248,7 @@ function docFor(playerId, ownerId) {
 }
 
 const ownersFor = playerId => [...new Set([playerId, ...mergedIds(playerId)]
-    .flatMap(id => Object.keys(store.view(remarksPath(id)))))];
+    .flatMap(id => Object.keys(repository.view(remarksPath(id)))))];
 
 function expand(ownerId, doc) {
     const out = [];
@@ -326,9 +326,9 @@ function write(playerId, ownerId, doc) {
     const path = remarksPath(playerId);
     // What was read included the merged records', so theirs move here.
     const moved = mergedIds(playerId)
-        .filter(id => store.view(remarksPath(id))[ownerId])
+        .filter(id => repository.view(remarksPath(id))[ownerId])
         .map(id => ({ collection: remarksPath(id), id: ownerId, doc: null }));
-    store.write([{ collection: path, id: ownerId, doc: Object.keys(doc).length ? doc : null }, ...moved]);
+    repository.commitMany([{ collection: path, id: ownerId, doc: Object.keys(doc).length ? doc : null }, ...moved]);
 }
 
 /**

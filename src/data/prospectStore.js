@@ -1,20 +1,19 @@
 /**
  * Who has been taken out of a season's pool, one document per player under his
- * id, so it can be listed and undone. Through the layered store: `shared()`
- * says "not answered yet" apart from "nothing here".
+ * id, so it can be listed and undone.
  */
-import { store } from './appStore';
+import { repository } from './repository';
 
 export const hiddenPath = (seasonId) => `seasons/${seasonId ?? '_'}/prospect_hidden`;
 
 export function openProspects(seasonId) {
-    return seasonId ? store.ready(hiddenPath(seasonId)) : Promise.resolve();
+    return seasonId ? repository.reread(hiddenPath(seasonId)) : Promise.resolve();
 }
 
-export const readHidden = (seasonId) => Object.keys(store.view(hiddenPath(seasonId)) ?? {});
+export const readHidden = (seasonId) => Object.keys(repository.view(hiddenPath(seasonId)));
 
 export const writeHidden = (seasonId, playerId) =>
-    store.write([{ collection: hiddenPath(seasonId), id: playerId, doc: { at: Date.now() } }]);
+    repository.commitMany([{ collection: hiddenPath(seasonId), id: playerId, doc: { at: Date.now() } }]);
 
 export const removeHidden = (seasonId, playerId) =>
-    store.write([{ collection: hiddenPath(seasonId), id: playerId, doc: null }]);
+    repository.commitMany([{ collection: hiddenPath(seasonId), id: playerId, doc: null }]);

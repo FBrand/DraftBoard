@@ -3,7 +3,6 @@ import { seedApp } from './seedForTests';
 import { repository } from '../../src/data/repository';
 import { currentSeason } from '../../src/utils/seasons';
 import { addRemark, openEvaluations, remarksPath } from '../../src/utils/evaluations';
-import { store } from '../../src/data/appStore';
 import { measureDump, familiesOf, human, BUDGET } from '../../src/utils/storageBudget';
 
 /**
@@ -64,7 +63,7 @@ describe('a ten-expert season', () => {
         const expected = PLAYERS * SEEN;
         const dump = {};
         ids.slice(0, expected).forEach(id => {
-            dump[remarksPath(id)] = store.view(remarksPath(id));
+            dump[remarksPath(id)] = repository.view(remarksPath(id));
         });
         expect(Object.keys(dump)).toHaveLength(expected);
         const { data, total, pressure } = measureDump(dump);

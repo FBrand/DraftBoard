@@ -18,7 +18,7 @@
  * different players at once, and it is a separate change to a different
  * collection. This one is about making the backend swappable at all.
  */
-import { store } from './appStore';
+import { repository } from './repository';
 
 /**
  * A season's stages are a collection of its own.
@@ -52,7 +52,7 @@ export const stagesPath = (seasonId) => `seasons/${seasonId ?? '_'}/stages`;
  * from another client's board.
  */
 export function openStages(seasonId) {
-    return seasonId ? store.ready(stagesPath(seasonId)) : Promise.resolve();
+    return seasonId ? repository.reread(stagesPath(seasonId)) : Promise.resolve();
 }
 
 /**
@@ -63,15 +63,15 @@ export function openStages(seasonId) {
  * resolved. See `ensureLoaded` in repository.js.
  */
 export function readStage(base, seasonId) {
-    return store.view(stagesPath(seasonId))[base]?.value ?? null;
+    return repository.view(stagesPath(seasonId))[base]?.value ?? null;
 }
 
 export function writeStage(base, seasonId, value) {
     // The body is the value. It used to also carry `id`, `stage` and
     // `seasonId` — the whole key and both of its halves.
-    return store.write([{ collection: stagesPath(seasonId), id: base, doc: { value } }]);
+    return repository.commitMany([{ collection: stagesPath(seasonId), id: base, doc: { value } }]);
 }
 
 export function removeStage(base, seasonId) {
-    return store.write([{ collection: stagesPath(seasonId), id: base, doc: null }]);
+    return repository.commitMany([{ collection: stagesPath(seasonId), id: base, doc: null }]);
 }

@@ -4,7 +4,6 @@ import {
     addProspect, deletePlayer, restorePlayers, hiddenPlayers, withoutRemoved,
 } from '../../src/utils/prospects';
 import { openProspects, hiddenPath } from '../../src/data/prospectStore';
-import { store } from '../../src/data/appStore';
 import { repository } from '../../src/data/repository';
 import { byId } from '../../src/utils/playerRegistry';
 import { seasonCast } from '../../src/utils/seasonPlayers';
@@ -12,7 +11,7 @@ import { viewedSeason } from '../../src/utils/seasons';
 
 /** Adding a player, and taking one out of a season or back in — all by id. */
 const sid = () => viewedSeason().id;
-const removed = () => Object.keys(store.view(hiddenPath(sid())) ?? {});
+const removed = () => Object.keys(repository.view(hiddenPath(sid())) ?? {});
 const cast = () => seasonCast(sid()).map(p => p.id);
 
 beforeEach(async () => {
@@ -59,7 +58,7 @@ describe('removing a player', () => {
     });
 
     it('offers nobody for an entry that names no player', () => {
-        store.write([{ collection: hiddenPath(sid()), id: 'old_name|QB', doc: { name: 'Old Name' } }]);
+        repository.commitMany([{ collection: hiddenPath(sid()), id: 'old_name|QB', doc: { name: 'Old Name' } }]);
         expect(hiddenPlayers()).toEqual([]);
     });
 });

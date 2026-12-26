@@ -9,7 +9,6 @@ import { renameAuthor, authorOf } from '../../src/utils/people';
 import { currentSeason } from '../../src/utils/seasons';
 import { repository } from '../../src/data/repository';
 // Evaluations moved to the layered store; this is where they live now.
-import { store } from '../../src/data/appStore';
 
 /**
  * Who wrote a remark, about whom, and in which season.
@@ -27,7 +26,6 @@ import { store } from '../../src/data/appStore';
 beforeEach(async () => {
     globalThis.resetStorage();
     repository.invalidate();
-    store.forget();
     await seedApp();
     // Remarks are filed under the season in their path, and a read visits the
     // seasons that exist — so 's1' has to be one. See remarkStorage.test.js,
@@ -254,7 +252,7 @@ describe('a remark keeps its identity while its neighbours change', () => {
         // Written straight into the store in the old shape — no `i` — because
         // that is what is sitting in every browser that has used this app.
         const path = `evaluations/p_mendoza/remarks`;
-        store.write([{
+        repository.commitMany([{
             collection: path,
             id: owner(),
             doc: { [`s_${season()}`]: { s: [{ t: 'Old shape', a: 1 }] } },

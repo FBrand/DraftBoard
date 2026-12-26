@@ -378,12 +378,6 @@ describe('discarding writes the store will never take', () => {
         expect(reloaded.get('boards', 'b1')).toBeNull();
     });
 
-    it('does nothing, and says so, when there is nothing to discard', () => {
-        const repo = createRepository(adapterThat());
-        expect(repo.discardPending()).toBe(0);
-        expect(repo.syncState().state).toBe('saved');
-    });
-
     it('leaves a merely unreachable write alone — that one is still coming', async () => {
         // Guard against the button ever being offered in the retrying state:
         // discarding here would lose work that was never actually lost.

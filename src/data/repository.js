@@ -3,8 +3,8 @@
  * without the app noticing.
  *
  * The interface is Firestore's, narrowed to what this app does: documents in
- * named collections, addressed by id, with where/orderBy/limit over them.
- * Swapping localStorage for Firestore should be a change of adapter.
+ * named collections, addressed by id. Swapping localStorage for Firestore
+ * should be a change of adapter.
  *
  * ## Reads are synchronous, writes are not
  *
@@ -217,7 +217,11 @@ export function createRepository(adapter = localAdapter) {
         if (loaded.has(collection)) return Promise.resolve(cache.get(collection));
         if (loading.has(collection)) return loading.get(collection);
 
-        const promise = adapter.load(collection).then(docs => {
+        const promise = adapter.load(collection).catch((error) => {
+            // Forgotten, so the next caller tries again.
+            loading.delete(collection);
+            throw error;
+        }).then(docs => {
             // A read the store could not answer must not count as loaded, or a
             // transient failure would be cached for the life of the page and
             // never retried.
@@ -439,8 +443,6 @@ export function createRepository(adapter = localAdapter) {
      * answer again, and callers that decide must treat it as one.
      */
     function storedDocs(collection) {
-        const shared = adapter.remoteDocs?.(collection);
-        if (shared !== undefined) return shared;
         return fromStore.get(collection) ?? null;
     }
 
@@ -470,6 +472,17 @@ export function createRepository(adapter = localAdapter) {
     /** Synchronous read. Null until the collection has loaded. */
     function docs(collection) {
         return ensureLoaded(collection);
+    }
+
+    /**
+     * For a screen that may draw before the load: never null, and this person's
+     * own documents are in it from the start. A write alone does not make a
+     * collection read, so until the load it lies over what is already known.
+     */
+    function view(collection) {
+        if (loaded.has(collection)) return cache.get(collection) ?? {};
+        const known = adapter.peek?.(collection) ?? adapter.loadSync?.(collection) ?? {};
+        return withPending(collection, { ...known, ...(cache.get(collection) ?? {}) });
     }
 
     /**
@@ -564,49 +577,6 @@ export function createRepository(adapter = localAdapter) {
 
     function all(collection) {
         return Object.values(ensureLoaded(collection) ?? {});
-    }
-
-    const OPS = {
-        '==': (a, b) => a === b,
-        '!=': (a, b) => a !== b,
-        '<': (a, b) => a < b,
-        '<=': (a, b) => a <= b,
-        '>': (a, b) => a > b,
-        '>=': (a, b) => a >= b,
-        'in': (a, b) => Array.isArray(b) && b.includes(a),
-        'array-contains': (a, b) => Array.isArray(a) && a.includes(b),
-    };
-
-    /**
-     * where / orderBy / limit over the in-memory copy. Same call shape a
-     * Firestore query takes, so the call sites don't change when the work
-     * moves server-side — there it becomes an indexed query instead of a scan.
-     */
-    function query(collection, { where = [], orderBy = null, limit = null } = {}) {
-        let rows = all(collection);
-
-        where.forEach(([field, op, value]) => {
-            const test = OPS[op];
-            if (!test) throw new Error(`Unsupported query operator: ${op}`);
-            rows = rows.filter(row => test(row?.[field], value));
-        });
-
-        if (orderBy) {
-            const { field, direction = 'asc' } = orderBy;
-            const sign = direction === 'desc' ? -1 : 1;
-            rows = [...rows].sort((a, b) => {
-                const x = a?.[field];
-                const y = b?.[field];
-                // Missing values sort last whichever way the sort runs: "not
-                // recorded" is not a small value, it is no value.
-                if (x == null && y == null) return 0;
-                if (x == null) return 1;
-                if (y == null) return -1;
-                return (x < y ? -1 : x > y ? 1 : 0) * sign;
-            });
-        }
-
-        return limit == null ? rows : rows.slice(0, limit);
     }
 
     function applyLocal(collection, id, doc) {
@@ -916,22 +886,6 @@ export function createRepository(adapter = localAdapter) {
         adapter.store?.dropMine(collection, id);
     }
 
-    /** A direct store write is about to replace whatever was waiting. */
-    function superseding({ collection, id, doc, merge }) {
-        const seq = supersede(collection, id, doc, merge);
-        persistQueue();
-        return seq;
-    }
-
-    /** For writes made to the store directly — remarks, prospects, stages. */
-    function writeFailed({ collection, id, doc, merge }, error, seq) {
-        const write = { collection, id, doc, op: doc === null ? 'remove' : 'set', merge, seq };
-        const verdict = failed(write, error);
-        if (verdict.permanent) revert(collection);
-        announce();
-        reportWriteError({ collection, id, op: write.op, error, permanent: verdict.permanent, advice: verdict.advice });
-    }
-
     /**
      * A retry goes to the shared store or nowhere. Before the session is
      * restored a write would be filed as this person's own, reported as stored,
@@ -1021,46 +975,6 @@ export function createRepository(adapter = localAdapter) {
                 error: new Error(lastError ?? 'write refused'),
             });
         }
-    }
-
-    /**
-     * Throws the queue away, on purpose.
-     *
-     * The queue exists so that work is never lost to a store that is merely
-     * unreachable, and every other path here protects it. This one is for the
-     * case that protection turns against the person: a write the store has
-     * JUDGED and refused will be refused every time, so it can neither land
-     * nor leave — and until it does both, withPending lays it over the store's
-     * own answer on every read. That is not a safety net. That is somebody
-     * being shown their own rejected copy of a board belonging to somebody
-     * else, for good.
-     *
-     * "Try again" cannot fix it and neither can a reload, because the queue
-     * outlives the tab by design. Discarding is the only way out, so it is
-     * offered — once the app has actually given up, never while a write still
-     * has a chance of landing.
-     *
-     * The local cache still holds the refused values: applyLocal put them
-     * there before the store ever saw them, and taking them out here would
-     * mean invalidating collections that may have live watchers on them,
-     * which stopWatching does not put back. So the caller reloads instead.
-     * The queue is gone from localStorage by then, and the app comes up
-     * reading the store.
-     */
-    function discardPending() {
-        const count = pending.size;
-        if (!count) return 0;
-        pending.forEach(p => adapter.store?.drop(p.collection, p.id));
-        pending.clear();
-        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-        gaveUp = false;
-        lastError = null;
-        lastAdvice = null;
-        // Nothing pending now, so this removes the stored queue — unless
-        // something is still in flight, which is still worth writing down.
-        persistQueue();
-        announce();
-        return count;
     }
 
     /** Try again now, from a button. */
@@ -1281,10 +1195,10 @@ export function createRepository(adapter = localAdapter) {
     });
 
     return {
-        ready, readyVia, ensureLoaded, docs, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, follow, get, all, query,
-        refusedWrites, discardRefused, reread, dropPrivate, writeFailed, superseding, scope, unscope, sendStranded, discardStranded,
+        ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, follow, get, all,
+        refusedWrites, discardRefused, reread, dropPrivate, scope, unscope, sendStranded, discardStranded,
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
-        onWriteError, onSyncChange, syncState, retryNow, discardPending, adapter,
+        onWriteError, onSyncChange, syncState, retryNow, adapter,
         identity, newAuthorId, isExpert, isQueued, hasUnread,
     };
 }
