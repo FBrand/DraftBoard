@@ -13,7 +13,8 @@ import { byId, canonicalId, loadRegistry, PLAYERS } from './playerRegistry';
 import { playerFields, seasonFields } from '../data/fieldNames';
 
 const listPath = seasonId => `seasons/${seasonId}/setup`;
-const own = seasonId => (seasonId ? repository.get(listPath(seasonId), 'cast') : null) ?? {};
+// view(): this browser's own list is there before the season's lists have been read.
+const own = seasonId => (seasonId ? repository.view(listPath(seasonId)).cast : null) ?? {};
 const listed = (ids, id) => !!id && (ids ?? []).some(held => canonicalId(held) === id);
 /** Started by a visitor, so nobody has marked players for it. */
 const theirsAlone = seasonId => !!repository.get('seasons', seasonId)?.[seasonFields.map.madeHere];
@@ -72,8 +73,11 @@ export function removedFrom(record, seasonId) {
 /** Everybody a board of this season can rank, whether or not it has placed him. */
 export function seasonCast(seasonId) {
     if (!seasonId) return [];
+    // The lists resolved once, not once per player.
+    const added = new Set((own(seasonId).pool ?? []).map(canonicalId));
+    const removed = new Set(repository.isExpert() ? [] : readHidden(seasonId));
     return loadRegistry()
-        .filter(p => !p.hidden && inPool(p, seasonId) && !takenOut(seasonId, p.id))
+        .filter(p => !p.hidden && (p.inPools?.includes(seasonId) || added.has(p.id)) && !removed.has(p.id))
         .map(p => ({ name: p.name, position: p.position ?? '', school: p.school ?? '', id: p.id }));
 }
 

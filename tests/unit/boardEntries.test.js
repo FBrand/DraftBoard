@@ -6,6 +6,7 @@ import { allBoards, boardById } from '../../src/utils/boardRegistry';
 import { repository } from '../../src/data/repository';
 import { entryFields, boardFields } from '../../src/data/fieldNames';
 import { loadRegistry, PLAYERS } from '../../src/utils/playerRegistry';
+import { asExpert } from '../support/asExpert';
 
 /**
  * One document per player per board.
@@ -105,6 +106,9 @@ describe('what a board is stored as', () => {
 });
 
 describe('saving a board writes only what moved', () => {
+    // Only an expert's save stamps the board.
+    asExpert();
+
     // writeEntries goes through commitMany, not commit: the entries and the
     // board's own "entries changed at" stamp have to land together or the
     // stamp is not trustworthy — see the note in data/boardEntries.js. So the

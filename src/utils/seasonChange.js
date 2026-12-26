@@ -11,6 +11,10 @@ import { listSeasons, moveShow, setOwnSeason, setViewedSeason, showSeason, worki
 import { removeOwnDraft } from '../data/ownDraft';
 import { repository } from '../data/repository';
 import { amAdmin } from './people';
+import { editRefusal, getCurrentUser } from './permissions';
+
+/** Signed in, access not yet checked: what they started now would be a visitor's, and vanish. */
+const unchecked = () => (getCurrentUser()?.unconfirmed ? editRefusal() : null);
 
 /**
  * Rolls the season over. The outgoing season's boards freeze and stay in
@@ -25,6 +29,7 @@ const UNREAD = 'Could not read what is stored, so nothing was changed. Try again
 export async function startSeason(year) {
     const n = Number(year);
     if (!Number.isInteger(n) || n < 2000 || n > 2999) return null;
+    if (unchecked()) throw new Error(unchecked().message);
 
     const from = workingSeason();
     const show = showSeason();
@@ -39,7 +44,7 @@ export async function startSeason(year) {
     const theirs = expert ? {} : { madeHere: true };
     // Keyed by year, so two experts rolling over at once make one season.
     const season = found
-        ? { ...found, status: 'open', ...(scrapped ? { ...theirs, marked: false } : {}) }
+        ? { ...found, status: 'open', ...(scrapped && !expert ? { ...theirs, marked: false } : {}) }
         : { id: `s_${n}`, year: n, status: 'open', createdAt: new Date().toISOString(), ...theirs };
 
     // What is carried over, and what must not be written over, is read before
@@ -123,6 +128,8 @@ async function leaveAsVisitor(outgoing, previous) {
     const boards = new Set(outgoing.madeHere
         ? listBoards(sid, { all: true }).filter(b => b.madeHere).map(b => b.id) : []);
     const mine = `/scopes/${myScope()}/`;
+    // Asked now: forgetting drops what is held in memory, the seasons with it.
+    const show = showSeason()?.id;
     await repository.forget((path, id) => {
         if (!outgoing.madeHere) return path.startsWith(`seasons/${sid}/charts/`) && path.includes(mine);
         return path.startsWith(`seasons/${sid}/`) || (path === SEASONS && id === sid)
@@ -130,7 +137,7 @@ async function leaveAsVisitor(outgoing, previous) {
             || (path === BOARDS_COLLECTION && boards.has(id))
             || (path.startsWith('boards/') && boards.has(path.split('/')[1]));
     });
-    setOwnSeason(previous.id);
+    setOwnSeason(previous.id === show ? null : previous.id);
     setViewedSeason(previous.id);
     return { ok: true, dropped: outgoing, now: previous, scrapped: !!outgoing.madeHere };
 }
@@ -140,6 +147,7 @@ async function leaveAsVisitor(outgoing, previous) {
  * is hidden and its picks come off the players, and nothing else is deleted.
  */
 export async function scrapSeason() {
+    if (unchecked()) return { ok: false, reason: 'unconfirmed' };
     const outgoing = workingSeason();
     if (!outgoing) return { ok: false, reason: 'no-current-season' };
     const previous = listSeasons().find(s => s.year < outgoing.year);

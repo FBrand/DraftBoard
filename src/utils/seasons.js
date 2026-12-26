@@ -25,7 +25,8 @@ export function listSeasons({ all = false } = {}) {
  * Stored as a pointer an expert moves on purpose.
  */
 export function showSeason() {
-    const seasons = listSeasons();
+    // A season a visitor started is never the show's, pointer or none.
+    const seasons = listSeasons().filter(s => !s.madeHere);
     const pointed = repository.get(SETTINGS, 'show')?.s;
     return seasons.find(s => s.id === pointed)
         // No pointer yet: a project from before there was one.
@@ -69,7 +70,10 @@ const ownSeason = () => {
     try { return localStorage.getItem(OWN_KEY); } catch { return null; }
 };
 export function setOwnSeason(seasonId) {
-    try { localStorage.setItem(OWN_KEY, seasonId); } catch { /* a full browser keeps the show's */ }
+    try {
+        if (seasonId) localStorage.setItem(OWN_KEY, seasonId);
+        else localStorage.removeItem(OWN_KEY);
+    } catch { /* a full browser keeps the show's */ }
 }
 
 export function currentSeason() {

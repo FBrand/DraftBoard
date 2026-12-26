@@ -36,6 +36,8 @@ export async function rollOver(page, year = null) {
     await openSeasons(page);
     const button = page.locator('.season-modal').getByRole('button', { name: 'Roll over' });
     await expect(button, '"Viewe should be able to create new season for themselves!"').toBeVisible({ timeout: 10_000 });
+    // Empty until the season the screen offers to follow has loaded.
+    await expect(page.locator('#season-year')).not.toHaveValue('', { timeout: 30_000 });
     if (year) await page.locator('#season-year').fill(String(year));
     const wanted = Number(await page.locator('#season-year').inputValue());
     await reloading(page, () => button.click());

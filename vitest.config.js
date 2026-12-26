@@ -9,6 +9,7 @@ const ALONE = [
     'auth', 'firebaseAdapter', 'ids', 'seasonModel', 'sharedWritePath', 'draftPhase', 'layeredAdapter', 'layeredReads',
     // It reads the saved queue, which a timer left by another file writes too.
     'unacknowledgedWrite',
+    'visitorOnShared',
 ].map(name => `tests/unit/${name}.test.js`);
 
 export default defineConfig({

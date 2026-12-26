@@ -138,6 +138,13 @@ a viewer renames boards that exist only in their browser, never a published one.
 - Boards a local-build user made before this change carry no mark: they stay
   visible there and cannot be renamed.
 
+## Added while building, with the Reviewer
+
+- A viewer's edit of a board writes entries only, never the board's record.
+- A session file import (`sessionIds.js`) stays as it is: it writes the browser's
+  own store, where there is no published record to cover.
+- Stores start themselves (`adapter.start()`), in place of `startBackend()`.
+
 ## Every place that decides today, and what happens to it (C, F)
 
 | Place | Becomes |

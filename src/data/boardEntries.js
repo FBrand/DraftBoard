@@ -117,6 +117,7 @@ export function readEntries(boardId) {
         entry.playerId = canonicalId(id);
         const record = byId(entry.playerId);
         if (record) {
+            entry.position ||= record.position;
             entry.name = record.name;
             if (record.school) entry.school = record.school;
         }
@@ -157,11 +158,21 @@ export function writeEntries(boardId, entries) {
     const changes = [];
     const seen = new Set();
 
+    // A visitor's entry carries a position only where it differs from the
+    // player's own, or it would cover the reading the experts give him later.
+    const theirs = !repository.isExpert();
+    const position = entryFields.map.position;
+    const kept = (id, doc) => {
+        if (!theirs || !doc || doc[position] !== byId(canonicalId(id))?.position) return doc;
+        const { [position]: _same, ...rest } = doc;
+        return rest;
+    };
+
     entries.forEach((entry) => {
         const id = entryDocId(boardId, entry);
         seen.add(id);
-        const doc = filed(withoutNulls(entry));
-        const before = current.get(id);
+        const doc = kept(id, filed(withoutNulls(entry)));
+        const before = kept(id, current.get(id));
         // Compared by value: a board is re-saved wholesale on every edit, and
         // writing 328 identical documents because one of them moved is the
         // thing this exists to stop.
@@ -209,7 +220,9 @@ export function writeEntries(boardId, entries) {
     // Only stamped when a board record exists to stamp, and only when
     // something really changed: the early return above means an idle save does
     // not stamp, so it does not wake anybody up.
-    if (repository.get(BOARDS, boardId)) {
+    // By an expert only: nobody else reads a visitor's stamp, and writing it would
+    // leave them a private copy of the board's record.
+    if (!theirs && repository.get(BOARDS, boardId)) {
         items.push({
             collection: BOARDS,
             id: boardId,

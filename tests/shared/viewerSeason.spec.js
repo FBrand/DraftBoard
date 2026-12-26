@@ -95,7 +95,7 @@ test('"can do everything": a viewer rolls back the season only they have', async
     test.setTimeout(180_000);
     const viewer = (await open(browser, { view: 'roster' })).page;
     const before = await collection('seasons');
-    const official = () => viewer.locator('.rv-slot.filled').allInnerTexts();
+    const official = () => viewer.locator('.rv-slot.filled .rv-slot-name').allInnerTexts();
     await expect(viewer.locator('.rv-slot.filled').first()).toBeVisible();
     const roster = await official();
     await tab(viewer, 'draft');

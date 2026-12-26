@@ -95,6 +95,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                 setError({
                     'nothing-underneath': 'There is no earlier season to go back to.',
                     'show-season': 'This is the season the show is in, so only an admin can remove it.',
+                    unconfirmed: 'Your access has not been checked yet. Reconnect to edit.',
                     'lead-held': 'Somebody else holds the draft lead for this season, so it cannot be scrapped.',
                     'maintainer-held': 'Somebody else maintains an official chart of this season, so it cannot be scrapped.',
                     unread: 'Could not read what is stored, so nothing was changed. Try again.',
@@ -218,8 +219,11 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                         ) : (
                             <>
                                 {!expert && <p className="season-warning">
-                                    You go back to <strong>{previous.year}</strong>. What you changed
-                                    for <strong>{current.year}</strong> in this browser is removed.
+                                    You go back to <strong>{previous.year}</strong>.{' '}
+                                    {current.madeHere
+                                        ? <>Everything you did in <strong>{current.year}</strong> is removed.</>
+                                        : <>Your roster, free agency and draft for <strong>{current.year}</strong> are
+                                            removed; what you placed and tagged on boards stays.</>}
                                 </p>}
                                 {expert && <p className="season-warning">
                                     You go back to <strong>{previous.year}</strong>. Your roster and free agency
