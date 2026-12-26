@@ -84,8 +84,13 @@ Deleted: `appStore.js`, `storeRegistry.js`, `repository.superseding`,
 `writeFailed`, and what only tests call (`discardPending`, `refusedWrites`,
 `storedDocs`, `query`; each checked for callers first).
 
+`view` decides "loaded" by `hasRead`, not by whether the cache has the
+collection: a write puts its document into the cache of a collection never read,
+and that must not hide the person's other documents there.
+
 Tests first: remarks written elsewhere between two openings of a card; a
-visitor's own remarks before any load.
+visitor's own remarks before any load; hiding a player before the hidden list is
+in.
 
 ## Step 3. One write machine
 
