@@ -209,12 +209,15 @@ function locate(doc, handle) {
  * Read again on every call: what somebody else has written since is there when
  * a card is opened again.
  *
+ * A failure stays with the caller: somebody who opened a card as the connection
+ * dropped is not told that the page is missing something.
+ *
  * @returns {Promise<boolean>} false when any of them could not be read
  */
 export async function openEvaluations(playerIds) {
     const ids = (playerIds == null ? [] : [].concat(playerIds).filter(Boolean))
         .flatMap(id => [id, ...mergedIds(id)]);
-    const read = await Promise.all(ids.map(id => repository.reread(remarksPath(id))
+    const read = await Promise.all(ids.map(id => repository.reread(remarksPath(id), { quiet: true })
         .then(() => !repository.loadFailed(remarksPath(id)), () => false)));
     return read.every(Boolean);
 }

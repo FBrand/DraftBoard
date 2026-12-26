@@ -67,12 +67,16 @@ export function markInitialised(seasonId) {
  * for the same stated reason and cost an expert's board its audience.
  */
 export function openSetup(seasonId) {
-    return seasonId ? repository.reread(setupPath(seasonId)) : Promise.resolve();
+    if (!seasonId) return Promise.resolve();
+    // Failing to read again what is already held leaves nothing missing.
+    const path = setupPath(seasonId);
+    return repository.reread(path, { quiet: repository.hasRead(path) });
 }
 
 /** Forgets one season, so scrapping it does not leave its id behind forever. */
 export function forgetSeason(seasonId) {
-    repository.commitMany([{ collection: setupPath(seasonId), id: MARKER, doc: null }]);
+    // `facts`: a marker the old setup script left on a season it filled.
+    repository.commitMany([MARKER, 'facts'].map(id => ({ collection: setupPath(seasonId), id, doc: null })));
 }
 
 /**

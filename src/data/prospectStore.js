@@ -7,7 +7,10 @@ import { repository } from './repository';
 export const hiddenPath = (seasonId) => `seasons/${seasonId ?? '_'}/prospect_hidden`;
 
 export function openProspects(seasonId) {
-    return seasonId ? repository.reread(hiddenPath(seasonId)) : Promise.resolve();
+    if (!seasonId) return Promise.resolve();
+    // Failing to read again what is already held leaves nothing missing.
+    const path = hiddenPath(seasonId);
+    return repository.reread(path, { quiet: repository.hasRead(path) });
 }
 
 export const readHidden = (seasonId) => Object.keys(repository.view(hiddenPath(seasonId)));

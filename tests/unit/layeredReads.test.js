@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
  * What the screens that read through the layers rely on, on a shared build: the
  * real stores over a database stand-in that answers when asked.
  */
-const fake = vi.hoisted(() => ({ db: {}, who: null }));
+const fake = vi.hoisted(() => ({ db: {}, who: null, down: false }));
 
 vi.mock('../../src/data/backend', async () => {
     const { createStoreAdapter } = await import('../../src/data/storeAdapter');
@@ -18,7 +18,10 @@ vi.mock('../../src/data/backend', async () => {
     };
     const adapter = {
         name: 'firebase',
-        async load(path) { return structuredClone(fake.db[path] ?? {}); },
+        async load(path) {
+            if (fake.down) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+            return structuredClone(fake.db[path] ?? {});
+        },
         set: (path, id, doc) => write([{ path, id, doc }]),
         remove: (path, id) => write([{ path, id, doc: null }]),
         commit: (path, changes) => write(changes.map(c => ({ path, ...c }))),
@@ -40,6 +43,7 @@ const load = async () => {
     return {
         ...await import('../../src/utils/evaluations'),
         ...await import('../../src/data/prospectStore'),
+        ...await import('../../src/data/repository'),
     };
 };
 const tick = () => new Promise(done => setTimeout(done, 10));
@@ -48,6 +52,7 @@ beforeEach(() => {
     globalThis.resetStorage();
     fake.db = {};
     fake.who = null;
+    fake.down = false;
 });
 
 describe('reads through the layers', () => {
@@ -64,6 +69,28 @@ describe('reads through the layers', () => {
 
         expect(app.remarksFor('ryan', 'p1').map(r => r.text)).toEqual(['Ryan says']);
         expect(app.remarksFor('dan', 'p1').map(r => r.text)).toEqual(['Dan says']);
+    });
+
+    it('a card opened while the connection is down does not mark the page as missing something', async () => {
+        const app = await load();
+        fake.down = true;
+
+        expect(await app.openEvaluations(['p1'])).toBe(false);
+
+        expect(app.repository.hasUnread()).toBe(false);
+    });
+
+    it('a list that cannot be read is missing, one that cannot be read again is not', async () => {
+        const app = await load();
+        fake.down = true;
+        await app.openProspects('s1');
+        expect(app.repository.hasUnread()).toBe(true);
+
+        fake.down = false;
+        await app.openProspects('s1');
+        fake.down = true;
+        await app.openProspects('s1');
+        expect(app.repository.hasUnread()).toBe(false);
     });
 
     it('a visitor sees their own remarks before anything is loaded', async () => {

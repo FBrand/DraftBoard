@@ -52,7 +52,10 @@ export const stagesPath = (seasonId) => `seasons/${seasonId ?? '_'}/stages`;
  * from another client's board.
  */
 export function openStages(seasonId) {
-    return seasonId ? repository.reread(stagesPath(seasonId)) : Promise.resolve();
+    if (!seasonId) return Promise.resolve();
+    // Failing to read again what is already held leaves nothing missing.
+    const path = stagesPath(seasonId);
+    return repository.reread(path, { quiet: repository.hasRead(path) });
 }
 
 /**

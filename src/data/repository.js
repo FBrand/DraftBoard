@@ -212,8 +212,14 @@ export function createRepository(adapter = localAdapter) {
         return true;
     }
 
-    /** Loads a collection into memory once. Returns a promise for the caller. */
-    function ready(collection) {
+    /**
+     * Loads a collection into memory once. Returns a promise for the caller.
+     *
+     * @param {object} [opts]
+     * @param {boolean} [opts.quiet]  a failure is the caller's to report: it does
+     *   not count as something missing from the page
+     */
+    function ready(collection, { quiet = false } = {}) {
         if (loaded.has(collection)) return Promise.resolve(cache.get(collection));
         if (loading.has(collection)) return loading.get(collection);
 
@@ -226,7 +232,7 @@ export function createRepository(adapter = localAdapter) {
             // transient failure would be cached for the life of the page and
             // never retried.
             if (!adapter.readFailed?.(collection)) { loaded.add(collection); unread.delete(collection); }
-            else if (reportReadFailure(collection)) unread.add(collection);
+            else if (!quiet && reportReadFailure(collection)) unread.add(collection);
             else unread.delete(collection);   // refused: nothing is missing
             announce();
             // Anything still queued is NEWER than anything the store can
@@ -529,12 +535,12 @@ export function createRepository(adapter = localAdapter) {
         return !!adapter.watch;
     }
 
-    /** Reads a collection from the store again. */
-    async function reread(collection) {
+    /** Reads a collection from the store again. `opts` as for ready(). */
+    async function reread(collection, opts) {
         await loading.get(collection);
         adapter.reread?.(collection);
         loaded.delete(collection);
-        await ready(collection);
+        await ready(collection, opts);
     }
 
     /**
