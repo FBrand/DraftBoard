@@ -77,13 +77,16 @@ not yet confirmed are also noted in localStorage.
 
 a. Measure: change then reload; start-up time with ten seasons in memory.
 b. The module, own work and the queue on Firebase and CSV.
-c. The local build, and moving existing data over.
-d. Persistence shown, backup file.
+c. The local build.
+d. Persistence shown; the backup download, with a reminder of its age.
 e. Remove the size handling.
+f. Automatic backup copy to a chosen folder (Chrome and Edge on a computer).
+g. Installable app, for Safari's 7-day deletion.
 
-Moving data over (step c, and own work and the queue in b): a page still open on
-the old version keeps writing to localStorage after the copy. Entries that
-changed since the copy are copied again at the next start.
+**Existing data is not copied: the new storage starts fresh** (the user). What is
+only in a browser today stops showing: a local user's work, a viewer's own
+changes, an expert's unsent changes. The old entries are left untouched, and
+Export Full Session before the switch, imported after it, keeps the work.
 
 Each step gets its tests; 69 test files use localStorage, so shared helpers come
 first.
@@ -92,23 +95,10 @@ first.
 
 Firestore's own offline cache: it would add a second queue beside the app's.
 
-## Questions for the user
+## Decided by the user
 
-1. **Data people already have:** copy it over, or start fresh? Recommended:
-   copy, once, into an empty database, keeping the old entries for one release.
-   Starting fresh is less work, and viewers lose what they did.
-2. **Backup, and what can still be lost.** No browser storage is safe from the
-   person clearing it, and a browser may refuse persistence.
-   - *Download button, with a reminder of how old the last backup is:* everything
-     changed since the last download is gone if the data is cleared, or dropped
-     by a browser that refused persistence.
-   - *Also an automatic copy to a folder you choose:* at most the changes not yet
-     written out are lost. Chrome and Edge on a computer only; elsewhere it is
-     the download case.
+- Existing data: "Data people already have: start fresh".
+- The rest "as recommended": the backup download with its reminder first, the
+  folder copy after it, and the installable app as its own step.
 
-   Recommended: the download with its reminder first, the folder after it.
-
-3. **Installable app:** should the app be one that can be added to the home
-   screen? It is the only thing that stops Safari's 7-day deletion without the
-   user doing backups, and only for those who add it. Recommended: yes, as its
-   own step after the move.
+Not a go to build.
