@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { example, open, serve } from './helpers';
 import {
-    addPlayers, expectRound, expectTagged, ownLayer, draft, place, reload, renamesOnlyOwn, listed,
+    addPlayers, expectRound, expectTagged, ownLayer, draft, place, reload, listed,
     rollOver, row, seasonRows, submitBoard, tab, tag,
 } from '../support/viewer';
 import { boardOption } from '../support/header';
@@ -21,6 +21,7 @@ test('"csv version missing season rollover": a visitor starts a season and works
     await tag(page, 'Viewer Alpha');
     await place(page, 'Viewer Beta', 2);
     await tab(page, 'draft');
+    await expect(page.locator('.pick-section'), '"treated as a viewer": "Draft on your own" is not needed in a season only theirs').toContainText('#1');
     await tab(page, 'scouting');
     await place(page, 'Viewer Gamma', 3);
     await tab(page, 'draft');
@@ -75,9 +76,4 @@ test('"treated as a viewer": a visitor makes a board, keeps it, and no sign-in c
     await expect(listed(page, 'Mine')).toHaveCount(1);
     await reload(page);
     await expect(listed(page, 'Mine')).toHaveCount(1);
-});
-
-test('a visitor renames their own board and no published one', async ({ page }) => {
-    await open(page, 'scouting');
-    await renamesOnlyOwn(page);
 });

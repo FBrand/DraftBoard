@@ -68,7 +68,10 @@ async function offered(browser, base, files) {
 
 test('every bar and menu is the same on the three builds, signed out', async ({ browser }) => {
     test.setTimeout(400_000);
-    const shared = await offered(browser, BUILDS.shared);
-    expect(await offered(browser, BUILDS.local), 'local against firebase').toEqual(shared);
-    expect(await offered(browser, BUILDS.csv, sound()), 'csv against firebase').toEqual(shared);
+    // At once: each waits for its screens to hold still, which is most of the time taken.
+    const [shared, local, csv] = await Promise.all([
+        offered(browser, BUILDS.shared), offered(browser, BUILDS.local), offered(browser, BUILDS.csv, sound()),
+    ]);
+    expect(local, 'local against firebase').toEqual(shared);
+    expect(csv, 'csv against firebase').toEqual(shared);
 });
