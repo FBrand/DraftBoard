@@ -201,7 +201,13 @@ export const useDraftState = () => {
     // Set by this person's own actions, and only then is the draft written. A
     // page that saved what it had loaded or been sent kept a private copy that
     // hid everything the lead did afterwards.
-    const acted = useRef(false);
+    // Which render was on screen when they acted: a save still pending for that
+    // one, or an earlier one, holds the draft from before and must not take the
+    // action for its own. It did, wrote the old draft and lost the pick.
+    const acted = useRef(null);
+    const renders = useRef(0);
+    renders.current += 1;
+    const render = renders.current;
 
     // Working on your own draft rather than following the lead's (SPEC §6).
     // Settled at load: switching reloads the page.
@@ -223,7 +229,7 @@ export const useDraftState = () => {
         && (!repository.isLive() || iAmLead(seasonId()) || alone.current), [seasonId]);
 
     const saveHistory = useCallback(() => {
-        acted.current = true;
+        acted.current = renders.current;
         setHistory({ players, ourPicksLeft, currentPick, draftedPlayers, yourPicks });
     }, [players, ourPicksLeft, currentPick, draftedPlayers, yourPicks]);
 
@@ -362,8 +368,8 @@ export const useDraftState = () => {
 
     // Persist State
     useEffect(() => {
-        if (!loading && acted.current) {
-            acted.current = false;
+        if (!loading && acted.current !== null && render > acted.current) {
+            acted.current = null;
             const state = { players, ourPicksLeft, currentPick, draftedPlayers, yourPicks, remotePicks };
             if (!alone.current) writeDraft(seasonId(), state);
             else if (!writeOwnDraft(seasonId(), { ...state, on: true })) setRefusal(NOT_KEPT);
@@ -401,7 +407,7 @@ export const useDraftState = () => {
         const playerId = idOf(player);
         if (!playerId || alreadyTaken({ id: playerId }) || tooLate(playerId)) return;
         // A pick is undone by its number, so nothing older is left to restore.
-        acted.current = true;
+        acted.current = renders.current;
         setHistory(null);
 
         const pickNumber = currentPick;
@@ -545,7 +551,7 @@ export const useDraftState = () => {
 
     const undoAction = useCallback(() => {
         if (!history || !editable()) return;
-        acted.current = true;
+        acted.current = renders.current;
         setPlayers(history.players);
         setOurPicksLeft(history.ourPicksLeft);
         setCurrentPick(history.currentPick);
@@ -560,7 +566,7 @@ export const useDraftState = () => {
         if (history) { undoAction(); return; }
         const last = latestDraftPick(draftedPlayers);
         if (!last) return;
-        acted.current = true;
+        acted.current = renders.current;
         const pickNumber = pickNumberOf(last);
         const at = indexOfPlayer(last, players);
         setPlayers(prev => prev.map((p, idx) =>
@@ -581,7 +587,7 @@ export const useDraftState = () => {
     // Clears the draft only, in place: no reload, because this happens on air.
     const resetDraft = useCallback(() => {
         if (!editable()) return;
-        acted.current = true;
+        acted.current = renders.current;
         setHistory(null);
         if (!alone.current) removeStage(DRAFT_STORAGE_KEY, seasonId());
         const ours = draftedPlayers.filter(p => p.draftedByUs && isDraftPick(p)).map(pickNumberOf);
@@ -725,7 +731,7 @@ export const useDraftState = () => {
             if (picks.length === 0 || !editable()) return;
 
             // Following a feed is something this person switched on.
-            acted.current = true;
+            acted.current = renders.current;
             setRemotePicks(picks);
 
             // A pick number is filled once; an existing pick is never changed.
