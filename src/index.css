@@ -4242,6 +4242,10 @@ body.export-mode .card-glow {
     cursor: pointer;
 }
 
+/* Who can see something is gold; whose it is stays white. */
+.header-select.visibility-select { color: var(--chiefs-gold); border-color: rgba(255, 255, 255, 0.2); border-radius: 3px; }
+.text-input.visibility-select { color: var(--chiefs-gold); }
+
 .data-problems { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; line-height: 1.5; overflow-wrap: anywhere; }
 
 /* The review of an import or of added players: one scrolling list, one block each. */

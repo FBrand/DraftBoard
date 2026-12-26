@@ -81,7 +81,7 @@ export default function CreateBoardModal({ isOpen, onClose, onCreate }) {
                             <select
                                 value={visibility}
                                 onChange={e => setVisibility(e.target.value)}
-                                className="text-input"
+                                className="text-input visibility-select"
                             >
                                 <option value="expert">Experts only — while you're still working on it</option>
                                 <option value="private">Just you</option>

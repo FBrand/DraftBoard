@@ -41,7 +41,7 @@ export default function ChartSelector({ stage, label, scope, onChange }) {
             {!scope && expert && known && (
                 <label className="board-switcher">
                     <span className="switcher-label">VISIBLE TO</span>
-                    <select className="header-select" aria-label={`Who can see your ${label}`}
+                    <select className="header-select visibility-select" aria-label={`Who can see your ${label}`}
                         value={myVisibility(stage)}
                         onChange={e => { setMyVisibility(stage, e.target.value); again(); }}>
                         <option value="expert">Experts only</option>
