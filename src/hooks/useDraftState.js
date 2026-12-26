@@ -213,6 +213,10 @@ export const useDraftState = () => {
     renders.current += 1;
     const render = renders.current;
 
+    // What the feed has already been applied, so a later poll does not undo an edit.
+    const feedHeld = useRef(new Set());
+    const feedOurs = useRef(null);
+
     // Working on your own draft rather than following the lead's (SPEC §6).
     const [alone, setAlone] = useState(false);
 
@@ -470,6 +474,9 @@ export const useDraftState = () => {
         const shown = on ? own : (hasDraft(sid) ? readDraft(sid) : null);
         // Changing which draft is shown is not a move to save.
         acted.current = null;
+        // What the feed filled, it filled in the other draft.
+        feedHeld.current = new Set();
+        feedOurs.current = null;
         setHistory(null);
         setAlone(on);
         setDraft(shown ? fromSaved(shown) : moves.NEW_DRAFT);
@@ -495,9 +502,6 @@ export const useDraftState = () => {
         act(held => moves.importPicks(held, { ...imported, draftedPlayers: allowed }, pool, sessionTeam()));
     }, [act, saveHistory, pool, editable]);
 
-    // What the feed has already been applied, so a later poll does not undo an edit.
-    const feedHeld = useRef(new Set());
-    const feedOurs = useRef(null);
     const feedFailed = useRef(false);
 
     // Live Sync Polling

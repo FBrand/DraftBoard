@@ -2,27 +2,37 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import useUrlParam from './useUrlParam';
 import { repository } from '../data/repository';
 import { entriesPath, openBoardEntries } from '../data/boardEntries';
-import { boardBySlug, listBoards } from '../utils/boardRegistry';
+import { boardById, boardBySlug, listBoards } from '../utils/boardRegistry';
 import { resolveBoardPlayers, placeOnBoard, readOnBoard, mayPlace } from '../utils/boardPlayers';
 
 /** The pool as the selected board has it, following that board's changes. */
 export default function useBoardPlayers(players, view, draftedPlayers = []) {
     const [slug] = useUrlParam('board', '');
-    const boardId = (boardBySlug(slug) ?? listBoards()[0])?.id ?? null;
+    const wanted = (boardBySlug(slug) ?? listBoards()[0])?.id ?? null;
+    const [opened, setOpened] = useState(wanted);
     const [epoch, setEpoch] = useState(0);
+    // The board on screen stays until the one asked for has arrived, or the
+    // whole class would stand unranked for a moment.
+    const boardId = !opened || (wanted && repository.hasRead(entriesPath(wanted))) ? wanted : opened;
 
     useEffect(() => {
-        if (!boardId) return undefined;
-        const changed = () => setEpoch(e => e + 1);
-        openBoardEntries([boardId]).then(changed);
-        return repository.follow(entriesPath(boardId), changed);
-    }, [boardId]);
+        if (!wanted) return undefined;
+        let stale = false;
+        const changed = () => {
+            if (stale) return;
+            setOpened(wanted);
+            setEpoch(e => e + 1);
+        };
+        openBoardEntries([wanted]).then(changed);
+        const stop = repository.follow(entriesPath(wanted), changed);
+        return () => { stale = true; stop(); };
+    }, [wanted]);
 
     const boardPlayers = useMemo(() => {
-        const board = (boardBySlug(slug) ?? listBoards()[0]);
+        const board = boardById(boardId) ?? listBoards()[0];
         return board ? resolveBoardPlayers(players, board.slug) : players;
     // `epoch` and `view` stand for the entries, which live outside React.
-    }, [players, slug, view, epoch, boardId]);
+    }, [players, view, epoch, boardId]);
 
     // Players only the board knows are not in the draft's own pool, so who is
     // taken is read from the picks.
