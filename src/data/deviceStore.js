@@ -157,10 +157,11 @@ export function createDeviceStore(backing, {
                 unconfirmed.set(keyOf(change.key), change);
                 queued.push(change);
             });
-        // Ours first, so that nothing is only in a note about to be removed.
         writeNote();
-        left.forEach(({ key }) => { try { if (key !== noteKey) notes().removeItem(key); } catch { /* ignore */ } });
         if (queued.length) await send();
+        // Only now that it is stored: our own note may not have been written.
+        if (problem) return;
+        left.forEach(({ key }) => { try { if (key !== noteKey) notes().removeItem(key); } catch { /* ignore */ } });
     }
 
     function reset() {

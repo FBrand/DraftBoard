@@ -140,6 +140,14 @@ describe('a database that could not be read', () => {
     });
 });
 
+describe('notes of earlier pages', () => {
+    it('stay until what they hold is stored', async () => {
+        (await opened(fakeBacking({ hang: () => true }))).put('mine', 'boards', 'b1', { l: 'Noted' });
+        await opened(fakeBacking({ fail: () => true }));
+        expect((await opened(fakeBacking())).get('mine', 'boards', 'b1')).toEqual({ l: 'Noted' });
+    });
+});
+
 describe('writes', () => {
     it('are stored or failed once awaited, also while another is under way', async () => {
         let release;
