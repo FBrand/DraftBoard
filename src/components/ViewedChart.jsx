@@ -24,6 +24,7 @@ export default function ViewedChart({ stage, scope, brand, title, selector, mast
                 </div>
                 <div style={{ width: '20px' }} />
                 {selector}
+                <div style={{ flex: 1 }} />
             </div>
             <div className="official-bar" role="status">
                 <span className="official-bar-state">
