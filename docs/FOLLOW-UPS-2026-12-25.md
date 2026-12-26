@@ -31,7 +31,6 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A13 | A refused write replaces a newer unanswered one of the same record in the saved queue (rare) | A reload at that moment forgets the newer edit. Older than the restructure. |
 | A14 | The first board switch after a page load shows every player unplaced for about 0.1 s | Seen by the Reviewer on the shared build; cause not found. Before the restructure the page reloaded there. |
 | A15 | "Start Clean Slate" is removed from the menu (26 Dec) | To be rebuilt for several users and several seasons. |
-| A16 | The rules without `prospects` and `prospect_edits` are committed, not deployed | Needs your go for a rules deploy. |
 
 ## B. Going live
 
@@ -65,14 +64,16 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 ## Needs you
 
-- Dan's and Ryan's live boards have the old order within tiers. A rewrite of that
-  one value (183 and 165 entries) is prepared; it waits for your "go order".
+Nothing is waiting on you at the moment.
 
 ## Open until going live is closer
 
 - Whether `warroomsuite` becomes the live project. Your answer (25 Dec): not there yet.
 
 ## Done or answered since the first list
+
+- 26 Dec: rules deployed without `prospects` and `prospect_edits`; the order within
+  tiers on Dan's and Ryan's live boards rewritten to the files' order (348 values).
 
 - 26 Dec: Live Sync removed (copy kept outside the repo); browser data from
   before 22 December is ignored; a full row gives a player any free compatible
