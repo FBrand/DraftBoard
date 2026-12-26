@@ -29,6 +29,8 @@ data folder, instead of running the app against a memory store.
 - What the compiler does not make, the script adds: the invite for each
   placeholder author and the author's `.local` address (`--wipe` recognises
   placeholders by it), and `--boards public`.
+- The script still runs with `VITE_BACKEND=memory`: the compiler imports the
+  registry and with it the repository, which would otherwise follow `.env.local`.
 - Kept as they are: arguments, upload, `--wipe`, `--admin`, confirmation,
   `--snapshot`, `--dry-run`.
 - Deleted: `scripts/seed/{chart,freeAgency,initialBoards,playerFacts,seedBoard,
@@ -47,11 +49,17 @@ Comparison, already run on `01cbb0e` (ids mapped, 1782 documents):
 | Season, board and author ids derived from year and name (`s_2026`) | accepted |
 | Timestamps are 1 January of the season, not the time of seeding | accepted |
 | Within a tier, Dan's and Ryan's boards follow their own file (old: the consensus order; 33 of 43 and 28 of 38 tiers) | fixes a fault of the old script |
-| 15 roster players have the club `KC` (old: none) | fixes a fault of the old script |
+| 15 players have the club `KC` (old: none): 14 are on `roster.csv`, one only in free agency | 14 right; see below |
 | Veterans have draft year, round and pick; 38 positions and 27 schools filled | accepted, more is known |
 | `setup/facts` marker not written | accepted, only the old script read it |
 | Invites and author address and date missing | the script adds them |
 | Example remarks | same text, other timestamps |
+
+One fix in the compiler goes with this step, and so reaches `/csv/` too. Today
+both paths give every free-agency candidate the club `KC`, although the facts
+file has some elsewhere (Wanya Morris DAL, Jake Haener NYG, Mike Danna BUF,
+Robert Tonyan PIT). The club comes from the picks, then the roster, then the
+facts file, and from free agency only when nothing else names one.
 
 The consensus board has rounds and no tiers; old and new both keep its file's
 order. Nothing changes on the live project until somebody reseeds it.
@@ -59,33 +67,53 @@ order. Nothing changes on the live project until somebody reseeds it.
 ## Step 2. Nothing writes past the repository
 
 `evaluations.js`, `prospectStore.js`, `stageStore.js` and `seasonInit.js` use
-the repository (`ready`, `docs`, `commitMany`) instead of `appStore`.
+the repository instead of `appStore`. Two things `appStore` does that the
+repository does not yet:
+
+- **Asking again.** `store.ready` asks the backend on every call,
+  `repository.ready` once per page, so a card opened a second time would not
+  show what somebody else wrote since (SPEC: others' changes arrive without a
+  reload). The four `open…` functions use `repository.reread`.
+- **Reading before the load.** `store.view` always answers with an object that
+  holds the person's own documents; `repository.docs` can answer null, and
+  `ScoutingView` reads remarks while drawing, before they are open. A new
+  `repository.view(collection)` never answers null: what is loaded, else the
+  own documents over what is known, with writes in flight on top.
 
 Deleted: `appStore.js`, `storeRegistry.js`, `repository.superseding`,
 `writeFailed`, and what only tests call (`discardPending`, `refusedWrites`,
 `storedDocs`, `query`; each checked for callers first).
 
-To check in review: a read before `ready` on a shared backend. `store.view`
-answered with the visitor's own documents; `repository.docs` answers null. All
-four callers open the collection first.
+Tests first: remarks written elsewhere between two openings of a card; a
+visitor's own remarks before any load.
 
 ## Step 3. One write machine
 
 The repository keeps the queue, the retries, the ordering of answers and the
-refusals: it has the tests and the handling the store's copy lacks. The store
-keeps only its two layers.
+refusals: it has the tests and the handling the store's copy lacks. The store's
+`refused` is read by nobody. Its `unsent` is read (by `view`, and by
+`restoreQueue` through `pending`) but says nothing the repository does not:
+it lays `sending` and `pending` over the same reads.
 
 - `store.js`, `storeAdapter.js` and `contract.js` become one module,
   `data/layeredAdapter.js`: an adapter over an adapter, holding `shared` (what
-  the backend said) and `mine` (this person's own work, saved in the browser).
+  the backend said) and `mine` (this person's own work, saved in the browser),
+  and per collection whether it was answered or failed, the error, and the
+  wait for the first answer of a followed one.
 - Removed: `unsent` and `refused` in the store, watermarks, `since`, `removed`,
   `complete`, capabilities, `DOC_VERSION`, `fromLegacyAdapter`,
   `verifyBackend`.
-- Kept: the saved file's format and name; `unsent` entries found in an old file
-  are handed once to the repository's queue; stranded writes and their dialog.
-- The repository writes its queue at once (`GRACE_MS` 250 becomes 0), because it
-  is now the only record of a write in flight. It writes nothing when a write
-  settles first, as on the local build.
+- Kept: the saved file's format and name; stranded writes and their dialog.
+- Unsent writes found in an old file are handed once to the repository's queue.
+  That includes the file the second store wrote on the local build
+  (`db_own_local_v1`).
+- The repository saves its queue once per tick, after a send and after an
+  answer, in place of the 250 ms wait (`GRACE_MS`): it is now the only record
+  of a write in flight. Saving at once per write was measured at 189 MB and
+  4.7 s for 1,000 writes; per tick it is written once. A write that settles
+  within the tick, as on the local build, writes nothing.
+- A queue that cannot be saved while writes are waiting raises the "changes are
+  not being kept" notice. Today an expert gets it from the store's file.
 
 Risk: this carries the live draft. `writeRaces`, `writeFailure`, `retryQueue`,
 `unacknowledgedWrite`, `ownLayersPersist`, `expertVsViewer`, the rules suite and
@@ -101,7 +129,8 @@ workarounds that are no longer needed go.
 
 Risk: if nothing sets it, every write is filed as a visitor's own, silently. A
 test asserts that the app's entry imports `auth.js` and that an expert's write
-reaches the backend.
+reaches the backend, and a Firebase build that asks `who.js` before anything
+has set it logs an error.
 
 ## Step 5. The picks are one list
 
@@ -139,7 +168,9 @@ arrival, as on the roster.
   `repository.subscribe`) replaces the tick counters that stand in for "the data
   changed".
 - Switching board on Draft and UDFA, and switching between the lead's draft and
-  your own, happen in place.
+  your own, happen in place. `alone` and `unreadable` in `useDraftState` are
+  refs that `editable()` reads; `alone` becomes state, or the buttons keep their
+  old answer after switching.
 - A reload stays for: season change, "Load Current State" and "Clean Slate",
   session import, merging duplicates, and recovery from an error. Each replaces
   nearly everything, and a reload is the simplest correct way to do that.
