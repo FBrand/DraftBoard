@@ -6,10 +6,10 @@ audience watches while you talk, so everything here is meant to be operated
 live without breaking your train of thought.
 
 Everything is saved as you go — close the tab, come back, and your work is where
-you left it. There are two versions of the app. The **local** one keeps it all
-in your browser, with no login. The **shared** one has experts who sign in and
-publish; everybody else watches, and whatever they change stays in their own
-browser.
+you left it. On the **shared** version experts sign in and publish; everybody
+else is a **viewer**, and whatever a viewer changes stays in their own browser.
+Where nobody can sign in, as in the version that keeps everything in your browser
+and the one that reads its data from files, everybody is a viewer.
 
 ---
 
@@ -63,11 +63,17 @@ rows and slot counts — and none of its players, because the 53 is what the
 offseason produces rather than what it starts from. Each expert moves on
 their own: you get an empty board, and the shared one is made if nobody has yet.
 
+A viewer can start a season too. It is theirs, kept in their browser. Once the
+experts' season of that year exists, or the files bring it, the two are one
+season: what is published, with the viewer's own changes on top.
+
 **Rolling back** takes you to the previous season and asks first. Your roster
 and free agency for the season you leave are wiped, because they build on the
 earlier roster. Players and rankings stay. When the last expert leaves, the
 official roster and free agency and the draft picks are wiped too, and the
-season is hidden.
+season is hidden. For a viewer, rolling back removes only what is theirs: a
+season only they have goes entirely; from a published one their roster, free
+agency and draft go, and what they placed and tagged on boards stays.
 
 On the shared version the **show** is in one season: what the live draft runs in
 and the audience sees. Only an admin moves it (**Make it the show's**), and only
@@ -111,7 +117,8 @@ board** each have one **maintainer**. Only the maintainer changes the shared
 board or publishes that official version; everybody else reads it. An expert
 takes the role with **Maintain it** and gives it up with **Release**. An admin
 can release somebody who is away. While nobody holds a role, nothing is
-published under it.
+published under it. Where nobody can sign in there are no maintainers, and no
+**Make official**.
 
 ## 🔎 Scouting — building a board
 
@@ -153,7 +160,8 @@ can never disagree with where a card actually sits.
 The **board** buttons and the **group by** drop-down are at the top. **More → Rename Board…**
 changes the name of the board on screen, and **Claim This Board** and **Release
 Ownership** are in the same menu.
-It is offered where you may change the board. Links to it keep working.
+An expert is offered it for a board they may change; a viewer only for a board
+they made in their own browser. Links to it keep working.
 
 ### Making a new board
 
@@ -290,13 +298,13 @@ instead.
 - **Normal view** hides drafted players and collapses emptied rows, so what's
   left is what you see.
 - **⛶ Full Board** shows everyone, dimming the players already gone.
-- With a shared board you **follow** the lead's picks as they are made.
-  **Draft on your own** starts your own version from where the lead had got to;
-  it stays on your machine. **Follow the live draft** switches back, and yours
-  is kept. All of these, and claiming or releasing the lead, are in the Draft
-  Board's **More** menu; the header says who is leading. To begin yours again
-  instead, use **Start yours again from here**
-  while following.
+- You **follow** the published draft, on the shared version the lead's picks as
+  they are made. **Draft on your own** starts your own version from where it had
+  got to; it stays on your machine. **Follow the live draft** switches back, and
+  yours is kept. All of these, and claiming or releasing the lead where you can
+  sign in, are in the Draft Board's **More** menu. To begin yours again instead,
+  use **Start yours again from here** while following. In a season only you have,
+  there is nothing to follow and you draft straight away.
 - **Undo** takes back the latest pick, as often as you press it.
 - **⇄** on a pick in the list swaps the player taken there, keeping the number.
 - **Reset Draft** (under More) clears every pick, after telling you how many.
