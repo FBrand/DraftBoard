@@ -126,7 +126,8 @@ describe('three seasons', () => {
 
     // About 1.4 s for three on this machine when alone. A full run slows everything
     // alike, so what is held is that three cost no more than a few times one.
-    it('are compiled in a time that grows with the files, not with their square', () => {
+    // Its own limit: eight compiles, on a machine that may be doing much else.
+    it('are compiled in a time that grows with the files, not with their square', { timeout: 30_000 }, () => {
         const one = seasons(['2026']), three = seasons(['2024', '2025', '2026']);
         timed(one);
         // The best of a few runs, taken in turn: the load on the machine changes.
