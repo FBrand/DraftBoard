@@ -32,7 +32,7 @@ import { createFirebaseAdapter } from './firebaseAdapter';
 import { createLayeredAdapter } from './layeredAdapter';
 import { createCsvAdapter } from './csv/adapter';
 import { visitorId } from './csv/visitor';
-import { isExpert, currentUserId } from '../utils/auth';
+import { isExpert, currentUserId } from './who';
 
 export const BACKENDS = ['local', 'memory', 'firebase', 'csv'];
 
@@ -48,11 +48,8 @@ export function backendName() {
 export function createAdapter(name = backendName()) {
     switch (name) {
         case 'firebase': return createLayeredAdapter(
-            // auth.js is imported HERE and nowhere below it. The stores ask the
-            // repository who is acting; the repository asks the adapter; the
-            // adapter was handed these when it was built. That is what keeps
-            // boardRegistry — which permissions.js imports, which auth.js
-            // imports — from having to import auth.js back and close the cycle.
+            // The stores ask the repository who is acting, the repository asks
+            // the adapter, and the adapter is handed the question here.
             createFirebaseAdapter({ identity: currentUserId, isExpert }),
             {
                 // Asked on every write rather than captured once: signing in

@@ -41,6 +41,7 @@
  * security boundary — see the note at the top of the rules.
  */
 import { setCurrentUser } from './permissions';
+import { answerWho } from '../data/who';
 
 let auth = null;
 let current = null;
@@ -67,9 +68,7 @@ export function currentUser() {
 
 /**
  * The signed-in uid, which is also this person's AUTHOR id — the two are the
- * same string by construction. Handed to the adapter by `backend.js` so the
- * stores can ask who is acting without importing this module (and closing the
- * boardRegistry -> permissions -> auth cycle).
+ * same string by construction. The data layer asks through data/who.js.
  */
 export function currentUserId() {
     return current?.id ?? null;
@@ -89,6 +88,8 @@ export function currentUserId() {
 export function isExpert() {
     return !!current && current.isAllowed === true;
 }
+
+answerWho({ currentUserId, isExpert });
 
 function shape(user, isAllowed = false, unconfirmed = false) {
     if (!user) return null;

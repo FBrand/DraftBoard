@@ -19,17 +19,13 @@
 import { repository } from './repository';
 import { identityKey } from '../utils/nameMatcher';
 
-// Named here rather than imported from boardRegistry, which already imports
-// THIS module (removeBoardEntries) — taking it back the other way would
-// close a cycle for the sake of one string.
-const BOARDS = 'boards';
-// The short name of boardFields.entriesStampedAt. Written straight onto the
-// stored document, which is already in short form, so the renamer is not in
-// the path here.
-const ENTRIES_STAMP = 'u';
 import { byId, canonicalId } from '../utils/playerRegistry';
-import { entryFields } from './fieldNames';
+import { entryFields, boardFields } from './fieldNames';
+import { BOARDS_COLLECTION as BOARDS } from '../utils/records';
 import { markSeason } from '../utils/seasonPlayers';
+
+// Written onto the stored document, which is already in short form.
+const ENTRIES_STAMP = boardFields.map.entriesStampedAt;
 
 /**
  * One board's entries, at a path of their own.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 const sources = dir => readdirSync(dir, { recursive: true })
     .filter(f => /\.jsx?$/.test(f))
@@ -14,6 +15,26 @@ describe('layering', () => {
 
     it('leaves identity and entries to the domain', () => {
         expect(offending('src/components', /\b(resolveAll|readEntries|byId)\(/)).toEqual([]);
+    });
+
+    it('keeps the sign-in code out of the data layer', () => {
+        // A static import is what would close the cycle; loading it later does not.
+        expect(offending('src/data', /from ['"](\.\.\/)+utils\/auth['"]/)).toEqual([]);
+    });
+
+    // Without it nobody answers data/who.js, and every write stays the visitor's.
+    it('loads the sign-in code with the app', () => {
+        const seen = new Set();
+        const walk = (file) => {
+            seen.add(file);
+            for (const [, spec] of readFileSync(file, 'utf8').matchAll(/^\s*import\s(?:[^'"]*?from\s+)?['"](\.[^'"]+)['"]/gm)) {
+                const base = join(dirname(file), spec);
+                const next = [base, `${base}.js`, `${base}.jsx`].find(f => /\.jsx?$/.test(f) && existsSync(f));
+                if (next && !seen.has(next)) walk(next);
+            }
+        };
+        walk('src/main.jsx');
+        expect([...seen]).toContain('src/utils/auth.js');
     });
 
     it('never has the data layer reach up into components', () => {

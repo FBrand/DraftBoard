@@ -129,6 +129,20 @@ describe('auth.js state machine', () => {
         await auth.recheckAccess();
         expect(auth.isExpert()).toBe(true);
         expect(auth.currentUser().unconfirmed).toBe(false);
+        // And the backend, which asks data/who.js, gets the same answers.
+        const who = await import('../../src/data/who');
+        expect([who.isExpert(), who.currentUserId()]).toEqual([true, auth.currentUserId()]);
+    });
+
+    it('a backend that asks who is signed in before anything can answer says so', async () => {
+        const who = await import('../../src/data/who');
+        const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        expect(who.isExpert()).toBe(false);
+        expect(who.currentUserId()).toBeNull();
+
+        expect(said).toHaveBeenCalledTimes(1);
+        said.mockRestore();
     });
 
     it('recheckAccess() demotes on a confirmed rejection', async () => {
