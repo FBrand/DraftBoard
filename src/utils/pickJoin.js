@@ -34,7 +34,10 @@ export function joinIndex(list) {
         // and quietly taking the later one would hide it.
         if (id && !byId.has(id)) byId.set(id, i);
     });
-    return { rows, byId, byName: buildNameIndex(rows) };
+    const byName = buildNameIndex(rows);
+    // A subject with an id can only be joined by name to a row without one.
+    const nameless = byName.filter(({ index }) => !(rows[index]?.playerId ?? rows[index]?.id));
+    return { rows, byId, byName, nameless };
 }
 
 /**
@@ -48,7 +51,5 @@ export function findJoin(subject, index) {
     const id = own && canonicalId(own);
     if (id && index.byId.has(id)) return index.byId.get(id);
     if (!subject?.name) return -1;
-    const at = findMatchingIndex(subject.name, index.byName);
-    const row = index.rows[at];
-    return id && (row?.playerId ?? row?.id) ? -1 : at;
+    return findMatchingIndex(subject.name, id ? index.nameless : index.byName);
 }

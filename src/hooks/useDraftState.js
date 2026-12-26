@@ -1,11 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { openProspects } from '../data/prospectStore';
 import { openBoardEntries } from '../data/boardEntries';
 // The one derivation of "who is in this class", shared with the scouting pool.
 // I wrote a second copy of this in boardEntries before noticing it existed.
 import { castFromEntries as poolFromEntries } from '../data/boardPool';
 import { readStage, removeStage, openStages } from '../data/stageStore';
-import { joinIndex, findJoin } from '../utils/pickJoin';
 import { openDepthCharts } from '../data/depthChartStore';
 import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE } from '../data/draftStore';
 import { repository } from '../data/repository';
@@ -19,11 +18,12 @@ import { getColumnOrder } from '../utils/appSettings';
 import { rememberPref } from '../utils/prefs';
 
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
-import { highestDraftPick, latestDraftPick, pickNumberOf, isDraftPick, isUndraftedSigning, roundForPick, lastDraftPick, enteredElsewhen } from '../utils/draftPhase';
+import { latestDraftPick, isUndraftedSigning, roundForPick, enteredElsewhen } from '../utils/draftPhase';
+import * as moves from '../utils/draftMoves';
 import { resolveAll, setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
-import { findMatchingPlayerIndex, buildNameIndex, findMatchingIndex, indexOfPlayer } from '../utils/nameMatcher';
+import { indexOfPlayer } from '../utils/nameMatcher';
 
 /**
  * Records what the draft says about each player, and hands back WHO each pick
@@ -104,18 +104,14 @@ chopAudio.volume = 0.6;
 const NOT_KEPT = { message: 'Your own draft cannot be saved: this browser\'s storage is full.' };
 
 export const useDraftState = () => {
-    // The rankings pool, resolved against the registry once at load — see
-    // reconcileDraft()'s comment. A ref, not state: the live-follow effect
-    // below needs to re-run reconciliation against it on every remote
-    // snapshot without re-fetching or re-resolving anything, and it must
-    // never trigger a render on its own.
-    const poolRef = useRef([]);
-    const [players, setPlayers] = useState([]);
-    const [ourPicksLeft, setOurPicksLeft] = useState([]);
-    const [draftedPlayers, setDraftedPlayers] = useState([]);
-    const [yourPicks, setYourPicks] = useState([]);
-    const [currentPick, setCurrentPick] = useState(1);
-    const [remotePicks, setRemotePicks] = useState([]);
+    // Who is on the board, resolved against the registry once at load, and the
+    // draft itself (utils/draftMoves). Which of them are taken is read off the
+    // two, never stored beside them.
+    const [pool, setPool] = useState([]);
+    const [draft, setDraft] = useState(moves.NEW_DRAFT);
+    const { ourPicksLeft, currentPick, remotePicks } = draft;
+    const { players, draftedPlayers } = useMemo(() => reconcileDraft(pool, draft.drafted), [pool, draft.drafted]);
+    const yourPicks = useMemo(() => draftedPlayers.filter(p => p.draftedByUs), [draftedPlayers]);
     const [history, setHistory] = useState(null);
     // Why the last pick was refused, for whoever shows messages.
     const [refusal, setRefusal] = useState(null);
@@ -228,10 +224,13 @@ export const useDraftState = () => {
     const editable = useCallback(() => !unreadable.current && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
         && (!repository.isLive() || iAmLead(seasonId()) || alone.current), [seasonId]);
 
-    const saveHistory = useCallback(() => {
+    /** Makes a move of this person's own: only those are written. */
+    const act = useCallback((next) => {
         acted.current = renders.current;
-        setHistory({ players, ourPicksLeft, currentPick, draftedPlayers, yourPicks });
-    }, [players, ourPicksLeft, currentPick, draftedPlayers, yourPicks]);
+        setDraft(next);
+    }, []);
+
+    const saveHistory = useCallback(() => setHistory(draft), [draft]);
 
     // Initial load
     useEffect(() => {
@@ -248,7 +247,6 @@ export const useDraftState = () => {
                 await openBoardEntries(board?.id ? [board.id] : []);
                 // Who is in the pool, by id, from the board's own entries.
                 const parsedPlayers = poolFromEntries(board?.id);
-                poolRef.current = parsedPlayers;
 
                 // Picks as documents — see data/draftStore.js. The blob is the
                 // older shape: read once, written out as picks, and dropped.
@@ -265,56 +263,25 @@ export const useDraftState = () => {
                     }
                 }
 
+                setPool(parsedPlayers);
                 if (savedState) {
-                    try {
-                        // Already a document — the stage store parses on the
-                        // way out, so there is nothing left to parse here.
-                        const parsedState = savedState;
-                        const savedDrafted = Array.isArray(parsedState.draftedPlayers) ? parsedState.draftedPlayers : [];
-                        const savedKCLeft = Array.isArray(parsedState.ourPicksLeft) ? parsedState.ourPicksLeft : [];
+                    const saved = Array.isArray(savedState.draftedPlayers) ? savedState.draftedPlayers : [];
+                    const enriched = reconcileDraft(parsedPlayers, saved).draftedPlayers;
 
-                        // Both joins, now id-first for anyone the registry
-                        // already knows — see reconcileDraft()'s own comment.
-                        const { players: reconciledPlayers, draftedPlayers: enrichedDrafted } = reconcileDraft(parsedPlayers, savedDrafted);
+                    // A draft loaded from file never passed through draftPlayer,
+                    // so nothing had recorded what it says about these players.
+                    // Resolving them also gives each pick the id it is ABOUT, so
+                    // this runs before the state is set. Only a local store can
+                    // hold picks that are not yet on their players; a shared one
+                    // derives them from there.
+                    const ids = repository.isLive() ? enriched.map(p => p.playerId ?? null) : recordDraftFacts(enriched);
 
-                        // A draft loaded from file never passed through
-                        // draftPlayer, so nothing had recorded what it says
-                        // about these players. Their cards showed no team, no
-                        // pick and no round despite the draft being complete.
-                        //
-                        // Resolving them is also what gives each pick the id it
-                        // is ABOUT. Without it a pick knew only a name, and
-                        // correcting a drafted player's spelling made his pick
-                        // stop finding him. This runs BEFORE the state is set,
-                        // because the identified picks are the ones that have
-                        // to land — setting the un-identified ones first and
-                        // computing ids afterwards left them exactly as they
-                        // were.
-                        // Only a local store can hold picks that are not yet on
-                        // their players; a shared one derives them from there.
-                        const draftedIds = repository.isLive()
-                            ? enrichedDrafted.map(p => p.playerId ?? null)
-                            : recordDraftFacts(enrichedDrafted);
-                        const identified = enrichedDrafted.map((p, i) => (
-                            p.playerId ? p : { ...p, playerId: draftedIds[i] ?? null }
-                        ));
-
-                        setPlayers(reconciledPlayers);
-                        setOurPicksLeft(savedKCLeft);
-                        setCurrentPick(typeof parsedState.currentPick === 'number' ? parsedState.currentPick : 1);
-                        setDraftedPlayers(identified);
-
-                        // yourPicks = all enriched entries where draftedByUs is persisted as true
-                        setYourPicks(identified.filter(p => p.draftedByUs));
-
-                        setRemotePicks(Array.isArray(parsedState.remotePicks) ? parsedState.remotePicks : []);
-
-                    } catch (error) {
-                        unread(error);
-                        setPlayers(parsedPlayers);
-                    }
-                } else {
-                    setPlayers(parsedPlayers);
+                    setDraft({
+                        drafted: enriched.map((p, i) => (p.playerId ? p : { ...p, playerId: ids[i] ?? null })),
+                        ourPicksLeft: Array.isArray(savedState.ourPicksLeft) ? savedState.ourPicksLeft : [],
+                        currentPick: typeof savedState.currentPick === 'number' ? savedState.currentPick : 1,
+                        remotePicks: Array.isArray(savedState.remotePicks) ? savedState.remotePicks : [],
+                    });
                 }
             } catch (error) {
                 unread(error);
@@ -328,53 +295,40 @@ export const useDraftState = () => {
 
     // Live sync — an expert's pick reaches every open board within about a
     // second, the same way ScoutingView already follows a board's entries.
-    // `players` is what actually changes on a pick (draftStore.js: a pick is
-    // recorded ON THE PLAYER, not in a separate picks collection);
-    // `draft_state` is turn-tracking (currentPick/ourPicksLeft/remotePicks)
-    // only. Both are cheap to re-adopt because the pool was already resolved
-    // once in loadInitialData — see reconcileDraft()'s comment for why that
-    // is what makes re-running this per snapshot safe. Deliberately does NOT
-    // call recordDraftFacts: a remote pick already carries a full registry
-    // record (that is what following `players` means), so there is nothing
-    // left to resolve — recordDraftFacts exists for a draft loaded from a
-    // file that never passed through a real pick, which this is not.
+    // `players` is what changes on a pick (draftStore.js: a pick is recorded ON
+    // THE PLAYER); `draft_state` holds whose turn it is. A pick that arrives
+    // carries its player's record, so there is nothing to resolve.
     useEffect(() => {
         if (loading || !repository.isLive() || alone.current) return undefined;
         const sid = seasonId();
 
         const adopt = () => {
-            const savedState = hasDraft(sid) ? readDraft(sid) : null;
-            if (!savedState) return;
-            const { players: nextPlayers, draftedPlayers: nextDrafted } = reconcileDraft(
-                poolRef.current,
-                Array.isArray(savedState.draftedPlayers) ? savedState.draftedPlayers : [],
-            );
-            setPlayers(nextPlayers);
-            setDraftedPlayers(nextDrafted);
-            setYourPicks(nextDrafted.filter(p => p.draftedByUs));
-            if (Array.isArray(savedState.ourPicksLeft)) setOurPicksLeft(savedState.ourPicksLeft);
-            // Cold-start-only derivation lives in loadInitialData; a remote
-            // snapshot's own currentPick is the answer, never re-derived from
-            // the highest pick seen — that would reset whose turn it is on
-            // every single live update.
-            if (typeof savedState.currentPick === 'number') setCurrentPick(savedState.currentPick);
-            if (Array.isArray(savedState.remotePicks)) setRemotePicks(savedState.remotePicks);
+            const saved = hasDraft(sid) ? readDraft(sid) : null;
+            if (!saved) return;
+            // The clock is the snapshot's own, never re-derived from the highest
+            // pick seen: that would reset whose turn it is on every update.
+            setDraft(held => ({
+                drafted: Array.isArray(saved.draftedPlayers) ? saved.draftedPlayers : [],
+                ourPicksLeft: Array.isArray(saved.ourPicksLeft) ? saved.ourPicksLeft : held.ourPicksLeft,
+                currentPick: typeof saved.currentPick === 'number' ? saved.currentPick : held.currentPick,
+                remotePicks: Array.isArray(saved.remotePicks) ? saved.remotePicks : held.remotePicks,
+            }));
         };
 
         const stopPlayers = repository.follow(PLAYERS, adopt);
         const stopDraft = repository.follow(DRAFT_STATE, adopt);
         return () => { stopPlayers(); stopDraft(); };
-    }, [loading]);
+    }, [loading, seasonId]);
 
     // Persist State
     useEffect(() => {
         if (!loading && acted.current !== null && render > acted.current) {
             acted.current = null;
-            const state = { players, ourPicksLeft, currentPick, draftedPlayers, yourPicks, remotePicks };
+            const state = { draftedPlayers, ourPicksLeft, currentPick, remotePicks };
             if (!alone.current) writeDraft(seasonId(), state);
             else if (!writeOwnDraft(seasonId(), { ...state, on: true })) setRefusal(NOT_KEPT);
         }
-    }, [players, ourPicksLeft, currentPick, draftedPlayers, yourPicks, remotePicks, loading]);
+    }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, loading, seasonId]);
 
     // Persist Live Sync setting
     useEffect(() => {
@@ -382,10 +336,7 @@ export const useDraftState = () => {
     }, [isLiveSync]);
 
     /** Whether a pick is already recorded for him, whatever the card says. */
-    const alreadyTaken = useCallback(
-        player => !!player.id && draftedPlayers.some(d => (d.playerId ?? d.id) === player.id),
-        [draftedPlayers],
-    );
+    const alreadyTaken = useCallback(player => moves.isTaken(draftedPlayers, player.id), [draftedPlayers]);
 
     // Every card and form hands over a player with an id. One without is an
     // entry from before ids, and a pick must not be stored on a name.
@@ -407,198 +358,103 @@ export const useDraftState = () => {
         const playerId = idOf(player);
         if (!playerId || alreadyTaken({ id: playerId }) || tooLate(playerId)) return;
         // A pick is undone by its number, so nothing older is left to restore.
-        acted.current = renders.current;
         setHistory(null);
 
-        const pickNumber = currentPick;
-        const isOurPick = ourPicksLeft.includes(pickNumber);
-
-        // Infer team from remotePicks (if we have the draft order loaded)
-        // Use robust Number conversion to avoid type mismatch (string vs number)
-        const remoteMatch = remotePicks.find(rp =>
-            (rp.overall !== undefined && Number(rp.overall) === Number(pickNumber)) ||
-            (rp.number !== undefined && Number(rp.number) === Number(pickNumber))
-        );
-
-        const team = isOurPick ? sessionTeam() : (remoteMatch?.team || '-');
-
-        // `player` came from a card already resolved to render it — id-first,
-        // never bare-name matching for a normal draft/sign action. The real
-        // fallback case is UnrankedModal's typed-name-with-no-id path.
-        const matchIdx = indexOfPlayer(player, players);
-        
-        setPlayers(prev => prev.map((p, idx) =>
-            idx === matchIdx
-                ? { ...p, drafted: true, pickNumber, draftedByUs: isOurPick, team }
-                : p
-        ));
-
-        // The id is what a pick is ABOUT. Without it the only link back to the
-        // player was his name, and a name is not an identity.
-        const draftedPlayer = {
-            ...player,
-            playerId,
-            drafted: true, pickNumber, draftedByUs: isOurPick, team,
-        };
-        setDraftedPlayers(prev => [...prev, draftedPlayer]);
-
-        if (isOurPick) {
-            setYourPicks(prev => [...prev, draftedPlayer]);
-            // Remove this pick from ourPicksLeft since it's been used
-            setOurPicksLeft(prev => prev.filter(pk => pk !== pickNumber));
-        }
+        const { state, pick } = moves.makePick(draft, player, playerId, sessionTeam());
 
         // A pick is a fact about the player, not an opinion, so it goes on his
         // record rather than only into this session's draft state. The round
         // comes from the stated boundaries (constants.DRAFT_ROUND_ENDS), not
         // from dividing the pick number, which compensatory picks break.
-        const id = playerId;
-        if (id && !alone.current) {
+        //
+        // Before the state below: the record's change is heard at once by the
+        // live follower, which would set the clock as the store still has it.
+        if (!alone.current) {
             // Marked when this is not the live draft — see draftStore.iAmLead.
-            // A pick is a fact on a PLAYER and the players collection is shared,
-            // so without this every expert running a what-if writes his picks
-            // onto everybody's player cards. The rules cannot tell the two
-            // apart: the same collection carries names and schools that an
-            // expert should publish, and only the caller knows which this is.
-            setFacts(id, {
+            // The players collection is shared, and only the caller knows which
+            // kind of write this is.
+            setFacts(playerId, {
                 isUdfa: false,
                 draftYear: seasonYear(),
-                draftPick: pickNumber,
-                draftRound: roundForPick(pickNumber),
-                team,
+                draftPick: pick.pickNumber,
+                draftRound: roundForPick(pick.pickNumber),
+                team: pick.team,
             }, privatePick());
         }
 
+        act(state);
         triggerChime();
-        setCurrentPick(prev => prev + 1);
-    }, [currentPick, ourPicksLeft, remotePicks, players, triggerChime, privatePick, alreadyTaken, editable, tooLate, idOf]);
+    }, [draft, act, triggerChime, privatePick, alreadyTaken, editable, tooLate, idOf]);
 
     /** The same pick, a different player. The number, club and whose pick it was stay. */
     const swapPick = useCallback((pickNumber, player) => {
-        const old = draftedPlayers.find(p => isDraftPick(p) && pickNumberOf(p) === pickNumber);
-        if (!old || !editable()) return;
+        if (!moves.pickAt(draftedPlayers, pickNumber) || !editable()) return;
         const playerId = idOf(player);
         if (!playerId || alreadyTaken({ id: playerId }) || tooLate(playerId)) return;
         saveHistory();
-
-        const taken = { drafted: true, pickNumber, draftedByUs: old.draftedByUs, team: old.team };
-        const out = indexOfPlayer(old, players);
-        const at = indexOfPlayer(player, players);
-        setPlayers(prev => prev.map((p, idx) => {
-            if (idx === at) return { ...p, ...taken };
-            return idx === out ? { ...p, drafted: false, pickNumber: null, draftedByUs: false, team: null } : p;
-        }));
-        const next = { ...(players[at] ?? player), ...taken, playerId };
-        const replace = list => list.map(p => (p === old || (isDraftPick(p) && pickNumberOf(p) === pickNumber) ? next : p));
-        setDraftedPlayers(replace);
-        setYourPicks(replace);
-    }, [draftedPlayers, players, saveHistory, alreadyTaken, editable, tooLate, idOf]);
+        act(moves.swapPick(draft, pickNumber, players[indexOfPlayer(player, players)] ?? player, playerId));
+    }, [draft, draftedPlayers, players, act, saveHistory, alreadyTaken, editable, tooLate, idOf]);
 
     /**
-     * Signs an undrafted free agent. Deliberately NOT draftPlayer: that stamps
-     * the current pick number on the player and advances the draft, so signing
-     * from the UDFA board consumed a real pick and recorded the signing as, say,
-     * pick 10. UDFA signings sit past the end of the draft (258+) — the number
-     * is an identifier, not a pick — and `currentPick` never moves.
+     * Signs an undrafted free agent. Deliberately NOT draftPlayer: that takes
+     * the pick on the clock and advances the draft. One signing from a card or
+     * the form, or all of a file at once: numbered one after another, which
+     * separate calls on the same render cannot be.
      */
-    // One signing from a card or the form, or all of a file at once: numbered
-    // one after another, which separate calls on the same render cannot be.
     const signUndrafted = useCallback((input) => {
         if (!editable()) return;
-
-        // Signings are numbered on from the end of the draft. UDFA rows read
-        // from the CSV carry a label instead of a number and contribute
-        // nothing to the count, which is fine — the number only has to be
-        // unique and after the draft.
-        let pickNumber = draftedPlayers.reduce((max, p) => {
-            if (!isUndraftedSigning(p)) return max;
-            const n = Number(p.pickNumber);
-            return Number.isFinite(n) ? Math.max(max, n) : max;
-        }, lastDraftPick());
-        const signed = [];
-        const onBoard = new Map();
+        const wanted = [];
         [input].flat().forEach(player => {
             if (player.drafted) return;
             const playerId = idOf(player);
-            if (!playerId || alreadyTaken({ id: playerId }) || signed.some(s => s.playerId === playerId)) return;
+            if (!playerId || alreadyTaken({ id: playerId }) || wanted.some(w => w.playerId === playerId)) return;
             if (tooLate(playerId)) return;
-            pickNumber += 1;
-            // An explicitly empty team is "signed, no club yet" and must survive;
-            // only an absent key falls back to whose offseason this is.
-            const club = player.team === undefined ? sessionTeam() : (player.team || null);
-            const signing = { ...player, playerId, drafted: true, pickNumber, draftedByUs: club === sessionTeam(), team: club };
-            signed.push(signing);
-            // `player` came from a card already resolved to render it — id-first,
-            // never bare-name matching for a normal draft/sign action.
-            const at = indexOfPlayer(player, players);
-            if (at >= 0) onBoard.set(at, signing);
+            wanted.push({ ...player, playerId });
         });
-        if (!signed.length) return;
+        if (!wanted.length) return;
 
         saveHistory();
-        setPlayers(prev => prev.map((p, idx) => (onBoard.has(idx) ? { ...p, ...onBoard.get(idx) } : p)));
-        setDraftedPlayers(prev => [...prev, ...signed]);
+        const { state, signed } = moves.sign(draft, wanted, sessionTeam());
 
         // Going undrafted is just as much a league-entry fact as being picked,
-        // and only the live draft's signings belong to everybody.
+        // and only the live draft's signings belong to everybody. Before the
+        // state, as in draftPlayer.
         if (!alone.current) {
-            setFactsMany(signed.filter(s => s.playerId).map(s => ({
+            setFactsMany(signed.map(s => ({
                 id: s.playerId,
                 patch: { isUdfa: true, draftYear: seasonYear(), draftPick: null, draftRound: null, team: s.team },
             })), privatePick());
         }
-    }, [draftedPlayers, players, saveHistory, privatePick, alreadyTaken, editable, tooLate, idOf]);
+        act(state);
+    }, [draft, act, saveHistory, privatePick, alreadyTaken, editable, tooLate, idOf]);
 
     const undoAction = useCallback(() => {
         if (!history || !editable()) return;
-        acted.current = renders.current;
-        setPlayers(history.players);
-        setOurPicksLeft(history.ourPicksLeft);
-        setCurrentPick(history.currentPick);
-        setDraftedPlayers(history.draftedPlayers);
-        setYourPicks(history.yourPicks);
+        // The draft order a feed reported is not something an undo takes back.
+        act(held => ({ ...history, remotePicks: held.remotePicks }));
         setHistory(null);
-    }, [history, editable]);
+    }, [history, act, editable]);
 
     /** The draft screen's undo: the last edit, else the latest pick, however often. */
     const undoDraft = useCallback(() => {
         if (!editable()) return;
         if (history) { undoAction(); return; }
-        const last = latestDraftPick(draftedPlayers);
-        if (!last) return;
-        acted.current = renders.current;
-        const pickNumber = pickNumberOf(last);
-        const at = indexOfPlayer(last, players);
-        setPlayers(prev => prev.map((p, idx) =>
-            idx === at ? { ...p, drafted: false, pickNumber: null, draftedByUs: false, team: null } : p
-        ));
-        setDraftedPlayers(prev => prev.filter(p => p !== last));
-        setYourPicks(prev => prev.filter(p => pickNumberOf(p) !== pickNumber));
-        if (last.draftedByUs) setOurPicksLeft(prev => [...new Set([...prev, pickNumber])].sort((a, b) => a - b));
-        setCurrentPick(pickNumber);
-    }, [history, undoAction, draftedPlayers, players, editable]);
+        if (latestDraftPick(draft.drafted)) act(moves.undoLatest(draft));
+    }, [history, undoAction, draft, act, editable]);
 
     const updateOurPicks = useCallback((newPicks) => {
         if (!editable()) return;
         saveHistory();
-        setOurPicksLeft(newPicks);
-    }, [saveHistory, editable]);
+        act(held => ({ ...held, ourPicksLeft: newPicks }));
+    }, [act, saveHistory, editable]);
 
     // Clears the draft only, in place: no reload, because this happens on air.
     const resetDraft = useCallback(() => {
         if (!editable()) return;
-        acted.current = renders.current;
         setHistory(null);
         if (!alone.current) removeStage(DRAFT_STORAGE_KEY, seasonId());
-        const ours = draftedPlayers.filter(p => p.draftedByUs && isDraftPick(p)).map(pickNumberOf);
-        setOurPicksLeft(prev => [...new Set([...prev, ...ours])].sort((x, y) => x - y));
-        setPlayers(prev => prev.map(p =>
-            p.drafted ? { ...p, drafted: false, pickNumber: null, draftedByUs: false, team: null } : p
-        ));
-        setDraftedPlayers([]);
-        setYourPicks([]);
-        setCurrentPick(1);
-    }, [draftedPlayers, seasonId, editable]);
+        act(moves.reset(draft));
+    }, [draft, act, seasonId, editable]);
 
     /**
      * Switches between your own draft and the lead's. Yours is kept as you left
@@ -612,24 +468,15 @@ export const useDraftState = () => {
         window.location.reload();
     }, [draftedPlayers, ourPicksLeft, currentPick, remotePicks, seasonId]);
 
-    const importDraftState = useCallback(async (importedState) => {
+    // Every row carries the id its review settled (utils/picksImport).
+    const importDraftState = useCallback(async (imported) => {
         if (!editable()) return;
         await ensureAllPlayers();
         saveHistory();
-        const { draftedPlayers: importedDrafted, ourPicksLeft: importedKCLeft } = importedState;
-
-        if (Array.isArray(importedKCLeft)) {
-            setOurPicksLeft(importedKCLeft);
-        }
-
-        // Enrich imported player objects with ranking metadata if available.
-        // draftedByUs: trust the imported flag (importedKCLeft is *remaining* picks, not historical).
-        // The CSV import sets draftedByUs on each entry; fall back to checking if team === KC.
-        // Every row carries the id its review settled (utils/picksImport).
         const year = loadedSeason.current?.year ?? draftYear();
         // Rows naming somebody already in the league are left out, and said so.
         const out = [];
-        const allowed = importedDrafted.filter(p => {
+        const allowed = imported.draftedPlayers.filter(p => {
             const him = byId(p.playerId);
             if (!enteredElsewhen(him, year)) return true;
             out.push(`${him.name} (${him.draftYear})`);
@@ -638,46 +485,8 @@ export const useDraftState = () => {
         const more = out.length > 5 ? ` and ${out.length - 5} more` : '';
         if (out.length) setRefusal({ message: `Left out, already in the league: ${out.slice(0, 5).join(', ')}${more}.` });
 
-        const enrichedDrafted = allowed.map(row => {
-            const at = players.findIndex(p => p.id === row.playerId);
-            const draftedByUs = row.draftedByUs === true || row.team === sessionTeam();
-            if (at === -1) return { ...row, draftedByUs };
-            return {
-                ...players[at],
-                playerId: row.playerId,
-                pickNumber: row.pickNumber,
-                team: row.team,
-                drafted: true,
-                draftedByUs,
-            };
-        });
-
-        setDraftedPlayers(enrichedDrafted);
-
-        // Update players availability
-        const enrichedDraftedIndex = joinIndex(enrichedDrafted);
-        setPlayers(prev => prev.map(p => {
-            const matchIdx = findJoin(p, enrichedDraftedIndex);
-            if (matchIdx !== -1) {
-                const match = enrichedDrafted[matchIdx];
-                return {
-                    ...p,
-                    drafted: true,
-                    pickNumber: match.pickNumber,
-                    team: match.team,
-                    draftedByUs: match.draftedByUs
-                };
-            }
-            return { ...p, drafted: false, pickNumber: null, team: null, draftedByUs: false };
-        }));
-
-        // yourPicks: all that were drafted by us
-        const newYourPicks = enrichedDrafted.filter(dp => dp.draftedByUs);
-        setYourPicks(newYourPicks);
-
-        // Update current pick
-        setCurrentPick(highestDraftPick(enrichedDrafted) + 1);
-    }, [saveHistory, players, editable]);
+        act(held => moves.importPicks(held, { ...imported, draftedPlayers: allowed }, pool, sessionTeam()));
+    }, [act, saveHistory, pool, editable]);
 
     // What the feed has already been applied, so a later poll does not undo an edit.
     const feedHeld = useRef(new Set());
@@ -731,118 +540,20 @@ export const useDraftState = () => {
             if (picks.length === 0 || !editable()) return;
 
             // Following a feed is something this person switched on.
-            acted.current = renders.current;
-            setRemotePicks(picks);
-
-            // A pick number is filled once; an existing pick is never changed.
-            draftedPlayers.forEach(p => feedHeld.current.add(pickNumberOf(p)));
-            const fresh = picks.filter(rp => rp.player && !feedHeld.current.has(rp.overall));
-            fresh.forEach(rp => feedHeld.current.add(rp.overall));
-
-            // Only what the feed itself changed is applied to our remaining picks.
-            const fed = picks
-                .filter(p => p.team === sessionTeam() && !p.player)
-                .map(p => p.overall);
-            const before = feedOurs.current;
-            feedOurs.current = fed;
-            const left = (!before ? fed : [...new Set([
-                ...ourPicksLeft.filter(n => fed.includes(n) || !before.includes(n)),
-                ...fed.filter(n => !before.includes(n)),
-            ])]).slice().sort((a, b) => a - b);
-            const leftChanged = left.join() !== [...ourPicksLeft].sort((a, b) => a - b).join();
-
-            setPlayers(prevPlayers => {
-                if (!Array.isArray(prevPlayers)) return [];
-                let updatedPlayers = [...prevPlayers];
-                let updatedDrafted = [...draftedPlayers];
-                let updatedYourPicks = [...yourPicks];
-                let maxOverall = currentPick;
-                let changed = false;
-                // updatedPlayers only has existing entries replaced in place below
-                // (never grown), so its name index stays valid for the whole loop.
-                const updatedPlayersIndex = buildNameIndex(updatedPlayers);
-
-                // 1. Update pick assignments (Trades)
-                if (leftChanged) {
-                    setOurPicksLeft(left);
-                    changed = true;
-                }
-
-                // 2. Process picks with players
-                fresh.forEach(rp => {
-                    const isOurPick = (rp.team === sessionTeam());
-
-                    // Bare name match, no qualifier available - ESPNProvider.js
-                    // only extracts { name: pick.athlete.displayName } from
-                    // ESPN's real payload, which does carry a stable athlete
-                    // id and position, just not read yet. Same bug class as
-                    // the id-first fixes elsewhere in this file; deferred,
-                    // since ESPN sync is an explicit proof-of-concept not
-                    // used on the public instance (see CLAUDE.md) - fixing
-                    // this properly means touching the provider too.
-                    const playerIndex = findMatchingIndex(rp.player.name, updatedPlayersIndex);
-                    let picked = null;
-
-                    if (playerIndex !== -1) {
-                        if (!updatedPlayers[playerIndex].drafted) {
-                            picked = { ...updatedPlayers[playerIndex], drafted: true, pickNumber: rp.overall, draftedByUs: isOurPick, team: rp.team };
-                            updatedPlayers[playerIndex] = picked;
-                        }
-                    } else if (findMatchingPlayerIndex(rp.player.name, updatedDrafted) === -1) {
-                        // Not on the rankings board.
-                        picked = {
-                            name: rp.player.name,
-                            position: "URA", // Unranked Placeholder
-                            drafted: true,
-                            pickNumber: rp.overall,
-                            draftedByUs: isOurPick,
-                            team: rp.team
-                        };
-                    }
-
-                    if (picked) {
-                        updatedDrafted.push(picked);
-                        if (isOurPick) updatedYourPicks.push(picked);
-                        changed = true;
-                    }
-
-                    if (rp.overall >= maxOverall) {
-                        maxOverall = rp.overall + 1;
-                    }
-                });
-
-                if (maxOverall > currentPick) {
-                    changed = true;
-                    // Note: setPlayers runs synchronously inside the interval, but since React 18 strict mode
-                    // could run it twice, we should technically keep side effects out. However, auto-play policies
-                    // will block silent duplicates anyway, and it's safe enough for a fast tick.
-                    triggerChime();
-                }
-
-                if (changed) {
-                    setDraftedPlayers(updatedDrafted);
-                    setYourPicks(updatedYourPicks);
-                    setCurrentPick(maxOverall);
-                    return updatedPlayers;
-                }
-                return prevPlayers;
+            const applied = moves.applyFeed(draft, picks, {
+                board: players, held: feedHeld.current, before: feedOurs.current, team: sessionTeam(),
             });
+            feedHeld.current = applied.held;
+            feedOurs.current = applied.fed;
+            act(applied.state);
+            if (applied.state.currentPick > draft.currentPick) triggerChime();
         };
 
         poll();
         const interval = setInterval(poll, 30000);
         return () => { stale = true; clearInterval(interval); };
-    }, [isLiveSync, loading, draftedPlayers, yourPicks, ourPicksLeft, currentPick, triggerChime, editable]);
+    }, [isLiveSync, loading, draft, players, act, triggerChime, editable]);
 
-    /**
-     * Moves a player into a tier on the draft board.
-     *
-     * The board is editable during a draft for the same reason Scouting's is:
-     * a player rises or falls on Friday night and the board has to say so
-     * before you are on the clock. It writes round and tier on the pool, which
-     * the existing persistence effect saves — no separate store, so the board
-     * you edit is the board you drafted from.
-     */
     return {
         players: players || [],
         ourPicksLeft: ourPicksLeft || [],
