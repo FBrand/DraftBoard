@@ -12,7 +12,8 @@ import * as scoutingState from '../utils/scoutingState';
 import useScoutingLayout from '../hooks/useScoutingLayout';
 import Menu from './Menu';
 import { exportBoardCSV } from '../utils/boardCsv';
-import { rankBoard, moveToRank, between } from '../utils/boardRanking';
+import { rankBoard } from '../utils/boardRanking';
+import { applyEntry, reorder, addPlayers, renameOnBoards } from '../utils/boardEdits';
 import { useBoardList, useBoardStates } from '../hooks/useScoutingBoards';
 import useBoardRankings, { invalidatePools, invalidateBoards } from '../hooks/useBoardRankings';
 import useUrlParam from '../hooks/useUrlParam';
@@ -239,37 +240,6 @@ export default function ScoutingView({ players }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [effectivePlayers, tagFilter, entryById]);
 
-    // Writes ONE player's placement. Not an ordering of the board: nobody else
-    // moves and nobody else is written.
-    //
-    // This used to stamp a fresh position onto all 328 entries for a single
-    // drag, which was both a lot of writing and a quiet loss of information —
-    // every untouched player ended up with an explicit order transcribed from
-    // whatever the file happened to say. `withinGroup` being a float is what
-    // makes one write enough: landing between two players is the midpoint of
-    // their two values.
-    const placeOne = (entries, player, placement) => {
-        const out = [...entries];
-        const now = new Date().toISOString();
-
-        const idx = out.findIndex(e => e.playerId === player.id);
-
-        if (idx !== -1) {
-            out[idx] = {
-                ...out[idx],
-                ...placement,
-                updatedAt: now,
-            };
-        } else {
-            out.push({
-                ...scoutingState.makeEntry(player.name, player.position, player.school ?? '', player.id ?? null),
-                ...placement,
-                updatedAt: now,
-            });
-        }
-        return out;
-    };
-
     // History is per board — undoing on Dan's board must not rewind Ryan's.
     // Bounded, since a scouting board's entries can run to the full pool.
     const past = useRef({});
@@ -307,86 +277,12 @@ export default function ScoutingView({ players }) {
     };
 
     const saveEntry = (updated) => {
-        if (!updated.playerId) return;
-        const current = effectivePlayers.find(p => p.id === updated.playerId) ?? null;
-        const wantedRank = updated.personalRank;
-        const wantedRound = updated.round;
-
-        const boardState = boards[activeBoard];
-        let entries = [...boardState.entries];
-        const idx = entries.findIndex(e => e.playerId === updated.playerId);
-        // personalRank is derived, never stored — strip it before persisting
-        // so a stale copy can't start competing with the derivation.
-        const { personalRank: _drop, ...persisted } = updated;
-        // Placing him again undoes a clear — otherwise the flag would keep
-        // him unranked no matter where he was put.
-        if (persisted.round != null) persisted.cleared = false;
-        if (idx !== -1) entries[idx] = { ...entries[idx], ...persisted };
-        else entries.push(persisted);
-
-        // Typing a total rank is a MOVE, not an assignment: the player takes
-        // that slot and adopts its tier. Nobody else shifts, because his
-        // position is a value between his new neighbours rather than an index
-        // that everything below has to make room for.
-        if (wantedRank != null && current && wantedRank !== current.overallRank) {
-            const moved = moveToRank(effectivePlayers, current ?? updated.name, wantedRank);
-            if (moved) entries = placeOne(entries, current, moved);
-        } else if (current && (updated.round !== current.round || updated.tier !== current.tier)) {
-            // Changing the tier directly: he goes to the end of the new tier,
-            // and the rest of the board is untouched.
-            const last = [...effectivePlayers]
-                .filter(p => p.round === wantedRound && p.tier === updated.tier)
-                .pop() ?? null;
-            entries = placeOne(entries, current, {
-                round: wantedRound,
-                tier: updated.tier,
-                withinGroup: between(last, null, wantedRound, updated.tier),
-            });
-        }
-
-        commitBoard(entries);
+        if (updated.playerId) commitBoard(applyEntry(boards[activeBoard].entries, updated, effectivePlayers));
     };
 
     const handleReorder = (newOrder) => {
-        // Exactly one player moved; find HIM, and the two he landed between.
-        //
-        // Which end of the change he is at depends on the direction, and this
-        // used to take the first difference either way. Moving a player UP
-        // does make him the first difference. Moving him DOWN does not —
-        // everyone he passed shifts up by one, so the first difference is the
-        // player he displaced, and the placement got computed for that man
-        // instead. It landed him exactly where he already was, so dragging a
-        // player DOWN the ranking did nothing whatsoever.
-        //
-        // The moved player is at one end of the changed span: if the new
-        // ordering's first changed name is the old ordering's last changed
-        // name, he came up; otherwise he went down.
-        const oldOrder = effectivePlayers.map(playerKey);
-        let first = 0;
-        while (first < oldOrder.length && oldOrder[first] === newOrder[first]) first += 1;
-        if (first === oldOrder.length) return;   // nothing actually moved
-
-        let last = oldOrder.length - 1;
-        while (last > first && oldOrder[last] === newOrder[last]) last -= 1;
-
-        const movedKey = newOrder[first] === oldOrder[last] ? newOrder[first] : newOrder[last];
-        const at = newOrder.indexOf(movedKey);
-        if (at === -1) return;
-
-        const byKey = new Map(effectivePlayers.map(p => [playerKey(p), p]));
-        const moved = byKey.get(movedKey);
-        if (!moved) return;
-
-        const before = byKey.get(newOrder[at - 1]) ?? null;
-        const after = byKey.get(newOrder[at + 1]) ?? null;
-        const host = before ?? after;
-        if (!host) return;
-
-        const round = host.round ?? null;
-        const tier = host.tier ?? null;
-        commitBoard(placeOne(boards[activeBoard].entries, moved, {
-            round, tier, withinGroup: between(before, after, round, tier),
-        }));
+        const entries = reorder(boards[activeBoard].entries, effectivePlayers, newOrder);
+        if (entries) commitBoard(entries);
     };
 
     // Adding prospects. Base data (name/position/school) is shared by every
@@ -406,36 +302,6 @@ export default function ScoutingView({ players }) {
         playerRegistry.fillBlanksMany(known.map(r => ({ id: r.playerId, position: r.position, school: r.school })));
         const ids = rows.map(r => r.playerId ?? addProspect({ name: r.name, position: r.position, school: r.school }));
 
-        let entries = [...boards[activeBoard].entries];
-
-        rows.forEach((r, i) => {
-            const round = r.round === '' ? null : parseInt(r.round, 10);
-            const tier = r.tier === '' ? null : parseInt(r.tier, 10);
-            const patch = {
-                position: r.positionOverride || r.position, school: r.school, tag: r.tag, round, tier,
-                strengths: r.strengths, weaknesses: r.weaknesses, notes: r.notes,
-                updatedAt: new Date().toISOString(),
-                // A board file says the order within a tier.
-                ...(r.withinGroup != null ? { withinGroup: r.withinGroup } : {}),
-            };
-            const idx = entries.findIndex(e => e.playerId === ids[i]);
-            if (idx === -1) {
-                entries.push({ ...scoutingState.makeEntry(r.name, r.position, r.school, ids[i]), ...patch });
-            } else {
-                // A blank field says nothing about him, and must not wipe what the
-                // board says. His position there is the board's own reading, so it
-                // changes only where the board position field was filled in.
-                const given = Object.fromEntries(Object.entries(patch).filter(([key, value]) =>
-                    key !== 'position' && value != null && value !== '' && value.length !== 0));
-                // A place is a round and a tier together.
-                if (round == null) delete given.tier;
-                else given.tier = tier;
-                if (r.positionOverride) given.position = r.positionOverride;
-                entries[idx] = { ...entries[idx], ...given };
-            }
-
-        });
-
         // The measurements are his, not the board's: one write for all of them.
         playerRegistry.setFactsMany(rows.map((r, i) => ({
             id: ids[i],
@@ -452,21 +318,7 @@ export default function ScoutingView({ players }) {
             .map((r, i) => ({ row: r, id: ids[i] }))
             .filter(({ id }) => !boardPlayers.some(p => p.id === id))
             .map(({ row, id }) => ({ ...toPoolPlayer(row), id }))];
-
-        const lookup = (list) => {
-            const byId = new Map(list.filter(e => e.playerId).map(e => [e.playerId, e]));
-            return (name, player) => byId.get(player?.id) ?? null;
-        };
-
-        let ordering = rankBoard(pool, lookup(entries));
-        rows.forEach((r, i) => {
-            if (r.rank === '') return;
-            const who = ordering.find(p => p.id === ids[i]);
-            const moved = who ? moveToRank(ordering, who, parseInt(r.rank, 10)) : null;
-            if (!moved) return;
-            entries = placeOne(entries, who, moved);
-            ordering = rankBoard(pool, lookup(entries));
-        });
+        const entries = addPlayers(boards[activeBoard].entries, rows.map((r, i) => ({ ...r, id: ids[i] })), pool);
 
         commitBoard(entries);
         invalidatePools();
@@ -499,23 +351,7 @@ export default function ScoutingView({ players }) {
         // The record keeps its id and gains the old identity as an alias.
         if (previous.id) playerRegistry.rename(previous.id, { name, school });
 
-        const next = {};
-        boardList.forEach(({ id: b }) => {
-            const board = scoutingState.loadState(b);
-            const idx = board.entries.findIndex(e => e.playerId === previous.id);
-            if (idx !== -1) {
-                // The position lands on the board being edited and nowhere
-                // else. Every other board keeps whatever its analyst thinks.
-                const patch = b === activeBoard ? { name, position, school } : { name, school };
-                const entries = board.entries.map((e, i) => (i === idx ? { ...e, ...patch } : e));
-                const updated = { ...board, entries };
-                scoutingState.saveState(b, updated);
-                next[b] = updated;
-            } else {
-                next[b] = board;
-            }
-        });
-        setBoards(next);
+        setBoards(renameOnBoards(boardList.map(b => b.id), activeBoard, previous.id, { name, position, school }));
         invalidatePools();
         if (name !== previous.name) select({ id: previous.id, name });
         return null;

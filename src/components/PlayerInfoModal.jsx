@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import ScoutingControls from './ScoutingControls';
 import * as scoutingState from '../utils/scoutingState';
 import { rankBoard } from '../utils/boardRanking';
+import { applyEntry } from '../utils/boardEdits';
 import useBoardRankings from '../hooks/useBoardRankings';
 
 import { allBoards, boardById, boardBySlug } from '../utils/boardRegistry';
@@ -205,22 +206,14 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     const saveEntry = useCallback((updated) => {
         if (!activeBoard || !resolved || !playerId) return;
         const board = scoutingState.loadState(activeBoard);
-        const entries = [...board.entries];
-        const at = entries.findIndex(e => e.playerId === playerId);
-
-        const { personalRank: _drop, ...persisted } = updated;
-        if (at !== -1) entries[at] = { ...entries[at], ...persisted };
-        else {
-            entries.push({
-                ...scoutingState.makeEntry(resolved.name, resolved.position, resolved.school ?? '', playerId),
-                ...persisted,
-            });
-        }
+        // No rank from this card: it shows one player out of context.
+        const { personalRank: _drop, ...fields } = updated;
+        const entries = applyEntry(board.entries, { ...fields, playerId }, ranked, resolved);
 
         const next = { ...board, entries };
         scoutingState.saveState(activeBoard, next);
         setBoards(prev => ({ ...prev, [activeBoard]: next }));
-    }, [activeBoard, resolved, playerId]);
+    }, [activeBoard, resolved, playerId, ranked]);
 
 
     const myId = myVoice();
