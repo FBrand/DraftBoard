@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { serveSmall } from '../support/smallFolder.js';
 
 export const TABS = {
     fa: '💰 Free Agency',
@@ -8,8 +9,12 @@ export const TABS = {
     roster: '🏈 Roster',
 };
 
-/** Opens the app as somebody's first visit does: the data is in its files. */
-export async function openWarm(page, tab) {
+/**
+ * Opens the app as somebody's first visit does: the data is in its files. A
+ * small class by default; `full` is for a test about size.
+ */
+export async function openWarm(page, tab, { full = false } = {}) {
+    if (!full) await serveSmall(page);
     await openCold(page, tab);
 }
 

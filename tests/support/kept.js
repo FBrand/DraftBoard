@@ -9,6 +9,7 @@
  * writes own work. The seeder's snapshot holds the same documents as the folder.
  */
 import { readFileSync } from 'node:fs';
+import { smallFolder } from './smallFolder.js';
 
 let shipped = null;
 function example() {
@@ -20,7 +21,14 @@ function example() {
 }
 
 /** Runs in the page. */
-async function openStorage(files) {
+async function openStorage(files, cast) {
+    // As the small folder has it, for a page that reads that one.
+    if (sessionStorage.getItem('test_small')) {
+        const kept = new Set(cast);
+        Object.keys(files).filter(c => c === 'players' || c.startsWith('boards/')).forEach((c) => {
+            files[c] = Object.fromEntries(Object.entries(files[c]).filter(([id]) => kept.has(id)));
+        });
+    }
     const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
     const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_'));
     const db = name ? await request(indexedDB.open(name)) : null;
@@ -83,7 +91,7 @@ async function openStorage(files) {
 /** `page.evaluate(fn, arg)`, with `localStorage` inside `fn` standing for all of the above. */
 export function inStore(page, fn, arg) {
     return page.evaluate(`(async () => {
-        const localStorage = await (${openStorage})(${JSON.stringify(example())});
+        const localStorage = await (${openStorage})(${JSON.stringify(example())}, ${JSON.stringify(smallFolder().cast)});
         const out = await (${fn})(${arg === undefined ? '' : JSON.stringify(arg)});
         await localStorage.done();
         return out;
