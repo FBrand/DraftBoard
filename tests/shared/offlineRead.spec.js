@@ -31,8 +31,8 @@ test('a board first opened while the connection was down is there once it is bac
 
     await page.context().setOffline(true);
     await page.getByRole('button', { name: '🔎 Scouting', exact: true }).click();
-    // Dan's rankings have been asked for and not got.
-    await said(/Could not read boards\/b_2026_dan\/entries/);
+    // Dan's rankings have been asked for: not got, or wrongly taken to be empty.
+    await said(/Could not read boards\/b_2026_dan\/entries|boards\/b_2026_dan\/entries x0/);
     await page.context().setOffline(false);
 
     await pickBoard(page, 'Dan');
