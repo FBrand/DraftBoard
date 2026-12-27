@@ -4,10 +4,7 @@
  * offers is tests/unit/restore.test.js's.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
-import { emptyDisk } from '../support/memoryBacking';
+import { PROJECT, as, clear, ids, landedIn, seed, start, stop, stored, stubStorage } from './person';
 
 // Node has no IndexedDB.
 vi.mock('../../src/data/device', async () => {
@@ -15,95 +12,20 @@ vi.mock('../../src/data/device', async () => {
     const { memoryBacking } = await import('../support/memoryBacking');
     return { device: (globalThis.__device ??= createDeviceStore(memoryBacking)) };
 });
-const h = vi.hoisted(() => ({ db: null }));
-vi.mock('../../src/data/firebaseApp', () => ({ connect: async () => ({ firestore: h.db }) }));
+vi.mock('../../src/data/firebaseApp', () => ({ connect: async () => ({ firestore: globalThis.__db }) }));
 // The sign-in code answers "who" itself once loaded; here each test says who.
 vi.mock('../../src/utils/auth', () => ({ startAuth: async () => {} }));
+stubStorage();
 
-const storage = new Map();
-vi.stubGlobal('localStorage', {
-    getItem: k => storage.get(k) ?? null,
-    setItem: (k, v) => storage.set(k, String(v)),
-    removeItem: k => storage.delete(k),
-    clear: () => storage.clear(),
-});
-
-let env;
-
-/** The app's data modules, fresh, as one person: an expert by their uid, or a visitor. */
-async function as(uid, { visitor = false } = {}) {
-    vi.resetModules();
-    vi.stubEnv('VITE_BACKEND', 'firebase');
-    storage.clear();
-    emptyDisk();
-    h.db = env.authenticatedContext(uid, visitor ? { firebase: { sign_in_provider: 'anonymous' } } : {
-        firebase: { sign_in_provider: 'google.com' }, email: `${uid}@example.com`, email_verified: true,
-    }).firestore();
-    (await import('../../src/data/who')).answerWho({ currentUserId: () => uid, isExpert: () => !visitor });
-    const app = {};
-    for (const module of ['data/repository', 'utils/records', 'data/boardEntries', 'data/depthChartStore',
-        'data/holding', 'data/draftStore', 'utils/playerRegistry', 'utils/evaluations', 'data/everything']) {
-        Object.assign(app, await import(`../../src/${module}`));
-    }
-    await app.repository.start();
-    await app.repository.ready('seasons');
-    return app;
-}
-
-async function stored(path, id) {
-    let data = null;
-    await env.withSecurityRulesDisabled(async (ctx) => {
-        data = (await getDoc(doc(ctx.firestore(), path, id))).data() ?? null;
-    });
-    return data;
-}
-async function ids(path) {
-    let out = [];
-    await env.withSecurityRulesDisabled(async (ctx) => {
-        out = (await getDocs(collection(ctx.firestore(), path))).docs.map(d => d.id).sort();
-    });
-    return out;
-}
-async function seed(docs) {
-    await env.withSecurityRulesDisabled(async (ctx) => {
-        for (const [path, data] of Object.entries(docs)) await setDoc(doc(ctx.firestore(), path), data);
-    });
-}
 const lead = (app, id) => new Promise((resolve) => { if (!app.claim(app.DRAFT_STATE, id, resolve)) resolve(); });
 const unlead = (app, id) => new Promise((resolve) => { if (!app.release(app.DRAFT_STATE, id, resolve)) resolve(); });
 
-/** A write the database took: nothing of it is queued or refused. */
-const landedIn = async (app, path, write) => {
-    await write();
-    expect(app.repository.isLanded([path]), path).toBe(true);
-};
 const role = (app, id) => new Promise((resolve) => { if (!app.claim(app.MAINTAINERS, id, resolve)) resolve(); });
 const back = (app, id) => new Promise((resolve) => { if (!app.release(app.MAINTAINERS, id, resolve)) resolve(); });
 
-beforeAll(async () => {
-    env = await initializeTestEnvironment({
-        projectId: 'demo-restorewrites',
-        firestore: {
-            host: '127.0.0.1',
-            port: Number(process.env.EMULATOR_HOST?.split(':')[1] ?? 8080),
-            rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'),
-        },
-    });
-});
-afterAll(async () => { await env?.cleanup(); });
-
-beforeEach(async () => {
-    await env.clearFirestore();
-    await seed({
-        'email2author/boss@example.com': { invitedBy: 'x' },
-        'email2author/dan@example.com': { invitedBy: 'x' },
-        'admins/boss@example.com': { addedBy: 'x' },
-        'authors/boss': { n: 'Boss', e: 'boss@example.com', w: 's_1' },
-        'authors/dan': { n: 'Dan', e: 'dan@example.com', w: 's_1' },
-        'seasons/s_1': { y: 2026, t: 'open' },
-        'settings/show': { s: 's_1', f: 's_1', by: 'x', at: 'x' },
-    });
-});
+beforeAll(() => start('demo-restorewrites'));
+afterAll(stop);
+beforeEach(async () => { await clear(); await seed(PROJECT); });
 
 const DANS = { g: 'dan', l: 'Dan', a: 'a_dan', o: null, s: 's_1' };
 const rows = scope => `seasons/s_1/charts/rosterState/scopes/${scope}/rows`;

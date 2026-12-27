@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { example, loaded, open, serve } from './helpers';
-import { switcher } from '../support/header';
+import { moreItem, openMore, pickBoard, switcher } from '../support/header';
 import { ownLayer, settled, tab } from '../support/viewer';
 
 for (const [view, label] of [['roster', 'Whose roster'], ['fa', 'Whose free agency']]) {
@@ -118,4 +118,12 @@ test('a visitor\x27s board export has their notes', async ({ page }) => {
     const text = readFileSync(await (await download).path(), 'utf8');
     expect(text).toContain('Seen from the stands');
     expect(text).toContain('Fast off the line');
+});
+
+test('a visitor is offered no claim on a board nobody holds', async ({ page }) => {
+    await open(page, 'scouting');
+    await pickBoard(page, 'Dan');
+    await openMore(page);
+    await expect(moreItem(page, /New Board/)).toBeVisible();
+    await expect(moreItem(page, /Claim This Board/)).toHaveCount(0);
 });

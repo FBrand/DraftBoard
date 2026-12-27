@@ -378,6 +378,12 @@ describe('email2author — the invite, which IS the permission', () => {
 });
 
 describe('board/author ownership: claim and orphan', () => {
+    it('a viewer cannot claim an orphaned board', async () => {
+        await assertFails(setDoc(doc(viewer(), 'boards/b_orphan'), {
+            l: 'Orphan', a: 'a_orphan', o: 'somebody', s: 's_1', v: 'public',
+        }));
+    });
+
     it('any expert can claim an orphaned board, for himself', async () => {
         await assertSucceeds(setDoc(doc(expert('ryan-uid'), 'boards/b_orphan'), {
             l: 'Orphan', a: 'a_orphan', o: 'ryan-uid', s: 's_1',

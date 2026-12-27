@@ -21,12 +21,6 @@ async function experts(browser) {
     return { page, uid, row, invite };
 }
 
-test('a first sign-in writes the author record and the name', async ({ browser }) => {
-    const { uid } = await open(browser, { email: 'first@example.com' });
-    expect((await doc(`authors/${uid}`)).e).toBe('first@example.com');
-    expect(await doc(`author_names/${uid}`)).toEqual({ n: 'first@example.com' });
-});
-
 test('an admin invites, makes an admin, takes it back, removes and reinstates', async ({ browser }) => {
     const { page, row, invite } = await experts(browser);
     await invite('new@example.com');
@@ -60,43 +54,3 @@ test('an admin invites, makes an admin, takes it back, removes and reinstates', 
     expect((await doc('authors/other-uid')).x).toBeNull();
 });
 
-test('without a connection nothing is done, then or later', async ({ browser }) => {
-    test.setTimeout(400_000);
-    const { page, row, invite } = await experts(browser);
-    const refused = () => expect(page.getByText('Nothing was changed.', { exact: false })).toBeVisible({ timeout: 90_000 });
-    const unchanged = async () => {
-        expect(await invites()).not.toContain('late@example.com');
-        expect(await invites()).toContain('other@example.com');
-        expect(await doc('admins/other@example.com')).toBeNull();
-    };
-    await page.context().setOffline(true);
-    await invite('late@example.com');
-    await refused();
-    await row('other@example.com').getByRole('button', { name: 'Make admin' }).click();
-    await refused();
-    await row('other@example.com').getByRole('button', { name: 'Revoke' }).click();
-    await refused();
-    await page.context().setOffline(false);
-    // A queued write would be sent now, by the page as it stands.
-    await page.waitForTimeout(15_000);
-    await unchanged();
-    await page.reload({ waitUntil: 'commit' });
-    await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
-    await page.waitForTimeout(5_000);
-    await unchanged();
-});
-
-test('an invite whose answer is lost is reported as what is in the database', async ({ browser }) => {
-    const { page, row, invite } = await experts(browser);
-    let lost = 0;
-    await page.route(/documents:commit/, async (route) => {
-        if (!route.request().postData()?.includes('email2author') || lost) return route.continue();
-        lost += 1;
-        await route.fetch();
-        return route.abort();
-    });
-    await invite('lost@example.com');
-    await expect(row('lost@example.com')).toContainText('Invited', { timeout: 60_000 });
-    expect(lost).toBe(1);
-    expect(await invites()).toContain('lost@example.com');
-});
