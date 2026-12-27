@@ -94,11 +94,17 @@ written through the app's ordinary writes.
   charts by taking the publishing role and giving it back; other experts' missing
   or differing boards as unheld ones under their author, created held by the
   admin, written, then released. Settings.
-- Nothing that exists is overwritten without its own tick. A missing board is
-  ticked, a differing one is not and comes back under its own name ("Dan, backup
-  of 27 Dec"). An unheld board can only be deleted once claimed: say so.
-- A restored board keeps the original id where free, otherwise one made from the
-  file's date and id, so a broken-off restore is found, finished and released.
+- **A board is its id; one that exists is never copied.** The database's holder
+  decides who may write:
+  - held by the importer: updated, after the differences are ticked;
+  - held by nobody, the importer's in the file: claimed and updated;
+  - held by nobody, somebody else's in the file: left, for them to claim;
+  - held by somebody else: left, whatever the file says; the list names both;
+  - not in the database: created, held if the importer's; an admin creates other
+    experts' unheld, under their author (held by the admin, written, released).
+- Nothing that exists is overwritten without its own tick. An unheld board can
+  only be deleted once claimed: say so.
+- A board keeps its id, so a broken-off restore is found, finished and released.
   Each step waits for the store.
 - **Season:** entries are only writable in the writer's working season. A place
   of another season says "open that season first"; nothing switches silently.
