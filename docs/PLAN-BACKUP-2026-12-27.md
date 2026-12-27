@@ -146,8 +146,7 @@ backend interface."
 6. User: "CSV and Firebase apps hosted on gh pages shall not share the same
    indexeddb". Each build's database is named by its storage name (`fb:`,
    `csv:`, none for the root), which the build requires; one area `mine` rests
-   on that. A browser test: the two builds, served from one origin, keep two
-   databases.
+   on that.
 
 ## Cost and limits
 One export is about 2,500 reads on today's data (one remarks query per player),
