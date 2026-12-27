@@ -74,6 +74,14 @@ describe('a file of the old local app', () => {
         expect(fromOldLocal(data, published, 'v_me').own['boards/b_2026_dan/entries']).toBeUndefined();
     });
 
+    it('takes a board rewritten in one go a day later as theirs, all of it', () => {
+        const data = { ...file.data };
+        const key = `db_boards/${boardOf('dan')}/entries`;
+        data[key] = JSON.stringify(Object.fromEntries(Object.entries(get(data, key)).map(([id, e]) => [id, { ...e, e: e.e + 86_400_000 }])));
+        // What differs from today's published board is what is theirs.
+        expect(Object.keys(fromOldLocal(data, published, 'v_me').own['boards/b_2026_dan/entries'] ?? {}).length).toBeGreaterThan(100);
+    });
+
     it('makes no players of those renamed since, whom they never touched', () => {
         const renamed = structuredClone(published);
         Object.values(renamed.players).filter(p => ['Arvell Reese', 'Caleb Downs'].includes(p.n)).forEach((p) => { p.n = `${p.n} Junior Renamed`; });

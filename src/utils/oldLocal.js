@@ -8,7 +8,8 @@
  *
  * The old app filled itself with data older than what is published now: only
  * what it changed afterwards is theirs. It wrote each collection in one go, so
- * the filling is each one's first run of nearly equal stamps.
+ * the filling is each one's first run of nearly equal stamps, where that run
+ * starts when the season did; a collection rewritten later is all theirs.
  */
 import { boardFields, entryFields, playerFields, seasonFields, slotFields } from '../data/fieldNames';
 import { viewerLayer } from '../data/viewerLayer';
@@ -26,9 +27,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = value => (Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object'
     ? Object.fromEntries(Object.keys(value).sort().map(k => [k, sorted(value[k])])) : value);
 
-/** Whether a record of this collection was changed after the collection was filled. */
-function since(docs) {
+/** Whether a record of this collection was changed after the collection was filled. `born`: when its season started. */
+function since(docs, born) {
     const stamps = Object.values(docs ?? {}).map(d => d?.[entryFields.map.updatedAt]).filter(Boolean).sort((a, b) => a - b);
+    // Nothing left from the filling: everything here was written since.
+    if (born && stamps[0] - born > 600_000) return () => true;
     let filled = stamps[0] ?? 0;
     for (const at of stamps) {
         if (at - filled > 1_000) break;
@@ -78,7 +81,8 @@ export function fromOldLocal(data, published, me) {
         if (key.startsWith('db_')) file[key.slice(3)] = JSON.parse(value);
         else if (isSettingKey(key)) settings[key] = value;
     });
-    const playerChanged = since(file.players);
+    const born = id => Date.parse(seasonFields.fat(file.seasons?.[id] ?? {}).createdAt ?? '') || 0;
+    const playerChanged = since(file.players, Math.min(...Object.keys(file.seasons ?? {}).map(born).filter(Boolean), Infinity));
     const own = {};
     const put = (path, id, doc) => { (own[path] ??= {})[id] = doc; };
 
@@ -122,7 +126,7 @@ export function fromOldLocal(data, published, me) {
         if (entries) {
             const board = boards[entries[1]] ?? entries[1];
             const at = `boards/${board}/entries`;
-            const changed = since(docs);
+            const changed = since(docs, born(boardFields.fat(file.boards?.[entries[1]] ?? {}).seasonId));
             Object.entries(docs).forEach(([id, doc]) => {
                 const now = published[at]?.[player(id)];
                 const { [entryFields.map.updatedAt]: when, ...entry } = doc;
