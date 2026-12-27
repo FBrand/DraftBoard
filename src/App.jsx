@@ -27,6 +27,7 @@ import Toast from './components/Toast';
 import { ConfirmDialog } from './components/Dialogs';
 import { importSession, leftOut, sessionFilename } from './utils/appSession';
 import { backupFile } from './utils/backupFile';
+import RestoreDialog from './components/RestoreDialog';
 import { NO_BACKUP, canBackUp, noteBackup } from './utils/backup';
 import { BackupDialog, BackupReminder, FileData } from './components/Backup';
 import { unidentified, withIds } from './utils/sessionIds';
@@ -50,6 +51,16 @@ const TABS = [
 /** Whether the file carries published data that could be shown instead. */
 const holdsData = (text) => {
   try { return Object.keys(JSON.parse(text).data?.seasons ?? {}).length > 0; } catch { return false; }
+};
+
+/** The file, where it is a backup of the current layout. */
+const backupOf = (text) => {
+  try {
+    const parsed = JSON.parse(text);
+    return parsed.format === 'draftboard-session' && parsed.version === 2 ? parsed : null;
+  } catch {
+    return null;
+  }
 };
 
 function App() {
@@ -178,7 +189,11 @@ function App() {
     e.target.value = '';
     if (!file) return;
     const text = await file.text();
-    setPendingImport({ name: file.name, text, old: unidentified(text) });
+    const old = unidentified(text);
+    // An expert's work is in the database: a backup is restored into it, place by place.
+    const backup = !old && isExpertNow ? backupOf(text) : null;
+    if (backup) setRestoring({ backup, text });
+    else setPendingImport({ name: file.name, text, old });
   };
 
   /**
@@ -198,11 +213,27 @@ function App() {
   };
 
   const [useData, setUseData] = useState(false);
+  const [restoring, setRestoring] = useState(null);
+  React.useEffect(() => {
+    const said = sessionStorage.getItem('import_said');
+    if (!said) return;
+    sessionStorage.removeItem('import_said');
+    setToast({ message: said, tone: 'success' });
+  }, []);
+  const restored = async ({ done, failed }) => {
+    // Their own drafts and settings, where the file is their own.
+    try { await importSession(restoring.text); } catch { /* somebody else's file holds nothing of theirs */ }
+    setRestoring(null);
+    if (failed.length) setToast({ message: `Not restored: ${failed.join('; ')}`, tone: 'error' });
+    else { setToast({ message: `Restored: ${done.join(', ') || 'nothing'}.`, tone: 'success' }); }
+  };
   const applySessionImport = async (reviewed) => {
     const { text, old } = pendingImport;
     setPendingImport(null);
     try {
-      await importSession(old ? withIds(text, reviewed) : text, { useData });
+      const { said } = await importSession(old ? withIds(text, reviewed) : text, { useData });
+      // Shown after the reload.
+      if (said) sessionStorage.setItem('import_said', said);
       // Every stage keeps its state in its own hook/module, seeded from
       // localStorage at mount — a reload is the honest way to re-seed them
       // all rather than threading setters through five views.
@@ -381,6 +412,8 @@ function App() {
           onCancel={() => setPendingImport(null)}
         />
       )}
+
+      {restoring && <RestoreDialog file={restoring.backup} onDone={restored} onClose={() => setRestoring(null)} />}
 
       {pendingImport && !pendingImport.old && (
         <ConfirmDialog
