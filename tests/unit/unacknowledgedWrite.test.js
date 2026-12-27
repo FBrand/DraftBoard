@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createRepository } from '../../src/data/repository';
 import { device } from '../../src/data/device';
 import { queued as onDisk } from '../support/memoryBacking';
+import { repository } from '../../src/data/repository';
+import { exportSession, importSession } from '../../src/utils/appSession';
 
 /**
  * A write that is neither acknowledged nor refused.
@@ -153,5 +155,39 @@ describe('a whole document is refused while a patch on it is unanswered', () => 
 
         const saved = (await queued()).find(w => w.id === 'b1' && !w.refused);
         expect(saved.merge).toBe(true);
+    });
+});
+
+describe('a patch refused while a newer one of the same record is unanswered', () => {
+    beforeEach(() => { globalThis.resetStorage(); });
+
+    const twoPatches = async () => {
+        const answers = [];
+        const adapter = { ...hangingAdapter(), commit: () => new Promise((resolve, reject) => answers.push({ resolve, reject })) };
+        const repo = createRepository(adapter);
+        await repo.ready('players');
+        repo.commit('players', [{ id: 'p1', doc: { school: 'Clemson' }, merge: true }]);
+        repo.commit('players', [{ id: 'p1', doc: { team: 'KC' }, merge: true }]);
+        answers[0].reject(Object.assign(new Error('no'), { code: 'permission-denied' }));
+        await new Promise(r => setTimeout(r, 20));
+        return adapter;
+    };
+
+    it('both come back after a reload: the newer unsent, the older refused', async () => {
+        const adapter = await twoPatches();
+        const next = createRepository(adapter);
+        await next.start();
+
+        expect(next.syncState()).toMatchObject({ pending: 1, refused: 1 });
+        expect(next.refusedWrites()[0].doc).toEqual({ school: 'Clemson' });
+        expect((await queued()).find(w => !w.refused).doc).toEqual({ team: 'KC' });
+    });
+
+    it('both survive a session file', async () => {
+        await twoPatches();
+        const file = JSON.parse(exportSession());
+        globalThis.resetStorage();
+        await importSession(JSON.stringify({ ...file, owner: { id: repository.identity() } }));
+        expect((await queued()).map(w => !!w.refused).sort()).toEqual([false, true]);
     });
 });

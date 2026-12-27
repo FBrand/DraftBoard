@@ -18,7 +18,7 @@
 // boards in it at all.
 import { ownedKeys, isOwnedKey } from './appStorage';
 import { device } from '../data/device';
-import { repository } from '../data/repository';
+import { queueRecordId, repository } from '../data/repository';
 import { noteImported } from './backup';
 import { editRefusal, getCurrentUser } from './permissions';
 
@@ -58,7 +58,7 @@ function recordsOf(name, value) {
     const own = OWN.exec(name), draft = DRAFT.exec(name);
     if (name === QUEUE) {
         return value.filter(w => w?.collection && w?.id)
-            .map(w => ({ key: [`queue:${repository.adapter.name}`, w.collection, w.id], doc: w }));
+            .map(w => ({ key: [`queue:${repository.adapter.name}`, w.collection, queueRecordId(w)], doc: w }));
     }
     if (draft) return [{ key: ['draft', draft[1], ''], doc: value }];
     if (own) {

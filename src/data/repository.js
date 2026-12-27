@@ -34,6 +34,9 @@ import { classifyWriteError } from './writeErrors';
 /**
  * @param {import('./types').Adapter} adapter
  */
+/** Where a queued write is kept: a refused one beside, not over, an unanswered one of the same document. */
+export const queueRecordId = w => (w.refused ? `${w.id}\u0001refused` : w.id);
+
 export function createRepository(adapter = localAdapter, { device = browser } = {}) {
     const cache = new Map();       // collection -> { [id]: doc }
     const loading = new Map();     // collection -> Promise
@@ -652,11 +655,17 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
     function unlanded() {
         const byKey = new Map();
         pending.forEach((w, k) => byKey.set(k, w));
-        sending.forEach((w, k) => byKey.set(k, { ...w, attempts: 0 }));
+        sending.forEach((w, k) => {
+            // The one just refused is still here until its send has ended.
+            if ((refused.get(k)?.seq ?? -1) >= (w.seq ?? 0)) return;
+            byKey.set(k, { ...w, attempts: 0 });
+        });
         // Refusals are written down too, flagged, so a reload does not quietly
         // discard work the store rejected. Losing it on refresh is the same
         // silent revert that dropping it from reads would have been.
-        refused.forEach((w, k) => byKey.set(k, {
+        // Each under its own record: a newer write of the same document may still be
+        // unanswered, and neither must take the other's place.
+        refused.forEach(w => byKey.set(keyOf(w.collection, queueRecordId({ id: w.id, refused: true })), {
             collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, attempts: 0, refused: true,
         }));
         return [...byKey.values()];
@@ -669,13 +678,14 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
 
     function persistQueue() {
         if (!pending.size && !sending.size && !refused.size && !noted.size) return;
-        const wanted = new Map(unlanded().map(w => [keyOf(w.collection, w.id), w]));
+        const wanted = new Map(unlanded().map(w => [keyOf(w.collection, queueRecordId(w)), w]));
         const changes = [];
         wanted.forEach((w, key) => {
             const json = JSON.stringify(w);
             if (noted.get(key)?.json === json) return;
-            changes.push({ key: [QUEUE, w.collection, w.id], doc: w });
-            noted.set(key, { json, collection: w.collection, id: w.id });
+            const id = queueRecordId(w);
+            changes.push({ key: [QUEUE, w.collection, id], doc: w });
+            noted.set(key, { json, collection: w.collection, id });
         });
         noted.forEach((held, key) => {
             if (wanted.has(key)) return;
@@ -707,7 +717,8 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
             const { seq: _counted, ...w } = doc ?? {};
             if (!w.collection || !w.id) return;
             const key = keyOf(w.collection, w.id);
-            noted.set(key, { json: JSON.stringify(doc), collection: w.collection, id: w.id, v: device.version(QUEUE, w.collection, w.id) });
+            const id = queueRecordId(w);
+            noted.set(keyOf(w.collection, id), { json: JSON.stringify(doc), collection: w.collection, id, v: device.version(QUEUE, w.collection, id) });
             if (w.refused) refused.set(key, { ...w });
             else pending.set(key, { ...w, attempts: 0 });
         });
