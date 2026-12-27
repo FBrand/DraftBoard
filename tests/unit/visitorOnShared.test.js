@@ -212,3 +212,23 @@ describe('what a visitor changes on the experts\x27 boards', () => {
         expect(app.listBoards().map(b => b.id)).not.toContain(dan.id);
     });
 });
+
+describe('whatever a visitor does', () => {
+    it('sends nothing to the database: a season, players, folding one into another, a board', async () => {
+        const app = await boot();
+        const before = structuredClone(fake.db);
+        await app.startSeason(2027);
+        const [first, second] = app.createPlayers([
+            { name: 'Visitor One', position: 'QB', draftYear: 2027 }, { name: 'Visitor Two', position: 'QB', draftYear: 2027 },
+        ]);
+        const { merge } = await import('../../src/utils/playerRegistry');
+        expect(await merge(first, second)).toBe(true);
+        await app.createBoard({ label: 'Mine', authorName: 'A Visitor' });
+        await tick();
+
+        expect(fake.db).toEqual(before);
+        expect(Object.keys(layer().players ?? {})).toEqual(expect.arrayContaining([first, second]));
+        expect(layer().seasons?.s_2027).toBeDefined();
+        expect(Object.values(layer().boards ?? {}).map(b => b.l)).toContain('Mine');
+    });
+});
