@@ -1,7 +1,7 @@
-import { useMemo, useCallback, useEffect, useState, useRef } from 'react';
+import { useMemo, useCallback, useEffect, useState } from 'react';
+import useStoreChanges from './useStoreChanges';
 import * as scoutingState from '../utils/scoutingState';
 import { listBoards, followBoards } from '../utils/boardRegistry';
-import { repository } from '../data/repository';
 import { entriesPath } from '../data/boardEntries';
 
 /**
@@ -33,81 +33,25 @@ export function tagFor(player, loaded) {
 /**
  * Returns `tagFor(name, player)` — the scouting tag for a player on the given
  * board, so the draft board can draw the same markers Scouting does.
- * Read-only, and re-read once per board rather than watched: tags are edited
- * in Scouting, which is a different screen, so this only has to be right as
- * of the moment the board is opened.
+ * Read-only, and nothing is read for it: the board on screen is followed by
+ * useBoardPlayers, so this only listens for what arrives.
  */
 export default function usePlayerTags(board = null) {
     const key = board ?? boardForCurrentRankings();
-    const [fresh, setFresh] = useState(0);
-    // The stamp each board's cached entries were last read at. A ref, not
-    // state: changing it must not itself cause a render, it only records
-    // what the last read saw.
-    const seenStamp = useRef(new Map());
-    // Bumped when the boards collection changes, so the effect below re-runs
-    // and looks at the stamp again. Four documents — see followBoards.
-    const [boardStamp, setBoardStamp] = useState(0);
-    useEffect(() => followBoards(() => setBoardStamp(n => n + 1)), []);
-
-    // Re-read the board's entries when it opens, because "loaded at boot" is
-    // not the same as "current".
-    //
-    // Entries are read once at startup (useBoardRankings' openBoardEntries)
-    // and after that only ScoutingView follows them. So a tag another expert
-    // set on his own device reached this one's Draft and UDFA boards only
-    // once somebody opened Scouting and that subscription pulled it into the
-    // shared in-memory copy — which is exactly what it looked like: the
-    // marker appeared on the card after a detour through another stage.
-    //
-    // One read per board opened, and deliberately NOT a follow(): a tag is
-    // not a draft pick, nobody is watching the board for it to change under
-    // them, and a listener per viewer for something edited on another screen
-    // is not worth the stream.
-    //
-    // reread(), not invalidate(): on the shared build the latter only clears the
-    // upper cache, and the next read is answered with what was already held.
-    //
-    // And only when the board ACTUALLY changed.
-    //
-    // This used to re-read unconditionally, which is 328 documents every
-    // time somebody opens the Draft board — paid in full on the common case
-    // where nobody has touched the board since. writeEntries now stamps the
-    // board document in the same batch as the entries, and `boards` is
-    // followed, so the stamp is already here: comparing it costs nothing and
-    // skips the whole read when it has not moved.
-    //
-    // A board with no stamp yet (nothing has been written since this landed)
-    // re-reads once and then records whatever it finds, including undefined
-    // — so it settles rather than re-reading forever.
-    useEffect(() => {
-        if (!key) return undefined;
-        const stamp = repository.get('boards', key)?.u ?? null;
-        if (seenStamp.current.get(key) === stamp) return undefined;
-
-        let cancelled = false;
-        const path = entriesPath(key);
-        repository.reread(path).then(() => {
-            if (cancelled) return;
-            seenStamp.current.set(key, stamp);
-            setFresh(n => n + 1);
-        });
-        return () => { cancelled = true; };
-    }, [key, boardStamp]);
+    const changes = useStoreChanges(key ? [entriesPath(key)] : []);
+    // The list of boards too: one added or renamed elsewhere shows in the switcher.
+    const [, setListed] = useState(0);
+    useEffect(() => followBoards(() => setListed(n => n + 1)), []);
 
     // Memoise the data, not a closure over it — a useMemo that returns a
     // function defeats the React compiler's memoisation checks.
-    //
-    // `fresh` is what carries the re-read above into the render: until the new
-    // entries have arrived this keeps showing the tags it already had.
     const loaded = useMemo(() => {
         const entries = key ? scoutingState.loadState(key)?.entries ?? [] : [];
         return loadTagIndex(entries);
-        // `fresh` looks unused to the linter because loadState() reads the
-        // repository rather than anything in this closure — which is exactly
-        // why it has to be a dependency: it is the only signal that the store
-        // underneath changed.
+        // loadState() reads the repository, so `changes` is the only sign that
+        // the store underneath moved.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [key, fresh]);
+    }, [key, changes]);
 
     return useCallback((name, player) => tagFor(player, loaded), [loaded]);
 }
