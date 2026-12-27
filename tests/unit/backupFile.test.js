@@ -1,7 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { repository } from '../../src/data/repository';
 import { device } from '../../src/data/device';
 import { backupFile } from '../../src/utils/backupFile';
+import { backupCopy } from '../../src/data/backupCopy';
+import { backToLive, keepFileData, restorable } from '../../src/data/restored';
 import { importSession, leftOut } from '../../src/utils/appSession';
 
 let who = 'me', expert = false, real;
@@ -45,6 +47,20 @@ describe('the backup file', () => {
         expect(file.settings.session_team_v1).toBe('KC');
         expect(file.missing).toEqual([]);
         expect(JSON.stringify(file)).not.toMatch(/mine:|db_own/);
+    });
+
+    it('neither reads nor writes the saved copy while a file\x27s data is shown, and keeps its date', async () => {
+        await keepFileData({ seasons: { s_1: { y: 2020 } } }, { at: '2026-01-05T00:00:00.000Z', chosen: true });
+        await restorable(repository.adapter).start();
+        await repository.set('seasons', 's_1', { y: 2020 });
+        const read = vi.spyOn(backupCopy, 'read'), write = vi.spyOn(backupCopy, 'write');
+        const file = JSON.parse(await backupFile());
+        expect(read).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
+        expect(file.read.seasons).toBe('2026-01-05T00:00:00.000Z');
+        await backToLive();
+        read.mockRestore();
+        write.mockRestore();
     });
 
     it('gives a visitor its changes as their own, and leaves its data where the store answers', async () => {

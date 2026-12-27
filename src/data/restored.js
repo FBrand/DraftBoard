@@ -32,6 +32,7 @@ export async function keepFileData(data, { at, chosen }, device = browser) {
 }
 
 export async function backToLive(device = browser) {
+    shown = null;
     localStorage.removeItem(FLAG);
     await device.write(device.records(AREA).map(({ key }) => ({ key, gone: true })));
 }

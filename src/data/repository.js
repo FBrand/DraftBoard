@@ -111,6 +111,8 @@ export function createRepository(adapter, { device = browser } = {}) {
      * that guard made general.
      */
     const loaded = new Set();
+    // When what is held was last heard from the store.
+    const heard = new Map();
     // Collections being loaded BY their watcher (see readyVia). The snapshot
     // guard below has to let their first snapshot through: it is the load,
     // not a late arrival after an invalidate.
@@ -240,7 +242,7 @@ export function createRepository(adapter, { device = browser } = {}) {
             // A read the store could not answer must not count as loaded, or a
             // transient failure would be cached for the life of the page and
             // never retried.
-            if (!adapter.readFailed?.(collection)) { loaded.add(collection); unread.delete(collection); }
+            if (!adapter.readFailed?.(collection)) { loaded.add(collection); unread.delete(collection); heard.set(collection, Date.now()); }
             else if (!quiet && reportReadFailure(collection)) unread.add(collection);
             else unread.delete(collection);   // refused: nothing is missing
             announce();
@@ -381,6 +383,7 @@ export function createRepository(adapter, { device = browser } = {}) {
                     if (!adapter.readFailed?.(collection)) loaded.add(collection);
                 }
                 fromStore.set(collection, docs);
+                heard.set(collection, Date.now());
                 cache.set(collection, withPending(collection, docs));
                 notify(collection);
             },
@@ -481,6 +484,11 @@ export function createRepository(adapter, { device = browser } = {}) {
     /** As `docs`, without what this person keeps over the store: what is published, their unsent edits included. */
     function published(collection) {
         return adapter.published ? withPending(collection, adapter.published(collection)) : cache.get(collection) ?? {};
+    }
+
+    /** When the store last said what is held: now while it is followed. */
+    function readAt(collection) {
+        return watchers.has(collection) ? Date.now() : heard.get(collection);
     }
 
     /**
@@ -1232,7 +1240,7 @@ export function createRepository(adapter, { device = browser } = {}) {
     }
 
     return {
-        ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, published, collections, loadFailed, isLive, canSignIn, follow, get, all,
+        ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, published, readAt, collections, loadFailed, isLive, canSignIn, follow, get, all,
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter,

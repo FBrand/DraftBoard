@@ -29,6 +29,13 @@ function held(last) {
 }
 
 async function published(here) {
+    // A file's data is shown: it goes out with that file's date, and the copy of
+    // the store's is neither read nor written.
+    const file = showingFile();
+    if (file) {
+        const out = await readEverything();
+        return { ...out, at: Object.fromEntries(Object.keys(out.data).map(p => [p, Date.parse(file.at)])) };
+    }
     const kept = await backupCopy.read();
     // Somebody else sees other things.
     const last = kept?.who === repository.identity() ? kept : null;

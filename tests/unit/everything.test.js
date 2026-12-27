@@ -45,6 +45,25 @@ describe('everything, for a backup', () => {
         expect(again.data['boards/b_1/entries'].p_1).toEqual({ r: 2 });
     });
 
+    it('dates a collection by when it was loaded, not by when the file is written', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-01-01T10:00:00Z'));
+        await repository.ready('boards/b_1/entries');
+        vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+        const { at } = await readEverything();
+        expect(new Date(at['boards/b_1/entries']).toISOString()).toBe('2026-01-01T10:00:00.000Z');
+        vi.useRealTimers();
+    });
+
+    it('loads a board again that changed since the page loaded it', async () => {
+        await repository.ready('boards/b_1/entries');
+        const load = vi.spyOn(repository.adapter, 'load');
+        await repository.set('boards', 'b_1', { l: 'Consensus', u: Date.now() + 60_000 });
+        await readEverything();
+        expect(load).toHaveBeenCalledWith('boards/b_1/entries');
+        load.mockRestore();
+    });
+
     it('names what could not be read', async () => {
         repository.adapter.readFailed = path => ['boards/b_1/entries', 'players'].includes(path);
         const { missing } = await readEverything();

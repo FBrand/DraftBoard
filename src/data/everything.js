@@ -30,19 +30,23 @@ const AT_ONCE = 40;
  */
 export async function readEverything({ saved = {}, at = {} } = {}) {
     const data = {}, copy = {}, dates = {}, missing = [];
-    const now = Date.now();
     // A board says when its entries last changed: a copy older than that is not them.
-    const outdated = (path) => {
+    const outdated = (path, when) => {
         const board = /^boards\/([^/]+)\/entries$/.exec(path)?.[1];
-        return !!board && (data.boards?.[board]?.u ?? 0) > (at[path] ?? 0);
+        return !!board && (data.boards?.[board]?.u ?? 0) > (when ?? 0);
     };
     const read = async (path) => {
         const kept = Object.hasOwn(saved, path);
-        if (!repository.hasRead(path) && (!kept || outdated(path))) await repository.ready(path, { quiet: true }).catch(() => {});
+        if (!repository.hasRead(path)) {
+            if (!kept || outdated(path, at[path])) await repository.ready(path, { quiet: true }).catch(() => {});
+        } else if (outdated(path, repository.readAt(path))) {
+            // Loaded and not followed: the page's own is as old as the copy could be.
+            await repository.reread(path, { quiet: true }).catch(() => {});
+        }
         const failed = repository.loadFailed(path) && repository.adapter.readError?.(path)?.code !== 'permission-denied';
         if (repository.hasRead(path) && !failed) {
             copy[path] = repository.published(path);
-            dates[path] = now;
+            dates[path] = repository.readAt(path) ?? Date.now();
         } else if (kept) {
             copy[path] = saved[path];
             dates[path] = at[path];
