@@ -127,3 +127,10 @@ test('a visitor is offered no claim on a board nobody holds', async ({ page }) =
     await expect(moreItem(page, /New Board/)).toBeVisible();
     await expect(moreItem(page, /Claim This Board/)).toHaveCount(0);
 });
+
+test('a page whose data cannot be reached says so, rather than passing for empty', async ({ page }) => {
+    await page.route('**/data/**', route => route.abort());
+    await page.goto('/?view=roster');
+    await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
+    await expect(page.getByText(/could not (be )?(read|load|reach)/i).first()).toBeVisible({ timeout: 30_000 });
+});
