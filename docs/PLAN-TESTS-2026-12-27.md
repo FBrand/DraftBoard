@@ -192,3 +192,23 @@ be about 2100 test-seconds, under the 2300.
 ## Also
 
 `sameBars` (52 s): read each bar as soon as it is drawn instead of waiting for it to hold still.
+
+## Part 4: M, decisions out of the views so that unit tests can reach them
+
+The user: "Unit tests first and wherever possible." and "speed up tests with no loss".
+
+Pure moves, no change in behaviour, into modules that exist. One commit per decision, its unit
+test seen failing, then the browser test goes.
+
+| # | Decision, today in | To | Nothing to decide | Browser tests that go |
+|---|---|---|---|---|
+| 1 | what a submitted player form says: club stays for a candidate, position against row, blanks (`UnrankedModal.submit`) | `utils/reviewRow.js`, `submittedPlayer(row, {mode, suffix, team})` | returns the same object | faTarget; core "OT signed to a row" (2) |
+| 2 | the "is in the cut panel / took the spot" text (`RosterView`, `FreeAgencyView`, two copies) | `utils/chartEdits.js`, `placedNotice(placed, name, position)` | returns null | noRowToCuts fa; specialistRow (2). noRowToCuts roster stays: a reason shown on screen |
+| 3 | who is left out as already in the league (`useDraftState`, loading picks and offering) | `utils/draftPhase.js`, beside `enteredElsewhen` | nobody left out | loadPicks "names everybody it leaves out"; alreadyInLeague |
+| 4 | the four sentences about what the browser will do (`Backup.jsx`) | `utils/backup.js` | no sentence | backup, 4 |
+
+Not proposed: newBoard (the decision is the whole load in `useBoardRankings`).
+If a row turns out to need a change in behaviour, it stops and comes back here.
+
+Phone run: layout, boardZoom and touchDrag set their own phone size and run identically in the
+desktop run; they leave the phone run.
