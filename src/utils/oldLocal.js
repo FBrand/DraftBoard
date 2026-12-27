@@ -113,7 +113,8 @@ export function fromOldLocal(data, published, me) {
         const season = seasons[b.seasonId] ?? b.seasonId;
         const there = theirs.find(([, d]) => boardFields.fat(d).slug === b.slug && boardFields.fat(d).seasonId === season);
         boards[id] = there?.[0] ?? id;
-        isPublished[id] = !!there;
+        // A board they made has no file it was filled from: all of it is theirs, also once it is here.
+        isPublished[id] = !!there && !!doc.f;
         voices[id] = there ? boardFields.fat(there[1]).authorId : null;
         if (!there) {
             voices[id] = me;
@@ -135,7 +136,8 @@ export function fromOldLocal(data, published, me) {
                 if (!now) { put(at, player(id), doc); return; }
                 const { [entryFields.map.updatedAt]: _then, ...stored } = now;
                 const kept = viewerLayer.write(at, entry, stored);
-                if (Object.values(kept).some(v => v !== null)) put(at, player(id), { ...kept, ...(when ? { [entryFields.map.updatedAt]: when } : {}) });
+                // A null is a field they cleared, which is a change too.
+                if (Object.keys(kept).length) put(at, player(id), { ...kept, ...(when ? { [entryFields.map.updatedAt]: when } : {}) });
             });
         } else if (chart) {
             const [, season, stage, kind] = chart;

@@ -82,6 +82,15 @@ describe('a file of the old local app', () => {
         expect(Object.keys(fromOldLocal(data, published, 'v_me').own['boards/b_2026_dan/entries'] ?? {}).length).toBeGreaterThan(100);
     });
 
+    it('takes a ranking or tag they cleared as their change', () => {
+        const data = { ...file.data };
+        const key = `db_boards/${boardOf('dan')}/entries`;
+        const [id, entry] = Object.entries(get(data, key)).find(([, e]) => e.r != null);
+        const { r: _round, i: _tier, ...cleared } = entry;
+        data[key] = JSON.stringify({ ...get(data, key), [id]: { ...cleared, e: entry.e + 90_000 } });
+        expect(Object.values(fromOldLocal(data, published, 'v_me').own['boards/b_2026_dan/entries'] ?? {}).map(e => e.r)).toEqual([null]);
+    });
+
     it('makes no players of those renamed since, whom they never touched', () => {
         const renamed = structuredClone(published);
         Object.values(renamed.players).filter(p => ['Arvell Reese', 'Caleb Downs'].includes(p.n)).forEach((p) => { p.n = `${p.n} Junior Renamed`; });

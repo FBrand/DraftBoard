@@ -155,6 +155,7 @@ export async function restorePlan(parsed) {
 
     if (admin) {
         both('seasons', 'Seasons', diff('seasons'), docs => write('seasons', docs), unreadable(['seasons']));
+        if (parsed.oldLocal) places.filter(p => p.key === 'seasons:missing').forEach((p) => { p.on = false; });
         both('settings', 'Settings', diff('settings'), docs => write('settings', docs), unreadable(['settings']));
         // A pick in the show's draft is the draft lead's to write.
         const show = live.settings?.show?.s ?? data.settings?.show?.s;
@@ -165,6 +166,15 @@ export async function restorePlan(parsed) {
         }, unreadable(['players']));
     }
 
+    // Players they added in the old app: any expert may create one, and their board names him.
+    if (!admin && parsed.oldLocal) {
+        const added = diff('players').missing;
+        place('players', 'Players you added', 'missing', Object.keys(added).length, () => write('players', added), unreadable(['players']));
+    }
+    // A season only the file has: its boards and charts wait for it.
+    const unknownSeason = season => (parsed.oldLocal && data.seasons?.[season] && !live.seasons?.[season]
+        ? `${year(season)} is not in the database: ${admin ? 'restore the season first' : 'an admin restores it first'}` : undefined);
+
     for (const [id, stored] of Object.entries(data.boards ?? {})) {
         const board = boardFields.fat(stored);
         const now = live.boards?.[id] ? boardFields.fat(live.boards[id]) : null;
@@ -172,11 +182,19 @@ export async function restorePlan(parsed) {
         const change = diff(path);
         const missing = Object.keys(change.missing).length;
         const label = `${board.label}${board.authorId ? "'s" : ''} board ${year(board.seasonId)}`;
-        const why = unreadable(['boards', path]) ?? closed(board.seasonId);
+        const why = unreadable(['boards', path]) ?? unknownSeason(board.seasonId) ?? closed(board.seasonId);
         const create = holder => write('boards', { [id]: { ...stored, [boardFields.map.ownerId]: holder } });
         const hold = holder => write('boards', { [id]: { [boardFields.map.ownerId]: holder } }, { merge: true });
 
         if (!board.authorId) {
+            // What they changed on the show's board in the old app is theirs, not the show's: never by itself.
+            if (parsed.oldLocal) {
+                const changes = { ...change.missing, ...change.different };
+                place(path, `Your changes to the shared board ${year(board.seasonId)} from the old app`, 'different', Object.keys(changes).length,
+                    admin ? () => inRole(board.seasonId, 'consensus', () => write(path, changes)) : undefined,
+                    admin ? why : 'only an admin can write the shared board');
+                continue;
+            }
             if (!admin) continue;
             const inOffice = act => inRole(board.seasonId, 'consensus', act);
             if (now) both(path, label, change, docs => inOffice(() => write(path, docs)), why);
@@ -236,7 +254,7 @@ export async function restorePlan(parsed) {
         chart.parts.push([path, diff(path)]);
     });
     charts.forEach(({ season, stage, scope, parts }, key) => {
-        const why = unreadable(parts.map(([path]) => path)) ?? closed(season);
+        const why = unreadable(parts.map(([path]) => path)) ?? unknownSeason(season) ?? closed(season);
         const kind = `${STAGES[stage] ?? stage} ${year(season)}`;
         ['missing', 'different'].forEach((which) => {
             const count = parts.reduce((n, [, c]) => n + Object.keys(c[which]).length, 0);

@@ -28,6 +28,8 @@ import { ConfirmDialog } from './components/Dialogs';
 import { importSession, leftOut, sessionFilename } from './utils/appSession';
 import { backupFile } from './utils/backupFile';
 import RestoreDialog from './components/RestoreDialog';
+import { oldAsBackup } from './utils/oldBackup';
+import { isOldLocal } from './utils/oldLocal';
 import { NO_BACKUP, canBackUp, noteBackup } from './utils/backup';
 import { BackupDialog, BackupReminder, FileData } from './components/Backup';
 import { unidentified, withIds } from './utils/sessionIds';
@@ -51,6 +53,16 @@ const TABS = [
 /** Whether the file carries published data that could be shown instead. */
 const holdsData = (text) => {
   try { return Object.keys(JSON.parse(text).data?.seasons ?? {}).length > 0; } catch { return false; }
+};
+
+/** The file, where it is one of the old local app. */
+const oldFileOf = (text) => {
+  try {
+    const parsed = JSON.parse(text);
+    return parsed.format === 'draftboard-session' && parsed.version === 1 && isOldLocal(parsed.data ?? {}) ? parsed : null;
+  } catch {
+    return null;
+  }
 };
 
 // What an import has to say is shown after the reload it causes. A browser that
@@ -206,9 +218,10 @@ function App() {
     const text = await file.text();
     const old = unidentified(text);
     // An expert's work is in the database: a backup is restored into it, place by place.
-    const backup = !old && isExpertNow ? backupOf(text) : null;
-    if (backup) setRestoring({ backup });
-    else setPendingImport({ name: file.name, text, old });
+    if (!old && isExpertNow) {
+      if (await openRestore(text)) return;
+    }
+    setPendingImport({ name: file.name, text, old });
   };
 
   /**
@@ -242,9 +255,26 @@ function App() {
     });
     window.location.reload();
   };
+  /** The list of places, where the file is a backup or the old app's. */
+  const openRestore = async (text) => {
+    const backup = backupOf(text);
+    if (backup) { setRestoring({ backup }); return true; }
+    const old = oldFileOf(text);
+    if (!old) return false;
+    setToast({ message: 'Comparing the file with the database…' });
+    try {
+      setRestoring({ backup: await oldAsBackup(old) });
+    } catch (err) {
+      setToast({ message: `Could not read the file: ${err.message}`, tone: 'error' });
+    }
+    return true;
+  };
+
   const applySessionImport = async (reviewed) => {
     const { text, old } = pendingImport;
     setPendingImport(null);
+    // Asked about the names first, an expert then gets the list.
+    if (old && isExpertNow && await openRestore(withIds(text, reviewed))) return;
     try {
       const { said } = await importSession(old ? withIds(text, reviewed) : text, { useData });
       // Shown after the reload.

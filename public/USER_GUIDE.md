@@ -67,10 +67,11 @@ lists each place that differs and you tick what to restore:
 - Only the season you work in can be written; open an older one first.
 - Nothing that the database holds beyond the file is deleted.
 
-**Files from the old app** that ran entirely in your browser can be imported when
-you are not signed in. What you had changed there becomes your own work, and the
-app says what it took. Corrections you made to players there are not carried
-over.
+**Files from the old app** that ran entirely in your browser can be imported too.
+What you had changed there becomes your own work. Signed out, the app says what
+it took; signed in as an expert, you get the list of places. Your changes to the
+shared board stay unticked, and only an admin can write them. Corrections you
+made to players there are not carried over.
 
 A session file from an older version may name players without saying which
 player is meant. Importing one first lists those names and asks who each is;

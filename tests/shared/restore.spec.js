@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import { collection, doc, put, remove } from './emulator.mjs';
 import { test, expect, open, loaded } from './harness';
 import { more, pickBoard } from '../support/header';
@@ -154,4 +155,70 @@ test('an admin fills a project that has lost its boards, players and charts', as
     }
     expect((await doc(`boards/${SHARED}`)).o ?? null).toBeNull();
     expect((await doc(`boards/${DAN}`)).a).toBe('a_dan');
+});
+
+/** Exported by a build of master: a tag on the shared board, a board of one's own, a roster move, two picks, an added player. */
+const MASTER = 'tests/fixtures/sessions/master.json';
+const mine = async uid => Object.entries(await collection('boards')).find(([, b]) => b.l === 'Mine' && b.a === uid);
+
+test('an expert imports a file of the old app: what was theirs there is theirs here', async ({ browser }) => {
+    test.setTimeout(300_000);
+    const { page, uid } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
+    const shared = await collection(`boards/${SHARED}/entries`);
+
+    const dialog = await offered(page, MASTER);
+    await expect(dialog.getByRole('checkbox', { name: /Mine's board 2026: \d+ missing/ })).toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: /Players you added: \d+ missing/ })).toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: /Your changes to the shared board 2026 from the old app/ })).toBeDisabled();
+    await expect(dialog).toContainText('only an admin can write the shared board');
+    await restored(page, dialog);
+
+    await expect.poll(async () => (await mine(uid))?.[1]).toMatchObject({ o: uid, a: uid, v: 'expert', s: 's_2026' });
+    expect((await mine(uid))[1].h, 'not marked as one browser\x27s own').toBeUndefined();
+    const rows = await collection(`seasons/s_2026/charts/rosterState/scopes/${uid}/rows`);
+    expect(Object.keys(rows).length).toBeGreaterThan(10);
+    expect((await doc('players/p_zednewco')).n).toBe('Zed Newcomer');
+    expect(await collection(`boards/${SHARED}/entries`), 'the show\x27s board is as it was').toEqual(shared);
+});
+
+test('an admin importing it again is offered what differs, unticked', async ({ browser }) => {
+    test.setTimeout(400_000);
+    await put('admins/lead@example.com', { addedBy: 'test-harness' });
+    const { page, uid } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
+    await restored(page, await offered(page, MASTER));
+    const [board] = await mine(uid);
+    const [player, entry] = Object.entries(await collection(`boards/${board}/entries`))[0];
+    await put(`boards/${board}/entries/${player}`, { ...entry, r: 6 });
+    await page.reload();
+    await loaded(page, 'lead@example.com');
+
+    const dialog = await offered(page, MASTER);
+    await expect(dialog.getByRole('checkbox', { name: /Mine's board 2026: 1 different/ })).not.toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: /Mine's board 2026: \d+ missing/ })).toHaveCount(0);
+    const changes = dialog.getByRole('checkbox', { name: /Your changes to the shared board 2026 from the old app/ });
+    await expect(changes).toBeEnabled();
+    await expect(changes).not.toBeChecked();
+});
+
+test('a remark from the old app is laid beside one written since, not over it', async ({ browser }) => {
+    test.setTimeout(300_000);
+    const { page, uid } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
+    // The fixture with a remark of one's own added, filed by board as the old app did.
+    const file = JSON.parse(readFileSync(MASTER, 'utf8'));
+    const read = key => JSON.parse(file.data[key]);
+    const [player] = Object.entries(read('db_players')).find(([, p]) => p.n === 'Fernando Mendoza');
+    const [board] = Object.entries(read('db_boards')).find(([, b]) => b.g === 'consensus');
+    const [season] = Object.keys(read('db_seasons'));
+    file.data[`db_evaluations/${player}/remarks`] = JSON.stringify({ [board]: { [season]: { s: [{ t: 'Said in the old app', a: 1 }] } } });
+    const [here] = Object.entries(await collection('players')).find(([, p]) => p.n === 'Fernando Mendoza');
+    await put(`evaluations/${here}/remarks/${uid}`, { s_2026: { s: [{ t: 'Said since', a: 2 }] } });
+
+    const path = test.info().outputPath('master-remark.json');
+    writeFileSync(path, JSON.stringify(file));
+    const dialog = await offered(page, path);
+    await expect(dialog.getByRole('checkbox', { name: /Your remarks: 1 different/ })).not.toBeChecked();
+    await tick(dialog, /Your remarks: 1 different/);
+    await restored(page, dialog);
+    await expect.poll(async () => (await doc(`evaluations/${here}/remarks/${uid}`)).s_2026.s.map(r => r.t).sort())
+        .toEqual(['Said in the old app', 'Said since']);
 });
