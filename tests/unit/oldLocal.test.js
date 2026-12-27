@@ -220,6 +220,17 @@ describe('a file of the old local app', { timeout: 30_000 }, () => {
         expect([out.questions, out.removed]).toEqual([[], {}]);
     });
 
+    it('never offers a blank in the file over a published value', () => {
+        const players = get(file.data, 'db_players');
+        const [id] = mendoza();
+        const later = Math.max(...Object.values(players).map(p => p.e ?? 0)) + 90_000;
+        const at = Object.keys(players).find(k => players[k].n === 'Fernando Mendoza');
+        const scored = structuredClone(published);
+        scored.players[id].m = 8;
+        const data = { ...file.data, db_players: JSON.stringify({ ...players, [at]: { ...players[at], m: null, e: later } }) };
+        expect(fromOldLocal(data, scored, 'v_me', choices).corrections.filter(c => c.id === id)).toEqual([]);
+    });
+
     it('offers no correction for a player answered as new', () => {
         const data = { ...file.data };
         const players = get(data, 'db_players');
