@@ -8,7 +8,8 @@
 // board's key became its id — so a session file was being written with no
 // boards in it at all.
 import { ownedKeys, isOwnedKey } from './appStorage';
-import { FILE_VERSION, renamed, publishedData, takeBackup } from './backupFile';
+import { FILE_VERSION, renamed, takeBackup } from './backupFile';
+import { readLive } from '../data/everything';
 import { fromOldLocal, isOldLocal } from './oldLocal';
 import { device } from '../data/device';
 import { repository } from '../data/repository';
@@ -110,7 +111,7 @@ async function takeOldLocal(parsed) {
     const me = repository.identity();
     let turned;
     try {
-        turned = fromOldLocal(parsed.data, await publishedData(), me);
+        turned = fromOldLocal(parsed.data, (await readLive()).data, me);
     } catch {
         throw new Error('The session file is damaged. Nothing was changed.');
     }

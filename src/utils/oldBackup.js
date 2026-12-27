@@ -4,7 +4,7 @@
  * shape of a backup, so that it goes through the same list of places.
  */
 import { fromOldLocal } from './oldLocal';
-import { publishedData } from './backupFile';
+import { readLive } from '../data/everything';
 import { boardFields, seasonFields } from '../data/fieldNames';
 import { viewerLayer } from '../data/viewerLayer';
 import { repository } from '../data/repository';
@@ -33,7 +33,8 @@ function together(now = {}, then = {}) {
 
 export async function oldAsBackup(parsed) {
     const me = repository.identity();
-    const published = await publishedData();
+    // Live, not the saved copy: a remark written since that copy would be lost under this.
+    const { data: published } = await readLive();
     const { own, drafts, settings } = fromOldLocal(parsed.data, published, me);
     const data = {};
     Object.entries(own).forEach(([path, docs]) => {

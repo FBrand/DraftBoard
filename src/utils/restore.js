@@ -12,7 +12,7 @@
  * database decides who may write it.
  */
 import { repository } from '../data/repository';
-import { readEverything } from '../data/everything';
+import { readLive } from '../data/everything';
 import { MAINTAINERS, claim, holderOf, release, roleId } from '../data/holding';
 import { DRAFT_STATE } from '../data/draftStore';
 import { boardFields, playerFields, seasonFields } from '../data/fieldNames';
@@ -103,10 +103,7 @@ function kept(now, doc) {
  */
 export async function restorePlan(parsed) {
     const file = collections(parsed.data ?? {});
-    // What this page has held for a while is read again before it is compared.
-    await Promise.all(Object.keys(file).filter(path => repository.hasRead(path))
-        .map(path => repository.reread(path, { quiet: true }).catch(() => {})));
-    const { data: live, copy, missing: unread } = await readEverything();
+    const { data: live, copy, missing: unread } = await readLive(Object.keys(file));
     const { data, waiting } = mapped(file, live);
     // Entries, charts and remarks were looked for under what is there now. What
     // lies under something deleted is still stored, and must not pass for gone.

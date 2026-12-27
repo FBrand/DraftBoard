@@ -24,6 +24,13 @@ const TOP = ['settings', 'seasons', 'authors', 'author_names', 'maintainers', 'd
 const EXPERTS = ['email2author', 'admins'];
 const AT_ONCE = 40;
 
+/** As the store holds it now: nothing saved, and what the page has held for a while read again. */
+export async function readLive(paths = repository.collections()) {
+    await Promise.all(paths.filter(path => repository.hasRead(path))
+        .map(path => repository.reread(path, { quiet: true }).catch(() => {})));
+    return readEverything();
+}
+
 /**
  * @param {object} [earlier]  from an earlier call: `copy`, every collection it
  *   read, empty ones too, and `at`, when each was read

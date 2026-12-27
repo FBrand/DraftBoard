@@ -211,6 +211,8 @@ test('a remark from the old app is laid beside one written since, not over it', 
     const [season] = Object.keys(read('db_seasons'));
     file.data[`db_evaluations/${player}/remarks`] = JSON.stringify({ [board]: { [season]: { s: [{ t: 'Said in the old app', a: 1 }] } } });
     const [here] = Object.entries(await collection('players')).find(([, p]) => p.n === 'Fernando Mendoza');
+    // A file written first: what it read is saved, and the remark below is newer than that.
+    await exported(page);
     await put(`evaluations/${here}/remarks/${uid}`, { s_2026: { s: [{ t: 'Said since', a: 2 }] } });
 
     const path = test.info().outputPath('master-remark.json');
