@@ -186,3 +186,17 @@ describe('writes', () => {
         expect(later.get('mine', 'boards', 'b1')).toEqual({ n: 2 });
     });
 });
+
+describe('a note that was left behind', () => {
+    it('is gone once "Try again" stored it, so what is deleted next stays deleted', async () => {
+        (await opened(fakeBacking({ hang: () => true }))).put('mine', 'boards', 'b1', { l: 'Noted' });
+        let failing = true;
+        const backing = fakeBacking({ fail: () => failing });
+        const store = await opened(backing);
+        failing = false;
+        await store.retry();
+        await store.remove('mine', 'boards', 'b1');
+
+        expect((await opened(backing)).get('mine', 'boards', 'b1')).toBeUndefined();
+    });
+});

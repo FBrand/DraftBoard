@@ -32,6 +32,7 @@ export function createDeviceStore(backing, {
     const records = new Map();      // area + collection -> Map id -> { key, v, doc }
     const unconfirmed = new Map();  // key -> the change not yet confirmed
     let queued = [];
+    let leftBehind = [];   // earlier pages' notes, not yet stored at open()
     let chain = Promise.resolve();   // one write after another
     let problem = null;
     let read = true;
@@ -92,6 +93,8 @@ export function createDeviceStore(backing, {
             });
             writeNote();
             report(null);
+            // Stored now, so an old note can no longer bring back what is deleted next.
+            if (!unconfirmed.size) drop(leftBehind.splice(0));
         } catch (error) {
             if (mine !== page) return;
             // Still noted and in memory; tried again with the next change.
@@ -106,6 +109,10 @@ export function createDeviceStore(backing, {
         chain = chain.then(() => flush(mine));
         return chain;
     };
+
+    const drop = keys => keys.forEach((key) => {
+        try { if (key !== noteKey) notes().removeItem(key); } catch { /* ignore */ }
+    });
 
     /** Applies `changes` ({ key, doc } or { key, gone: true, ifV? }) as one. */
     function write(changes) {
@@ -161,9 +168,9 @@ export function createDeviceStore(backing, {
             });
         writeNote();
         if (queued.length) await send();
-        // Only now that it is stored: our own note may not have been written.
-        if (problem) return;
-        left.forEach(({ key }) => { try { if (key !== noteKey) notes().removeItem(key); } catch { /* ignore */ } });
+        // Only once it is stored: our own note may not have been written.
+        const keys = left.map(note => note.key);
+        if (problem) leftBehind = keys; else drop(keys);
     }
 
     function reset() {
@@ -172,6 +179,7 @@ export function createDeviceStore(backing, {
         records.clear();
         unconfirmed.clear();
         queued = [];
+        leftBehind = [];
         problem = null;
         read = true;
         highest = 0;   // a new page learns it again from what it reads
