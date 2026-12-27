@@ -218,16 +218,16 @@ function App() {
     const said = sessionStorage.getItem('import_said');
     if (!said) return;
     sessionStorage.removeItem('import_said');
-    setToast({ message: said, tone: 'success' });
+    setToast(JSON.parse(said));
   }, []);
   const restored = async ({ done, failed }) => {
     setRestoring(null);
-    if (failed.length) setToast({ message: `Not restored: ${failed.join('; ')}`, tone: 'error' });
-    else {
-      // Stages hold what they read at mount: a reload shows what is there now.
-      sessionStorage.setItem('import_said', `Restored: ${done.join(', ') || 'nothing'}.`);
-      window.location.reload();
-    }
+    // Stages hold what they read at mount: a reload shows what is there now.
+    sessionStorage.setItem('import_said', JSON.stringify({
+      message: `Restored: ${done.join(', ') || 'nothing'}.${failed.length ? ` Not restored: ${failed.join('; ')}` : ''}`,
+      tone: failed.length ? 'error' : 'success',
+    }));
+    window.location.reload();
   };
   const applySessionImport = async (reviewed) => {
     const { text, old } = pendingImport;
@@ -235,7 +235,7 @@ function App() {
     try {
       const { said } = await importSession(old ? withIds(text, reviewed) : text, { useData });
       // Shown after the reload.
-      if (said) sessionStorage.setItem('import_said', said);
+      if (said) sessionStorage.setItem('import_said', JSON.stringify({ message: said, tone: 'success' }));
       // Every stage keeps its state in its own hook/module, seeded from
       // localStorage at mount — a reload is the honest way to re-seed them
       // all rather than threading setters through five views.

@@ -39,6 +39,18 @@ describe('what a restore offers', () => {
         expect(repository.get('players', 'p_1')).toEqual({ n: 'Then', z: ['s_2', 's_1'], i: ['s_2'] });
     });
 
+    it('finds what is still stored under something deleted, and does not call it missing', async () => {
+        // The player is gone; what was written about him is not.
+        await repository.set('evaluations/p_1/remarks', me(), { s_1: { s: [{ t: 'new' }] } });
+        repository.invalidate();
+        const offered = await places(file({
+            players: { p_1: { n: 'One' } },
+            'evaluations/p_1/remarks': { [me()]: { s_1: { s: [{ t: 'old' }] } } },
+        }));
+        expect(offered['remarks:missing']).toBeUndefined();
+        expect(offered['remarks:different']).toMatchObject({ count: 1, on: false });
+    });
+
     it('lists their own draft and settings apart, ticked only where the browser has none', async () => {
         const parsed = file({}, { drafts: { s_1: { on: true } }, settings: { session_team_v1: 'KC' } });
         expect((await places(parsed))['browser:missing']).toMatchObject({ on: true, count: 2 });

@@ -106,8 +106,18 @@ export async function restorePlan(parsed) {
     // What this page has held for a while is read again before it is compared.
     await Promise.all(Object.keys(file).filter(path => repository.hasRead(path))
         .map(path => repository.reread(path, { quiet: true }).catch(() => {})));
-    const { data: live, missing: unread } = await readEverything();
+    const { data: live, copy, missing: unread } = await readEverything();
     const { data, waiting } = mapped(file, live);
+    // Entries, charts and remarks were looked for under what is there now. What
+    // lies under something deleted is still stored, and must not pass for gone.
+    const under = Object.keys(data).filter(path => !(path in copy) && path.includes('/'));
+    for (let i = 0; i < under.length; i += 40) {
+        await Promise.all(under.slice(i, i + 40).map(async (path) => {
+            await repository.ready(path, { quiet: true }).catch(() => {});
+            if (repository.loadFailed(path)) unread.push(path);
+            else live[path] = repository.published(path);
+        }));
+    }
     const me = repository.identity();
     const admin = await amAdmin();
     // None in a project that holds no season yet: then the database takes any.
