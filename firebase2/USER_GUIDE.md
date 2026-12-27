@@ -45,6 +45,10 @@ machine, to hand a board to someone else, or to keep a snapshot before you try
 something drastic. The per-tab CSV exports are separate and narrower; the
 session file is the whole thing.
 
+If you are not signed in, the file's work becomes yours wherever you import it,
+also in a browser that lost everything. Signed in as an expert, you are given
+only what is your own.
+
 A session file from an older version may name players without saying which
 player is meant. Importing one first lists those names and asks who each is;
 nothing is replaced until you confirm, and a line you leave out is removed.
@@ -97,6 +101,7 @@ next to the Manage menu:
 - **N unsaved — retrying** — your changes are on screen and have not reached
   storage. The app keeps trying, waiting a little longer each time.
 - **N unsaved — could not save** — it has stopped trying.
+- **Changes are not being kept** — this browser's storage will not take them.
 
 In either of the last two it offers **Try again** and **Save to a file**.
 "Save to a file" is the session export, and it is the one thing that does not
@@ -567,10 +572,12 @@ Two things will lose it, and they are worth knowing before a show:
 incognito window throws it away when you close the window. Don't build a board
 in one.
 
-**A browser can evict it if the disk gets full.** The app asks to be exempt
-from that on startup, which most browsers grant silently — but it is a request,
-not a guarantee.
+**A browser can delete it on its own.** **Manage → Backup** says whether yours
+has agreed not to, and lets you ask where it has not (Firefox asks you). Safari
+may delete it after 7 days of use without a visit, whatever it answered.
 
-So before anything that matters, use **Manage → Export Full Session**. It is
-one file holding every stage, it takes a second, and it is the only copy that
-survives the browser being wrong. Keep the one from the night before a draft.
+So keep a copy: **Download backup** in that dialog, or **Export Full Session**,
+which writes the same file. When there is work only this browser holds and no
+download for a day, a line beside the Manage menu says so; **Not now** puts it
+away for a week. The app cannot see whether the file was saved, so check that it
+is there. Keep the one from the night before a draft.
