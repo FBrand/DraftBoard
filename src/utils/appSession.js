@@ -114,9 +114,10 @@ async function takeOldLocal(parsed) {
     } catch {
         throw new Error('The session file is damaged. Nothing was changed.');
     }
-    await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...turned });
+    const { taken, ...work } = turned;
+    await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...work });
     noteImported();
-    return { restored: Object.keys(turned.own) };
+    return { restored: Object.keys(work.own), said: taken };
 }
 
 /**

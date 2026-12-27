@@ -47,4 +47,38 @@ describe('a file of the old local app', () => {
         expect(Object.keys(own.seasons ?? {})).toEqual([]);
         expect(Object.keys(settings).every(k => !k.startsWith('db_'))).toBe(true);
     });
+
+    it('says what was taken and what was not', () => {
+        expect(fromOldLocal(file.data, published, 'v_me').taken).toMatch(/1 board, 1 tag.*your roster.*a draft with 2 picks.*Not taken: corrections/);
+    });
+
+    const get = (data, key) => JSON.parse(data[key]);
+    const seasonId = Object.keys(get(file.data, 'db_seasons'))[0];
+    const boardOf = slug => Object.entries(get(file.data, 'db_boards')).find(([, b]) => b.g === slug)[0];
+    const tags = own => Object.values(own['boards/b_consensus_s_2026/entries'] ?? {}).map(e => e.g);
+
+    it('keeps what was changed before a season started much later', () => {
+        const data = { ...file.data };
+        const later = get(data, `db_seasons/${seasonId}/setup`).facts.at + 40 * 86_400_000;
+        data.db_seasons = JSON.stringify({ ...get(data, 'db_seasons'), s_next: { y: 2027 } });
+        data['db_seasons/s_next/setup'] = JSON.stringify({ facts: { at: later } });
+        data.db_boards = JSON.stringify({ ...get(data, 'db_boards'), b_next: { g: 'consensus', l: 'Consensus', a: null, s: 's_next' } });
+        data['db_boards/b_next/entries'] = JSON.stringify({ p_zednewco: { r: 1, e: later } });
+        expect(tags(fromOldLocal(data, published, 'v_me').own)).toEqual(['avoid']);
+    });
+
+    it('takes a collection filled seconds after the rest as filled, not changed', () => {
+        const data = { ...file.data };
+        const key = `db_boards/${boardOf('dan')}/entries`;
+        data[key] = JSON.stringify(Object.fromEntries(Object.entries(get(data, key)).map(([id, e]) => [id, { ...e, e: e.e + 6_000 }])));
+        expect(fromOldLocal(data, published, 'v_me').own['boards/b_2026_dan/entries']).toBeUndefined();
+    });
+
+    it('makes no players of those renamed since, whom they never touched', () => {
+        const renamed = structuredClone(published);
+        Object.values(renamed.players).filter(p => ['Arvell Reese', 'Caleb Downs'].includes(p.n)).forEach((p) => { p.n = `${p.n} Junior Renamed`; });
+        const { own } = fromOldLocal(file.data, renamed, 'v_me');
+        expect(Object.values(own.players).map(p => p.n)).not.toContain('Caleb Downs');
+        for (const path of ['boards/b_2026_dan/entries', 'boards/b_2026_ryan/entries']) expect(own[path]).toBeUndefined();
+    });
 });

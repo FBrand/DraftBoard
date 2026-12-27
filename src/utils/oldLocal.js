@@ -6,8 +6,9 @@
  * season and slug, players by name (and position, school or draft year where the
  * name is not one man's). Its one chart per stage and season becomes their own.
  *
- * The old app filled itself at its first start, with data older than what is
- * published now: only what it changed afterwards is theirs.
+ * The old app filled itself with data older than what is published now: only
+ * what it changed afterwards is theirs. It wrote each collection in one go, so
+ * the filling is each one's first run of nearly equal stamps.
  */
 import { boardFields, entryFields, playerFields, seasonFields, slotFields } from '../data/fieldNames';
 import { viewerLayer } from '../data/viewerLayer';
@@ -24,6 +25,17 @@ export const isOldLocal = data => Object.keys(data).some(k => k.startsWith('db_'
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = value => (Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object'
     ? Object.fromEntries(Object.keys(value).sort().map(k => [k, sorted(value[k])])) : value);
+
+/** Whether a record of this collection was changed after the collection was filled. */
+function since(docs) {
+    const stamps = Object.values(docs ?? {}).map(d => d?.[entryFields.map.updatedAt]).filter(Boolean).sort((a, b) => a - b);
+    let filled = stamps[0] ?? 0;
+    for (const at of stamps) {
+        if (at - filled > 1_000) break;
+        filled = at;
+    }
+    return doc => (doc?.[entryFields.map.updatedAt] ?? 0) > filled;
+}
 
 /** Who a player of the file is here, or null. */
 function finder(published) {
@@ -66,10 +78,7 @@ export function fromOldLocal(data, published, me) {
         if (key.startsWith('db_')) file[key.slice(3)] = JSON.parse(value);
         else if (isSettingKey(key)) settings[key] = value;
     });
-    // The first start writes everything within a moment of marking the season set up.
-    const seeded = Math.max(0, ...Object.entries(file).filter(([path]) => /^seasons\/[^/]+\/setup$/.test(path))
-        .map(([, docs]) => docs.facts?.at ?? 0));
-    const changed = doc => !seeded || (doc?.[entryFields.map.updatedAt] ?? 0) > seeded + 5_000;
+    const playerChanged = since(file.players);
     const own = {};
     const put = (path, id, doc) => { (own[path] ??= {})[id] = doc; };
 
@@ -93,13 +102,14 @@ export function fromOldLocal(data, published, me) {
     const player = id => players[id] ?? id;
 
     // Boards by season and slug.
-    const boards = {}, voices = {};
+    const boards = {}, voices = {}, isPublished = {};
     const theirs = Object.entries(published.boards ?? {});
     Object.entries(file.boards ?? {}).forEach(([id, doc]) => {
         const b = boardFields.fat(doc);
         const season = seasons[b.seasonId] ?? b.seasonId;
         const there = theirs.find(([, d]) => boardFields.fat(d).slug === b.slug && boardFields.fat(d).seasonId === season);
         boards[id] = there?.[0] ?? id;
+        isPublished[id] = !!there;
         voices[id] = there ? boardFields.fat(there[1]).authorId : null;
         if (!there) {
             voices[id] = me;
@@ -112,11 +122,13 @@ export function fromOldLocal(data, published, me) {
         if (entries) {
             const board = boards[entries[1]] ?? entries[1];
             const at = `boards/${board}/entries`;
+            const changed = since(docs);
             Object.entries(docs).forEach(([id, doc]) => {
                 const now = published[at]?.[player(id)];
                 const { [entryFields.map.updatedAt]: when, ...entry } = doc;
+                // On a published board only what they changed; on their own, all but who they never placed.
+                if (isPublished[entries[1]] ? !changed(doc) : unknown[id] && entry.r == null && !entry.g) return;
                 if (!now) { put(at, player(id), doc); return; }
-                if (!changed(doc)) return;
                 const { [entryFields.map.updatedAt]: _then, ...stored } = now;
                 const kept = viewerLayer.write(at, entry, stored);
                 if (Object.values(kept).some(v => v !== null)) put(at, player(id), { ...kept, ...(when ? { [entryFields.map.updatedAt]: when } : {}) });
@@ -151,7 +163,7 @@ export function fromOldLocal(data, published, me) {
         }
     });
 
-    const drafts = draftsOf(file, published, seasons, players, changed);
+    const drafts = draftsOf(file, published, seasons, players, playerChanged);
     // A draft worked on alone was kept apart, and stands as it is.
     Object.entries(data).forEach(([key, value]) => {
         const season = /^own_draft_(.+)$/.exec(key)?.[1];
@@ -163,8 +175,27 @@ export function fromOldLocal(data, published, me) {
     });
     // A player nobody here knows comes along where they added him, or their work names him.
     const named = JSON.stringify([own, drafts]);
-    Object.entries(unknown).forEach(([id, doc]) => { if (changed(doc) || named.includes(id)) put('players', id, doc); });
-    return { own, drafts, settings };
+    Object.entries(unknown).forEach(([id, doc]) => { if (named.includes(id)) put('players', id, doc); });
+    return { own, drafts, settings, taken: summary(own, drafts) };
+}
+
+/** What was taken, in words, so that a person sees what is missing. */
+function summary(own, drafts) {
+    const of = test => Object.entries(own).filter(([path]) => test(path));
+    const count = (n, one) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : null);
+    const entries = of(path => ENTRIES.test(path)).flatMap(([, docs]) => Object.values(docs));
+    const charts = [...new Set(of(path => CHART.test(path)).map(([path]) => (path.includes('rosterState') ? 'your roster' : 'your free agency')))];
+    const picks = Object.values(drafts).reduce((n, d) => n + (d.draftedPlayers?.length ?? 0), 0);
+    const got = [
+        count(Object.keys(own.boards ?? {}).length, 'board'),
+        count(entries.filter(e => e.g).length, 'tag'),
+        count(entries.filter(e => e.r != null).length, 'ranking'),
+        ...charts,
+        picks ? `a draft with ${count(picks, 'pick')}` : null,
+        count(Object.keys(own.players ?? {}).length, 'added player'),
+        count(of(path => REMARKS.test(path)).length, 'remarked player'),
+    ].filter(Boolean).join(', ');
+    return `Taken: ${got || 'nothing you had changed'}. Not taken: corrections to player records.`;
 }
 
 /** The picks the file holds where they are not the published ones: a draft of their own. */
