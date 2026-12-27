@@ -65,6 +65,24 @@ with `data` = published documents by path, `own` = this person's changes.
    commit of its own. Files from `master`'s version have no ids and need the
    review step that exists today.
 
+## The user on this plan (27 Dec, after the first parts)
+
+- Visitor restore stays in the browser: viewers never write to the database.
+- "Admin can restore everything." B3 becomes: an expert restores their own places;
+  an admin every place in the file, after the list of differences. Today the rules
+  let an admin write nobody else's boards, charts or remarks: a rules change,
+  built and tested here, deployed only on the user's word.
+- "seeder uses CSV files": B4 is dropped. A lost database: the seeder sets up the
+  project and first admin, who restores the file in the app.
+- "Backup uses local data first. DB reads only, where not present locally": the
+  export reads a collection only where neither the page nor the browser's saved
+  copy has it. No age limit; the user was told such a part may be old.
+- "export from master branch stays importable on firebase": B5 is required.
+  `master` files hold the whole local data, one chart per stage and season, no
+  owner, some slots without ids. Differences against the published data become
+  own work, the charts the importer's own; tested with a file exported by a
+  `master` build.
+
 ## Cost and limits
 One export is about 2,500 reads on today's data (one remarks query per player),
 and each further board adds about 330 per season. The free tier has 50,000 a
