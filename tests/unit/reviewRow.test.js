@@ -91,6 +91,15 @@ describe('a row under review', () => {
     });
 });
 
+describe('the draft form and a veteran', () => {
+    it('does not offer somebody of an earlier class, so a namesake is a new player', () => {
+        const veteran = { id: 'p_trey', name: 'Trey Smith', position: 'IOL', draftYear: 2021 };
+        const row = createRow('draft', { name: 'Trey Smith' }, { draftYear: 2026 }, [veteran]);
+        expect(row.matches).toEqual([]);
+        expect(row.choice).toBe(NEW);
+    });
+});
+
 describe('what a submitted player form says', () => {
     const form = (fields, preset = 'roster', more = {}) => ({ preset, fields, choice: 'new', ...more });
     const said = (fields, options, preset, more) => submittedPlayer(form(fields, preset, more), { team: 'KC', ...options });
