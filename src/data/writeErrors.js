@@ -45,8 +45,6 @@ const TRANSIENT_CODES = new Set([
     'unknown',
 ]);
 
-import { evictionPlan, human } from '../utils/storageBudget';
-
 /** A browser storage quota failure, which every engine spells differently. */
 function isQuotaError(error) {
     // A store's own code is its own story: Firestore's "Quota exceeded." is the
@@ -62,26 +60,16 @@ function isQuotaError(error) {
 
 /**
  * @param {Error} error
- * @param {object} [opts]
- * @param {boolean} [opts.canRefetch]  whether this store's contents can be
- *   fetched again — a shared backend can, a local-only build cannot, and the
- *   difference decides whether anything may be discarded to make room.
  * @returns {{permanent: boolean, reason: string, advice: string}}
  */
-export function classifyWriteError(error, opts) {
+export function classifyWriteError(error) {
     const code = typeof error?.code === 'string' ? error.code : null;
 
     if (isQuotaError(error)) {
-        // Measured, so the advice says what is in use and whether anything may go.
-        const plan = evictionPlan({ canRefetch: !!opts?.canRefetch, assumeFull: true });
-        const used = `${human(plan.total)} of ${human(plan.budget)} in use`;
         return {
             permanent: true,
             reason: 'out-of-space',
-            advice: plan.safe && plan.drop?.length
-                // A cache: the shared store has all of it, so dropping is free.
-                ? `There is no room left to save — ${used}. ${plan.reason} Clearing the local copy of ${plan.drop[0].family} would free ${human(plan.drop[0].bytes)}.`
-                : `There is no room left to save — ${used}. ${plan.reason}`,
+            advice: 'There is no room left to save. Save your work to a file, then free some space.',
         };
     }
 

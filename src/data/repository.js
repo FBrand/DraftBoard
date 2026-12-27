@@ -208,7 +208,7 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
     function reportReadFailure(collection) {
         const error = adapter.readError?.(collection);
         // Refused is an answer: a viewer is not let into everything.
-        if (!error || classifyWriteError(error, { canRefetch: !!adapter.watch }).reason === 'permission-denied') return false;
+        if (!error || classifyWriteError(error).reason === 'permission-denied') return false;
         // Said once: the collection counts as unread until it has been read.
         if (!unread.has(collection)) {
             reportWriteError({
@@ -388,7 +388,7 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
                 // would empty a person's own board whose access is only being
                 // confirmed, and nothing would start the listener again. What
                 // has to disappear leaves through the list it was in.
-                if (classifyWriteError(err, { canRefetch: !!adapter.watch }).reason === 'permission-denied') return;
+                if (classifyWriteError(err).reason === 'permission-denied') return;
                 // Never read: that is what is wrong, and one message says it.
                 if (!loaded.has(collection)) {
                     if (reportReadFailure(collection)) unread.add(collection);
@@ -853,7 +853,7 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
      * screen, unreached work is queued. Returns whether it was refused.
      */
     function failed(write, err) {
-        const verdict = classifyWriteError(err, { canRefetch: !!adapter.watch });
+        const verdict = classifyWriteError(err);
         lastError = err?.message ?? String(err);
         lastAdvice = verdict.advice;
         const current = stillCurrent(write);
@@ -967,7 +967,7 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
                         write.doc === null || !write.merge ? write.doc : { ...shown, ...write.doc });
                 }
             } catch (err) {
-                const verdict = classifyWriteError(err, { canRefetch: !!adapter.watch });
+                const verdict = classifyWriteError(err);
                 lastError = err?.message ?? String(err);
                 lastAdvice = verdict.advice;
 
