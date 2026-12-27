@@ -66,7 +66,9 @@ export function leftOut(text) {
     if (!parsed?.data) return null;
     if (parsed.version === FILE_VERSION) {
         return [
-            repository.isExpert() && 'As an expert, only your drafts and settings are taken from it for now.',
+            repository.isExpert() && (parsed.owner?.id === repository.identity()
+                ? 'As an expert, only your drafts and settings are taken from it for now.'
+                : 'As an expert, nothing is taken from somebody else\'s file for now.'),
             parsed.missing?.length && `The file says it could not read: ${parsed.missing.slice(0, 3).join(', ')}.`,
         ].filter(Boolean).join(' ') || null;
     }

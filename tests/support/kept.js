@@ -30,7 +30,7 @@ async function openStorage(files, cast) {
         });
     }
     const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-    const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_'));
+    const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_') && !n.startsWith('draftboard_copy_'));
     const db = name ? await request(indexedDB.open(name)) : null;
     const read = () => db.transaction('records').objectStore('records');
     const [keys, values] = db ? await Promise.all([request(read().getAllKeys()), request(read().getAll())]) : [[], []];
@@ -106,7 +106,7 @@ export function inStore(page, fn, arg) {
 export function versions(page) {
     return page.evaluate(async () => {
         const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-        const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_'));
+        const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_') && !n.startsWith('draftboard_copy_'));
         const db = await request(indexedDB.open(name));
         const store = db.transaction('records').objectStore('records');
         const [keys, values] = await Promise.all([request(store.getAllKeys()), request(store.getAll())]);

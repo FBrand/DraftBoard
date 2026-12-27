@@ -89,14 +89,23 @@ describe('the backup file', () => {
         expect(JSON.parse(localStorage.getItem('restored_v1'))).toMatchObject({ chosen: true });
     });
 
-    it('writes nothing of an expert\x27s but drafts and settings, and says so', async () => {
+    it('gives an expert their drafts and settings from their own file only, and says so', async () => {
         const file = await theirs();
         expert = true;
+        await device.put('draft', 's_1', '', { on: false });
+        localStorage.setItem('session_team_v1', 'LV');
+        expect(leftOut(file)).toMatch(/nothing is taken from somebody else/);
+        await importSession(file);
+        expect(holds('draft')).toEqual({ s_1: { on: false } });
+        expect(localStorage.getItem('session_team_v1')).toBe('LV');
+
+        who = 'them';
         expect(leftOut(file)).toMatch(/only your drafts and settings/);
         await importSession(file);
         expect(holds('mine:memory')).toEqual({});
         expect(holds('restored')).toEqual({});
         expect(holds('draft')).toEqual({ s_1: { on: true } });
+        expect(localStorage.getItem('session_team_v1')).toBe('KC');
     });
 
     it('is refused whole where a path or a record is not one', async () => {

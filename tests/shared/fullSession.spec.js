@@ -5,17 +5,18 @@ import { more, pickBoard } from '../support/header';
 import { dragTo } from '../fast/helpers';
 
 // A viewer's own board, chart and draft through Export and Import Full Session.
-// Needs the full suite's three servers.
+// Needs the full suite's servers.
 const BUILDS = {
     firebase: null,
-    local: `http://localhost:${process.env.PORT ?? 4183}`,
     csv: `http://localhost:${process.env.CSV_PORT ?? 4185}`,
 };
 const PLAYER = 'Fernando Mendoza';
 
-async function visit(browser, base, view) {
+async function visit(browser, base, view, { blocked } = {}) {
     const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, ...(base ? { baseURL: base } : {}) });
     const page = await context.newPage();
+    // The database and the login, both out of reach.
+    if (blocked) await page.route(/127\.0\.0\.1:(8081|9098)/, route => route.abort());
     await page.goto(`/?view=${view}`);
     await settled(page);
     return page;
@@ -24,6 +25,21 @@ async function visit(browser, base, view) {
 const manage = async (page, item) => {
     await page.locator('.view-tabbar-actions .app-menu-trigger').click();
     await page.getByRole('menuitem', { name: item }).click();
+};
+
+const exported = async (page, name) => {
+    const download = page.waitForEvent('download', { timeout: 90_000 });
+    await manage(page, 'Export Full Session…');
+    const file = test.info().outputPath(`${name}.json`);
+    await (await download).saveAs(file);
+    return file;
+};
+
+const imported = async (page, file) => {
+    const chooser = page.waitForEvent('filechooser');
+    await manage(page, 'Import Full Session…');
+    await (await chooser).setFiles(file);
+    await reloading(page, () => page.getByRole('button', { name: 'Replace everything' }).click());
 };
 
 /** Does the viewer's work and returns who they put on injured reserve. */
@@ -79,7 +95,7 @@ for (const [build, base] of Object.entries(BUILDS)) {
         // session file does not carry that, so it restores in the same browser.
         await reloading(page, () => page.evaluate(async () => {
             const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-            const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_'));
+            const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_') && !n.startsWith('draftboard_copy_'));
             const db = await request(indexedDB.open(name));
             await request(db.transaction('records', 'readwrite').objectStore('records').clear());
             window.location.reload();
@@ -104,3 +120,27 @@ for (const [build, base] of Object.entries(BUILDS)) {
         await shows(fresh, hurt);
     });
 }
+
+test('with the database and the login out of reach, a file brings back the data and the work', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const page = await visit(browser, null, 'scouting');
+    const hurt = await work(page);
+    const file = await exported(page, 'lost');
+
+    const fresh = await visit(browser, null, 'roster', { blocked: true });
+    await imported(fresh, file);
+    await expect(fresh.getByText(/Showing the data from your file of/)).toBeVisible({ timeout: 30_000 });
+    await shows(fresh, hurt);
+});
+
+test('a file from the shared build brings a viewer\x27s work to the CSV build', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const page = await visit(browser, null, 'scouting');
+    const hurt = await work(page);
+    const file = await exported(page, 'across');
+
+    const other = await visit(browser, BUILDS.csv, 'roster');
+    await imported(other, file);
+    await expect(other.getByText(/Showing the data from your file of/)).toHaveCount(0);
+    await shows(other, hurt);
+});

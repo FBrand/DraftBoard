@@ -94,7 +94,7 @@ export function renamed(value, from, to) {
  * Takes a version 2 file. A signed-out person gets its own changes as theirs,
  * and its published data in place of the store's where the store cannot give
  * any, or where they ask (`useData`). An expert's published work is not written
- * from here: only their drafts and settings.
+ * from here: only their drafts and settings, and those from their own file only.
  */
 export async function takeBackup(parsed, { useData = false, remote = repository.adapter } = {}) {
     const data = collections(parsed.data ?? {});
@@ -107,15 +107,17 @@ export async function takeBackup(parsed, { useData = false, remote = repository.
     const expert = isExpertNow();
     const rename = !expert && from && me && from !== me ? v => renamed(v, from, me) : v => v;
 
+    // Somebody else's draft and settings are not an expert's to take over.
+    const theirs = expert && from !== me;
     const puts = [];
-    const gone = records('draft').map(({ key }) => ({ key, gone: true }));
+    const gone = theirs ? [] : records('draft').map(({ key }) => ({ key, gone: true }));
     if (!expert) {
         const area = ownArea();
         gone.push(...records('mine:').map(({ key }) => ({ key, gone: true })));
         Object.entries(rename(own)).forEach(([path, docs]) => Object.entries(docs)
             .forEach(([id, doc]) => puts.push({ key: [area, path, id], doc })));
     }
-    Object.entries(drafts).forEach(([season, doc]) => puts.push({ key: ['draft', season, ''], doc }));
+    if (!theirs) Object.entries(drafts).forEach(([season, doc]) => puts.push({ key: ['draft', season, ''], doc }));
 
     const fromFile = !expert && Object.keys(data).length > 0 && (useData || !await answers(remote));
     const kept = new Set(puts.map(p => JSON.stringify(p.key)));
@@ -125,7 +127,7 @@ export async function takeBackup(parsed, { useData = false, remote = repository.
         throw new Error('Your changes were taken. The file\'s data could not be stored (is the browser full?).');
     }
 
-    Object.entries(parsed.settings ?? {}).filter(([k, v]) => isSettingKey(k) && typeof v === 'string').forEach(([k, v]) => {
+    Object.entries(theirs ? {} : parsed.settings ?? {}).filter(([k, v]) => isSettingKey(k) && typeof v === 'string').forEach(([k, v]) => {
         try { localStorage.setItem(k, v); } catch { /* a setting that cannot be kept is a setting at its default */ }
     });
     return { fromFile };
