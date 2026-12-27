@@ -17,9 +17,10 @@ import { hiddenPath } from './prospectStore';
 import { setupPath } from './setupStore';
 import { remarksPath } from '../utils/evaluations';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
+import { askBoards } from '../utils/boardRegistry';
 
 const STAGES = ['rosterState', 'fa_state_v1'];
-const TOP = ['settings', 'seasons', 'authors', 'author_names', 'maintainers', 'draft_state', 'boards'];
+const TOP = ['settings', 'seasons', 'authors', 'author_names', 'maintainers', 'draft_state'];
 // Who was invited, which only an expert may read.
 const EXPERTS = ['email2author', 'admins'];
 const AT_ONCE = 40;
@@ -72,6 +73,9 @@ export async function readEverything({ saved = {}, at = {} } = {}) {
 
     const me = repository.identity();
     await readAll([...TOP, ...(repository.isExpert() ? EXPERTS : [])]);
+    // Its queries name the removed experts: after the people.
+    askBoards();
+    await read('boards');
     // Loaded for one season until somebody asks for the rest: asked for only where
     // no copy has them all, and what the page holds is newer than the copy.
     if (!saved.players) await ensureAllPlayers().catch(() => missing.push('players'));

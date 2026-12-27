@@ -52,8 +52,11 @@ function boardQueries() {
     return list;
 }
 
-// Registered on use: at import the repository may not exist yet.
-const byQueries = () => repository.adapter.queries?.(BOARDS_COLLECTION, boardQueries);
+/**
+ * Registered on use: at import the repository may not exist yet. Whoever reads
+ * the board list asks this first: it cannot be listed whole.
+ */
+export const askBoards = () => repository.adapter.queries?.(BOARDS_COLLECTION, boardQueries);
 
 /** Reads the boards again: who is asking, or who is still invited, has changed. */
 export async function refreshBoards() {
@@ -67,7 +70,7 @@ export async function refreshBoards() {
  * unreachable store reads as an empty one, so nothing here may create anything.
  */
 export async function openBoards() {
-    byQueries();
+    askBoards();
     await Promise.all([
         repository.ready(SETTINGS),
         repository.ready(SEASONS),
@@ -343,7 +346,7 @@ export async function orphanBoard(id, ownerId) {
  * adapter cannot change behind the app's back, so there is nothing to hear.
  */
 export function followBoards(onChange) {
-    byQueries();
+    askBoards();
     return repository.follow(BOARDS_COLLECTION, onChange);
 }
 

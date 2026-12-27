@@ -41,8 +41,8 @@ async function as(uid, { visitor = false } = {}) {
     }).firestore();
     (await import('../../src/data/who')).answerWho({ currentUserId: () => uid, isExpert: () => !visitor });
     const app = {};
-    for (const module of ['data/repository', 'utils/records', 'utils/boardRegistry', 'data/boardEntries', 'data/depthChartStore',
-        'data/holding', 'utils/playerRegistry', 'utils/evaluations', 'data/everything']) {
+    for (const module of ['data/repository', 'utils/records', 'data/boardEntries', 'data/depthChartStore',
+        'data/holding', 'data/draftStore', 'utils/playerRegistry', 'utils/evaluations', 'data/everything']) {
         Object.assign(app, await import(`../../src/${module}`));
     }
     await app.repository.start();
@@ -69,6 +69,9 @@ async function seed(docs) {
         for (const [path, data] of Object.entries(docs)) await setDoc(doc(ctx.firestore(), path), data);
     });
 }
+const lead = (app, id) => new Promise((resolve) => { if (!app.claim(app.DRAFT_STATE, id, resolve)) resolve(); });
+const unlead = (app, id) => new Promise((resolve) => { if (!app.release(app.DRAFT_STATE, id, resolve)) resolve(); });
+
 /** A write the database took: nothing of it is queued or refused. */
 const landedIn = async (app, path, write) => {
     await write();
@@ -141,6 +144,40 @@ describe('what a restore writes', () => {
         expect((await stored('maintainers', 's_1_consensus')).o).toBeNull();
     });
 
+    it('the shared board that is gone is created held by nobody, in the publishing role', async () => {
+        const app = await as('boss');
+        await Promise.all(['boards', 'boards/b_c/entries', 'maintainers'].map(p => app.repository.ready(p)));
+        await role(app, 's_1_consensus');
+        await landedIn(app, 'boards', () => app.createStoredBoard('b_c', { g: 'consensus', l: 'Consensus', a: null, s: 's_1' }, null));
+        await landedIn(app, 'boards/b_c/entries', () => app.putEntries('b_c', { p_1: { r: 1 } }));
+        await back(app, 's_1_consensus');
+        expect(await stored('boards', 'b_c')).toMatchObject({ a: null, o: null, l: 'Consensus' });
+        expect((await stored('boards/b_c/entries', 'p_1')).r).toBe(1);
+    });
+
+    it('a player with a pick in the show\x27s year is taken from the draft lead only, who gives it back', async () => {
+        const app = await as('boss');
+        await Promise.all(['players', 'draft_state'].map(p => app.repository.ready(p)));
+        const picked = { p_2: { n: 'Two', y: 2026, k: 5 } };
+        await app.putPlayers(picked, {});
+        expect(await stored('players', 'p_2')).toBeNull();
+        app.repository.discardRefused();
+
+        await lead(app, 's_1');
+        await landedIn(app, 'players', () => app.putPlayers(picked, {}));
+        await unlead(app, 's_1');
+        expect((await stored('players', 'p_2')).k).toBe(5);
+        expect((await stored('draft_state', 's_1')).o).toBeNull();
+    });
+
+    it('an admin writes the live draft\x27s clock back', async () => {
+        const app = await as('boss');
+        await app.repository.ready('draft_state');
+        const value = { currentPick: 3, ourPicksLeft: [9], remotePicks: [] };
+        await landedIn(app, 'draft_state', () => app.putDraftState({ s_1: { value, o: 'dan' } }));
+        expect(await stored('draft_state', 's_1')).toEqual({ value });
+    });
+
     it('an expert\x27s own chart comes back private', async () => {
         const app = await as('dan');
         app.askAccess('s_1');
@@ -182,8 +219,6 @@ describe('what a backup can read', () => {
     });
     /** Reads everything, noting what the rules kept from it. */
     async function read(app) {
-        // As every page does at its start: the board list is read by queries.
-        await app.openBoards();
         const said = [];
         const log = vi.spyOn(console, 'log').mockImplementation(line => said.push(String(line)));
         globalThis.__DB_TRACE = true;

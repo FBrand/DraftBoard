@@ -1,7 +1,13 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import { repository } from '../../src/data/repository';
 import { device } from '../../src/data/device';
 import { restorePlan } from '../../src/utils/restore';
+
+// Node has no IndexedDB; the saved copy of earlier exports is a second one.
+const saved = vi.hoisted(() => ({ copy: null }));
+vi.mock('../../src/data/backupCopy', () => ({
+    backupCopy: { read: async () => saved.copy, write: async (doc) => { saved.copy = structuredClone(doc); }, clear: async () => { saved.copy = null; } },
+}));
 
 let real;
 beforeAll(() => {
@@ -13,6 +19,7 @@ afterAll(() => Object.assign(repository.adapter, real));
 const me = () => repository.identity();
 beforeEach(async () => {
     globalThis.resetStorage();
+    saved.copy = null;
     repository.adapter.readFailed = undefined;
     repository.discardRefused();
     repository.invalidate();
@@ -151,6 +158,27 @@ describe('a restore by an admin', () => {
     });
 });
 
+describe('players with a pick in the show\x27s year', () => {
+    const picked = { players: { p_9: { n: 'Nine', y: 2026, k: 5 } } };
+    const somebodyLeads = () => repository.set('draft_state', 's_1', { o: 'somebody' });
+
+    it('are restored in the draft lead, which is given back', async () => {
+        await project();
+        await (await places(file(picked)))['players:missing'].apply();
+        expect(repository.get('draft_state', 's_1')).toMatchObject({ o: null });
+        expect(repository.get('players', 'p_9').k).toBe(5);
+    });
+
+    it('wait for the lead somebody else holds, and others do not', async () => {
+        await project();
+        await somebodyLeads();
+        await expect((await places(file(picked)))['players:missing'].apply()).rejects.toThrow(/somebody else leads the draft/);
+        await (await places(file({ players: { p_8: { n: 'Eight' } } })))['players:missing'].apply();
+        expect(repository.get('players', 'p_8').n).toBe('Eight');
+        expect(repository.get('draft_state', 's_1').o).toBe('somebody');
+    });
+});
+
 describe('a restore by an expert', () => {
     it('offers nothing that is not theirs', async () => {
         await project({ admin: false });
@@ -196,6 +224,10 @@ describe('a file of the old app, restored a second time', () => {
         const { oldAsBackup } = await import('../../src/utils/oldBackup');
         await project();
         await repository.set('players', 'p_1', { n: 'Fernando Mendoza', p: 'QB', s: 'Indiana', y: 2026 });
+        // A file written first: what it read is saved, and the remark below is newer than that.
+        const { backupFile } = await import('../../src/utils/backupFile');
+        await backupFile();
+        repository.invalidate();
         await repository.set('evaluations/p_1/remarks', me(), { s_1: { s: [{ t: 'Said since', a: 2 }] } });
         const old = {
             db_seasons: { s_old: { y: 2026 } },
