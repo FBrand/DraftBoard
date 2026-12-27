@@ -7,6 +7,8 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 ## Now
 
+Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are also on `firebase0.2` are live: A6, A12, A13, A14, A21 to A24, A26, A27, A28.
+
 | # | What |
 |---|---|
 | N3 | No sign-in means everybody is a viewer (`PLAN-NOLOGIN-2026-12-26.md`): live since 26 Dec (`90e7044`), includes season rollover on the CSV build. |
@@ -47,7 +49,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A25 | (night branch) A backup restores a signed-out person's work in another browser | Tested: a fresh browser, the other build, and with database and login blocked. |
 | A26 | (night branch) New storage: if a start fails to store an earlier page's note, "Try again" then works and the person deletes one of those records, the next start brings it back | Rare. Drop those notes once a later send succeeds. Found by the Reviewer in `b24deb9`. |
 | A27 | (night branch) The player card pages through every season's boards, without the year: after rolling over, six where the season has three | The user, 26 Dec. Choice asked: this season only, or also older boards that ranked him, labelled with the year. |
-| A28 | (night branch, and alone on `import-fix`) A made-up session file could write to the database with the importer's rights | **Live.** A file never brings unsent writes now. Possible later: take only writes on the importer's own chart, boards and remarks, so an expert keeps the rescue. |
+| A28 | (fixed, live 27 Dec, `b9d73a3`) A made-up session file could write to the database with the importer's rights | A file never brings unsent writes now. The display part is A32, still open. Possible later: take only writes on the importer's own chart, boards and remarks, so an expert keeps the rescue. |
 | A29 | CSV exports do not guard against spreadsheet formulas | A name starting with `=` is a formula in Excel. Audit of 27 Dec. |
 | A30 | Rules: any expert may remove any season but the show's; "the last one out" is only checked by the app | Also a stale comment (who may revoke) and `author_names`' `delete: false`, which restricts nothing. Audit of 27 Dec. Rules changes need your go. |
 | A31 | Small faults from the audit of 27 Dec | One Escape closes the clean-slate question and the Backup dialog behind it; a clean slate that fails says nothing; a paused folder copy hides the "Not backed up" line; after sign-out an expert's unsent writes keep the marker on "retrying"; the tab icon is a 404 on `/firebase2/`. |
