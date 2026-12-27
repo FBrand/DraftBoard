@@ -119,6 +119,18 @@ written through the app's ordinary writes.
   missing and one differing; broken off after the entries and repeated; expert
   with their own file and with the admin's.
 
+## A master file imported by an expert or admin
+
+The user's words ("export from master branch stays importable on firebase") have
+no exception. So it goes the restore way: `fromOldLocal()` against the published
+data, its changes laid over the published documents they belong to, and that
+handed to the same list of places (ticks, roles, blocked places as for any
+file). A board made in the old app comes back held by the importer under their
+name; charts and remarks under their uid; drafts and settings as their own line.
+Players they added there are offered as missing to an expert too (the rules let
+any expert create one). The name review runs first, as for a visitor. Test on
+the emulator with the master fixture.
+
 ## Cost and limits
 One export is about 2,500 reads on today's data (one remarks query per player),
 and each further board adds about 330 per season. The free tier has 50,000 a
