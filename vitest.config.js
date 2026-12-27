@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 // values — ranking, identity, draft phase, storage — belongs here, where it
 // runs in milliseconds instead of a 20-second app boot.
 const ALONE = [
-    'auth', 'firebaseAdapter', 'ids', 'seasonModel', 'sharedWritePath', 'draftPhase', 'layeredAdapter', 'layeredReads',
+    'firebaseAuth', 'firebaseAdapter', 'ids', 'seasonModel', 'restore', 'draftPhase', 'layeredAdapter', 'layeredReads',
     // It reads the saved queue, which a timer left by another file writes too.
     'unacknowledgedWrite',
     'visitorOnShared',
