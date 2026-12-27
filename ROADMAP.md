@@ -22,17 +22,11 @@ Nothing here is started, and the first three want a decision before they are.
    anything clever. Virtualising the board so off-screen tiers cost nothing is
    the only change that would move it. The matcher has now been optimised twice
    on this theory and neither attempt moved the number; see BUGS.md.
-2. **The draft board does not follow the store.** Boards do; the draft board
-   reads once. The reconciliation it needs is nearly pure already — the blocker
-   was that it re-resolved names, which is now fixed on the pool and the picks
-   but reverted on the draft join because it wanted new I/O before first paint.
-3. **Merging duplicate registry records.** Three names are held by two records
-   each. Same school and year is not proof of one man, so a merge needs either a
-   confirmation modal or a position-interchangeability config.
-4. **The storage ceiling.** One season is about 1MB against a 5MB quota, so
-   localStorage holds three to five seasons and then refuses to save. Archiving
-   old seasons out of the browser, or the backend that already exists on the
-   other branch.
+2. **(done)** The draft board follows the store: a lead's picks arrive on open
+   boards.
+3. **(done)** Duplicate records are merged from the player card, by a person.
+4. **(done)** The storage ceiling: the data is in IndexedDB, with a backup file
+   (`docs/PLAN-STORAGE-2026-12-26.md`).
 5. **Phone-ready specs.** `playwright.phone.config.js` exists and most specs
    fail under it, for mechanical reasons (panels are off-canvas at 390px, so
    waiting for one to be *visible* times out).
@@ -341,12 +335,10 @@ re-verify rather than trusting it._
     The old specs still exist and still pass; nothing runs them.
 12. 🔲 Take a player back off IR. Going on is a drag to the zone; there is no
     way off, so injuries only accumulate.
-13. 🔲 Season rollover. Seasons are a **stack** — only the current one is
-    writable, earlier ones read-only, scrapping the current one drops back to
-    the previous. The data model is there and `boardRegistry.startSeason()`
-    exists; nothing calls it, so there is no way to roll over or roll back.
-14. 🔲 Firebase migration — see the section above.
-15. 🔲 Expert authentication and real-time follow sync. Depends on 14.
+13. ✅ Season rollover and rollback, from the Seasons screen; a viewer may do
+    both for themselves.
+14. ✅ Firebase migration.
+15. ✅ Expert sign-in and real-time follow.
 
 **Dropped**
 
