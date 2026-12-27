@@ -40,8 +40,12 @@ async function openStorage(files, cast) {
     keys.forEach(([area, collection, id], i) => {
         const doc = values[i].doc;
         if (area === 'mine:csv' && name === 'draftboard_') {
+            const under = shown[collection]?.[id];
             if (doc === null) delete shown[collection]?.[id];
-            else (shown[collection] ??= {})[id] = doc;
+            // On a board only the fields that differ are kept, a null for one taken away (data/viewerLayer.js).
+            else if (under && /^boards\/[^/]+\/entries$/.test(collection)) {
+                shown[collection][id] = Object.fromEntries(Object.entries({ ...under, ...doc }).filter(([, v]) => v !== null));
+            } else (shown[collection] ??= {})[id] = doc;
         }
         if (area === 'draft') held[`own_draft_${collection}`] = doc;
         else if (area.startsWith('queue:')) (held.pending_writes_v1 ??= []).push(doc);
