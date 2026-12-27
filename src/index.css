@@ -10,6 +10,7 @@
   --accent-color: #E31837;
   /* Chiefs Gold */
   --chiefs-gold: #FFB81C;
+  --gold: #FFB81C;
   --gold-color: #FFB81C;
   --our-color: #FFB81C;
   /* Chiefs White */
@@ -119,7 +120,7 @@ body {
 }
 
 .switcher-btn.active {
-  color: var(--gold);
+  color: #fff;   /* whose it is stays white; the line under it is the gold */
   font-weight: 700;
   opacity: 1;
 }
