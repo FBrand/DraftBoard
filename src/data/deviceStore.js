@@ -207,9 +207,6 @@ export function createDeviceStore(backing, {
             writers.add(fn);
             return () => writers.delete(fn);
         },
-        /** The versions of everything in areas of that name's beginning. */
-        versions: prefix => [...records].filter(([k]) => JSON.parse(k)[0].startsWith(prefix))
-            .flatMap(([, byId]) => [...byId.values()].map(r => r.v)),
         /** What stops changes being kept, or null. */
         problem: () => problem,
         /** Hears when the changes cannot be kept (the error), and when they can again (null). */

@@ -50,20 +50,9 @@ describe('the backup reminder', () => {
         expect(due()).toBe(START);
     });
 
-    it('is answered by a download also for writes still unsent, which the file holds', async () => {
+    it('does not count unsent writes, which a file does not bring back', async () => {
         await device.put('queue:layered(firebase)', 'boards', 'b1', { collection: 'boards', id: 'b1' });
         at(2);
-        noteBackup();
-        expect(due()).toBeNull();
-        at(9);
-        expect(due()).toBeNull();
-    });
-
-    it('counts unsent writes only while they are unsent', async () => {
-        await device.put('queue:layered(firebase)', 'boards', 'b1', { collection: 'boards', id: 'b1' });
-        at(2);
-        expect(due()).not.toBeNull();
-        await device.remove('queue:layered(firebase)', 'boards', 'b1');
         expect(due()).toBeNull();
     });
 });
@@ -123,10 +112,10 @@ describe('a file from another browser', () => {
             const file = asIs(await theirs(true));
             who = 'them';
             expert = true;
-            expect(leftOut(file)).toBeNull();
+            expect(leftOut(file)).toMatch(/never sent/);
             await importSession(file);
             expect(holds('mine:firebase')).toHaveLength(3);
-            expect(holds('queue:layered(firebase)')).toHaveLength(1);
+            expect(holds('queue:layered(firebase)')).toEqual([]);
         });
 
     it('is refused, changing nothing, while access is not checked or nobody is named yet', async () => {
@@ -149,12 +138,12 @@ describe('a file from another browser', () => {
         expect(holds('mine:firebase')).toHaveLength(1);
     });
 
-    it('finds an old expert file\x27s identity in its unsent writes', async () => {
-        const file = JSON.stringify({ format: 'draftboard-session', version: 1, data: {
-            pending_writes_v1: JSON.stringify([{ collection: 'seasons/s/charts/rosterState/scopes/me/rows', id: 'QB', doc: {} }]),
+    it('puts nothing in the queue of an admin it claims to be from', async () => {
+        const file = JSON.stringify({ format: 'draftboard-session', version: 1, owner: { id: 'me', expert: true }, data: {
+            pending_writes_v1: JSON.stringify([{ collection: 'admins', id: 'attacker@example.com', doc: { addedBy: 'me' } }]),
         } });
         expert = true;
         await importSession(file);
-        expect(holds('queue:layered(firebase)')).toHaveLength(1);
+        expect(holds('queue:layered(firebase)')).toEqual([]);
     });
 });

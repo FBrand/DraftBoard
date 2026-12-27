@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { exportSession, importSession, sessionFilename, SESSION_VERSION } from '../../src/utils/appSession';
 import { isOwnedKey, ownedKeys } from '../../src/utils/appStorage';
 import { device } from '../../src/data/device';
@@ -60,9 +60,10 @@ describe('exporting a session', () => {
             own_draft_s_2026: '{"on":true}',
             pending_writes_v1: '[{"collection":"boards","id":"b1","doc":{"l":"x"}}]',
         };
-        // Unsent writes go only to whoever's file it is.
+        // Unsent writes are in a file, and are never taken from one.
         await importSession(JSON.stringify({ format: 'draftboard-session', version: 1, owner: { id: 'local' }, data: all }));
-        expect(Object.keys(held()).sort()).toEqual(Object.keys(all).sort());
+        const { pending_writes_v1: _sent, ...taken } = all;
+        expect(Object.keys(held()).sort()).toEqual(Object.keys(taken).sort());
         expect(JSON.parse(held().db_own_firebase_v1)).toEqual(JSON.parse(all.db_own_firebase_v1));
     });
 

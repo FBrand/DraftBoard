@@ -70,6 +70,9 @@ export default function SyncStatus({ onExport }) {
                             Save to a file
                         </button>
                     )}
+                    {!sync.unread && !sync.unsaved && (
+                        <span className="sync-advice">Importing the file does not send them.</span>
+                    )}
                 </>
             )}
 
@@ -87,7 +90,7 @@ export default function SyncStatus({ onExport }) {
             {confirmingDiscard && (
                 <ConfirmDialog
                     title="Discard these changes?"
-                    message={`${refusedCount} change${refusedCount === 1 ? '' : 's'} the database refused to accept will be thrown away. The board already shows what the database holds — these are being kept only so you can retry them or take a copy. This cannot be undone; to keep them, cancel and use "Save to a file" first.`}
+                    message={`${refusedCount} change${refusedCount === 1 ? '' : 's'} the database refused to accept will be thrown away. The board already shows what the database holds — these are being kept only so you can retry them or take a copy. This cannot be undone; to keep a record of them, cancel and use "Save to a file" first; importing that file does not send them.`}
                     confirmLabel="Discard and reload"
                     onConfirm={() => { discardRefused(); window.location.reload(); }}
                     onCancel={() => setConfirmingDiscard(false)}

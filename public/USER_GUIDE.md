@@ -107,10 +107,13 @@ In either of the last two it offers **Try again** and **Save to a file**.
 "Save to a file" is the session export, and it is the one thing that does not
 need storage to be working. Take it.
 
+The file is a record of changes that have not reached the database: importing it
+does not send them.
+
 Your changes are not thrown away when a save fails, and they survive a reload —
 the app remembers what it still owes and picks up where it left off. But
-nothing leaves the machine until it is exported, so if the marker is red before
-a show, export.
+nothing leaves the machine until it is sent, so if the marker is red before a
+show, get it saved first.
 
 ---
 

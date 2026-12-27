@@ -10,7 +10,7 @@ const KEY = 'backup_v1';
 const DAY = 86_400_000;
 const QUIET = 7 * DAY;
 
-/** Areas of the device store that exist nowhere else. Unsent writes are counted from the queue itself. */
+/** Areas of the device store that exist nowhere else. Unsent writes are not counted: a file does not bring them back. */
 const onlyHere = area => area === 'local' || area === 'draft' || area.startsWith('mine:');
 
 const read = () => {
@@ -57,10 +57,7 @@ export const forgetBackups = () => {
  */
 export function backupState(now = Date.now()) {
     const { at = null, since, last = 0, quiet } = read();
-    // A download holds what was waiting to be sent then.
-    const unsent = device.versions('queue:').map(v => v / 1000).filter(time => time > (at ?? 0));
-    const oldest = Math.min(since ?? Infinity, ...unsent);
     // "Not now" lasts a week, and after it only something new brings the line back.
-    const hushed = quiet && (now - quiet < QUIET || Math.max(last, ...unsent) <= quiet);
-    return { at, due: now - oldest > DAY && !hushed ? oldest : null };
+    const hushed = quiet && (now - quiet < QUIET || last <= quiet);
+    return { at, due: now - since > DAY && !hushed ? since : null };
 }

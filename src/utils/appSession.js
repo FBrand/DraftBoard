@@ -98,12 +98,13 @@ function identitiesIn(data) {
 
 /**
  * How a file is taken by whoever is here: `rename`, an identity in it that
- * becomes theirs; `own` and `queue`, whether the work of its own and its unsent
- * writes are taken at all.
+ * becomes theirs; `own`, whether the work of its own is taken at all.
  *
  * An expert takes only their own: their next edit would publish somebody
- * else's. A visitor takes a file's work as theirs; unsent writes are an
- * expert's and go to that expert alone.
+ * else's. A visitor takes a file's work as theirs.
+ *
+ * Unsent writes are taken by nobody: they are sent with the rights of whoever
+ * imports, and nothing shows who wrote a file.
  */
 export function takenFrom(parsed) {
     const me = repository.identity();
@@ -112,9 +113,9 @@ export function takenFrom(parsed) {
     const mine = !!owner && owner === me;
     if (repository.isExpert()) {
         // A file from before owners were written, holding nothing that names one, is nobody else's to publish either.
-        return { rename: null, own: mine, queue: mine };
+        return { rename: null, own: mine };
     }
-    return { rename: owner && me && !mine ? [owner, me] : null, own: true, queue: mine };
+    return { rename: owner && me && !mine ? [owner, me] : null, own: true };
 }
 
 /** Whose file this is cannot be judged yet. */
@@ -140,10 +141,12 @@ export function leftOut(text) {
     let parsed;
     try { parsed = JSON.parse(text); } catch { return null; }
     if (!parsed?.data) return null;
-    const { own, queue } = takenFrom(parsed);
     const has = test => Object.keys(parsed.data).some(test);
-    const lost = [!own && has(k => OWN.test(k)) && 'its own changes', !queue && has(k => k === QUEUE) && 'its unsent changes'].filter(Boolean);
-    return lost.length ? `The file does not say it is from this account, so ${lost.join(' and ')} are not taken; what you have stays.` : null;
+    const said = [
+        !takenFrom(parsed).own && has(k => OWN.test(k)) && 'The file does not say it is from this account, so its own changes are not taken; what you have stays.',
+        has(k => k === QUEUE) && 'Changes it holds that were never sent to the database are not taken.',
+    ].filter(Boolean);
+    return said.join(' ') || null;
 }
 
 /** `value` with the identity `from` turned into `to`, wherever it stands. */
@@ -219,8 +222,8 @@ export async function importSession(text) {
     // The file replaces what is held, so that a stage it does not mention does
     // not linger — for the parts it is taken for: what it may not bring leaves
     // what is here alone. All of it in one write: the database takes all or none.
-    const { rename, own, queue } = takenFrom(parsed);
-    const taken = ([area]) => (area.startsWith('mine:') ? own : area.startsWith('queue:') ? queue : true);
+    const { rename, own } = takenFrom(parsed);
+    const taken = ([area]) => (area.startsWith('mine:') ? own : !area.startsWith('queue:'));
     const before = kept().filter(r => taken(r.key));
     const puts = new Map(toWrite.filter(([k]) => k.startsWith('db_') || DRAFT.test(k) || k === QUEUE)
         .flatMap(([k, v]) => recordsOf(k, JSON.parse(v)))
