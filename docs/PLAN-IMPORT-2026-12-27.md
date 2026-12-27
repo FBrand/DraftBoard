@@ -111,3 +111,8 @@ match". A second review screen would be a second one.
 
 A3: no "take the only candidate" button; every uncertain player is confirmed one by one.
 D: "no atm". Not built; A32 stays open and known. Not to be asked again.
+
+## From the old browser tests (27 Dec)
+
+`sessionIds.spec.js` (switched off) is deleted. Its check, that an old session file asks who is
+meant and stores that id, belongs to this plan's review and needs its test here.

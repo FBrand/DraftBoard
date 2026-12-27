@@ -112,6 +112,16 @@ test('a viewer\'s own work comes back from a Full Session file', async ({ browse
     await imported(page, file);
     await shows(page, hurt);
 
+    // A damaged file is said to be, and changes nothing.
+    const broken = JSON.parse(readFileSync(file, 'utf8'));
+    broken.own = { 'boards/b_x/entries': { p_1: 'nobody' } };
+    const chooser = page.waitForEvent('filechooser');
+    await manage(page, 'Import Full Session…');
+    await (await chooser).setFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(broken)) });
+    await page.getByRole('button', { name: 'Replace everything' }).click();
+    await expect(page.getByText(/damaged\. Nothing was changed/i)).toBeVisible();
+    await shows(page, hurt);
+
     // A browser with nothing of theirs left: cleared, or deleted by Safari. They are somebody new.
     const other = await fresh(browser, 'roster');
     await expect(other.locator('.roster-grid .rv-slot.filled').first()).toBeVisible({ timeout: 30_000 });
