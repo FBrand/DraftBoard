@@ -1,6 +1,6 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { test, expect } from './harness';
-import { draft, expectTagged, listed, newBoard, reloading, settled, tab, tag } from '../support/viewer';
+import { draft, expectTagged, newBoard, reloading, settled, tab, tag } from '../support/viewer';
 import { more, pickBoard } from '../support/header';
 import { dragTo } from '../fast/helpers';
 
