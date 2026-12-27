@@ -61,6 +61,8 @@ export function BackupDialog({ onDownload, onClose }) {
                     <div>{at ? `Last download started ${day(at)}. Check that the file is there.` : 'No backup downloaded from this browser yet.'}</div>
                     <div className="backup-note">
                         Clearing site data deletes everything, and on Safari so may 7 days of use without a visit.
+                        An app added to the home screen is spared that, but on an iPhone or iPad it starts empty:
+                        download a backup first and import it there.
                     </div>
                 </div>
                 <div className="modal-actions">

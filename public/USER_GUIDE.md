@@ -579,6 +579,10 @@ in one.
 has agreed not to, and lets you ask where it has not (Firefox asks you). Safari
 may delete it after 7 days of use without a visit, whatever it answered.
 
+An app **added to the home screen** is spared Safari's 7 days. On an iPhone or
+iPad it keeps its own storage, apart from Safari's, so it opens empty: download
+a backup first, add the app, then **Import Full Session** inside it.
+
 So keep a copy: **Download backup** in that dialog, or **Export Full Session**,
 which writes the same file. When there is work only this browser holds and no
 download for a day, a line beside the Manage menu says so; **Not now** puts it
