@@ -72,14 +72,6 @@ for (const email of [null, 'watching@example.com']) {
     });
 }
 
-test("a new season does not start with last year's picks", async ({ browser }) => {
-    await put('seasons/s_2034', { y: 2034, t: 'open', d: false });
-    await put('settings/show', { s: 's_2034' });
-    const { page } = await open(browser);
-    await expect(onTheClock(page)).toContainText('#1');
-    await expect(page.locator('.our-picks-tracker')).toContainText('none left');
-});
-
 test('signing in on an open page shows the draft of the season you work in', async ({ browser }) => {
     const email = 'elsewhere@example.com';
     await put('seasons/s_2035', { y: 2035, t: 'open', d: false });

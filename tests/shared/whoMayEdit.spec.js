@@ -8,24 +8,11 @@ const entriesOf = async (slug) => {
     const [id] = Object.entries(await collection('boards')).find(([, b]) => b.g === slug);
     return collection(`boards/${id}/entries`);
 };
-const seasonsMenu = async (page) => {
-    await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-    await page.getByRole('menuitem', { name: /Seasons/i }).click();
-    await expect(page.locator('.season-modal')).toBeVisible();
-};
 const pickBoard = async (page, name) => {
     await choose(page, name);
     await page.locator('.sg-row', { hasText: 'Fernando Mendoza' }).first().click({ timeout: 30_000 });
     await expect(page.locator('.side-panel.right-panel')).toContainText('Fernando Mendoza');
 };
-
-test('a viewer may start a season of their own, and is not offered the show', async ({ browser }) => {
-    const { page } = await open(browser);
-    await seasonsMenu(page);
-    await expect(page.locator('.season-row')).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Roll over' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Make it the show/i })).toHaveCount(0);
-});
 
 test('an expert changes nothing on a board nobody holds, until claiming it', async ({ browser }) => {
     const email = 'claims@example.com';

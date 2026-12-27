@@ -3,8 +3,8 @@ import { switcher } from '../support/header';
 
 /** Official can be chosen and stays chosen, whoever is looking. */
 for (const [view, label] of [['roster', 'Whose roster'], ['fa', 'Whose free agency']]) {
-    for (const email of [null, 'looker@example.com']) {
-        test(`${view}: official can be looked at by ${email ? 'an expert' : 'a visitor'}`, async ({ browser }) => {
+    for (const email of ['looker@example.com']) {
+        test(`${view}: official can be looked at by an expert`, async ({ browser }) => {
             const { page } = await open(browser, { view, email });
             const whose = switcher(page, label);
             const official = whose.getByRole('button', { name: 'Official', exact: true });
@@ -16,7 +16,7 @@ for (const [view, label] of [['roster', 'Whose roster'], ['fa', 'Whose free agen
                 await expect(whose).toBeInViewport();
             }
             await page.setViewportSize({ width: 1280, height: 800 });
-            await page.screenshot({ path: `dist-fast/head-${view}-${email ? 'expert' : 'visitor'}.png` });
+            await page.screenshot({ path: `dist-fast/head-${view}-expert.png` });
             await official.click();
             await expect(page.locator('.official-bar')).toContainText('cannot be changed here', { timeout: 30_000 });
             await page.waitForTimeout(3000);

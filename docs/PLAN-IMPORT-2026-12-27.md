@@ -106,3 +106,8 @@ match". A second review screen would be a second one.
   CSV, Firebase x new file, live version's file, master file x same browser, empty browser,
   database gone; what does not apply is named. The review with 111 rows at phone width. The
   Reviewer runs their own set on top.
+
+## The user's answers (27 Dec, relayed by the Reviewer)
+
+A3: no "take the only candidate" button; every uncertain player is confirmed one by one.
+D: "no atm". Not built; A32 stays open and known. Not to be asked again.

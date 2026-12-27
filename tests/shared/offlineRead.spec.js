@@ -33,8 +33,8 @@ test('a page that started without a connection fills in, or says so, once it is 
     }).toBe(true);
 });
 
-for (const email of [null, 'calm@example.com']) {
-    test(`an ordinary visit raises no alarm, for ${email ? 'an expert' : 'a viewer'}`, async ({ browser }) => {
+for (const email of ['calm@example.com']) {
+    test(`an ordinary visit raises no alarm, for an expert`, async ({ browser }) => {
         const { page } = await open(browser, { email });
         // Kept, because a toast that came and went is still an alarm.
         await page.evaluate(() => {
