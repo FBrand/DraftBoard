@@ -580,6 +580,20 @@ service cloud.firestore {
         allow write: if isExpert();
       }
 
+      //   seasons/{id}/members/all   who is in the season: uid -> true or false
+      // One document, because rules cannot list a collection. Each expert says
+      // for themselves; an admin may write it whole (a removed expert leaves).
+      match /members/{list} {
+        allow read: if isExpert();
+        allow create: if isExpert() && list == 'all'
+                      && request.resource.data.values().hasOnly([true, false])
+                      && (isAdmin() || request.resource.data.keys().hasOnly([request.auth.uid]));
+        allow update: if isExpert() && list == 'all'
+                      && request.resource.data.values().hasOnly([true, false])
+                      && (isAdmin()
+                          || request.resource.data.diff(resource.data).affectedKeys().hasOnly([request.auth.uid]));
+      }
+
       //   seasons/{id}/prospect_hidden/{key}   a player taken off the season
       //
       // Named, because the recursive rule that used to cover everything a

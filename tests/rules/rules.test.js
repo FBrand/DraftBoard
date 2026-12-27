@@ -86,6 +86,36 @@ const START = {
 
 beforeEach(() => startFrom(PROJECT, START));
 
+describe('who is in a season', () => {
+    const list = db => doc(db, 'seasons/s_1/members/all');
+    const listed = docs => startFrom(PROJECT, { ...START, 'seasons/s_1/members/all': docs });
+
+    it('is each expert\x27s to say for themselves, and nobody else\x27s', async () => {
+        await assertSucceeds(setDoc(list(expert('ryan-uid')), { 'ryan-uid': true }, { merge: true }));
+        await assertSucceeds(setDoc(list(expert('ryan-uid')), { 'ryan-uid': false }, { merge: true }));
+        await assertFails(setDoc(list(expert('ryan-uid')), { 'dan-uid': false }, { merge: true }));
+    });
+
+    it('cannot be rewritten whole by somebody who is no admin', async () => {
+        await listed({ 'dan-uid': true });
+        await assertFails(setDoc(list(expert('ryan-uid')), { 'ryan-uid': true }));
+        await assertSucceeds(setDoc(list(expert('ryan-uid')), { 'ryan-uid': true }, { merge: true }));
+    });
+
+    it('takes an admin\x27s word for another, as long as every value is yes or no', async () => {
+        await listed({ 'ryan-uid': true });
+        await assertSucceeds(setDoc(list(expert('dan-uid')), { 'ryan-uid': false }, { merge: true }));
+        await assertFails(setDoc(list(expert('dan-uid')), { 'ryan-uid': 'maybe' }, { merge: true }));
+        await assertFails(setDoc(list(expert('ryan-uid')), { 'ryan-uid': 1 }, { merge: true }));
+    });
+
+    it('is nothing to a viewer, and has no second document', async () => {
+        await assertFails(getDoc(list(viewer())));
+        await assertFails(setDoc(list(viewer()), { anon: true }));
+        await assertFails(setDoc(doc(expert('ryan-uid'), 'seasons/s_1/members/other'), { 'ryan-uid': true }));
+    });
+});
+
 describe('a viewer', () => {
     it('reads the shared record — that is the whole point of following along', async () => {
         const db = viewer();
