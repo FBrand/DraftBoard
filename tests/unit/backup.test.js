@@ -131,11 +131,26 @@ describe('a file from another browser', () => {
 
     it('is refused where it is from another build, changing nothing', async () => {
         await device.put('mine:firebase', 'boards', 'held', { l: 'Kept' });
-        for (const data of [{ db_players: '{}' }, { db_own_csv_v1: '{"mine":{}}' }]) {
+        for (const data of [{ db_players: '{}' }]) {
             await expect(importSession(JSON.stringify({ format: 'draftboard-session', version: 1, data })))
                 .rejects.toThrow(/another version/);
         }
         expect(holds('mine:firebase')).toHaveLength(1);
+    });
+
+    it('from the other backend becomes a visitor\x27s own here, also what names what this one lacks', async () => {
+        const file = JSON.stringify({ format: 'draftboard-session', version: 1, owner: { id: 'them', expert: false }, data: {
+            db_own_csv_v1: JSON.stringify({ mine: {
+                players: { p_unknown: { n: 'Not Here' } },
+                'boards/b_gone/entries': { p_unknown: { r: 1 } },
+                authors: { them: { n: 'Them' } },
+            }, v: 4 }),
+        } });
+        await importSession(file);
+        expect(device.get('mine:firebase', 'players', 'p_unknown')).toEqual({ n: 'Not Here' });
+        expect(device.get('mine:firebase', 'boards/b_gone/entries', 'p_unknown')).toEqual({ r: 1 });
+        expect(device.get('mine:firebase', 'authors', 'me')).toEqual({ n: 'Them' });
+        expect(holds('mine:csv')).toEqual([]);
     });
 
     it('puts nothing in the queue of an admin it claims to be from', async () => {

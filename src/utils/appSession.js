@@ -18,58 +18,15 @@
 // boards in it at all.
 import { ownedKeys, isOwnedKey } from './appStorage';
 import { device } from '../data/device';
-import { queueRecordId, repository } from '../data/repository';
+import { repository } from '../data/repository';
+import { DRAFT, OWN, QUEUE, fromAnotherBuild, held, isData, recordsOf } from '../data/sessionRecords';
 import { noteImported } from './backup';
 import { editRefusal, getCurrentUser } from './permissions';
 
 export const SESSION_VERSION = 1;
 
-/*
- * A file names what it holds as it was named when everything was kept in
- * localStorage, so that files made then import as they are:
- *
- *     db_<collection>      the local build's data
- *     db_own_<name>_v1     this person's own work over a backend
- *     own_draft_<season>   a draft of one's own
- *     pending_writes_v1    writes that have not reached the store
- */
-const OWN = /^db_own_(.+)_v1$/;
-const DRAFT = /^own_draft_(.+)$/;
-const QUEUE = 'pending_writes_v1';
-const kept = () => device.records().filter(({ key: [area] }) => /^(local$|draft$|mine:|queue:)/.test(area));
-
-/** What this browser holds, under a file's names, each value as text. */
-function held() {
-    const out = {};
-    kept().forEach(({ key: [area, collection, id], doc }) => {
-        if (area === 'local') (out[`db_${collection}`] ??= {})[id] = doc;
-        else if (area === 'draft') out[`own_draft_${collection}`] = doc;
-        else if (area.startsWith('queue:')) (out[QUEUE] ??= []).push(doc);
-        else {
-            const file = out[`db_own_${area.slice('mine:'.length)}_v1`] ??= { mine: {}, v: 4 };
-            (file.mine[collection] ??= {})[id] = doc;
-        }
-    });
-    return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v)]));
-}
-
-/** The records a file's entry stands for. */
-function recordsOf(name, value) {
-    const own = OWN.exec(name), draft = DRAFT.exec(name);
-    if (name === QUEUE) {
-        return value.filter(w => w?.collection && w?.id)
-            .map(w => ({ key: [`queue:${repository.adapter.name}`, w.collection, queueRecordId(w)], doc: w }));
-    }
-    if (draft) return [{ key: ['draft', draft[1], ''], doc: value }];
-    if (own) {
-        return Object.entries(value.mine ?? {}).flatMap(([collection, docs]) => Object.entries(docs)
-            .map(([id, doc]) => ({ key: [`mine:${own[1]}`, collection, id], doc })));
-    }
-    return Object.entries(value).map(([id, doc]) => ({ key: ['local', name.slice('db_'.length), id], doc }));
-}
-
 export function exportSession() {
-    const data = held();
+    const data = held(device.records());
     ownedKeys().forEach(k => {
         const raw = localStorage.getItem(k);
         if (raw !== null) data[k] = raw;
@@ -123,17 +80,6 @@ function unready() {
     // Signed in but not checked passes for a visitor, who takes a file's work as their own.
     if (getCurrentUser()?.unconfirmed) return editRefusal()?.message;
     return repository.identity() == null ? 'The app is not ready yet. Try again in a moment.' : null;
-}
-
-/** A file whose data this build never reads would replace what is held with nothing. */
-function fromAnotherBuild(data) {
-    const backend = /^layered\((.*)\)$/.exec(repository.adapter.name)?.[1];
-    const names = Object.keys(data);
-    const local = names.some(k => k.startsWith('db_') && !OWN.test(k));
-    const own = names.map(k => OWN.exec(k)?.[1]).filter(Boolean);
-    return backend
-        ? !own.includes(backend) && (local || own.length > 0)
-        : !local && own.length > 0;
 }
 
 /** What a file holds that will be left out, in words; null when everything is taken. */
@@ -224,7 +170,7 @@ export async function importSession(text) {
     // what is here alone. All of it in one write: the database takes all or none.
     const { rename, own } = takenFrom(parsed);
     const taken = ([area]) => (area.startsWith('mine:') ? own : !area.startsWith('queue:'));
-    const before = kept().filter(r => taken(r.key));
+    const before = device.records().filter(isData).filter(r => taken(r.key));
     const puts = new Map(toWrite.filter(([k]) => k.startsWith('db_') || DRAFT.test(k) || k === QUEUE)
         .flatMap(([k, v]) => recordsOf(k, JSON.parse(v)))
         .filter(r => taken(r.key))
@@ -236,7 +182,7 @@ export async function importSession(text) {
     ];
     await device.write(replace(before, puts));
     if (device.problem()) {
-        await device.write(replace(kept().filter(r => taken(r.key)), new Map(before.map(r => [JSON.stringify(r.key), r]))));
+        await device.write(replace(device.records().filter(isData).filter(r => taken(r.key)), new Map(before.map(r => [JSON.stringify(r.key), r]))));
         throw new Error('The session could not be stored (is the browser full?). Nothing was changed.');
     }
 
