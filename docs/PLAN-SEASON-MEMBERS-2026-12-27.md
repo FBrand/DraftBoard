@@ -1,5 +1,14 @@
 # Who is in a season (question 5, follow-up A30), version 2
 
+## Release notes (read before any push or deploy)
+
+- The app must not be pushed before rules step 1 is deployed: today's rules refuse the whole
+  batch, entering a season included.
+- Step 1 is `firestore.rules` as of `cfa84b2`. The night branch's file already holds step 3,
+  so deploy step 1 with: `git show cfa84b2:firestore.rules`.
+- Step 3 goes out only after the experts have opened the new app once.
+- Each deploy needs the user's go.
+
 Builds on PLAN-WRITES: season writes go through `utils/records.js`.
 
 ## The user's words (27 Dec)

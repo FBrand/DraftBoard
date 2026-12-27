@@ -544,14 +544,24 @@ service cloud.firestore {
         let show = /databases/$(database)/documents/settings/show;
         return exists(show) && get(show).data.s == seasonId;
       }
+      // After this write: somebody is listed, and everybody listed has left.
+      function everybodyLeft() {
+        let list = /databases/$(database)/documents/seasons/$(seasonId)/members/all;
+        return existsAfter(list)
+               && getAfter(list).data.size() > 0
+               && !getAfter(list).data.values().hasAny([true]);
+      }
       allow read: if true;
       allow create: if isExpert();
       // The year of the show's season decides whose picks are protected, and
-      // scrapping that season takes it off air: both are an admin's too.
+      // scrapping that season takes it off air: both are an admin's too. Anybody
+      // else may hide a season only as the last one out of it.
       allow update: if isExpert()
                     && (isAdmin()
                         || (request.resource.data.get('y', null) == resource.data.get('y', null)
-                            && (request.resource.data.get('t', null) != 'scrapped' || !isShows())));
+                            && (request.resource.data.get('t', null) != 'scrapped'
+                                || (!isShows()
+                                    && (resource.data.get('t', null) == 'scrapped' || everybodyLeft())))));
       allow delete: if isAdmin();
       // Everything a season owns USED to be one recursive rule:
       //

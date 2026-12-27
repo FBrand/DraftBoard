@@ -57,6 +57,14 @@ describe('leaving a season, two experts', () => {
         expect(await stored(chart('official'), 'te')).toBeNull();
     });
 
+    it('hides it for a last one out who is no admin', async () => {
+        await inSeason2();
+        await seed({ 'seasons/s_2/members/all': { boss: false, dan: true }, 'authors/boss': PROJECT['authors/boss'] });
+        const app = await page('dan');
+        expect(await app.scrapSeason()).toMatchObject({ ok: true, scrapped: true });
+        expect((await stored('seasons', 's_2')).t).toBe('scrapped');
+    });
+
     it('deletes nothing where the rules refuse the hide', async () => {
         await inSeason2();
         await seed({
