@@ -36,6 +36,15 @@ describe('everything, for a backup', () => {
         load.mockRestore();
     });
 
+    it('reads a board again whose entries changed after the copy', async () => {
+        const first = await readEverything();
+        await repository.set('boards', 'b_1', { l: 'Consensus', u: Date.now() + 60_000 });
+        await repository.set('boards/b_1/entries', 'p_1', { r: 2 });
+        repository.invalidate();
+        const again = await readEverything({ saved: { ...first.copy, boards: { b_1: { l: 'Consensus', u: Date.now() + 60_000 } } }, at: first.at });
+        expect(again.data['boards/b_1/entries'].p_1).toEqual({ r: 2 });
+    });
+
     it('names what could not be read', async () => {
         repository.adapter.readFailed = path => ['boards/b_1/entries', 'players'].includes(path);
         const { missing } = await readEverything();

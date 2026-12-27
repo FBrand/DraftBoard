@@ -160,10 +160,13 @@ function App() {
       const text = await backupFile({ here });
       downloadText(sessionFilename(), text, 'application/json');
       noteBackup();
-      const { missing } = JSON.parse(text);
+      const { missing, read } = JSON.parse(text);
+      // Parts an earlier file read are used again: say how old the oldest is.
+      const oldest = Object.values(read ?? {}).sort()[0];
+      const since = oldest && Date.now() - Date.parse(oldest) > 86_400_000 ? ` Some of it was read on ${new Date(oldest).toLocaleDateString()}.` : '';
       setToast(missing.length
         ? { message: `Exported, but not complete: ${missing.slice(0, 3).join(', ')}.`, tone: 'error' }
-        : { message: 'Full session exported.', tone: 'success' });
+        : { message: `Full session exported.${since}`, tone: 'success' });
     } catch (err) {
       setToast({ message: `Could not write the file: ${err.message}`, tone: 'error' });
     }

@@ -93,12 +93,11 @@ export function isExpert() {
 
 answerWho({ currentUserId, isExpert });
 
-/** A signed-out person is this browser, so their work stays theirs without a login. */
+/** Without a login a person is this browser, so that a file can still be restored. */
 const nobody = () => ({ id: visitorId(), name: 'Signed in', email: null, provider: 'anonymous', isAnonymous: true, isAllowed: false, unconfirmed: false });
 
 function shape(user, isAllowed = false, unconfirmed = false) {
     if (!user) return null;
-    if (user.isAnonymous) return nobody();
     const provider = user.isAnonymous
         ? 'anonymous'
         : (user.providerData?.[0]?.providerId ?? 'unknown');
@@ -506,8 +505,8 @@ export async function startAuth() {
             }
         } else {
             current = shape(user, false);
-            // Work filed under the anonymous session's name moves to this browser's, once.
-            if (user && await adoptWork(user.uid, visitorId())) window.location.reload();
+            // Work filed while no login could be had moves under its name, once.
+            if (user?.isAnonymous && await adoptWork(visitorId(), user.uid)) window.location.reload();
         }
         announce();
     });

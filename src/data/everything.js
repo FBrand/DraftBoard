@@ -24,16 +24,29 @@ const TOP = ['settings', 'seasons', 'authors', 'author_names', 'maintainers', 'd
 const EXPERTS = ['email2author', 'admins'];
 const AT_ONCE = 40;
 
-/** `saved`: the `copy` an earlier call returned, every collection it read, empty ones too. */
-export async function readEverything({ saved = {} } = {}) {
-    const data = {}, copy = {}, missing = [];
+/**
+ * @param {object} [earlier]  from an earlier call: `copy`, every collection it
+ *   read, empty ones too, and `at`, when each was read
+ */
+export async function readEverything({ saved = {}, at = {} } = {}) {
+    const data = {}, copy = {}, dates = {}, missing = [];
+    const now = Date.now();
+    // A board says when its entries last changed: a copy older than that is not them.
+    const outdated = (path) => {
+        const board = /^boards\/([^/]+)\/entries$/.exec(path)?.[1];
+        return !!board && (data.boards?.[board]?.u ?? 0) > (at[path] ?? 0);
+    };
     const read = async (path) => {
-        const here = repository.hasRead(path);
-        if (!here && !Object.hasOwn(saved, path)) await repository.ready(path, { quiet: true }).catch(() => {});
+        const kept = Object.hasOwn(saved, path);
+        if (!repository.hasRead(path) && (!kept || outdated(path))) await repository.ready(path, { quiet: true }).catch(() => {});
         const failed = repository.loadFailed(path) && repository.adapter.readError?.(path)?.code !== 'permission-denied';
-        if (repository.hasRead(path) && !failed) copy[path] = repository.published(path);
-        else if (Object.hasOwn(saved, path)) copy[path] = saved[path];
-        else if (failed) missing.push(path);
+        if (repository.hasRead(path) && !failed) {
+            copy[path] = repository.published(path);
+            dates[path] = now;
+        } else if (kept) {
+            copy[path] = saved[path];
+            dates[path] = at[path];
+        } else if (failed) missing.push(path);
         const docs = copy[path] ?? repository.published(path);
         if (Object.keys(docs).length) data[path] = docs;
         // What this person sees, their own included, says what else there is to read.
@@ -70,5 +83,5 @@ export async function readEverything({ saved = {} } = {}) {
     await readAll(players.map(remarksPath));
     // Players short of the rest are not saved as if they were all.
     if (missing.includes('players')) delete copy.players;
-    return { data, copy, missing: [...new Set(missing)] };
+    return { data, copy, at: dates, missing: [...new Set(missing)] };
 }

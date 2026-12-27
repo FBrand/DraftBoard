@@ -32,6 +32,9 @@ const EXACT = [
  */
 const DATA = ['db_', 'own_draft_', 'pending_writes_v1'];
 
+/** A setting, as opposed to data. */
+export const isSettingKey = key => EXACT.includes(key);
+
 /** Whether the app owns this name, and may therefore take it from a file. */
 export function isOwnedKey(key) {
     return EXACT.includes(key) || DATA.some(p => key.startsWith(p));

@@ -19,13 +19,16 @@ let shown = null;   // {at, chosen, live}
 /** What stands in for the store, or null. `live`: the store has since answered again. */
 export const showingFile = () => shown;
 
-/** Keeps a file's published documents, by path, to stand in from the next start on. */
+/** Keeps a file's published documents, by path, to stand in from the next start on. False: not stored. */
 export async function keepFileData(data, { at, chosen }, device = browser) {
-    const gone = device.records(AREA).map(({ key }) => ({ key, gone: true }));
-    await device.write(gone);
-    await device.write(Object.entries(data).flatMap(([path, docs]) => Object.entries(docs)
-        .map(([id, doc]) => ({ key: [AREA, path, id], doc }))));
-    if (!device.problem()) localStorage.setItem(FLAG, JSON.stringify({ at, chosen }));
+    const puts = Object.entries(data).flatMap(([path, docs]) => Object.entries(docs)
+        .map(([id, doc]) => ({ key: [AREA, path, id], doc })));
+    const kept = new Set(puts.map(p => JSON.stringify(p.key)));
+    // In one write: a reload in between must not find the old flag over an emptied area.
+    await device.write([...device.records(AREA).filter(({ key }) => !kept.has(JSON.stringify(key))).map(({ key }) => ({ key, gone: true })), ...puts]);
+    if (device.problem()) return false;
+    localStorage.setItem(FLAG, JSON.stringify({ at, chosen }));
+    return true;
 }
 
 export async function backToLive(device = browser) {
@@ -36,7 +39,9 @@ export async function backToLive(device = browser) {
 /** Whether the store answers and holds a season. */
 export async function answers(remote) {
     try {
-        const seasons = await remote.load('seasons');
+        const seen = await remote.load('seasons');
+        // What is published, not a person's own season laid over it.
+        const seasons = remote.published ? remote.published('seasons') : seen;
         return !remote.readFailed?.('seasons') && Object.keys(seasons ?? {}).length > 0;
     } catch {
         return false;

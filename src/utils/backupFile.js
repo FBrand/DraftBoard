@@ -7,31 +7,34 @@ import { repository } from '../data/repository';
 import { readEverything } from '../data/everything';
 import { answers, backToLive, keepFileData, showingFile } from '../data/restored';
 import { isExpertNow, ownArea } from '../data/sessionRecords';
-import { ownedKeys, isOwnedKey } from './appStorage';
+import { backupCopy } from '../data/backupCopy';
+import { ownedKeys, isSettingKey } from './appStorage';
 
 export const FILE_VERSION = 2;
-// What earlier files read, so that the next one reads only what is not here.
-const READ = ['full', 'data', ''];
 
 export const fileData = () => showingFile();
 export const leaveFileData = () => backToLive();
 
-/** What the page holds, without reading anything. */
-function held() {
-    const data = {};
+/** The saved copy with what the page holds over it, document by document; nothing is read. */
+function held(last) {
+    const data = { ...(last?.copy ?? {}) };
     repository.collections().forEach((path) => {
-        const docs = repository.published(path);
-        if (Object.keys(docs).length) data[path] = docs;
+        data[path] = { ...(data[path] ?? {}), ...repository.published(path) };
     });
-    return data;
+    return {
+        data: Object.fromEntries(Object.entries(data).filter(([, docs]) => Object.keys(docs).length)),
+        at: last?.at ?? {},
+        missing: ['whatever this page and earlier files had not read'],
+    };
 }
 
 async function published(here) {
-    if (here) return { data: held(), missing: ['everything this page had not read'] };
-    const last = device.get(...READ);
+    const kept = await backupCopy.read();
     // Somebody else sees other things.
-    const out = await readEverything({ saved: last?.who === repository.identity() ? last.copy : {} });
-    await device.put(...READ, { who: repository.identity(), copy: out.copy });
+    const last = kept?.who === repository.identity() ? kept : null;
+    if (here) return held(last);
+    const out = await readEverything({ saved: last?.copy, at: last?.at });
+    await backupCopy.write({ who: repository.identity(), copy: out.copy, at: out.at });
     return out;
 }
 
@@ -39,7 +42,8 @@ const records = prefix => device.records().filter(({ key: [area] }) => area.star
 
 /** The file as text. `here`: only what the page holds, for when the database is out of reach. */
 export async function backupFile({ here = false } = {}) {
-    const { data, missing } = await published(here);
+    const { data, at = {}, missing } = await published(here);
+    const read = Object.fromEntries(Object.keys(data).filter(p => at[p]).map(p => [p, new Date(at[p]).toISOString()]));
     const own = {}, drafts = {};
     records('mine:').forEach(({ key: [, path, id], doc }) => { (own[path] ??= {})[id] = doc; });
     records('draft').forEach(({ key: [, season], doc }) => { drafts[season] = doc; });
@@ -49,7 +53,7 @@ export async function backupFile({ here = false } = {}) {
         version: FILE_VERSION,
         exportedAt: new Date().toISOString(),
         owner: { id: repository.identity(), expert: repository.isExpert() },
-        missing, data, own, drafts, settings,
+        missing, read, data, own, drafts, settings,
     }, null, 1);
 }
 
@@ -106,13 +110,15 @@ export async function takeBackup(parsed, { useData = false, remote = repository.
     }
     Object.entries(drafts).forEach(([season, doc]) => puts.push({ key: ['draft', season, ''], doc }));
 
-    const fromFile = !expert && Object.keys(data).length && (useData || !await answers(remote));
+    const fromFile = !expert && Object.keys(data).length > 0 && (useData || !await answers(remote));
     const kept = new Set(puts.map(p => JSON.stringify(p.key)));
     await device.write([...gone.filter(g => !kept.has(JSON.stringify(g.key))), ...puts]);
     if (device.problem()) throw new Error('The file could not be stored (is the browser full?).');
-    if (fromFile) await keepFileData(rename(data), { at: parsed.exportedAt, chosen: useData });
+    if (fromFile && !await keepFileData(rename(data), { at: parsed.exportedAt, chosen: useData })) {
+        throw new Error('Your changes were taken. The file\'s data could not be stored (is the browser full?).');
+    }
 
-    Object.entries(parsed.settings ?? {}).filter(([k, v]) => isOwnedKey(k) && typeof v === 'string').forEach(([k, v]) => {
+    Object.entries(parsed.settings ?? {}).filter(([k, v]) => isSettingKey(k) && typeof v === 'string').forEach(([k, v]) => {
         try { localStorage.setItem(k, v); } catch { /* a setting that cannot be kept is a setting at its default */ }
     });
     return { fromFile };
