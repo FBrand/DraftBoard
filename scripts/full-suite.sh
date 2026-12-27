@@ -37,8 +37,11 @@ fi
 docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1
 # Servers of a run that was killed: they would serve this one an old build.
 pkill -f '^node tests/support/serve.mjs dist-full'
-docker run -d --rm --name full-suite-emu --network host "$EMULATOR_IMAGE" \
-  nice -n 19 sh -c 'exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
+start_emulator() {
+    docker run -d --rm --name full-suite-emu --network host "$EMULATOR_IMAGE" \
+      nice -n 19 sh -c 'exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
+}
+start_emulator
 trap 'docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1; kill $S1 $S2 $S3 2>/dev/null' EXIT
 # Cut off from outside, it still clears up after itself.
 trap 'exit 1' INT TERM HUP
@@ -70,6 +73,14 @@ wait $A || exit 1
 [ -z "$C" ] || wait $C || STATUS=1
 # The rules finish first: beside the browser tests they time out on each other's locks.
 took "builds, unit and rules" "$T"
+
+# A new database for the browser tests: one that has served the rules tests is
+# slower, and late in a run the shared tests then time out together.
+if [ $# -eq 0 ]; then
+    docker rm -f full-suite-emu >/dev/null 2>&1
+    start_emulator
+    until curl -s -o /dev/null "http://$EMULATOR_HOST"; do sleep 1; done
+fi
 
 node tests/support/serve.mjs dist-full 4183 >"$LOGS/serve-local.log" 2>&1 9>&- & S1=$!
 node tests/support/serve.mjs dist-full-fb 4184 >"$LOGS/serve-shared.log" 2>&1 9>&- & S2=$!
