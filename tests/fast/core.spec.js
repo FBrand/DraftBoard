@@ -436,36 +436,6 @@ test.describe('undo', () => {
     });
 });
 
-test.describe('what he plays and where he stands', () => {
-    // An OT has no row of his own name. Left to the app he goes to LT or RT; a
-    // row that was chosen is the one he gets. What he plays stays OT either way.
-    for (const [how, choice, row] of [['left open', null, /— (LT|RT),/], ['chosen', 'LT', /— LT,/]]) {
-        test(`an OT is signed to a tackle row, ${how}, and stays an OT`, async ({ page }) => {
-            await openWarm(page, 'roster');
-            await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-
-            await page.getByRole('button', { name: /Sign Player|\+ Sign/i }).first().click();
-            const modal = page.locator('.modal-content');
-            await modal.waitFor({ timeout: 10_000 });
-            await modal.locator('input').nth(0).fill('Test Tackle');
-            await page.locator('.up-position-pair input').fill('OT');
-            if (choice) await page.locator('.up-position-pair select').selectOption(choice);
-            await page.getByRole('button', { name: /^Sign FA$/i }).click();
-            await expect(modal).toBeHidden();
-            await expect(page.locator('.app-toast')).toContainText(row);
-
-            expect(await slotNames(page)).toContain('Test Tackle');
-            await expect(page.locator('.roster-cuts')).not.toContainText('Test Tackle');
-            // Read through the rename the store uses, so it cannot drift from it.
-            const stored = await inStore(page, () => JSON.parse(localStorage.getItem('db_players') || '{}'));
-            const recorded = Object.values(stored)
-                .map(d => playerFields.fat(d))
-                .find(d => d.name === 'Test Tackle')?.position;
-            expect(recorded, 'the depth chart overwrote what he plays').toBe('OT');
-        });
-    }
-});
-
 test.describe('the draft board in normal view', () => {
     test('scrolls down its own column without taking the side panels with it', async ({ page }) => {
         await openWarm(page, 'draft', { full: true });

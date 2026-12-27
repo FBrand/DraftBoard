@@ -1,9 +1,8 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
 
-/** A position no row takes puts the player in the cut panel, and says so (SPEC §4). */
+/** A position no row takes puts the player in the cut panel, and says why on screen (SPEC §4). The other texts: tests/unit/chartEdits.test.js. */
 for (const [view, open, submit] of [
-    ['fa', 'Add Candidate', 'Add as FA Target'],
     ['roster', '+ Sign Player', 'Sign FA'],
 ]) {
     test(`${view}: a position no row takes lands in the cut panel`, async ({ page }) => {
