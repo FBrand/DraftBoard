@@ -42,9 +42,11 @@ start_emulator() {
       nice -n 19 sh -c 'exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
 }
 start_emulator
-trap 'docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1; kill $S1 $S2 $S3 2>/dev/null' EXIT
+trap 'docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1; kill $S1 $S2 $S3 $WATCH 2>/dev/null' EXIT
 # Cut off from outside, it still clears up after itself.
 trap 'exit 1' INT TERM HUP
+# A run may take 15 minutes. One that would take longer has failed, whatever it would have said.
+( sleep $((START + 900 - $(date +%s))) >/dev/null 2>&1 && echo "FAILED: stopped at the 15 minutes a run may take" && kill $$ ) 9>&- & WATCH=$!
 # Logins: left running. It takes two minutes to start and does not slow down.
 if ! docker ps --format '{{.Names}}' | grep -qx full-suite-auth; then
   docker run -d --rm --name full-suite-auth --network host -v "$PWD":/work -v "$ROOT":"$ROOT":ro -w /work "$EMULATOR_IMAGE" \

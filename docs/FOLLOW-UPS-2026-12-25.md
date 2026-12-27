@@ -119,3 +119,4 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 - The older issue lists you pasted on 21 December are mapped item by item in the
   plan's "Where every open item goes"; I did not re-test each one.
 | A39 | A click on a card while following the live draft takes nobody but still locks the card for 1.2 s | `LeftPanel.draftAndHold` holds before it knows whether a pick happened. Also in the live version. Makes `tests/csv/visitor.spec.js` "drafts on their own" fail on a fast run. Found 27 Dec. Two lines to fix; not asked for, not done. |
+| A40 | Unsent and refused changes belong to no person | Found by the Reviewer's probe on `564d69e`, seen in the save bar, "Try again" not pressed: after signing out, the next expert on that browser sees the first one's refused changes and could send them with their own rights. Needs its own small plan. |
