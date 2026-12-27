@@ -17,7 +17,7 @@ import { MAINTAINERS, claim, holderOf, release, roleId } from '../data/holding';
 import { DRAFT_STATE, putDraftState } from '../data/draftStore';
 import { boardFields, playerFields, seasonFields } from '../data/fieldNames';
 import { entriesPath, putEntries } from '../data/boardEntries';
-import { accessPath, putChart, setChartVisibility, visibilitySaid } from '../data/depthChartStore';
+import { accessPath, askAccess, putChart, setChartVisibility, visibilitySaid } from '../data/depthChartStore';
 import { landed } from '../data/landed';
 import { createStoredBoard, holdBoard, putSeasons, putSettings } from './records';
 import { putPlayers } from './playerRegistry';
@@ -129,11 +129,11 @@ export async function restorePlan(parsed) {
     };
 
     const places = [];
-    const place = (key, label, kind, count, apply, blocked) => {
+    const place = (key, label, kind, count, apply, blocked, unticked) => {
         if (!count) return;
         places.push({
             key: `${key}:${kind}`, label, kind, count, apply,
-            on: kind === 'missing' && !!apply && !blocked,
+            on: kind === 'missing' && !!apply && !blocked && !unticked,
             ...(blocked ? { blocked } : {}),
         });
     };
@@ -248,12 +248,16 @@ export async function restorePlan(parsed) {
         const why = unreadable(parts.map(([path]) => path)) ?? unknownSeason(season) ?? closed(season);
         const kind = `${STAGES[stage] ?? stage} ${year(season)}`;
         // Where nobody has said who may see your chart, the file does, and the line says so.
-        let seen = null;
+        // Where that cannot be read, a private chart could come back for everybody: not restored.
+        let seen = null, silent = false, hidden;
         if (scope === me) {
+            askAccess(season);
             await repository.ready(accessPath(season), { quiet: true }).catch(() => {});
-            if (!repository.loadFailed(accessPath(season)) && !visibilitySaid(stage, season)) {
+            if (repository.loadFailed(accessPath(season))) hidden = 'could not be read from the database';
+            else if (!visibilitySaid(stage, season)) {
                 const said = data[accessPath(season)]?.[`${stage}_${me}`]?.v;
-                seen = SEEN[said] ? said : 'expert';
+                silent = !SEEN[said];
+                seen = silent ? 'expert' : said;
             }
         }
         ['missing', 'different'].forEach((which) => {
@@ -262,7 +266,7 @@ export async function restorePlan(parsed) {
                 if (seen) await landed([accessPath(season)], () => setChartVisibility(stage, season, seen));
                 for (const [path, c] of parts) await step(path, c[which], docs => putChart(path, docs));
             };
-            if (scope === me) place(key, `Your ${kind}${seen ? `, ${SEEN[seen]}` : ''}`, which, count, all, why);
+            if (scope === me) place(key, `Your ${kind}${seen ? `, ${SEEN[seen]}` : ''}`, which, count, all, why ?? hidden, silent);
             else if (scope === 'official') {
                 if (admin) place(key, `Official ${kind}`, which, count, () => inRole(season, stage, all), why);
             } else place(key, `${name(scope)}'s ${kind}`, which, count, undefined, `only ${name(scope)} can restore it`);

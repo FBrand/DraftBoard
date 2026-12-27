@@ -63,6 +63,19 @@ describe('what a restore offers', () => {
         expect(await places({ ...parsed, owner: { id: 'somebody' } })).toEqual({});
     });
 
+    const myChart = () => ({ [`seasons/s_1/charts/rosterState/scopes/${me()}/rows`]: { 'O-QB-0': { l: 'QB' } } });
+
+    it('does not restore a chart where it cannot read who may see it', async () => {
+        repository.adapter.readFailed = path => path === 'seasons/s_1/chart_access';
+        const offered = await places(file(myChart()));
+        expect(offered[`s_1/rosterState/${me()}:missing`]).toMatchObject({ on: false, blocked: 'could not be read from the database' });
+    });
+
+    it('says who will see a chart the file is silent about, and does not tick it', async () => {
+        const offered = await places(file(myChart()));
+        expect(offered[`s_1/rosterState/${me()}:missing`]).toMatchObject({ on: false, label: 'Your roster s_1, visible to experts' });
+    });
+
     it('forgets a board it could not create', async () => {
         repository.adapter.commit = async (path, ...rest) => {
             if (path === 'boards') throw Object.assign(new Error('no'), { code: 'permission-denied' });

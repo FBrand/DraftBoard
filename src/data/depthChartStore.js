@@ -21,6 +21,8 @@ import { createDocSet } from './docSet';
 import { repository } from './repository';
 import { canonicalId } from '../utils/playerRegistry';
 import { markSeason } from '../utils/seasonPlayers';
+import { revokedOwnerIds } from '../utils/people';
+import { isExpert } from '../utils/permissions';
 import { only, rowFields, slotFields } from './fieldNames';
 
 /**
@@ -102,10 +104,25 @@ export const bandsPath = (stage, seasonId, scopeId = myScope()) => `${chartAt(st
  * Who may see a person's chart, chosen like a board (SPEC §6): 'expert' unless
  * said otherwise, 'private' or 'public'. firestore.rules enforces it, on the
  * chart and on this list of them: a hidden chart is not listed either. So the
- * list is read by queries (utils/sharedCharts), never whole.
+ * list is read by queries (askAccess), never whole.
  */
 export const accessPath = (seasonId) => `seasons/${seasonId ?? '_'}/chart_access`;
 const accessId = (stage, scopeId) => `${stage}_${scopeId}`;
+
+/** One query per thing the rules let this person list. Whoever reads the list asks this first. */
+export function askAccess(seasonId) {
+    repository.adapter.queries?.(accessPath(seasonId), () => {
+        const me = repository.identity();
+        const list = [['v', 'public']];
+        if (me) list.push(['o', me]);
+        if (isExpert()) {
+            list.push(['v', 'expert']);
+            // A removed expert's private charts are every expert's to see, as boards are.
+            revokedOwnerIds().forEach(id => list.push(['o', id]));
+        }
+        return list;
+    });
+}
 
 export const chartVisibility = (stage, seasonId, scopeId = myScope()) =>
     repository.get(accessPath(seasonId), accessId(stage, scopeId))?.v ?? 'expert';

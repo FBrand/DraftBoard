@@ -123,3 +123,28 @@ without a reload included. A restore step with no answer says it may still arriv
 
 Outside this plan, for its own plan afterwards: restore does not offer removed players,
 season setup, stages or author names, so "Admin can restore everything" is not met.
+
+## Addendum: condition 3 does not work on `99d01ef` (signed 27 Dec, with three additions)
+
+`restore.spec.js:108` is red: the line reads "Your roster 2026: 1 missing", without "private".
+I committed that test without having run it.
+
+Cause: `chart_access` cannot be listed whole (the rule reads
+`resource.data.v`). The queries that can are registered only by `openChoices`, which only the
+chart picker calls. So from any other screen the read is refused: the restore leaves the
+visibility unset (the chart comes back visible to experts), and by the same reading the backup
+file does not hold `chart_access` at all, which is so since before this commit.
+
+Fix, one place: the query list moves from `utils/sharedCharts.js` to `data/depthChartStore.js`
+as `askAccess(seasonId)`. `openChoices`, the restore plan and `readEverything` call it before
+they read. No second list, no rule change. Lost: nothing. A file made before this has no
+visibility in it; the restore line then says "visible to experts". Proof: the red test goes
+green; it also checks that the exported file holds the chart's access document.
+
+Additions, taken as written:
+1. Fail closed: where the visibility cannot be read, the chart is not restored ("could not be
+   read from the database"). Where the file says nothing, the line says "visible to experts"
+   and is not ticked.
+2. A visitor's backup lacked every public chart of the experts, without a word. It has its own
+   test, and every list `readEverything()` is refused is named once per kind of person.
+3. The list of removed experts is imported from `utils/people.js`; no import circle results.

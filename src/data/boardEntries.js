@@ -24,8 +24,6 @@ import { entryFields, boardFields, only } from './fieldNames';
 import { BOARDS_COLLECTION as BOARDS, item } from '../utils/records';
 import { markSeason } from '../utils/seasonPlayers';
 
-// Written onto the stored document, which is already in short form.
-
 /**
  * One board's entries, at a path of their own.
  *

@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { collection, doc, put, remove } from './emulator.mjs';
+import { collection, doc, inviteExpert, put, remove } from './emulator.mjs';
 import { test, expect, open, loaded } from './harness';
 import { more, pickBoard } from '../support/header';
 
@@ -116,6 +116,7 @@ test('a private chart comes back private, and the list says so', async ({ browse
     await page.reload();
     await loaded(page, 'lead@example.com');
     const file = await exported(page);
+    expect(JSON.parse(readFileSync(file, 'utf8')).data['seasons/s_2026/chart_access']).toMatchObject({ [`rosterState_${me}`]: { v: 'private' } });
     await remove(row);
     await remove(access);
     await page.reload();
@@ -256,3 +257,45 @@ test('a remark from the old app is laid beside one written since, not over it', 
     await expect.poll(async () => (await doc(`evaluations/${here}/remarks/${uid}`)).s_2026.s.map(r => r.t).sort())
         .toEqual(['Said in the old app', 'Said since']);
 });
+
+/** An expert's chart, as their page leaves it: the rows and who may see them. */
+async function chartOf(uid, seen) {
+    await put(`seasons/s_2026/charts/rosterState/scopes/${uid}/rows/O-QB-0`, { order: 0, l: 'QB', c: 2, f: 'offense', s: [{ n: 'Somebody', z: '53' }] });
+    await put(`seasons/s_2026/chart_access/rosterState_${uid}`, { v: seen, o: uid });
+}
+
+/** What the rules kept from an export, with players' and boards' ids taken out. */
+const kept = traces => [...new Set(traces.filter(t => t.startsWith('[trace] refused ')).map(t => t.slice(16)))].sort();
+const chart = (stage, uid) => ['bands', 'rows'].map(part => `seasons/s_2026/charts/${stage}/scopes/${uid}/${part}`);
+
+test('a visitor\x27s file holds an expert\x27s public chart and nothing private', async ({ browser }) => {
+    test.setTimeout(300_000);
+    await inviteExpert('shows@example.com');
+    await put('authors/shows-uid', { n: 'Shows', e: 'shows@example.com' });
+    await put('authors/hides-uid', { n: 'Hides', e: 'hides@example.com' });
+    await chartOf('shows-uid', 'public');
+    await chartOf('hides-uid', 'private');
+
+    const { page, traces } = await open(browser, { view: 'scouting' });
+    const { data } = JSON.parse(readFileSync(await exported(page), 'utf8'));
+
+    expect(Object.keys(data['seasons/s_2026/chart_access'] ?? {})).toEqual(['rosterState_shows-uid']);
+    expect(data['seasons/s_2026/charts/rosterState/scopes/shows-uid/rows']?.['O-QB-0']?.l).toBe('QB');
+    expect(data['seasons/s_2026/charts/rosterState/scopes/hides-uid/rows']).toBeUndefined();
+    // The author records hold emails; a chart nobody shared is for experts.
+    expect(kept(traces)).toEqual(['authors', ...chart('fa_state_v1', 'shows-uid')]);
+});
+
+for (const admin of [false, true]) {
+    test(`what the rules keep from ${admin ? 'an admin' : 'an expert'}\x27s export is named`, async ({ browser }) => {
+        test.setTimeout(300_000);
+        if (admin) await put('admins/lead@example.com', { addedBy: 'test-harness' });
+        await put('authors/hides-uid', { n: 'Hides', e: 'hides@example.com' });
+        await inviteExpert('hides@example.com');
+        await chartOf('hides-uid', 'private');
+
+        const { page, traces } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
+        await exported(page);
+        expect(kept(traces)).toEqual(chart('rosterState', 'hides-uid'));
+    });
+}

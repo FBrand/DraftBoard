@@ -11,7 +11,7 @@
  */
 import { repository } from './repository';
 import { entriesPath } from './boardEntries';
-import { accessPath, bandsPath, rowsPath } from './depthChartStore';
+import { accessPath, askAccess, bandsPath, rowsPath } from './depthChartStore';
 import { stagesPath } from './stageStore';
 import { hiddenPath } from './prospectStore';
 import { setupPath } from './setupStore';
@@ -50,7 +50,10 @@ export async function readEverything({ saved = {}, at = {} } = {}) {
             // Loaded and not followed: the page's own is as old as the copy could be.
             await repository.reread(path, { quiet: true }).catch(() => {});
         }
-        const failed = repository.loadFailed(path) && repository.adapter.readError?.(path)?.code !== 'permission-denied';
+        const denied = repository.loadFailed(path) && repository.adapter.readError?.(path)?.code === 'permission-denied';
+        // What the rules keep from this person is not part of their data. A test names each.
+        if (denied && globalThis.__DB_TRACE) console.log(`[trace] refused ${path}`);
+        const failed = repository.loadFailed(path) && !denied;
         if (repository.hasRead(path) && !failed) {
             copy[path] = repository.published(path);
             dates[path] = repository.readAt(path) ?? Date.now();
@@ -80,6 +83,7 @@ export async function readEverything({ saved = {}, at = {} } = {}) {
     const players = Object.keys({ ...copy.players, ...loaded });
 
     for (const season of Object.keys(data.seasons ?? {})) {
+        askAccess(season);
         const access = await read(accessPath(season));
         const scopes = new Set(['official', me, ...(repository.isExpert() ? Object.keys(data.authors ?? {}) : [])]);
         STAGES.forEach(stage => Object.keys(access).filter(id => id.startsWith(`${stage}_`))

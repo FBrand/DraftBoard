@@ -1,31 +1,18 @@
 /** Other people's charts and the official one, as a screen looks at them. */
 import {
-    OFFICIAL, accessPath, listedCharts, openChart, followChart, followChartList, readChart, hasOwnChart,
+    OFFICIAL, accessPath, askAccess, listedCharts, openChart, followChart, followChartList, readChart, hasOwnChart,
     chartVisibility, setChartVisibility, openDepthCharts, listOwnChart, CHART_STAGES,
 } from '../data/depthChartStore';
 import { repository } from '../data/repository';
 import { whenIdentityKnown } from '../data/identityReady';
 import { viewedSeason } from './seasons';
 import { openBoards } from './boardRegistry';
-import { voiceName, openPeople, ownerRevokedLocally, revokedOwnerIds } from './people';
+import { voiceName, openPeople, ownerRevokedLocally } from './people';
 import { isExpert } from './permissions';
 
 export { OFFICIAL };
 
 const season = () => viewedSeason()?.id ?? null;
-
-/** One query per thing the rules let this person list (firestore.rules, chart_access). */
-function listQueries() {
-    const me = repository.identity();
-    const list = [['v', 'public']];
-    if (me) list.push(['o', me]);
-    if (isExpert()) {
-        list.push(['v', 'expert']);
-        // A removed expert's private charts are every expert's to see, as boards are.
-        revokedOwnerIds().forEach(id => list.push(['o', id]));
-    }
-    return list;
-}
 
 /** What can be looked at besides your own: official, then other people by name. */
 export function chartChoices(stage) {
@@ -45,7 +32,7 @@ export async function openChoices() {
     const path = accessPath(sid);
     await whenIdentityKnown();
     if (isExpert()) await openPeople();
-    repository.adapter.queries?.(path, listQueries);
+    askAccess(sid);
     // Who is asking may have changed since it was last read.
     repository.adapter.requery?.(path);
     await Promise.all([repository.reread(path), openDepthCharts(sid)]);
