@@ -267,9 +267,9 @@ The first expert is an admin. Only an admin can:
 - take over a board whose holder has no record;
 - say which season the show is in;
 - change a season's year, or remove the season the show is in;
-- restore other experts' boards from a backup file. Each comes back as a new
-  board nobody holds, under its author's name, to be claimed. No existing board
-  is overwritten.
+- restore other experts' boards from a backup file. Each missing one comes back
+  as a new board nobody holds, under its author's name, to be claimed. No
+  existing board is overwritten.
 
 ### Boards and ownership
 
