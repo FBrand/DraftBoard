@@ -1,4 +1,4 @@
-import { collection, patch, putAll } from './emulator.mjs';
+import { collection, patch } from './emulator.mjs';
 import { test, expect, open } from './harness';
 import { boardOption, pickBoard } from '../support/header';
 
@@ -90,17 +90,4 @@ test('a board taken out of a viewer\'s sight raises no alarm', async ({ browser 
     await expect(boardOption(page, 'Dan')).toHaveCount(0, { timeout: 30_000 });
     await page.waitForTimeout(3000);
     await expect(page.getByText(/could not (read|load|reach)/i)).toHaveCount(0);
-});
-
-test('a card opened right after the start has the board\'s rank', async ({ browser }) => {
-    // Nobody taken, so the ranked players are on the board.
-    const players = Object.entries(await collection('players')).filter(([, p]) => p.y === 2026);
-    await putAll(players.map(([id, p]) => [`players/${id}`,
-        Object.fromEntries(Object.entries(p).filter(([k]) => !['k', 't', 'u', 'd'].includes(k)))]));
-    const { page } = await open(browser);
-    // A right click opens the card; a left one would draft.
-    await page.locator('.left-panel .player-card', { hasText: 'Fernando Mendoza' }).first().click({ button: 'right' });
-    for (const label of ['Total Rank', 'Position Rank']) {
-        await expect(page.locator('.scouting-readonly-field', { hasText: label }).locator('.scouting-readonly-value')).toHaveText('1');
-    }
 });

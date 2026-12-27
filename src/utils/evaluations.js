@@ -315,10 +315,10 @@ function lineFor(doc, seasonId, kind) {
     return season[char] ?? (season[char] = []);
 }
 
-/** One person's remarks on a player as stored, from a file: `{season: {kind: [{n, t, a}]}}`. */
 /** Whether an export reads stored remarks: not for a viewer, signed in anonymously, whose own need no read. */
 export const readsStoredRemarks = (ownerId, user) => !!ownerId && !user?.isAnonymous;
 
+/** One person's remarks on a player as stored, from a file: `{season: {kind: [{n, t, a}]}}`. */
 export function putRemarks(path, voice, doc) {
     const chars = new Set(Object.values(KIND_CHAR));
     const seasons = Object.fromEntries(Object.entries(doc).map(([season, kinds]) => [season,
