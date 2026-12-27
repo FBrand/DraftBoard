@@ -30,7 +30,11 @@ vi.mock('../../src/data/backend', async () => {
         async load(path) { readable(path); return select(path); },
         set: (path, id, doc) => write([{ path, id, doc }]),
         remove: (path, id) => write([{ path, id, doc: null }]),
-        commit: (path, changes) => write(changes.map(c => ({ path, ...c }))),
+        commit: (path, changes) => {
+            const items = changes.map(c => ({ path, ...c }));
+            fake.sent.push(items);
+            return write(items);
+        },
         commitMany: (items) => { fake.sent.push(items); return write(items); },
         async commitNow(items) {
             if (fake.refuse) throw fake.refuse;
@@ -352,6 +356,7 @@ describe('who is in a season', () => {
         await (await pageLoad()).joinSeasonList();
         await settle();
         expect(list('s_2027')).toEqual({ me: true });
+        expect(listWrites()).toHaveLength(1);
         fake.sent = [];
         await (await pageLoad()).joinSeasonList();
         await settle();
