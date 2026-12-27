@@ -27,7 +27,6 @@
 // them, however the bundler splits the chunks.
 import './storagePrefix';
 import { device as browser } from './device';
-import { localAdapter } from './localAdapter';
 import { createAdapter } from './backend';
 import { classifyWriteError } from './writeErrors';
 
@@ -37,7 +36,7 @@ export const queueRecordId = w => (w.refused ? `${w.id}\u0001refused` : w.id);
 /**
  * @param {import('./types').Adapter} adapter
  */
-export function createRepository(adapter = localAdapter, { device = browser } = {}) {
+export function createRepository(adapter, { device = browser } = {}) {
     const cache = new Map();       // collection -> { [id]: doc }
     const loading = new Map();     // collection -> Promise
     const listeners = new Map();   // collection -> Set<fn>
@@ -422,27 +421,9 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
         watchers.delete(collection);
     }
 
-    /**
-     * Fills a collection a synchronous read has reached before `ready()`
-     * finished — only possible against an adapter that can read synchronously,
-     * which is to say a local one. Returns null when it can't, and then a
-     * synchronous read honestly reports nothing.
-     */
+    /** What a synchronous read answers: nothing until the collection is there. */
     function ensureLoaded(collection) {
-        const hit = cache.get(collection);
-        if (hit) return hit;
-        if (!adapter.loadSync) return null;
-        // Same merge as `ready`, and for the same reason: a queued write is
-        // newer than anything the store can return. This is the door the app
-        // actually comes through — a synchronous read during render beats the
-        // asynchronous load every time — so leaving the merge out of it meant
-        // a reload with unsaved work showed the OLD value while the queue
-        // wrote the new one behind it.
-        const answered = adapter.loadSync(collection) ?? {};
-        fromStore.set(collection, answered);
-        const docsNow = withPending(collection, answered);
-        cache.set(collection, docsNow);
-        return docsNow;
+        return cache.get(collection) ?? null;
     }
 
     /**
@@ -493,7 +474,7 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
      */
     function view(collection) {
         if (loaded.has(collection)) return cache.get(collection) ?? {};
-        const known = adapter.peek?.(collection) ?? adapter.loadSync?.(collection) ?? {};
+        const known = adapter.peek?.(collection) ?? {};
         return withPending(collection, { ...known, ...(cache.get(collection) ?? {}) });
     }
 
@@ -511,23 +492,17 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
     }
 
     /**
-     * Whether this collection can be read synchronously yet.
-     *
-     * "Nothing here" and "not loaded yet" are the same empty array to every
-     * caller, and against a local adapter they always will be — loadSync fills
-     * the cache on the spot. Against a remote one they are different answers
-     * to different questions, and a caller that cannot tell them apart reports
-     * the wrong one: the add form would show "no matching players" while the
-     * registry was still arriving, and let somebody add a duplicate of a player
-     * it simply had not seen yet.
+     * Whether this collection can be read synchronously yet. "Nothing here" and
+     * "not loaded yet" are different answers, and the add form would let somebody
+     * add a duplicate of a player it simply had not seen yet.
      */
     function isLoaded(collection) {
-        return cache.has(collection) || !!adapter.loadSync;
+        return cache.has(collection);
     }
 
     /** Whether the store has answered. A write made before that fills the cache too. */
     function hasRead(collection) {
-        return loaded.has(collection) || !!adapter.loadSync;
+        return loaded.has(collection);
     }
 
     /** Whether anybody can sign in to this store. */

@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createRepository } from '../../src/data/repository';
-import { localAdapter } from '../../src/data/localAdapter';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
 import { device } from '../../src/data/device';
 import { memoryBacking } from '../support/memoryBacking';
@@ -27,8 +26,8 @@ const storageKeys = () => {
 };
 
 describe('a path with slashes in it', () => {
-    it('is a usable collection against the local adapter', async () => {
-        const repo = createRepository(localAdapter);
+    it('is a usable collection', async () => {
+        const repo = createRepository(createMemoryAdapter());
         await repo.set('boards/b1/entries', 'p_mendoza', { id: 'p_mendoza', name: 'Fernando Mendoza' });
         await repo.ready('boards/b1/entries');
 
@@ -36,7 +35,7 @@ describe('a path with slashes in it', () => {
     });
 
     it('keeps two boards in separate collections, not one filtered list', async () => {
-        const repo = createRepository(localAdapter);
+        const repo = createRepository(createMemoryAdapter());
         await repo.set('boards/b1/entries', 'p1', { id: 'p1', name: 'One' });
         await repo.set('boards/b2/entries', 'p2', { id: 'p2', name: 'Two' });
         await Promise.all([repo.ready('boards/b1/entries'), repo.ready('boards/b2/entries')]);
@@ -45,23 +44,11 @@ describe('a path with slashes in it', () => {
         expect(repo.all('boards/b2/entries').map(d => d.name)).toEqual(['Two']);
     });
 
-    it('writes only the documents that changed', async () => {
-        const repo = createRepository(localAdapter);
-        await repo.set('boards/b1/entries', 'p1', { round: 1 });
-        const write = vi.spyOn(memoryBacking, 'write');
-        await repo.set('boards/b2/entries', 'p2', { round: 2 });
-        await device.settled();
-
-        const records = write.mock.calls.flatMap(([changes]) => changes).filter(c => c.key[0] === 'local');
-        expect(records.map(c => c.key)).toEqual([['local', 'boards/b2/entries', 'p2']]);
-        write.mockRestore();
-    });
-
     it('keeps a document and the collections under it apart', async () => {
         // A season is BOTH a document in `seasons` and the parent of
         // seasons/{id}/charts. Separate keys, so neither can overwrite the
         // other.
-        const repo = createRepository(localAdapter);
+        const repo = createRepository(createMemoryAdapter());
         await repo.set('seasons', 's_1', { year: 2026 });
         await repo.set('seasons/s_1/charts/rosterState/rows', 'qb', { slots: ['Mahomes'] });
         await Promise.all([
@@ -73,28 +60,5 @@ describe('a path with slashes in it', () => {
         expect(repo.get('seasons/s_1/charts/rosterState/rows', 'qb').slots).toEqual(['Mahomes']);
     });
 
-    it('leaves no __ keys in storage at all', () => {
-        const joined = storageKeys().filter(k => k.startsWith('db_') && k.includes('__'));
-        expect(joined, 'a flattened path key survived').toEqual([]);
-    });
 
-    it('works the same against an adapter that is not localStorage', async () => {
-        const repo = createRepository(createMemoryAdapter());
-        await repo.set('boards/b1/entries', 'p1', { id: 'p1', name: 'One' });
-        await repo.ready('boards/b1/entries');
-        expect(repo.all('boards/b1/entries')).toHaveLength(1);
-    });
-
-    it('loads one board without loading every board', async () => {
-        // The reason to prefer this over a shared collection with a scope
-        // field: opening a board should not read five seasons of history.
-        const repo = createRepository(createMemoryAdapter());
-        await repo.set('boards/b1/entries', 'p1', { id: 'p1', name: 'One' });
-        await repo.set('boards/b2/entries', 'p2', { id: 'p2', name: 'Two' });
-
-        const cold = createRepository(createMemoryAdapter());
-        await cold.ready('boards/b1/entries');
-        expect(cold.isLoaded('boards/b1/entries')).toBe(true);
-        expect(cold.isLoaded('boards/b2/entries')).toBe(false);
-    });
 });

@@ -21,7 +21,6 @@ const adapterThat = ({ fail = false } = {}) => {
     return {
         name: 'test',
         async load(c) { return { ...(store.get(c) ?? {}) }; },
-        loadSync(c) { return { ...(store.get(c) ?? {}) }; },
         async set(c, id, doc) {
             if (fail) return boom();
             store.set(c, { ...(store.get(c) ?? {}), [id]: doc });
@@ -185,11 +184,6 @@ describe('knowing whether a collection can be read yet', () => {
         async remove() {},
     });
 
-    it('is always ready against a local adapter, which can read on the spot', () => {
-        const repo = createRepository(adapterThat());
-        expect(repo.isLoaded('players')).toBe(true);
-    });
-
     it('is not ready against a remote one until it has been read', async () => {
         const repo = createRepository(remoteish());
         expect(repo.isLoaded('players')).toBe(false);
@@ -231,6 +225,7 @@ describe('unsaved work outliving the tab', () => {
         expect(second.syncState()).toMatchObject({ state: 'retrying', pending: 1 });
         // Not just queued — visible. Retrying something the screen no longer
         // shows would be its own kind of lie.
+        await second.ready('players');
         expect(second.get('players', 'p1').name).toBe('Not Saved Yet');
     });
 
@@ -267,7 +262,6 @@ describe('a write the store will never take', () => {
     const refusing = (code) => ({
         name: 'refusing',
         async load() { return {}; },
-        loadSync() { return {}; },
         async set() { throw Object.assign(new Error(code), { code }); },
         async remove() { throw Object.assign(new Error(code), { code }); },
     });
@@ -330,7 +324,6 @@ describe('discarding writes the store will never take', () => {
     const refusing = () => ({
         name: 'refusing',
         async load() { return {}; },
-        loadSync() { return {}; },
         async set() { throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' }); },
         async remove() { throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' }); },
     });
@@ -408,7 +401,6 @@ describe('a refused write is not a pending one', () => {
     const refusing = () => ({
         name: 'refusing',
         async load() { return { b1: { id: 'b1', label: 'Theirs' } }; },
-        loadSync() { return { b1: { id: 'b1', label: 'Theirs' } }; },
         async set() { throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' }); },
         async remove() { throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' }); },
     });

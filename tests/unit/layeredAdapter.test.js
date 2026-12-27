@@ -230,12 +230,11 @@ const shared = over => ({
 });
 describe('a browser that gives no storage', () => {
     it('lets the app start where the browser gives no storage at all', async () => {
-        const { localAdapter } = await import('../../src/data/localAdapter');
         const blocked = vi.spyOn(globalThis.localStorage, 'getItem').mockImplementation(() => {
             throw Object.assign(new Error('blocked'), { name: 'SecurityError' });
         });
 
-        await expect(createRepository(localAdapter).start()).resolves.not.toThrow();
+        await expect(createRepository(createLayeredAdapter(createMemoryAdapter())).start()).resolves.not.toThrow();
         blocked.mockRestore();
     });
 
