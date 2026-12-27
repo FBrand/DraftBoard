@@ -75,7 +75,7 @@ const BAD = ['__proto__', 'constructor', 'prototype'];
 const isPath = p => p.split('/').length % 2 === 1 && p.split('/').every(s => s && !BAD.includes(s));
 
 /** `{path: {id: doc}}`, or a throw: nothing is written from a file that is not whole. */
-function collections(value, { gone = false } = {}) {
+export function collections(value, { gone = false } = {}) {
     const ok = isObject(value) && Object.entries(value).every(([path, docs]) => isPath(path) && isObject(docs)
         && Object.entries(docs).every(([id, doc]) => !BAD.includes(id) && !id.includes('/') && (isObject(doc) || (gone && doc === null))));
     if (!ok) throw new Error('The session file is damaged. Nothing was changed.');

@@ -4,6 +4,10 @@
  * place by place; nothing is written that was not ticked, and nothing that is in
  * the database and not in the file is deleted.
  *
+ * A backup is older by nature, so what the database holds otherwise has most
+ * likely changed since: that is offered apart from what is missing, and never
+ * ticked. A place the database could not be read for is offered not at all.
+ *
  * A board is its id, and one that exists is never copied: its holder in the
  * database decides who may write it.
  */
@@ -11,10 +15,13 @@ import { repository } from '../data/repository';
 import { readEverything } from '../data/everything';
 import { MAINTAINERS, claim, holderOf, release, roleId } from '../data/holding';
 import { DRAFT_STATE } from '../data/draftStore';
-import { boardFields, seasonFields } from '../data/fieldNames';
+import { boardFields, playerFields, seasonFields } from '../data/fieldNames';
 import { entriesPath } from '../data/boardEntries';
 import { amAdmin } from './people';
 import { workingSeason } from './seasons';
+import { device } from '../data/device';
+import { collections, takeBackup } from './backupFile';
+import { isSettingKey } from './appStorage';
 
 // Boards an admin created for somebody and has not yet let go.
 const HELD = 'restore_held_v1';
@@ -48,11 +55,18 @@ function mapped(data, live) {
     return { data: JSON.parse(text), waiting };
 }
 
+// Offline a write is never answered.
+const PATIENCE = 20_000;
+
 /** One step of a restore: written, and there, or it throws. */
 async function write(path, docs, { merge } = {}) {
     const changes = Object.entries(docs).map(([id, doc]) => ({ id, doc, merge }));
     if (!changes.length) return;
-    await repository.commit(path, changes);
+    let timer;
+    await Promise.race([
+        repository.commit(path, changes),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('the database did not answer')), PATIENCE); }),
+    ]).finally(() => clearTimeout(timer));
     if (!repository.isLanded([path])) throw new Error('the database did not take it');
 }
 
@@ -72,55 +86,73 @@ async function holding(collection, id, what, act) {
 }
 const inRole = (season, key, act) => holding(MAINTAINERS, roleId(season, key), 'holds the publishing role', act);
 
+/** A player as the file has him, still in every season he has been put in since. */
+function kept(now, doc) {
+    const out = { ...doc };
+    [playerFields.map.usedIn, playerFields.map.inPools].forEach((field) => {
+        if (now?.[field]) out[field] = [...new Set([...now[field], ...(doc[field] ?? [])])];
+    });
+    return out;
+}
+
 /**
  * The places of a version 2 file that differ from the database, each with how
  * to restore it, or why not here.
  *
- * @returns {Promise<Array<{key: string, label: string, count: number, on: boolean, blocked?: string, apply?: Function}>>}
+ * @returns {Promise<Array<{key: string, label: string, kind: 'missing'|'different', count: number, on: boolean, blocked?: string, apply?: Function}>>}
  */
 export async function restorePlan(parsed) {
-    const { data: live } = await readEverything();
-    const { data, waiting } = mapped(parsed.data ?? {}, live);
+    const file = collections(parsed.data ?? {});
+    // What this page has held for a while is read again before it is compared.
+    await Promise.all(Object.keys(file).filter(path => repository.hasRead(path))
+        .map(path => repository.reread(path, { quiet: true }).catch(() => {})));
+    const { data: live, missing: unread } = await readEverything();
+    const { data, waiting } = mapped(file, live);
     const me = repository.identity();
     const admin = await amAdmin();
+    // None in a project that holds no season yet: then the database takes any.
     const working = workingSeason()?.id;
-    const taken = Date.parse(parsed.exportedAt ?? '') || Date.now();
     const name = uid => data.authors?.[uid]?.n ?? live.authors?.[uid]?.n ?? 'somebody';
     const year = id => seasonFields.fat(data.seasons?.[id] ?? live.seasons?.[id] ?? {}).year ?? id;
+    const closed = season => (working && season !== working ? `open ${year(season)} first` : undefined);
+    const unreadable = paths => (paths.some(p => unread.includes(p)) ? 'could not be read from the database' : undefined);
 
-    /** What of `path` the database lacks or holds otherwise. `newer`: changed there since the file. */
+    /** What of `path` the database lacks, and what it holds otherwise. */
     const diff = (path) => {
-        const docs = {};
-        let newer = false;
+        const gone = {}, other = {};
         Object.entries(data[path] ?? {}).forEach(([id, doc]) => {
             const now = live[path]?.[id];
-            if (now && equal(now, doc)) return;
-            docs[id] = doc;
-            if ((now?.e ?? now?.u ?? 0) > taken) newer = true;
+            if (!now) gone[id] = doc;
+            else if (!equal(now, doc)) other[id] = doc;
         });
-        return { docs, newer, count: Object.keys(docs).length };
+        return { missing: gone, different: other };
     };
 
     const places = [];
-    const place = (key, label, { count, newer }, apply, extra = {}) => {
+    const place = (key, label, kind, count, apply, blocked) => {
         if (!count) return;
         places.push({
-            key, label, count, apply,
-            on: !!apply && !newer && !extra.blocked,
-            ...(newer ? { newer: true } : {}), ...extra,
+            key: `${key}:${kind}`, label, kind, count, apply,
+            on: kind === 'missing' && !!apply && !blocked,
+            ...(blocked ? { blocked } : {}),
         });
     };
+    /** Two lines for a place: what is missing, and what is there otherwise. */
+    const both = (key, label, change, apply, blocked) => ['missing', 'different'].forEach((kind) => {
+        const docs = change[kind];
+        place(key, label, kind, Object.keys(docs).length, apply && (() => apply(docs)), blocked);
+    });
 
     if (admin) {
-        const seasons = diff('seasons'), players = diff('players'), settings = diff('settings');
-        place('seasons', 'Seasons', seasons, () => write('seasons', seasons.docs));
+        both('seasons', 'Seasons', diff('seasons'), docs => write('seasons', docs), unreadable(['seasons']));
+        both('settings', 'Settings', diff('settings'), docs => write('settings', docs), unreadable(['settings']));
         // A pick in the show's draft is the draft lead's to write.
-        const show = live.settings?.show?.s;
-        const picked = Object.values(players.docs).some(p => p.k != null && p.y === year(show));
-        place('players', 'Players', players, picked
-            ? () => holding(DRAFT_STATE, show, 'leads the draft', () => write('players', players.docs))
-            : () => write('players', players.docs));
-        place('settings', 'Settings', settings, () => write('settings', settings.docs));
+        const show = live.settings?.show?.s ?? data.settings?.show?.s;
+        both('players', 'Players', diff('players'), (docs) => {
+            const all = Object.fromEntries(Object.entries(docs).map(([id, doc]) => [id, kept(live.players?.[id], doc)]));
+            const picked = Object.values(all).some(p => p[playerFields.map.draftPick] != null && p[playerFields.map.draftYear] === year(show));
+            return picked ? holding(DRAFT_STATE, show, 'leads the draft', () => write('players', all)) : write('players', all);
+        }, unreadable(['players']));
     }
 
     for (const [id, stored] of Object.entries(data.boards ?? {})) {
@@ -128,19 +160,22 @@ export async function restorePlan(parsed) {
         const now = live.boards?.[id] ? boardFields.fat(live.boards[id]) : null;
         const path = entriesPath(id);
         const change = diff(path);
-        const label = `${board.label}'s board ${year(board.seasonId)}`;
-        // The database takes rankings only for the season the writer works in.
-        const closed = board.seasonId !== working ? `open ${year(board.seasonId)} first` : undefined;
+        const missing = Object.keys(change.missing).length;
+        const label = `${board.label}${board.authorId ? "'s" : ''} board ${year(board.seasonId)}`;
+        const why = unreadable(['boards', path]) ?? closed(board.seasonId);
         const create = holder => write('boards', { [id]: { ...stored, [boardFields.map.ownerId]: holder } });
         const hold = holder => write('boards', { [id]: { [boardFields.map.ownerId]: holder } }, { merge: true });
 
         if (!board.authorId) {
             if (!admin) continue;
-            place(path, `${board.label} board ${year(board.seasonId)}`, now ? change : { ...change, count: change.count + 1 },
-                () => inRole(board.seasonId, 'consensus', async () => {
-                    if (!now) await create(null);
-                    await write(path, change.docs);
-                }), { blocked: closed });
+            const inOffice = act => inRole(board.seasonId, 'consensus', act);
+            if (now) both(path, label, change, docs => inOffice(() => write(path, docs)), why);
+            else {
+                place(path, label, 'missing', missing + 1, () => inOffice(async () => {
+                    await create(null);
+                    await write(path, change.missing);
+                }), why);
+            }
             continue;
         }
         const theirs = board.ownerId === me || (!board.ownerId && board.authorId === me);
@@ -148,27 +183,37 @@ export async function restorePlan(parsed) {
         if (now) {
             const holds = now.ownerId === me;
             const free = !now.ownerId && theirs;
-            const why = holds || free ? closed
+            const refused = holds || free ? why
                 : now.ownerId ? `${theirs ? 'yours in the file, now ' : ''}held by ${name(now.ownerId)}` : 'nobody holds it: they can claim and restore it';
-            place(path, label, left ? { ...change, count: change.count + 1, newer: false } : change, holds || free ? async () => {
+            const written = async (docs) => {
                 if (free) await hold(me);
-                await write(path, change.docs);
+                await write(path, docs);
                 // Created by an earlier restore that broke off before letting go.
                 if (left) { await hold(null); note(id, false); }
-            } : undefined, { blocked: why });
+            };
+            if (left) {
+                // Theirs to finish, whatever is still to write.
+                place(path, label, 'missing', missing + 1, () => written({ ...change.missing, ...change.different }), refused);
+            } else both(path, label, change, holds || free ? written : undefined, refused);
         } else if (theirs) {
-            place(path, label, { ...change, count: change.count + 1 }, async () => {
+            place(path, label, 'missing', missing + 1, async () => {
                 await create(me);
-                await write(path, change.docs);
-            }, { blocked: closed });
+                await write(path, change.missing);
+            }, why);
         } else if (admin) {
-            place(path, label, { ...change, count: change.count + 1 }, async () => {
+            place(path, label, 'missing', missing + 1, async () => {
                 note(id, true);
-                await create(me);
-                await write(path, change.docs);
+                try {
+                    await create(me);
+                } catch (err) {
+                    // Nothing was created: a board they claim later is theirs to keep.
+                    note(id, false);
+                    throw err;
+                }
+                await write(path, change.missing);
                 await hold(null);
                 note(id, false);
-            }, { blocked: waiting.has(board.authorId) ? `waiting for ${name(board.authorId)}'s first sign-in` : closed });
+            }, waiting.has(board.authorId) ? `waiting for ${name(board.authorId)}'s first sign-in` : why);
         }
     }
 
@@ -181,28 +226,42 @@ export async function restorePlan(parsed) {
         chart.parts.push([path, diff(path)]);
     });
     charts.forEach(({ season, stage, scope, parts }, key) => {
-        const change = { count: parts.reduce((n, [, c]) => n + c.count, 0), newer: parts.some(([, c]) => c.newer) };
-        const all = async () => { for (const [path, c] of parts) await write(path, c.docs); };
+        const why = unreadable(parts.map(([path]) => path)) ?? closed(season);
         const kind = `${STAGES[stage] ?? stage} ${year(season)}`;
-        if (scope === me) place(key, `Your ${kind}`, change, all);
-        else if (scope === 'official') {
-            if (admin) place(key, `Official ${kind}`, change, () => inRole(season, stage, all));
-        } else place(key, `${name(scope)}'s ${kind}`, change, undefined, { blocked: `only ${name(scope)} can restore it` });
+        ['missing', 'different'].forEach((which) => {
+            const count = parts.reduce((n, [, c]) => n + Object.keys(c[which]).length, 0);
+            const all = async () => { for (const [path, c] of parts) await write(path, c[which]); };
+            if (scope === me) place(key, `Your ${kind}`, which, count, all, why);
+            else if (scope === 'official') {
+                if (admin) place(key, `Official ${kind}`, which, count, () => inRole(season, stage, all), why);
+            } else place(key, `${name(scope)}'s ${kind}`, which, count, undefined, `only ${name(scope)} can restore it`);
+        });
     });
 
-    const mine = [];
-    Object.keys(data).forEach((path) => {
-        if (!REMARKS.test(path)) return;
+    const remarks = { missing: [], different: [] };
+    const paths = Object.keys(data).filter(path => REMARKS.test(path));
+    paths.forEach((path) => {
         const doc = data[path][me];
-        if (doc && !equal(doc, live[path]?.[me])) mine.push([path, doc]);
+        if (!doc) return;
+        const now = live[path]?.[me];
+        if (!now) remarks.missing.push([path, doc]);
+        else if (!equal(now, doc)) remarks.different.push([path, doc]);
     });
-    place('remarks', 'Your remarks', { count: mine.length }, async () => {
-        for (const [path, doc] of mine) await write(path, { [me]: doc });
-    });
+    ['missing', 'different'].forEach(kind => place('remarks', 'Your remarks', kind, remarks[kind].length, async () => {
+        for (const [path, doc] of remarks[kind]) await write(path, { [me]: doc });
+    }, unreadable(paths)));
 
-    if (admin) {
-        const change = diff('draft_state');
-        place('draft_state', 'The live draft\'s clock', change, () => write('draft_state', change.docs));
+    if (admin) both('draft_state', 'The live draft\'s clock', diff('draft_state'), docs => write('draft_state', docs), unreadable(['draft_state']));
+
+    // Their own file also holds what only their browser had. Ticked only where this one has nothing of it.
+    const drafts = Object.entries(parsed.drafts ?? {});
+    const settings = Object.entries(parsed.settings ?? {}).filter(([k]) => isSettingKey(k));
+    if (parsed.owner?.id === me && (drafts.length || settings.length)) {
+        const otherDrafts = drafts.filter(([season, doc]) => !equal(device.get('draft', season, ''), doc));
+        const otherSettings = settings.filter(([k, v]) => localStorage.getItem(k) !== v);
+        const there = otherDrafts.some(([season]) => device.get('draft', season, '')) || otherSettings.some(([k]) => localStorage.getItem(k) !== null);
+        place('browser', 'Your own draft and settings in this browser', there ? 'different' : 'missing', otherDrafts.length + otherSettings.length,
+            () => takeBackup(parsed));
     }
     return places;
 }

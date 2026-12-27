@@ -192,7 +192,7 @@ function App() {
     const old = unidentified(text);
     // An expert's work is in the database: a backup is restored into it, place by place.
     const backup = !old && isExpertNow ? backupOf(text) : null;
-    if (backup) setRestoring({ backup, text });
+    if (backup) setRestoring({ backup });
     else setPendingImport({ name: file.name, text, old });
   };
 
@@ -221,11 +221,13 @@ function App() {
     setToast({ message: said, tone: 'success' });
   }, []);
   const restored = async ({ done, failed }) => {
-    // Their own drafts and settings, where the file is their own.
-    try { await importSession(restoring.text); } catch { /* somebody else's file holds nothing of theirs */ }
     setRestoring(null);
     if (failed.length) setToast({ message: `Not restored: ${failed.join('; ')}`, tone: 'error' });
-    else { setToast({ message: `Restored: ${done.join(', ') || 'nothing'}.`, tone: 'success' }); }
+    else {
+      // Stages hold what they read at mount: a reload shows what is there now.
+      sessionStorage.setItem('import_said', `Restored: ${done.join(', ') || 'nothing'}.`);
+      window.location.reload();
+    }
   };
   const applySessionImport = async (reviewed) => {
     const { text, old } = pendingImport;

@@ -35,6 +35,9 @@ const restored = async (page, dialog) => {
     await expect(page.getByText(/^Not restored:/)).toHaveCount(0);
 };
 
+/** What differs is not ticked by itself. */
+const tick = (dialog, name) => dialog.getByRole('checkbox', { name }).check();
+
 const change = async (board, id, round) => put(`boards/${board}/entries/${id}`, { ...await doc(`boards/${board}/entries/${id}`), r: round });
 
 test('an admin restores a board that is gone and a shared ranking that changed', async ({ browser }) => {
@@ -52,8 +55,9 @@ test('an admin restores a board that is gone and a shared ranking that changed',
     await loaded(page, 'lead@example.com');
 
     const dialog = await offered(page, file);
-    await expect(dialog).toContainText(`Dan's board 2026: ${Object.keys(dan).length + 1} differences`);
-    await expect(dialog).toContainText('Consensus board 2026: 1 difference');
+    await expect(dialog).toContainText(`Dan's board 2026: ${Object.keys(dan).length + 1} missing`);
+    await expect(dialog.getByRole('checkbox', { name: /Consensus board 2026: 1 different/ })).not.toBeChecked();
+    await tick(dialog, /Consensus board 2026: 1 different/);
     await restored(page, dialog);
 
     // Held by nobody, under its author's name, with everything it had.
@@ -80,7 +84,7 @@ test('an expert restores their own board and is offered nobody else\x27s', async
     await loaded(page, 'lead@example.com');
 
     const dialog = await offered(page, file);
-    await expect(dialog).toContainText('Dan\'s board 2026: 1 difference');
+    await tick(dialog, /Dan's board 2026: 1 different/);
     await expect(dialog.getByRole('checkbox', { name: /Ryan's board/ })).toBeDisabled();
     await expect(dialog).toContainText('nobody holds it');
     await restored(page, dialog);
@@ -134,7 +138,7 @@ test('an admin fills a project that has lost its boards, players and charts', as
     const { page } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
     const file = await exported(page);
     const paths = [
-        'players', ...[SHARED, DAN, 'b_2026_ryan'].map(b => `boards/${b}/entries`),
+        'seasons', 'settings', 'players', ...[SHARED, DAN, 'b_2026_ryan'].map(b => `boards/${b}/entries`),
         'seasons/s_2026/charts/rosterState/scopes/official/rows',
     ];
     const before = {};

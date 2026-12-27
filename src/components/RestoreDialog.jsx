@@ -45,13 +45,13 @@ export default function RestoreDialog({ file, onDone, onClose }) {
                         <div key={p.key}>
                             <label>
                                 <input type="checkbox" checked={ticked.has(p.key)} disabled={!p.apply || !!p.blocked || busy} onChange={() => toggle(p.key)} />{' '}
-                                {p.label}: {p.count} {p.count === 1 ? 'difference' : 'differences'}
-                                {p.newer && ' (the database is newer)'}
+                                {p.label}: {p.count} {p.kind}
                                 {p.blocked && ` — ${p.blocked}`}
                             </label>
                         </div>
                     ))}
-                    {!!places?.length && <p>Nothing the database holds beyond the file is deleted. A board nobody holds can only be deleted after it is claimed.</p>}
+                    {!!places?.length && <p>What is missing is ticked. What differs has most likely changed since the file was made, so it is not: tick it to put the file's version back. Nothing the database holds beyond the file is deleted. A board nobody holds can only be deleted after it is claimed.</p>}
+                    {!!places?.some(p => p.key.startsWith('seasons:') && p.kind === 'missing') && <p>Seasons are missing: restore, then import the file again for what needs them.</p>}
                 </div>
                 <div className="modal-footer">
                     <button type="button" className="cancel-pill" onClick={onClose} disabled={busy}>Close</button>
