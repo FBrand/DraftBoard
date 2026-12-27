@@ -27,11 +27,22 @@ describe('everything, for a backup', () => {
     });
 
     it('names what could not be read', async () => {
-        const failed = vi.spyOn(repository.adapter, 'load').mockImplementation(async () => ({}));
-        repository.adapter.readFailed = path => path === 'boards';
+        repository.adapter.readFailed = path => ['boards/b_1/entries', 'players'].includes(path);
         const { missing } = await readEverything();
-        expect(missing).toEqual(['boards']);
+        expect(missing.sort()).toEqual(['boards/b_1/entries', 'players']);
         delete repository.adapter.readFailed;
+    });
+
+    it('names the players where the rest of them could not be loaded', async () => {
+        const failed = vi.spyOn(repository, 'unscope').mockRejectedValue(new Error('offline'));
+        expect((await readEverything()).missing).toContain('players');
         failed.mockRestore();
+    });
+
+    it('keeps what a person laid over the store out of it', async () => {
+        repository.adapter.published = path => (path === 'seasons' ? { s_1: { y: 2026 } } : {});
+        const { data } = await readEverything();
+        expect(data).toEqual({ seasons: { s_1: { y: 2026 } } });
+        delete repository.adapter.published;
     });
 });

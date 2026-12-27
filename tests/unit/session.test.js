@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { exportSession, importSession, sessionFilename, SESSION_VERSION } from '../../src/utils/appSession';
+import { importSession, sessionFilename, SESSION_VERSION } from '../../src/utils/appSession';
+import { oldFile } from '../support/oldFile';
 import { isOwnedKey, ownedKeys } from '../../src/utils/appStorage';
 import { device } from '../../src/data/device';
 import { disk } from '../support/memoryBacking';
@@ -18,7 +19,7 @@ import { disk } from '../support/memoryBacking';
  */
 const file = data => JSON.stringify({ format: 'draftboard-session', version: 1, data });
 const put = pairs => importSession(file(pairs));
-const held = () => JSON.parse(exportSession()).data;
+const held = () => JSON.parse(oldFile()).data;
 const stillThere = () => expect(held()).toEqual(A_SESSION);
 
 // One key from each stage, plus a board (whose key contains its id, so no
@@ -38,21 +39,6 @@ const A_SESSION = {
 beforeEach(() => { globalThis.resetStorage(); });
 
 describe('exporting a session', () => {
-    it('carries every stage, including the boards no fixed list can name', async () => {
-        await put(A_SESSION);
-        const bundle = JSON.parse(exportSession());
-
-        expect(bundle.format).toBe('draftboard-session');
-        expect(bundle.version).toBe(SESSION_VERSION);
-        expect(bundle.data).toEqual(A_SESSION);
-    });
-
-    it('leaves keys the app does not own out of the bundle', async () => {
-        await put(A_SESSION);
-        localStorage.setItem('some_other_app', 'not ours');
-        expect(held().some_other_app).toBeUndefined();
-    });
-
     it('names each part as files always have', async () => {
         const all = {
             ...A_SESSION,
@@ -75,7 +61,7 @@ describe('exporting a session', () => {
 describe('importing a session', () => {
     it('round-trips: export, wipe, import, and every stage is back', async () => {
         await put(A_SESSION);
-        const bundle = exportSession();
+        const bundle = oldFile();
 
         globalThis.resetStorage();
         expect(held()).toEqual({});

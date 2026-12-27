@@ -30,6 +30,7 @@ import { createFirebaseAdapter } from './firebaseAdapter';
 import { createLayeredAdapter } from './layeredAdapter';
 import { createCsvAdapter } from './csv/adapter';
 import { visitorId } from './csv/visitor';
+import { restorable, showingFile } from './restored';
 import { isExpert, currentUserId } from './who';
 import { viewerLayer } from './viewerLayer';
 
@@ -49,7 +50,7 @@ export function createAdapter(name = backendName()) {
         case 'firebase': return createLayeredAdapter(
             // The stores ask the repository who is acting, the repository asks
             // the adapter, and the adapter is handed the question here.
-            createFirebaseAdapter({ identity: currentUserId, isExpert }),
+            restorable(createFirebaseAdapter({ identity: currentUserId, isExpert })),
             {
                 // Asked on every write rather than captured once: signing in
                 // happens while the app is running, and a captured answer kept
@@ -60,7 +61,7 @@ export function createAdapter(name = backendName()) {
                 // what the overlay adapter was for, and the layer does it with
                 // the precedence written down instead of implied by a merge of
                 // two anonymous halves.
-                canWrite: isExpert,
+                canWrite: () => !showingFile() && isExpert(),
                 layer: viewerLayer,
                 onRemoteError: (path, err) => {
                     console.warn(`Could not read ${path} from the shared store.`, err?.code ?? err);
@@ -70,11 +71,11 @@ export function createAdapter(name = backendName()) {
         case 'memory': return createMemoryAdapter();
         case 'csv':
         default: return createLayeredAdapter(
-            createCsvAdapter({
+            restorable(createCsvAdapter({
                 address: import.meta.env.VITE_DATA_URL || 'data/',
                 listing: import.meta.env.VITE_DATA_LIST === 'github' ? 'github' : 'index',
                 identity: visitorId,
-            }),
+            })),
             {
                 // Nobody writes the files; every change is this visitor's own.
                 canWrite: () => false,

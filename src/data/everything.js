@@ -1,6 +1,8 @@
 /**
- * Every published document this person may read, for a backup file, as they see
- * it: their own work and unsent edits lie over what the store says.
+ * Every published document this person may read, for a backup file: what the
+ * store says, an expert's unsent edits included. What a person keeps over it is
+ * not mixed in: the file holds that apart, and a copy here would come back after
+ * they had removed it.
  *
  * A collection that could not be read is named, so that a file never passes for
  * complete. One the person may not read is not part of their data.
@@ -27,9 +29,10 @@ export async function readEverything() {
         if (repository.loadFailed(path) && repository.adapter.readError?.(path)?.code !== 'permission-denied') {
             missing.push(path);
         }
-        const docs = repository.docs(path) ?? {};
+        const docs = repository.published(path);
         if (Object.keys(docs).length) data[path] = docs;
-        return docs;
+        // What this person sees, their own included, says what else there is to read.
+        return repository.docs(path) ?? {};
     };
     const readAll = async (paths) => {
         for (let i = 0; i < paths.length; i += AT_ONCE) await Promise.all(paths.slice(i, i + AT_ONCE).map(read));
@@ -38,7 +41,7 @@ export async function readEverything() {
     const me = repository.identity();
     await readAll([...TOP, ...(repository.isExpert() ? EXPERTS : [])]);
     // Loaded for one season until somebody asks for the rest.
-    await ensureAllPlayers().catch(() => {});
+    await ensureAllPlayers().catch(() => missing.push('players'));
     const players = Object.keys(await read('players'));
 
     for (const season of Object.keys(data.seasons ?? {})) {
@@ -54,5 +57,5 @@ export async function readEverything() {
     }
     await readAll(Object.keys(data.boards ?? {}).map(entriesPath));
     await readAll(players.map(remarksPath));
-    return { data, missing };
+    return { data, missing: [...new Set(missing)] };
 }

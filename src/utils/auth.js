@@ -42,6 +42,8 @@
  */
 import { setCurrentUser } from './permissions';
 import { answerWho } from '../data/who';
+import { visitorId } from '../data/csv/visitor';
+import { adoptWork } from '../data/adoptWork';
 
 let auth = null;
 let current = null;
@@ -91,8 +93,12 @@ export function isExpert() {
 
 answerWho({ currentUserId, isExpert });
 
+/** A signed-out person is this browser, so their work stays theirs without a login. */
+const nobody = () => ({ id: visitorId(), name: 'Signed in', email: null, provider: 'anonymous', isAnonymous: true, isAllowed: false, unconfirmed: false });
+
 function shape(user, isAllowed = false, unconfirmed = false) {
     if (!user) return null;
+    if (user.isAnonymous) return nobody();
     const provider = user.isAnonymous
         ? 'anonymous'
         : (user.providerData?.[0]?.providerId ?? 'unknown');
@@ -500,6 +506,8 @@ export async function startAuth() {
             }
         } else {
             current = shape(user, false);
+            // Work filed under the anonymous session's name moves to this browser's, once.
+            if (user && await adoptWork(user.uid, visitorId())) window.location.reload();
         }
         announce();
     });
@@ -532,6 +540,8 @@ export async function startAuth() {
             // fatal — the app still reads, which is most of what a viewer
             // does — so it is reported and not thrown.
             console.warn('Anonymous sign-in refused; continuing as a reader.', err?.code ?? err);
+            current = nobody();
+            announce();
         }
     }
     return current;

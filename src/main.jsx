@@ -29,15 +29,10 @@ requestPersistentStorage()
  */
 async function boot() {
   try {
-    const result = await repository.start()
+    await repository.start()
     watchBackups()
-    if (result?.hydrated) {
-      console.info(`Loaded the shipped ${result.season?.year ?? ''} data: ${result.documents} documents.`)
-      // The repository caches per collection, and hydration wrote underneath it.
-      repository.invalidate()
-    }
   } catch (err) {
-    console.warn('Could not load the shipped data; starting empty.', err?.message ?? err)
+    console.warn('Could not start the store; starting empty.', err?.message ?? err)
   }
 
   // Settings that are there at once are in the first screen; a store that takes

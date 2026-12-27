@@ -25,9 +25,10 @@ import useStoreNotices from './hooks/useStoreNotices';
 import useBoardAccess from './hooks/useBoardAccess';
 import Toast from './components/Toast';
 import { ConfirmDialog } from './components/Dialogs';
-import { exportSession, importSession, leftOut, sessionFilename } from './utils/appSession';
+import { importSession, leftOut, sessionFilename } from './utils/appSession';
+import { backupFile } from './utils/backupFile';
 import { NO_BACKUP, canBackUp, noteBackup } from './utils/backup';
-import { BackupDialog, BackupReminder } from './components/Backup';
+import { BackupDialog, BackupReminder, FileData } from './components/Backup';
 import { unidentified, withIds } from './utils/sessionIds';
 import { createRow } from './utils/reviewRow';
 import ImportModal from './components/ImportModal';
@@ -45,6 +46,11 @@ const TABS = [
   { id: 'udfa', label: '🪧 UDFA' },
   { id: 'roster', label: '🏈 Roster' },
 ];
+
+/** Whether the file carries published data that could be shown instead. */
+const holdsData = (text) => {
+  try { return Object.keys(JSON.parse(text).data?.seasons ?? {}).length > 0; } catch { return false; }
+};
 
 function App() {
   const {
@@ -146,12 +152,23 @@ function App() {
 
   const unread = useStoreNotices(loading, setToast);
 
-  const handleSessionExport = () => {
+  /** `here`: only what the page holds, for when the database is out of reach. */
+  const handleSessionExport = async ({ here = false } = {}) => {
     if (!canBackUp()) { setToast({ message: NO_BACKUP, tone: 'error' }); return; }
-    downloadText(sessionFilename(), exportSession(), 'application/json');
-    noteBackup();
-    setToast({ message: 'Full session exported.', tone: 'success' });
+    setToast({ message: 'Reading everything for the file…' });
+    try {
+      const text = await backupFile({ here });
+      downloadText(sessionFilename(), text, 'application/json');
+      noteBackup();
+      const { missing } = JSON.parse(text);
+      setToast(missing.length
+        ? { message: `Exported, but not complete: ${missing.slice(0, 3).join(', ')}.`, tone: 'error' }
+        : { message: 'Full session exported.', tone: 'success' });
+    } catch (err) {
+      setToast({ message: `Could not write the file: ${err.message}`, tone: 'error' });
+    }
   };
+  const exportHere = () => handleSessionExport({ here: true });
 
   const handleSessionFile = async (e) => {
     const file = e.target.files[0];
@@ -177,11 +194,12 @@ function App() {
     setSeasonEpoch(n => n + 1);
   };
 
+  const [useData, setUseData] = useState(false);
   const applySessionImport = async (reviewed) => {
     const { text, old } = pendingImport;
     setPendingImport(null);
     try {
-      await importSession(old ? withIds(text, reviewed) : text);
+      await importSession(old ? withIds(text, reviewed) : text, { useData });
       // Every stage keeps its state in its own hook/module, seeded from
       // localStorage at mount — a reload is the honest way to re-seed them
       // all rather than threading setters through five views.
@@ -239,7 +257,8 @@ function App() {
               season stack, which outlives any session — a session is what you
               have open, a season is what the work belongs to. */}
           {/* Only speaks up when there is something to say — see SyncStatus. */}
-          <SyncStatus onExport={handleSessionExport} />
+          <SyncStatus onExport={exportHere} />
+          <FileData />
           <BackupReminder onOpen={() => setBackupOpen(true)} />
           {/* Silent on a local build and for a viewer who never signs in. */}
           <SessionUser />
@@ -264,7 +283,7 @@ function App() {
       </div>
 
       {/* Keyed by stage, so leaving a broken one clears the message. */}
-      <ErrorBoundary key={view} onExport={handleSessionExport}>
+      <ErrorBoundary key={view} onExport={exportHere}>
       {/* Like Roster, doesn't gate on Draft's loading state — masterPlayers/
           draftedPlayers are only used for name-display metadata, same as
           RosterView, and work fine with whatever's available so far. */}
@@ -367,7 +386,14 @@ function App() {
           confirmLabel="Replace everything"
           onConfirm={() => applySessionImport()}
           onCancel={() => setPendingImport(null)}
-        />
+        >
+          {holdsData(pendingImport.text) && (
+            <label>
+              <input type="checkbox" checked={useData} onChange={e => setUseData(e.target.checked)} />{' '}
+              Show the file's published data too, instead of the current one
+            </label>
+          )}
+        </ConfirmDialog>
       )}
 
       <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />

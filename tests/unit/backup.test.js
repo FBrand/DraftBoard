@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vites
 import { device } from '../../src/data/device';
 import { repository } from '../../src/data/repository';
 import { backupState, noteBackup, noteImported, notNow, watchBackups } from '../../src/utils/backup';
-import { exportSession, importSession, leftOut } from '../../src/utils/appSession';
+import { importSession, leftOut } from '../../src/utils/appSession';
+import { oldFile } from '../support/oldFile';
 import { setCurrentUser } from '../../src/utils/permissions';
 
 /** The reminder says only that there is work a file does not hold; an import takes only what is one's own. */
@@ -76,7 +77,7 @@ describe('a file from another browser', () => {
         await device.put('mine:firebase', 'seasons/s/charts/rosterState/scopes/them/rows', 'QB', { l: 'QB' });
         await device.put('queue:layered(firebase)', 'boards', 'b9', { collection: 'boards', id: 'b9', doc: {} });
         await device.put('draft', 's', '', { on: true });
-        const file = exportSession();
+        const file = oldFile();
         globalThis.resetStorage();
         who = 'me';
         expert = false;

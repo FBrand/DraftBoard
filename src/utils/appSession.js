@@ -1,15 +1,6 @@
 /**
- * Whole-app session bundle — every stage's state in one JSON file.
- *
- * The per-view CSV exports (draft session, roster, FA candidates, scouting
- * overlay, board rankings) each stay as they are: they're the interchange
- * format, human-editable in a spreadsheet, and each is useful on its own.
- * This is the complementary thing they can't do — a single "save my whole
- * offseason and restore it on another machine" file that can't get out of
- * sync across five separate exports.
- *
- * Deliberately JSON, not CSV: this is a backup/restore artifact spanning
- * heterogeneous shapes, not a table anyone should hand-edit.
+ * Reading a backup file back. utils/backupFile.js writes it; a file of the
+ * first layout, which held this browser's own records as text, is read here.
  */
 
 // Which keys the app owns now lives in appStorage.js. It used to be a literal
@@ -17,28 +8,14 @@
 // board's key became its id — so a session file was being written with no
 // boards in it at all.
 import { ownedKeys, isOwnedKey } from './appStorage';
+import { FILE_VERSION, renamed, takeBackup } from './backupFile';
 import { device } from '../data/device';
 import { repository } from '../data/repository';
-import { DRAFT, OWN, QUEUE, fromAnotherBuild, held, isData, recordsOf } from '../data/sessionRecords';
+import { DRAFT, OWN, QUEUE, fromAnotherBuild, isData, recordsOf } from '../data/sessionRecords';
 import { noteImported } from './backup';
 import { editRefusal, getCurrentUser } from './permissions';
 
-export const SESSION_VERSION = 1;
-
-export function exportSession() {
-    const data = held(device.records());
-    ownedKeys().forEach(k => {
-        const raw = localStorage.getItem(k);
-        if (raw !== null) data[k] = raw;
-    });
-    return JSON.stringify({
-        format: 'draftboard-session',
-        version: SESSION_VERSION,
-        exportedAt: new Date().toISOString(),
-        owner: { id: repository.identity(), expert: repository.isExpert() },
-        data,
-    }, null, 2);
-}
+export const SESSION_VERSION = FILE_VERSION;
 
 /** Every identity a file's chart paths, and its unsent writes' paths, name. */
 function identitiesIn(data) {
@@ -87,24 +64,18 @@ export function leftOut(text) {
     let parsed;
     try { parsed = JSON.parse(text); } catch { return null; }
     if (!parsed?.data) return null;
+    if (parsed.version === FILE_VERSION) {
+        return [
+            repository.isExpert() && 'As an expert, only your drafts and settings are taken from it for now.',
+            parsed.missing?.length && `The file says it could not read: ${parsed.missing.slice(0, 3).join(', ')}.`,
+        ].filter(Boolean).join(' ') || null;
+    }
     const has = test => Object.keys(parsed.data).some(test);
     const said = [
         !takenFrom(parsed).own && has(k => OWN.test(k)) && 'The file does not say it is from this account, so its own changes are not taken; what you have stays.',
         has(k => k === QUEUE) && 'Changes it holds that were never sent to the database are not taken.',
     ].filter(Boolean);
     return said.join(' ') || null;
-}
-
-/** `value` with the identity `from` turned into `to`, wherever it stands. */
-function renamed(value, from, to) {
-    if (typeof value === 'string') {
-        if (value === from) return to;
-        if (value.includes('/')) return value.split('/').map(part => (part === from ? to : part)).join('/');
-        return value.endsWith(`_${from}`) ? `${value.slice(0, -from.length)}${to}` : value;
-    }
-    if (Array.isArray(value)) return value.map(v => renamed(v, from, to));
-    if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renamed(v, from, to)]));
-    return value;
 }
 
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -134,7 +105,7 @@ export function sessionFilename() {
  *
  * Returns a summary of what was restored so the caller can report it.
  */
-export async function importSession(text) {
+export async function importSession(text, { useData = false } = {}) {
     let parsed;
     try {
         parsed = JSON.parse(text);
@@ -149,6 +120,12 @@ export async function importSession(text) {
     }
     if (!parsed.data || typeof parsed.data !== 'object') {
         throw new Error('Session file has no data.');
+    }
+    if (parsed.version === FILE_VERSION) {
+        if (unready()) throw new Error(`${unready()} Nothing was changed.`);
+        const taken = await takeBackup(parsed, { useData });
+        noteImported();
+        return taken;
     }
 
     // Everything is checked before anything is touched, so a damaged file

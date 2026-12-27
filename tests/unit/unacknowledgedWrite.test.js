@@ -3,7 +3,8 @@ import { createRepository } from '../../src/data/repository';
 import { device } from '../../src/data/device';
 import { leaveQueued, queued as onDisk } from '../support/memoryBacking';
 import { repository } from '../../src/data/repository';
-import { exportSession, importSession } from '../../src/utils/appSession';
+import { importSession } from '../../src/utils/appSession';
+import { oldFile } from '../support/oldFile';
 
 /**
  * A write that is neither acknowledged nor refused.
@@ -185,7 +186,7 @@ describe('a patch refused while a newer one of the same record is unanswered', (
 
     it('are both in a session file, and neither is taken from it', async () => {
         await twoPatches();
-        const file = JSON.parse(exportSession());
+        const file = JSON.parse(oldFile());
         globalThis.resetStorage();
         await importSession(JSON.stringify({ ...file, owner: { id: repository.identity() } }));
         expect(JSON.parse(file.data.pending_writes_v1).map(w => !!w.refused).sort()).toEqual([false, true]);

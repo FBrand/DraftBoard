@@ -1,8 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { createRepository } from '../../src/data/repository';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
-import { device } from '../../src/data/device';
-import { memoryBacking } from '../support/memoryBacking';
 
 /**
  * Slash-separated collection paths.
@@ -17,13 +15,6 @@ import { memoryBacking } from '../support/memoryBacking';
  * the backend swap and entirely invisible from the call sites.
  */
 beforeEach(() => { globalThis.resetStorage(); });
-
-/** Through the Storage interface, not Object.keys — see localAdapter. */
-const storageKeys = () => {
-    const out = [];
-    for (let i = 0; i < localStorage.length; i += 1) out.push(localStorage.key(i));
-    return out;
-};
 
 describe('a path with slashes in it', () => {
     it('is a usable collection', async () => {

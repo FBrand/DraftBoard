@@ -19,7 +19,11 @@ export const DRAFT = /^own_draft_(.+)$/;
 export const QUEUE = 'pending_writes_v1';
 export const isData = ({ key: [area] }) => /^(local$|draft$|mine:|queue:)/.test(area);
 
-/** The backend the person's own work lies over, or nothing on a local build. */
+/** Where this person's own work is kept: by the backend it lies over. */
+export const ownArea = () => `mine:${backend() ?? repository.adapter.name}`;
+export const isExpertNow = () => repository.isExpert();
+
+/** The backend the person's own work lies over. */
 const backend = () => /^layered\((.*)\)$/.exec(repository.adapter.name)?.[1];
 
 /** These records under a file's names, each value as text. */

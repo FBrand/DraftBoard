@@ -2,8 +2,28 @@ import React, { useEffect, useState } from 'react';
 import { NO_BACKUP, backupState, canBackUp, followBackup, notNow } from '../utils/backup';
 import { askToKeep, keptByBrowser } from '../utils/appStorage';
 import useEscapeKey from '../hooks/useEscapeKey';
+import { leaveFileData, fileData } from '../utils/backupFile';
 
 const day = time => new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** Says that the published data on screen is a file's, and leads back. */
+export function FileData() {
+    const [shown, setShown] = useState(fileData);
+    useEffect(() => {
+        const timer = setInterval(() => setShown(fileData()), 5_000);
+        return () => clearInterval(timer);
+    }, []);
+    if (!shown) return null;
+    return (
+        <div className="sync-status backup-due" role="status">
+            <span className="sync-dot" aria-hidden="true" />
+            <span className="sync-label">
+                Showing the data from your file of {day(shown.at)}{shown.live ? '. The current data can be read again' : ''}
+            </span>
+            <button type="button" className="ap-link" onClick={() => leaveFileData().then(() => window.location.reload())}>Back to live</button>
+        </div>
+    );
+}
 
 /** The line that says there is work only this browser holds. */
 export function BackupReminder({ onOpen }) {

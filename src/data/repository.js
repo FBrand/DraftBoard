@@ -478,6 +478,11 @@ export function createRepository(adapter, { device = browser } = {}) {
         return withPending(collection, { ...known, ...(cache.get(collection) ?? {}) });
     }
 
+    /** As `docs`, without what this person keeps over the store: what is published, their unsent edits included. */
+    function published(collection) {
+        return adapter.published ? withPending(collection, adapter.published(collection)) : cache.get(collection) ?? {};
+    }
+
     /**
      * Every collection the cache is holding, by path.
      *
@@ -1227,7 +1232,7 @@ export function createRepository(adapter, { device = browser } = {}) {
     }
 
     return {
-        ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, canSignIn, follow, get, all,
+        ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, published, collections, loadFailed, isLive, canSignIn, follow, get, all,
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter,

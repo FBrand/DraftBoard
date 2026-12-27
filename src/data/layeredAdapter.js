@@ -156,6 +156,8 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
         name: `layered(${remote.name})`,
 
         peek: view,
+        /** What the backend said, without this person's own work. */
+        published: path => ({ ...(shared.get(path) ?? {}) }),
 
         /**
          * Both layers. The backend is asked once per collection: a second whole
