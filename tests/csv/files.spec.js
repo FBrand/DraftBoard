@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { expectTagged, listed, newBoard, ownLayer, reload, reloading, row, settled, tab, tag, TAB, draft } from '../support/viewer';
 import { more, pickBoard } from '../support/header';
+import { answerReview } from '../support/review';
 import { dragTo } from '../fast/helpers';
 
 const BUILDS = {
@@ -172,7 +173,9 @@ for (const [build, base, from] of [['local', BUILDS.local, 'local'], ['csv', BUI
         const chooser = page.waitForEvent('filechooser');
         await manage(page, 'Import Full Session…');
         await (await chooser).setFiles({ name: 'session.json', mimeType: 'application/json', buffer: Buffer.from(text) });
-        await reloading(page, () => page.getByRole('button', { name: 'Replace everything' }).click());
+        // The old app's own file names players the app cannot match for certain.
+        await reloading(page, () => (from === 'local' ? answerReview(page)
+            : page.getByRole('button', { name: 'Replace everything' }).click()));
 
         await expect(page.locator('.roster-ir'), 'their chart').toContainText('Tyquan Thornton', { timeout: 30_000 });
         await tab(page, 'draft');

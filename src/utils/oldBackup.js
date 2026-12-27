@@ -8,6 +8,8 @@ import { readLive } from '../data/everything';
 import { boardFields, seasonFields } from '../data/fieldNames';
 import { viewerLayer } from '../data/viewerLayer';
 import { repository } from '../data/repository';
+import { playerFields } from '../data/fieldNames';
+import { isPlayer } from './reviewRow';
 
 const ENTRIES = /^boards\/([^/]+)\/entries$/;
 const REMARKS = /^evaluations\/[^/]+\/remarks$/;
@@ -31,11 +33,29 @@ function together(now = {}, then = {}) {
     return out;
 }
 
-export async function oldAsBackup(parsed) {
+/** Who in an old file has to be asked about, and the players to choose among. */
+export async function oldQuestions(parsed) {
+    const { data: published } = await readLive();
+    if (!Object.keys(published.players ?? {}).length) throw new Error('The published players could not be read.');
+    const { questions } = fromOldLocal(parsed.data, published, repository.identity());
+    const players = Object.entries(published.players).map(([id, doc]) => ({ ...playerFields.fat(doc), id }))
+        .filter(p => !p.mergedInto);
+    return { rows: questions, players };
+}
+
+/** A review's outcome as fromOldLocal takes it; a row that is gone was left out. */
+export const choicesOf = (rows, reviewed) => Object.fromEntries(rows.map(({ at }) => {
+    const review = reviewed.find(r => r.at === at)?.review;
+    if (!review) return [at, null];
+    return [at, isPlayer(review) ? review.choice : review.fields];
+}));
+
+export async function oldAsBackup(parsed, choices) {
     const me = repository.identity();
     // Live, not the saved copy: a remark written since that copy would be lost under this.
     const { data: published } = await readLive();
-    const { own, drafts, settings, unsure } = fromOldLocal(parsed.data, published, me);
+    const { own, drafts, settings, questions } = fromOldLocal(parsed.data, published, me, choices);
+    if (questions.length) throw new Error('The published players have changed meanwhile. Import the file again.');
     const data = {};
     Object.entries(own).forEach(([path, docs]) => {
         const board = ENTRIES.exec(path)?.[1];
@@ -60,7 +80,7 @@ export async function oldAsBackup(parsed) {
         }
     });
     return {
-        format: 'draftboard-session', version: 2, oldLocal: true, unsure,
+        format: 'draftboard-session', version: 2, oldLocal: true,
         exportedAt: parsed.exportedAt, owner: { id: me }, data, drafts, settings,
     };
 }

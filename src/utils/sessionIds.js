@@ -4,7 +4,8 @@
  */
 import { playerFields, rowFields, slotFields, seasonFields, boardFields } from '../data/fieldNames';
 import { recordFor } from './playerRegistry';
-import { isPlayer } from './reviewRow';
+import { NEW, isPlayer } from './reviewRow';
+import { match } from './matchPlayer';
 import { nameKey } from './nameMatcher';
 import { canonicalPosition } from './positionTaxonomy';
 
@@ -121,6 +122,22 @@ export function unidentified(text) {
         players,
         rows: file.groups.map(({ name, position, school, draftYear, at }) => ({ name, position, school, draftYear, at })),
     };
+}
+
+/**
+ * For a file of the old local app: every name without an id gets one of the
+ * file's own, so that each person is asked about once, with everybody else. The
+ * file's player of that name where there is one only, else a new one.
+ */
+export function withOwnIds(text) {
+    const old = unidentified(text);
+    if (!old) return text;
+    return withIds(text, old.rows.map(({ at, ...entered }) => {
+        const { exactMatch, matches } = match(entered, { players: old.players });
+        const named = matches.filter(m => nameKey(m.player.name) === nameKey(entered.name));
+        const id = exactMatch?.id ?? (named.length === 1 ? named[0].player.id : null);
+        return { at, review: id ? { choice: id } : { choice: NEW, fields: { ...entered, draftYear: entered.draftYear ?? '' } } };
+    }));
 }
 
 /** The file with each confirmed row's id written in. A row left out is removed. */

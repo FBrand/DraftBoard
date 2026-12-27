@@ -3,9 +3,9 @@
  * turned into what differs from the published data: that is this person's work.
  *
  * An id from there says nothing here: seasons are told by their year, boards by
- * season and slug, players by the one matcher, a perfect match only. What concerns
- * anybody it cannot decide is left out and named. Its one chart per stage and
- * season becomes their own.
+ * season and slug, players by the one matcher. Anybody without a perfect match who
+ * concerns their work is a question for the person; nothing is left out unasked.
+ * Its one chart per stage and season becomes their own.
  *
  * The old app filled itself with data older than what is published now: only
  * what it changed afterwards is theirs. It wrote each collection in one go, so
@@ -18,7 +18,7 @@ import { match } from './matchPlayer';
 import { isSettingKey } from './appStorage';
 
 const ENTRIES = /^boards\/([^/]+)\/entries$/;
-const CHART = /^seasons\/([^/]+)\/charts\/([^/]+)\/(?:scopes\/[^/]+\/)?(rows|bands)$/;
+const CHART = /^seasons\/([^/]+)\/charts\/([^/]+)\/(?:scopes\/([^/]+)\/)?(rows|bands)$/;
 const REMARKS = /^evaluations\/([^/]+)\/remarks$/;
 
 /** Whether a version 1 file holds the old app's whole data, not somebody's own work. */
@@ -45,9 +45,12 @@ function since(docs, born) {
  * @param {Record<string, string>} data  the file's entries: `db_<path>` and settings
  * @param {Record<string, object>} published  path -> id -> document, as stored
  * @param {string} me  who takes the file
- * @returns {{own: object, drafts: object, settings: object}}
+ * @param {Record<string, string|object|null>} [choices]  the answers, by the file's
+ *   player id: a published id, a new player's {name, position, school}, or null
+ *   to leave them out
+ * @returns {{own: object, drafts: object, settings: object, questions: object[], taken: string}}
  */
-export function fromOldLocal(data, published, me) {
+export function fromOldLocal(data, published, me, choices = {}) {
     const file = {}, settings = {};
     Object.entries(data).forEach(([key, value]) => {
         if (key.startsWith('db_')) file[key.slice(3)] = JSON.parse(value);
@@ -69,17 +72,19 @@ export function fromOldLocal(data, published, me) {
 
     // What the old app knew of a player is older than what is published. Only a perfect match is taken.
     const registry = Object.entries(published.players ?? {}).map(([id, doc]) => ({ ...playerFields.fat(doc), id }));
-    const players = {}, unknown = {}, undecided = {}, left = new Set();
+    const players = {}, unmatched = {}, left = new Set();
     Object.entries(file.players ?? {}).forEach(([id, doc]) => {
         const { id: _fileId, ...row } = playerFields.fat(doc);
-        const { exactMatch, matches } = match(row, { players: registry });
-        players[id] = exactMatch?.id ?? id;
-        if (exactMatch) return;
-        if (matches.length) undecided[id] = row.name;
-        else unknown[id] = doc;
+        const { exactMatch } = match(row, { players: registry });
+        if (exactMatch) { players[id] = exactMatch.id; return; }
+        const answer = choices[id];
+        if (typeof answer === 'string') players[id] = answer;
+        else if (answer === null) left.add(id);
+        else {
+            const typed = Object.fromEntries(['name', 'position', 'school'].map(k => [k, answer?.[k]]).filter(([, v]) => v));
+            unmatched[id] = answer ? playerFields.lean({ ...playerFields.fat(doc), ...typed }) : doc;
+        }
     });
-    /** Whether any of these is somebody the file does not name for certain; they are noted. */
-    const unsure = ids => ids.filter(id => undecided[id]).map(id => left.add(undecided[id])).length > 0;
     const player = id => players[id] ?? id;
 
     // Boards by season and slug.
@@ -99,6 +104,7 @@ export function fromOldLocal(data, published, me) {
         }
     });
 
+    const charts = {};
     Object.entries(file).forEach(([path, docs]) => {
         const entries = ENTRIES.exec(path), chart = CHART.exec(path), remarks = REMARKS.exec(path);
         if (entries) {
@@ -109,8 +115,8 @@ export function fromOldLocal(data, published, me) {
                 const now = published[at]?.[player(id)];
                 const { [entryFields.map.updatedAt]: when, ...entry } = doc;
                 // On a published board only what they changed; on their own, all but who they never placed.
-                if (isPublished[entries[1]] ? !changed(doc) : unknown[id] && entry.r == null && !entry.g) return;
-                if (unsure([id])) return;
+                if (isPublished[entries[1]] ? !changed(doc) : unmatched[id] && entry.r == null && !entry.g) return;
+                if (left.has(id)) return;
                 if (!now) { put(at, player(id), doc); return; }
                 const { [entryFields.map.updatedAt]: _then, ...stored } = now;
                 const kept = viewerLayer.write(at, entry, stored);
@@ -118,22 +124,10 @@ export function fromOldLocal(data, published, me) {
                 if (Object.keys(kept).length) put(at, player(id), { ...kept, ...(when ? { [entryFields.map.updatedAt]: when } : {}) });
             });
         } else if (chart) {
-            const [, season, stage, kind] = chart;
-            if (unsure(Object.values(docs).flatMap(doc => (doc?.s ?? []).map?.(slot => slot?.[slotFields.map.playerId]) ?? []))) return;
-            const here = seasons[season] ?? season;
-            const moved = Object.fromEntries(Object.entries(docs).map(([id, doc]) => [id, Array.isArray(doc?.s)
-                ? { ...doc, s: doc.s.map(slot => (slot?.[slotFields.map.playerId] ? { ...slot, [slotFields.map.playerId]: player(slot[slotFields.map.playerId]) } : slot)) }
-                : doc]));
-            const official = published[`seasons/${here}/charts/${stage}/scopes/official/${kind}`] ?? {};
-            // Names and arrival are the registry's to say; who stands where is the chart.
-            const placed = all => sorted(Object.fromEntries(Object.entries(all).filter(([id]) => id !== 'meta')
-                .map(([id, doc]) => [id, (doc.s ?? []).map(s => (s ? [s[slotFields.map.playerId], s[slotFields.map.zone]] : null))])
-                .filter(([, slots]) => slots.some(Boolean))));
-            if (!same(placed(moved), placed(official))) {
-                Object.entries(moved).forEach(([id, doc]) => put(`seasons/${here}/charts/${stage}/scopes/${me}/${kind}`, id, doc));
-            }
+            const [, season, stage, scope = '', kind] = chart;
+            (((charts[`${season}/${stage}`] ??= { season, stage, scopes: {} }).scopes[scope] ??= {}))[kind] = docs;
         } else if (remarks) {
-            if (unsure([remarks[1]])) return;
+            if (left.has(remarks[1])) return;
             const who = player(remarks[1]);
             const at = `evaluations/${who}/remarks`;
             // Said already, by whoever: the old app filed them by board.
@@ -149,36 +143,64 @@ export function fromOldLocal(data, published, me) {
         }
     });
 
-    const drafts = draftsOf(file, published, seasons, players, playerChanged);
+    Object.values(charts).forEach(({ season, stage, scopes }) => {
+        // Their own where the file has one beside the official: that is what they saw.
+        const kinds = scopes[Object.keys(scopes).find(s => s !== 'official')] ?? scopes.official;
+        const here = seasons[season] ?? season;
+        // Where somebody was left out; not a difference from the official chart.
+        const holes = new Set();
+        const halves = Object.entries(kinds).map(([kind, docs]) => {
+            const moved = Object.fromEntries(Object.entries(docs).map(([id, doc]) => [id, Array.isArray(doc?.s)
+                ? { ...doc, s: doc.s.map((slot, i) => {
+                    const who = slot?.[slotFields.map.playerId];
+                    if (!who) return slot;
+                    if (!left.has(who)) return { ...slot, [slotFields.map.playerId]: player(who) };
+                    holes.add(`${id}:${i}`);
+                    return null;
+                }) }
+                : doc]));
+            const official = published[`seasons/${here}/charts/${stage}/scopes/official/${kind}`] ?? {};
+            // Names and arrival are the registry's to say; who stands where is the chart.
+            const placed = all => sorted(Object.fromEntries(Object.entries(all).filter(([id]) => id !== 'meta')
+                .map(([id, doc]) => [id, (doc.s ?? []).map((s, i) => (s && !holes.has(`${id}:${i}`) ? [s[slotFields.map.playerId], s[slotFields.map.zone]] : null))])
+                .filter(([, slots]) => slots.some(Boolean))));
+            return { kind, moved, differs: !same(placed(moved), placed(official)) };
+        });
+        if (!halves.some(h => h.differs)) return;
+        // Rows and bands together: a chart is read from one scope, reserve and cuts with it.
+        halves.forEach(({ kind, moved }) => Object.entries(moved).forEach(([id, doc]) => put(
+            `seasons/${here}/charts/${stage}/scopes/${me}/${kind}`, id,
+            // A list has no empty places; a row's are its positions.
+            kind === 'bands' && Array.isArray(doc?.s) ? { ...doc, s: doc.s.filter(Boolean) } : doc)));
+    });
+
+    const drafts = draftsOf(file, published, seasons, players, playerChanged, left);
     // A draft worked on alone was kept apart, and stands as it is.
     Object.entries(data).forEach(([key, value]) => {
         const season = /^own_draft_(.+)$/.exec(key)?.[1];
         if (!season) return;
         const draft = JSON.parse(value);
-        if (unsure((draft.draftedPlayers ?? []).map(p => p.playerId))) return;
         drafts[seasons[season] ?? season] = {
-            ...draft, draftedPlayers: (draft.draftedPlayers ?? []).map(p => ({ ...p, playerId: player(p.playerId) })),
+            ...draft, draftedPlayers: (draft.draftedPlayers ?? []).filter(p => !left.has(p.playerId))
+                .map(p => ({ ...p, playerId: player(p.playerId) })),
         };
     });
-    // A player nobody here knows comes along where they added him, or their work names him.
+    // Whoever their work names without a perfect match: asked about, and once
+    // answered as new, taken along as a player of their own.
     const named = JSON.stringify([own, drafts]);
-    Object.entries(unknown).forEach(([id, doc]) => { if (named.includes(id)) put('players', id, doc); });
-    Object.entries(drafts).forEach(([season, draft]) => {
-        if (unsure(draft.draftedPlayers.map(p => p.playerId))) delete drafts[season];
+    const questions = [];
+    Object.entries(unmatched).forEach(([id, doc]) => {
+        if (!named.includes(id)) return;
+        put('players', id, doc);
+        if (id in choices) return;
+        const { name, position = '', school = '', draftYear = null } = playerFields.fat(doc);
+        questions.push({ at: id, name, position, school, draftYear });
     });
-    const note = unsureText([...left]);
-    return { own, drafts, settings, unsure: note, taken: summary(own, drafts, note) };
-}
-
-/** Who was left out for want of a certain match, in words; null for nobody. */
-function unsureText(left) {
-    if (!left.length) return null;
-    const names = `${left.slice(0, 10).join(', ')}${left.length > 10 ? ', …' : ''}`;
-    return `Left out: what concerns ${left.length} player${left.length === 1 ? '' : 's'} the file does not name for certain (${names}), with any chart or draft holding them.`;
+    return { own, drafts, settings, questions, taken: summary(own, drafts) };
 }
 
 /** What was taken, in words, so that a person sees what is missing. */
-function summary(own, drafts, unsure) {
+function summary(own, drafts) {
     const of = test => Object.entries(own).filter(([path]) => test(path));
     const count = (n, one) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : null);
     const entries = of(path => ENTRIES.test(path)).flatMap(([, docs]) => Object.values(docs));
@@ -193,19 +215,22 @@ function summary(own, drafts, unsure) {
         count(Object.keys(own.players ?? {}).length, 'added player'),
         count(of(path => REMARKS.test(path)).length, 'remarked player'),
     ].filter(Boolean).join(', ');
-    return `Taken: ${got || 'nothing you had changed'}. Not taken: corrections to player records.${unsure ? ` ${unsure}` : ''}`;
+    return `Taken: ${got || 'nothing you had changed'}. Not taken: corrections to player records.`;
 }
 
 /** The picks the file holds where they are not the published ones: a draft of their own. */
-function draftsOf(file, published, seasons, players, changed) {
+function draftsOf(file, published, seasons, players, changed, left) {
     const out = {};
     Object.entries(file.seasons ?? {}).forEach(([id, doc]) => {
         const { year } = seasonFields.fat(doc);
         const picks = (all, idOf) => Object.entries(all ?? {}).map(([pid, p]) => ({ id: idOf(pid), ...playerFields.fat(p) }))
             .filter(p => p.draftYear === year && (p.draftPick != null || p.isUdfa))
             .sort((a, b) => (a.draftPick ?? Infinity) - (b.draftPick ?? Infinity));
-        const mine = picks(file.players, pid => players[pid] ?? pid);
-        const there = picks(published.players, pid => pid);
+        const all = picks(file.players, pid => pid);
+        const mine = all.filter(p => !left.has(p.id)).map(p => ({ ...p, id: players[p.id] ?? p.id }));
+        // The pick of somebody left out is not a difference either.
+        const holes = new Set(all.filter(p => left.has(p.id) && p.draftPick != null).map(p => p.draftPick));
+        const there = picks(published.players, pid => pid).filter(p => !holes.has(p.draftPick));
         const key = list => list.map(p => [p.id, p.draftPick, p.team]);
         const state = file.draft_state?.[id]?.value ?? {};
         // Different, and by their doing: a pick changed since the first start, or the clock moved.

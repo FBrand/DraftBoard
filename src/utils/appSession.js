@@ -105,17 +105,18 @@ export function sessionFilename() {
 }
 
 /** A file of the old local app: what differs from the published data becomes own work. */
-async function takeOldLocal(parsed) {
+async function takeOldLocal(parsed, choices) {
     if (unready()) throw new Error(`${unready()} Nothing was changed.`);
     if (repository.isExpert()) throw new Error('A file of the old local app is not restored for an expert yet. Nothing was changed.');
     const me = repository.identity();
     let turned;
     try {
-        turned = fromOldLocal(parsed.data, (await readLive()).data, me);
+        turned = fromOldLocal(parsed.data, (await readLive()).data, me, choices);
     } catch {
         throw new Error('The session file is damaged. Nothing was changed.');
     }
-    const { taken, ...work } = turned;
+    const { taken, questions, ...work } = turned;
+    if (questions.length) throw new Error('The published players have changed meanwhile. Import the file again. Nothing was changed.');
     await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...work });
     noteImported();
     return { restored: Object.keys(work.own), said: taken };
@@ -128,7 +129,7 @@ async function takeOldLocal(parsed) {
  *
  * Returns a summary of what was restored so the caller can report it.
  */
-export async function importSession(text, { useData = false } = {}) {
+export async function importSession(text, { useData = false, choices } = {}) {
     let parsed;
     try {
         parsed = JSON.parse(text);
@@ -151,7 +152,7 @@ export async function importSession(text, { useData = false } = {}) {
         return taken;
     }
 
-    if (isOldLocal(parsed.data)) return takeOldLocal(parsed);
+    if (isOldLocal(parsed.data)) return takeOldLocal(parsed, choices);
 
     // Everything is checked before anything is touched, so a damaged file
     // cannot leave the app half-restored.

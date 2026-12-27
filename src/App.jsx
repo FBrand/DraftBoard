@@ -28,11 +28,11 @@ import { ConfirmDialog } from './components/Dialogs';
 import { importSession, leftOut, sessionFilename } from './utils/appSession';
 import { backupFile } from './utils/backupFile';
 import RestoreDialog from './components/RestoreDialog';
-import { oldAsBackup } from './utils/oldBackup';
+import { choicesOf, oldAsBackup, oldQuestions } from './utils/oldBackup';
 import { isOldLocal } from './utils/oldLocal';
 import { NO_BACKUP, canBackUp, noteBackup } from './utils/backup';
 import { BackupDialog, BackupReminder, FileData } from './components/Backup';
-import { unidentified, withIds } from './utils/sessionIds';
+import { unidentified, withIds, withOwnIds } from './utils/sessionIds';
 import { createRow } from './utils/reviewRow';
 import ImportModal from './components/ImportModal';
 import { wipeAppData } from './utils/appInit';
@@ -217,12 +217,28 @@ function App() {
     e.target.value = '';
     if (!file) return;
     const text = await file.text();
+    if (oldFileOf(text)) { await openOldFile(file.name, text); return; }
     const old = unidentified(text);
     // An expert's work is in the database: a backup is restored into it, place by place.
     if (!old && isExpertNow) {
       if (await openRestore(text)) return;
     }
     setPendingImport({ name: file.name, text, old });
+  };
+
+  /** A file of the old local app: whoever the app cannot match for certain is asked about first. */
+  const openOldFile = async (name, raw) => {
+    setToast({ message: 'Comparing the file with the published data…' });
+    try {
+      const text = withOwnIds(raw);
+      const ask = await oldQuestions(oldFileOf(text));
+      setToast(null);
+      if (ask.rows.length) { setPendingImport({ name, text, old: { ...ask, oldLocal: true } }); return; }
+      if (isExpertNow) await openRestore(text);
+      else setPendingImport({ name, text });
+    } catch (err) {
+      setToast({ message: `Could not read the file: ${err.message}`, tone: 'error' });
+    }
   };
 
   /**
@@ -258,14 +274,14 @@ function App() {
     window.location.reload();
   };
   /** The list of places, where the file is a backup or the old app's. */
-  const openRestore = async (text) => {
+  const openRestore = async (text, choices) => {
     const backup = backupOf(text);
     if (backup) { setRestoring({ backup }); return true; }
     const old = oldFileOf(text);
     if (!old) return false;
     setToast({ message: 'Comparing the file with the database…' });
     try {
-      setRestoring({ backup: await oldAsBackup(old) });
+      setRestoring({ backup: await oldAsBackup(old, choices) });
     } catch (err) {
       setToast({ message: `Could not read the file: ${err.message}`, tone: 'error' });
     }
@@ -275,10 +291,12 @@ function App() {
   const applySessionImport = async (reviewed) => {
     const { text, old } = pendingImport;
     setPendingImport(null);
+    const choices = old?.oldLocal ? choicesOf(old.rows, reviewed) : undefined;
+    const file = old && !old.oldLocal ? withIds(text, reviewed) : text;
     // Asked about the names first, an expert then gets the list.
-    if (old && isExpertNow && await openRestore(withIds(text, reviewed))) return;
+    if (old && isExpertNow && await openRestore(file, choices)) return;
     try {
-      const { said } = await importSession(old ? withIds(text, reviewed) : text, { useData });
+      const { said } = await importSession(file, { useData, choices });
       // Shown after the reload.
       if (said) keepSaid({ message: said, tone: 'success' });
       // Every stage keeps its state in its own hook/module, seeded from
@@ -453,8 +471,10 @@ function App() {
             review: createRow('session', { name: r.name, position: r.position, school: r.school },
               { draftYear: r.draftYear ?? '' }, pendingImport.old.players, pendingImport.old.players),
           }))}
-          note={() => 'These are the ones the file names without an id. Importing replaces your current draft, roster, free agency, and scouting data.'}
-          mayRepeat
+          note={() => (pendingImport.old.oldLocal
+            ? 'These are the ones the app cannot match for certain. A line left out leaves that player out of what is imported.'
+            : 'These are the ones the file names without an id. Importing replaces your current draft, roster, free agency, and scouting data.')}
+          mayRepeat={!pendingImport.old.oldLocal}
           onConfirm={applySessionImport}
           onCancel={() => setPendingImport(null)}
         />

@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fromOldLocal, isOldLocal } from '../../src/utils/oldLocal';
+import { match } from '../../src/utils/matchPlayer';
+import { withOwnIds } from '../../src/utils/sessionIds';
+import { playerFields } from '../../src/data/fieldNames';
 
 /** A file exported by a build of `master`, with work in it: see the file's test for what. */
 const file = JSON.parse(readFileSync('tests/fixtures/sessions/master.json', 'utf8'));
@@ -9,7 +12,12 @@ const names = id => published.players[id]?.n;
 
 // The one matcher compares every player of the file with every published one.
 describe('a file of the old local app', { timeout: 30_000 }, () => {
-    const { own, drafts, settings } = fromOldLocal(file.data, published, 'v_me');
+    const asked = fromOldLocal(file.data, published, 'v_me').questions;
+    const registry = Object.entries(published.players).map(([id, doc]) => ({ ...playerFields.fat(doc), id }));
+    /** Every question answered: the first candidate, or a new player. */
+    const choices = Object.fromEntries(asked.map(q => [q.at,
+        match(q, { players: registry }).matches[0]?.player.id ?? { name: q.name, position: q.position, school: q.school }]));
+    const { own, drafts, settings } = fromOldLocal(file.data, published, 'v_me', choices);
 
     it('is told from a file of somebody\x27s own work', () => {
         expect(isOldLocal(file.data)).toBe(true);
@@ -29,8 +37,43 @@ describe('a file of the old local app', { timeout: 30_000 }, () => {
         expect(Object.keys(own.players)).toEqual(['p_zednewco']);
     });
 
-    it('leaves out a chart naming somebody it cannot match for certain', () => {
-        expect(Object.keys(own).filter(p => p.includes('/charts/'))).toEqual([]);
+    const slotsOf = docs => Object.values(docs).flatMap(d => d.s ?? []).filter(Boolean).length;
+    const fileChart = (stage, kind) => JSON.parse(Object.entries(file.data).find(([k]) => k.endsWith(`/charts/${stage}/${kind}`))[1]);
+
+    it('asks about those without a perfect match, and about nobody twice', () => {
+        expect(asked.length).toBeGreaterThan(50);
+        expect(new Set(asked.map(q => q.at)).size).toBe(asked.length);
+    });
+
+    const chartsIn = own => Object.keys(own).filter(p => p.includes('/charts/'))
+        .map(p => p.split('/').filter((_, i) => i === 3 || i === 6).join(' ')).sort();
+
+    it('takes the chart they changed, rows and reserve, and not the one as published', () => {
+        const out = fromOldLocal(file.data, published, 'v_me', choices);
+        expect(out.questions).toEqual([]);
+        expect(chartsIn(out.own)).toEqual(['rosterState bands', 'rosterState rows']);
+    });
+
+    it('takes every place of both charts where both differ, reserve and cuts along', () => {
+        // Somebody published has moved on: one free agency row is empty there.
+        const moved = structuredClone(published);
+        const rows = moved['seasons/s_2026/charts/fa_state_v1/scopes/official/rows'];
+        Object.values(rows).find(r => r.s?.some(Boolean)).s = [];
+        const out = fromOldLocal(file.data, moved, 'v_me', choices).own;
+        expect(chartsIn(out)).toEqual(['fa_state_v1 bands', 'fa_state_v1 rows', 'rosterState bands', 'rosterState rows']);
+        for (const [path, docs] of Object.entries(out).filter(([p]) => p.includes('/charts/'))) {
+            const [, stage, kind] = /charts\/([^/]+)\/scopes\/v_me\/(rows|bands)/.exec(path);
+            expect([path, slotsOf(docs)]).toEqual([path, slotsOf(fileChart(stage, kind))]);
+        }
+    });
+
+    it('leaves out only the player left out, not the chart holding them', () => {
+        const all = fromOldLocal(file.data, published, 'v_me', choices).own;
+        const [path, docs] = Object.entries(all).find(([p]) => p.includes('rosterState') && p.endsWith('/rows'));
+        const there = id => JSON.stringify(docs).includes(`"${id}"`);
+        const gone = asked.find(q => there(typeof choices[q.at] === 'string' ? choices[q.at] : q.at));
+        const out = fromOldLocal(file.data, published, 'v_me', { ...choices, [gone.at]: null }).own;
+        expect(slotsOf(out[path])).toBe(slotsOf(docs) - 1);
     });
 
     it('keeps their draft, two picks', () => {
@@ -48,7 +91,7 @@ describe('a file of the old local app', { timeout: 30_000 }, () => {
     });
 
     it('says what was taken and what was not', () => {
-        expect(fromOldLocal(file.data, published, 'v_me').taken).toMatch(/1 board, 1 tag.*a draft with 2 picks.*Not taken: corrections.*does not name for certain/);
+        expect(fromOldLocal(file.data, published, 'v_me', choices).taken).toMatch(/1 board, 1 tag.*a draft with 2 picks.*Not taken: corrections/);
     });
 
     const get = (data, key) => JSON.parse(data[key]);
@@ -71,6 +114,35 @@ describe('a file of the old local app', { timeout: 30_000 }, () => {
         const key = `db_boards/${boardOf('dan')}/entries`;
         data[key] = JSON.stringify(Object.fromEntries(Object.entries(get(data, key)).map(([id, e]) => [id, { ...e, e: e.e + 6_000 }])));
         expect(fromOldLocal(data, published, 'v_me').own['boards/b_2026_dan/entries']).toBeUndefined();
+    });
+
+    it('takes their own chart, not the official one the file also holds', () => {
+        const data = { ...file.data };
+        Object.entries(file.data).filter(([k]) => k.includes('/charts/rosterState/')).forEach(([k, v]) => {
+            const [chart, kind] = k.split(/\/(?=(?:rows|bands)$)/);
+            delete data[k];
+            data[`${chart}/scopes/local/${kind}`] = v;
+            data[`${chart}/scopes/official/${kind}`] = '{}';
+        });
+        expect(chartsIn(fromOldLocal(data, published, 'v_me', choices).own)).toEqual(['rosterState bands', 'rosterState rows']);
+    });
+
+    it('asks once about a person it also names without an id, and stores the answer', () => {
+        const data = { ...file.data };
+        const key = Object.keys(data).find(k => k.endsWith('/charts/rosterState/rows'));
+        const rows = get(data, key);
+        const slot = Object.values(rows).flatMap(r => r.s).find(s => s?.n?.endsWith('Nygra'));
+        const { i: held } = slot;
+        slot.n = get(data, 'db_players')[held].n;
+        delete slot.i;
+        data[key] = JSON.stringify(rows);
+        const named = JSON.parse(withOwnIds(JSON.stringify({ format: 'draftboard-session', version: 1, data }))).data;
+        const { [held]: _open, ...rest } = choices;
+        const asking = fromOldLocal(named, published, 'v_me', rest).questions;
+        expect(asking.filter(q => q.name.endsWith('Nygra')).map(q => q.at)).toEqual([held]);
+        const out = fromOldLocal(named, published, 'v_me', choices).own;
+        const taken = out['seasons/s_2026/charts/rosterState/scopes/v_me/rows'];
+        expect(Object.values(taken).flatMap(r => r.s).filter(Boolean).map(s => s.i)).toContain(choices[held]);
     });
 
     it('takes a board rewritten in one go a day later as theirs, all of it', () => {
