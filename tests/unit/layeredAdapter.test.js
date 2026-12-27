@@ -229,6 +229,37 @@ const shared = over => ({
     watch: () => () => {},
     ...over,
 });
+describe('the chain the app builds, over a store it may write', () => {
+    const chain = () => {
+        const store = createMemoryAdapter();
+        return { store, repository: createRepository(createLayeredAdapter(store, { canWrite: () => true })) };
+    };
+
+    it('ignores a file from before 22 December, unsent writes and all', async () => {
+        localStorage.setItem('db_own_firebase_v1', JSON.stringify({
+            mine: { players: { p1: { n: 'Old' } } },
+            unsent: [{ collection: 'players', id: 'p1', doc: { n: 'Old' } }],
+        }));
+        const { store, repository } = chain();
+        await repository.start();
+        await repository.ready('players');
+        expect(repository.get('players', 'p1')).toBeFalsy();
+        expect(repository.syncState().state).toBe('saved');
+        expect(store.dump().players ?? {}).toEqual({});
+    });
+
+    it('keeps both halves of two patches to one record', async () => {
+        const { store, repository } = chain();
+        await repository.set('players', 'p1', { n: 'Both' });
+        await Promise.all([
+            repository.commit('players', [{ id: 'p1', doc: { s: 'Miami' }, merge: true }]),
+            repository.commit('players', [{ id: 'p1', doc: { p: 'OT' }, merge: true }]),
+        ]);
+        expect(store.dump().players.p1).toEqual({ n: 'Both', s: 'Miami', p: 'OT' });
+        expect(repository.get('players', 'p1')).toMatchObject({ s: 'Miami', p: 'OT' });
+    });
+});
+
 describe('a browser that gives no storage', () => {
     it('lets the app start where the browser gives no storage at all', async () => {
         const blocked = vi.spyOn(globalThis.localStorage, 'getItem').mockImplementation(() => {

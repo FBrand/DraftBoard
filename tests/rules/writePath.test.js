@@ -101,9 +101,11 @@ describe('the shared write path, against the rules', () => {
         await seed({ 'draft_state/s1': { o: 'ryan' } });
         const db = database('dan');
         const dan = await client('dan', db);
+        await dan.ready('draft_state');
         await dan.commitMany([{ collection: 'draft_state', id: 's1', doc: { o: 'dan' }, merge: true }]);
         expect(dan.syncState()).toMatchObject({ state: 'failed', refused: 1 });
         expect(await stored('draft_state', 's1')).toEqual({ o: 'ryan' });
+        expect(dan.get('draft_state', 's1'), 'a refused write is not shown as stored').toEqual({ o: 'ryan' });
 
         await device.settled();
         const reloaded = await client('dan', db);
