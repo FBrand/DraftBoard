@@ -53,7 +53,7 @@ async function offered(browser, base, files) {
         let before = '', now = await read();
         while (JSON.stringify(now) !== before) {
             before = JSON.stringify(now);
-            await page.waitForTimeout(3000);
+            await page.waitForTimeout(1000);
             now = await read();
         }
         return now;
