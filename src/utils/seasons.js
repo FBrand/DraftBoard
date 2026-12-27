@@ -3,7 +3,7 @@
  * Starting and leaving one is seasonChange.js, so that everybody who only asks
  * does not load what changing needs.
  */
-import { AUTHORS, SEASONS, SETTINGS, allOf, patch, setSetting } from './records';
+import { AUTHORS, SEASONS, SETTINGS, allOf, joinMembers, patch, readMembers, setSetting } from './records';
 import { authorFields, seasonFields } from '../data/fieldNames';
 import { repository } from '../data/repository';
 import { setSeasonSource } from './appSettings';
@@ -60,6 +60,16 @@ export function workingSeason() {
     // Somebody who is no expert keeps the season they work in to themselves.
     const own = repository.isExpert() ? theirs : ownSeason() ?? theirs;
     return listSeasons().find(s => s.id === own) ?? showSeason();
+}
+
+/** An expert working in a season without being on its list is put on it. */
+export async function joinSeasonList() {
+    const me = repository.identity();
+    if (!repository.isExpert() || !repository.get(AUTHORS, me)) return;
+    const season = workingSeason();
+    if (!season) return;
+    const list = await readMembers(season.id);
+    if (list && list[me] !== true) await joinMembers(season.id, me);
 }
 
 const OWN_KEY = 'own_season_v1';

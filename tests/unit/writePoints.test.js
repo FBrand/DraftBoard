@@ -33,6 +33,7 @@ describe('one writing point per record', () => {
     it.each([
         ['seasons, boards, people and settings',
             "BOARDS_COLLECTION|BOARDS|SEASONS|SETTINGS|AUTHORS|AUTHOR_NAMES|EMAIL2AUTHOR|ADMINS", 'src/utils/records.js'],
+        ['who is in a season', 'membersPath\\(', 'src/utils/records.js'],
         ['players', "PLAYERS|'players'", 'src/utils/playerRegistry.js'],
         ['season setup', 'setupPath\\(|listPath\\(', 'src/data/setupStore.js'],
         ['entries', 'entriesPath\\(', 'src/data/boardEntries.js'],

@@ -89,16 +89,59 @@ const now = items => repository.commitNow(items).catch((err) => {
 const label = (authorId, deactivated) => (authorId ? [item(AUTHORS, authorFields, authorId, { deactivated })] : []);
 
 /** An invite, for whoever has none; `authorId`: theirs, where they signed in before. */
+/** Who is in a season, uid -> true or false in one document: rules cannot list a collection. */
+export const membersPath = seasonId => `seasons/${seasonId}/members`;
+const MEMBERS = 'all';
+
+const member = (seasonId, uid, isIn) =>
+    ({ collection: membersPath(seasonId), id: MEMBERS, doc: { [uid]: isIn }, merge: true });
+
+/** The list as stored now, or null where it could not be read. */
+export async function readMembers(seasonId) {
+    const path = membersPath(seasonId);
+    await (repository.hasRead(path)
+        ? repository.reread(path, { quiet: true })
+        : repository.ready(path, { quiet: true })).catch(() => {});
+    return repository.loadFailed(path) ? null : repository.get(path, MEMBERS) ?? {};
+}
+
+export const joinMembers = (seasonId, uid) =>
+    repository.commit(membersPath(seasonId), [{ id: MEMBERS, doc: { [uid]: true }, merge: true }]);
+
+/** An expert's working season and both lists, which change together. */
+const move = (uid, from, to) => [
+    ...(oneOf(AUTHORS, 'author', uid) ? [item(AUTHORS, authorFields, uid, { season: to })] : []),
+    ...(from && from !== to ? [member(from, uid, false)] : []),
+    member(to, uid, true),
+];
+
+export const moveToSeason = (uid, from, to) => repository.commitMany(move(uid, from, to));
+
+/** Back to an earlier season, done now or not at all; `hide` takes the one left with it. */
+export const leaveSeason = (uid, from, to, { hide }) => now([
+    ...move(uid, from, to),
+    ...(hide ? [item(SEASONS, seasonFields, from, { status: 'scrapped' })] : []),
+]);
+
+/** False wherever they are listed, so that somebody removed holds no season. */
+async function unlisted(uid) {
+    if (!uid) return [];
+    const lists = await Promise.all(allOf(SEASONS, 'season').map(async s => [s.id, await readMembers(s.id)]));
+    // A list that cannot be read does not keep their access in place.
+    return lists.filter(([, list]) => list?.[uid] === true).map(([id]) => member(id, uid, false));
+}
+
 export const invitePerson = (email, by, authorId) => now([
     { collection: EMAIL2AUTHOR, id: email, doc: { invitedBy: by, invitedAt: new Date().toISOString() }, ifAbsent: true },
     ...label(authorId, null),
 ]);
 
 /** Takes the invite, and the admin entry with it so a later invite does not restore that. */
-export const revokePerson = (email, authorId) => now([
+export const revokePerson = async (email, authorId) => now([
     { collection: EMAIL2AUTHOR, id: email, doc: null },
     { collection: ADMINS, id: email, doc: null },
     ...label(authorId, true),
+    ...await unlisted(authorId),
 ]);
 
 export const makeAdmin = (email, admin, by) => now([admin

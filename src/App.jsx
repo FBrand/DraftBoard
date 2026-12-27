@@ -14,7 +14,7 @@ import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import ManageExpertsModal from './components/ManageExpertsModal';
 import { followSignedInSeason } from './utils/playerRegistry';
-import { currentSeason, viewedSeason, setViewedSeason } from './utils/seasons';
+import { currentSeason, joinSeasonList, viewedSeason, setViewedSeason } from './utils/seasons';
 import { createBoard, hasSharedBoard } from './utils/boardRegistry';
 import { invalidateBoards } from './hooks/useBoardRankings';
 import { editRefusal } from './utils/permissions';
@@ -153,6 +153,7 @@ function App() {
   React.useEffect(() => {
     if (loading || !authUser) return;
     followSignedInSeason().then(() => {
+      joinSeasonList().catch(() => {});
       // Signed in on an open page and found to work in another season than the
       // one it loaded: stages would disagree about which season this is.
       const mine = viewedSeason()?.id;

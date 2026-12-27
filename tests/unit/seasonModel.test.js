@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
  * the database a stand-in. Charts and markers here load when somebody asks,
  * and a collection an unknown person may not read is refused, as it is live.
  */
-const fake = vi.hoisted(() => ({ db: {}, who: null, watchers: new Set(), scopes: new Map() }));
+const fake = vi.hoisted(() => ({ db: {}, who: null, watchers: new Set(), scopes: new Map(), sent: [], refuse: null }));
 
 vi.mock('../../src/data/backend', async () => {
     const { createLayeredAdapter } = await import('../../src/data/layeredAdapter');
@@ -31,7 +31,13 @@ vi.mock('../../src/data/backend', async () => {
         set: (path, id, doc) => write([{ path, id, doc }]),
         remove: (path, id) => write([{ path, id, doc: null }]),
         commit: (path, changes) => write(changes.map(c => ({ path, ...c }))),
-        commitMany: items => write(items),
+        commitMany: (items) => { fake.sent.push(items); return write(items); },
+        async commitNow(items) {
+            if (fake.refuse) throw fake.refuse;
+            fake.sent.push(items);
+            await write(items);
+            return items;
+        },
         async clear() {},
         async collections() { return Object.keys(fake.db); },
         scope(path, field, value) { if (field) scopes.set(path, [field, value]); else scopes.delete(path); },
@@ -81,6 +87,8 @@ const chart = name => ({
 beforeEach(() => {
     globalThis.resetStorage();
     fake.scopes.clear();
+    fake.sent = [];
+    fake.refuse = null;
     fake.who = 'me';
     fake.db = {
         seasons: { s_2026: { y: 2026, t: 'open' } },
@@ -316,6 +324,110 @@ describe('a season everybody has left', () => {
         fake.db.seasons.s_2027.t = 'scrapped';
         fake.db.settings.show.s = 's_2026';
         expect((await pageLoad()).allBoards().map(b => b.id)).toEqual(['b_old']);
+    });
+});
+
+describe('who is in a season', () => {
+    const list = season => fake.db[`seasons/${season}/members`]?.all;
+    const listWrites = () => fake.sent.flat().filter(i => i.path?.endsWith('/members'));
+    const two = () => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
+        fake.db.authors = { me: { n: 'Me', w: 's_2027' }, other: { n: 'Other', w: 's_2027' } };
+    };
+
+    it('changes with the working season, in one write', async () => {
+        const app = await pageLoad();
+        await app.startSeason(2027);
+        await settle();
+        const move = fake.sent.find(items => items.some(i => i.path === 'authors'));
+        expect(move.map(i => [i.path, i.doc])).toEqual([
+            ['authors', { w: 's_2027' }],
+            ['seasons/s_2026/members', { me: false }],
+            ['seasons/s_2027/members', { me: true }],
+        ]);
+    });
+
+    it('gains an expert found working without being on it, and a second start writes nothing', async () => {
+        two();
+        await (await pageLoad()).joinSeasonList();
+        await settle();
+        expect(list('s_2027')).toEqual({ me: true });
+        fake.sent = [];
+        await (await pageLoad()).joinSeasonList();
+        await settle();
+        expect(listWrites()).toEqual([]);
+    });
+
+    it('gains nobody who is no expert', async () => {
+        two();
+        fake.who = null;
+        await (await pageLoad()).joinSeasonList();
+        await settle();
+        expect(listWrites()).toEqual([]);
+    });
+
+    it('keeps everything where hiding the season is refused', async () => {
+        two();
+        fake.db.settings.show.s = 's_2026';
+        fake.db.authors.other.w = 's_2026';
+        fake.db['seasons/s_2027/members'] = { all: { me: true, other: true } };
+        fake.db[rows('rosterState', 's_2027', 'official')] = { te: { order: 0, l: 'TE', s: [{ n: 'Kelce' }] } };
+        const app = await pageLoad();
+        app.writeChart('rosterState', 's_2027', chart('Rice'));
+        await settle();
+        fake.refuse = Object.assign(new Error('no'), { code: 'permission-denied' });
+        expect(await app.scrapSeason()).toEqual({
+            ok: false, reason: 'not-hidden',
+            message: 'The database did not allow it. Nothing was changed. In this season: Other.',
+        });
+        await settle();
+        expect(fake.db.seasons.s_2027.t).toBe('open');
+        expect(fake.db.authors.me.w).toBe('s_2027');
+        expect(await names('rosterState', 's_2027', 'me')).toEqual(['Rice']);
+        expect(await names('rosterState', 's_2027', 'official')).toEqual(['Kelce']);
+    });
+
+    describe('starting a season again after a scrap that broke off', () => {
+        const official = () => names('rosterState', 's_2027', 'official');
+        const mine = () => names('rosterState', 's_2027', 'me');
+        const left = (members) => {
+            fake.db.seasons.s_2027 = { y: 2027, t: 'scrapped' };
+            fake.db.authors.me.w = 's_2026';
+            if (members) fake.db['seasons/s_2027/members'] = { all: members };
+            for (const who of ['official', 'me']) {
+                fake.db[rows('rosterState', 's_2027', who)] = { te: { order: 0, l: 'TE', s: [{ n: 'Rice' }] } };
+            }
+            fake.db.players.p2 = { n: 'Rashee Rice', p: 'WR', z: ['s_2027'], y: 2027, k: 3 };
+            fake.db.draft_state.s_2027 = { o: null };
+        };
+
+        it('clears the official charts, the picks and, where I am listed as gone, mine', async () => {
+            left({ me: false });
+            await (await pageLoad()).startSeason(2027);
+            await settle();
+            expect(await official()).not.toContain('Rice');
+            expect(await mine()).not.toContain('Rice');
+            expect(fake.db.players.p2.k ?? null).toBeNull();
+        });
+
+        it('keeps mine where nothing says I left', async () => {
+            left(null);
+            await (await pageLoad()).startSeason(2027);
+            await settle();
+            expect(await official()).not.toContain('Rice');
+            expect(await mine()).toContain('Rice');
+        });
+
+        it('clears nothing in a season others are still in', async () => {
+            left({ me: false });
+            fake.db.seasons.s_2027.t = 'open';
+            fake.db.seasons.s_2025 = { y: 2025, t: 'open' };
+            fake.db.authors.me.w = 's_2025';
+            await (await pageLoad()).startSeason(2027);
+            await settle();
+            expect(await official()).toEqual(['Rice']);
+            expect(fake.db.players.p2.k).toBe(3);
+        });
     });
 });
 
