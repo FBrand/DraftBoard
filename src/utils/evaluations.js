@@ -225,6 +225,9 @@ export async function openEvaluations(playerIds) {
     return read.every(Boolean);
 }
 
+/** Reads what an export of these players needs first. False: it could not. */
+export const remarksRead = async (ownerId, user, playerIds) => !readsStoredRemarks(ownerId, user) || openEvaluations(playerIds);
+
 /** One owner's remarks, including any written under a record since merged in. */
 function docFor(playerId, ownerId) {
     const docs = [playerId, ...mergedIds(playerId)]

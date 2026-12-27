@@ -32,7 +32,7 @@ import { listSeasons, currentSeason } from '../utils/seasons';
 import { followAdmins, followInvites, isAdminEmail } from '../utils/people';
 import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
-import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations, remarkPaths, readsStoredRemarks } from '../utils/evaluations';
+import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations, remarkPaths, remarksRead } from '../utils/evaluations';
 import { downloadText } from '../utils/download';
 import { readCsvFile } from '../utils/csvFile';
 import useStoreChanges from '../hooks/useStoreChanges';
@@ -471,7 +471,7 @@ export default function ScoutingView({ players }) {
         // Remarks are loaded per player, and only the cards looked at have been:
         // on a shared build one read for each player on the board.
         // Not `isExpert`: an expert whose access is unconfirmed has stored ones.
-        if (readsStoredRemarks(ownerId, getCurrentUser()) && !await openEvaluations(effectivePlayers.map(p => p.id))) {
+        if (!await remarksRead(ownerId, getCurrentUser(), effectivePlayers.map(p => p.id))) {
             setToast({ message: 'Your remarks could not be read, so nothing was exported. Try again when online.', tone: 'error' });
             return;
         }

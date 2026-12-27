@@ -89,6 +89,24 @@ describe('a visitor\x27s season, and the experts\x27', () => {
         expect(fake.db.seasons.s_2027).toMatchObject({ t: 'open', m: true });
     });
 
+    it('counts no year the experts removed: theirs there stays, and there is one of it', async () => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'scrapped', m: true, c: 'x' };
+        let app = await boot();
+        await app.startSeason(2027);
+        await tick();
+        const of2027 = () => app.listSeasons().filter(s => s.year === 2027);
+        expect(of2027().map(s => !!s.madeHere)).toEqual([true]);
+
+        // The experts start it again, and remove it again.
+        experts2027();
+        app = await boot();
+        expect(of2027().map(s => !!s.madeHere)).toEqual([false]);
+        fake.db.seasons.s_2027 = { ...fake.db.seasons.s_2027, t: 'scrapped' };
+        fake.db.settings.show = { ...fake.db.settings.show, s: 's_2026' };
+        app = await boot();
+        expect(of2027().map(s => !!s.madeHere)).toEqual([true]);
+    });
+
     it('moves with the show again after rolling back to it', async () => {
         let app = await boot();
         await app.startSeason(2027);

@@ -3,6 +3,7 @@ import { createLayeredAdapter } from '../../src/data/layeredAdapter';
 import { createRepository } from '../../src/data/repository';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
 import { device } from '../../src/data/device';
+import { createDeviceStore } from '../../src/data/deviceStore';
 import { disk, leaveQueued, memoryBacking } from '../support/memoryBacking';
 
 /** What storeAdapter.test.js does not cover: following, private writes, the saved file. */
@@ -236,6 +237,15 @@ describe('a browser that gives no storage', () => {
 
         await expect(createRepository(createLayeredAdapter(createMemoryAdapter())).start()).resolves.not.toThrow();
         blocked.mockRestore();
+    });
+
+    it('starts and says so where the browser database cannot be read', async () => {
+        const blocked = () => { throw Object.assign(new Error('blocked'), { name: 'SecurityError' }); };
+        const device = createDeviceStore({ readAll: blocked, read: blocked, write: blocked }, { notes: blocked });
+        const repo = createRepository(createLayeredAdapter(createMemoryAdapter(), { device }), { device });
+        await repo.start();
+        expect(repo.syncState()).toMatchObject({ state: 'failed', unread: true });
+        expect(repo.syncState().advice).toMatch(/could not be read/);
     });
 
 });
