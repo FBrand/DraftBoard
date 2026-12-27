@@ -131,7 +131,8 @@ describe('entering a season', () => {
             app = await pageLoad();
             expect((await app.scrapSeason()).scrapped).toBe(scrapped);
             await settle();
-            // Rolling back wipes this person's roster and free agency.
+            // Rolling back wipes this person's roster and free agency, of that year only.
+            expect(await names('rosterState', 's_2026', 'me')).toEqual(['Kelce']);
             expect(await names('rosterState', 's_2027', 'me')).toEqual([]);
             expect(await names('fa_state_v1', 's_2027', 'me')).toEqual([]);
 

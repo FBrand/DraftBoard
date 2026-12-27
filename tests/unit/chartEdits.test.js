@@ -58,6 +58,15 @@ describe('rows', () => {
     });
 });
 
+describe('fewer spots', () => {
+    it('hide nobody: whoever no longer fits the 53 stays in the row', () => {
+        const fewer = setSpots(chart({ cb: [slot('Aldo'), slot('Brice')] }, {
+            positionConfig: { offense: [], defense: [{ id: 'cb', label: 'CB.L', slots53: 2 }] },
+        }), 'cb', 1);
+        expect(tidy(fewer).depthChart.cb.filter(Boolean).map(s => s.name)).toEqual(['Aldo', 'Brice']);
+    });
+});
+
 describe('placing', () => {
     const al = { name: 'Al', position: 'CB', rosterRow: 'CB.L', playerId: 'p' };
 
