@@ -8,7 +8,7 @@ import { readEverything } from '../data/everything';
 import { answers, backToLive, keepFileData, showingFile } from '../data/restored';
 import { isExpertNow } from '../data/sessionRecords';
 import { backupCopy } from '../data/backupCopy';
-import { ownedKeys, isSettingKey } from './appStorage';
+import { ownedKeys, isSettingKey, writeSettings } from './appStorage';
 
 export const FILE_VERSION = 2;
 
@@ -119,14 +119,13 @@ export async function takeBackup(parsed, { useData = false, remote = repository.
 
     const fromFile = !expert && Object.keys(data).length > 0 && (useData || !await answers(remote));
     const kept = new Set(puts.map(p => JSON.stringify(p.key)));
-    await device.write([...gone.filter(g => !kept.has(JSON.stringify(g.key))), ...puts]);
-    if (device.problem()) throw new Error('The file could not be stored (is the browser full?).');
+    if (!await repository.replaceOwn([...gone.filter(g => !kept.has(JSON.stringify(g.key))), ...puts])) {
+        throw new Error('The file could not be stored (is the browser full?).');
+    }
     if (fromFile && !await keepFileData(rename(data), { at: parsed.exportedAt, chosen: useData })) {
         throw new Error('Your changes were taken. The file\'s data could not be stored (is the browser full?).');
     }
 
-    Object.entries(theirs ? {} : parsed.settings ?? {}).filter(([k, v]) => isSettingKey(k) && typeof v === 'string').forEach(([k, v]) => {
-        try { localStorage.setItem(k, v); } catch { /* a setting that cannot be kept is a setting at its default */ }
-    });
+    writeSettings(Object.entries(theirs ? {} : parsed.settings ?? {}).filter(([k, v]) => isSettingKey(k) && typeof v === 'string'));
     return { fromFile };
 }

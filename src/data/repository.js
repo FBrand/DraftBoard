@@ -896,6 +896,17 @@ export function createRepository(adapter, { device = browser } = {}) {
     }
 
     /**
+     * Own work and drafts written in bulk, from a file or under another name:
+     * `[{key, doc} | {key, gone}]`, all or none. False where it was not stored.
+     * Callers reload afterwards.
+     */
+    async function replaceOwn(changes) {
+        await device.write(changes);
+        adapter.recall?.();
+        return !device.problem();
+    }
+
+    /**
      * Removes what this person holds that `match(path, id)` names, and leaves
      * what is published as it is. Where the two are not kept apart, the store is
      * theirs.
@@ -1243,7 +1254,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, published, readAt, collections, loadFailed, isLive, canSignIn, follow, get, all,
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, clear, subscribe, invalidate,
-        start, onWriteError, onSyncChange, syncState, retryNow, adapter,
+        start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
         identity, newAuthorId, isExpert, isQueued, isLanded, hasUnread,
     };
 }

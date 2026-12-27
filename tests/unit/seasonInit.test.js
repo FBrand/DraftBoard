@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { initialiseSeason, isInitialised, forgetSeason, setupPath } from '../../src/utils/seasonInit';
+import { initialiseSeason, isInitialised, forgetSeason } from '../../src/utils/seasonInit';
+import { setupPath } from '../../src/data/setupStore';
 import { readStage, writeStage } from '../../src/data/stageStore';
 import { readChart, writeChart, openDepthCharts } from '../../src/data/depthChartStore';
 import { readDraft } from '../../src/data/draftStore';

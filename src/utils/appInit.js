@@ -9,7 +9,7 @@ import { backToLive } from '../data/restored';
  * afterwards and see what is published.
  */
 export async function wipeAppData() {
-    await device.write(device.records().map(r => ({ key: r.key, gone: true })));
+    await repository.replaceOwn(device.records().map(r => ({ key: r.key, gone: true })));
     ownedKeys().forEach(k => {
         try { localStorage.removeItem(k); } catch { /* ignore */ }
     });

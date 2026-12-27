@@ -66,6 +66,9 @@ export function renamer(map, label) {
     };
 }
 
+/** `doc` with only the fields named: what a document from a file may bring. */
+export const only = (doc, keys) => Object.fromEntries(Object.entries(doc ?? {}).filter(([k]) => keys.has(k)));
+
 /** A player's registry record. `id` is the key and is never in the body. */
 export const playerFields = renamer({
     name: 'n',

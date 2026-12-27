@@ -5,7 +5,7 @@ import { remarksPath } from '../../src/utils/evaluations';
 import { entriesPath } from '../../src/data/boardEntries';
 import { rowsPath, bandsPath, accessPath } from '../../src/data/depthChartStore';
 import { stagesPath } from '../../src/data/stageStore';
-import { setupPath } from '../../src/utils/seasonInit';
+import { setupPath } from '../../src/data/setupStore';
 import { hiddenPath } from '../../src/data/prospectStore';
 
 /**

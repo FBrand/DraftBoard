@@ -21,7 +21,7 @@ import { createDocSet } from './docSet';
 import { repository } from './repository';
 import { canonicalId } from '../utils/playerRegistry';
 import { markSeason } from '../utils/seasonPlayers';
-import { rowFields, slotFields } from './fieldNames';
+import { only, rowFields, slotFields } from './fieldNames';
 
 /**
  * A slot list, short names in the store and long ones in the app.
@@ -112,8 +112,24 @@ export const chartVisibility = (stage, seasonId, scopeId = myScope()) =>
 
 export function setChartVisibility(stage, seasonId, visibility) {
     const me = myScope();
-    if (me == null || !seasonId) return;
-    repository.set(accessPath(seasonId), accessId(stage, me), { v: visibility, o: me });
+    if (me == null || !seasonId) return undefined;
+    return repository.set(accessPath(seasonId), accessId(stage, me), { v: visibility, o: me });
+}
+
+/** Whether anybody has said who may see this person's chart. */
+export const visibilitySaid = (stage, seasonId) => !!repository.get(accessPath(seasonId), accessId(stage, myScope()));
+
+const ROW_KEYS = new Set([...Object.values(rowFields.map), 'order']);
+const SLOT_KEYS = new Set(Object.values(slotFields.map));
+const BAND_KEYS = { meta: new Set(['v']), stamp: new Set(['by', 'at']) };
+
+/** Rows or bands as stored, from a file. */
+export function putChart(path, docs) {
+    return repository.commit(path, Object.entries(docs).map(([id, doc]) => {
+        const out = only(doc, path.endsWith('/rows') ? ROW_KEYS : BAND_KEYS[id] ?? new Set(['s']));
+        if (Array.isArray(out.s)) out.s = out.s.map(slot => slot && only(slot, SLOT_KEYS));
+        return { id, doc: out };
+    }));
 }
 
 /** Lists a chart of this person's own, so that others can be offered it. */

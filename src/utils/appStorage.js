@@ -41,6 +41,13 @@ export function isOwnedKey(key) {
 }
 
 /** The settings PRESENT right now. */
+/** Settings taken from a file. One that cannot be kept is at its default. */
+export function writeSettings(entries) {
+    entries.forEach(([key, value]) => {
+        try { localStorage.setItem(key, value); } catch { /* full */ }
+    });
+}
+
 export function ownedKeys() {
     return EXACT.filter((k) => {
         try { return localStorage.getItem(k) !== null; } catch { return false; }

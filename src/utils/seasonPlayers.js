@@ -9,8 +9,9 @@
  */
 import { repository } from '../data/repository';
 import { readHidden } from '../data/prospectStore';
-import { byId, canonicalId, loadRegistry, PLAYERS } from './playerRegistry';
-import { playerFields, seasonFields } from '../data/fieldNames';
+import { byId, canonicalId, loadRegistry, patchPlayers, PLAYERS } from './playerRegistry';
+import { seasonFields } from '../data/fieldNames';
+import { writeSetup } from '../data/setupStore';
 
 const listPath = seasonId => `seasons/${seasonId}/setup`;
 // view(): this browser's own list is there before the season's lists have been read.
@@ -28,7 +29,7 @@ function markOwn(ids, seasonId, cast) {
     const add = list => [...new Set([...(list ?? []), ...ids])];
     const used = add(held.used), pool = cast ? add(held.pool) : held.pool ?? [];
     if (used.length === (held.used?.length ?? 0) && pool.length === (held.pool?.length ?? 0)) return;
-    repository.commit(listPath(seasonId), [{ id: 'cast', doc: { used, pool }, merge: true }]);
+    writeSetup(seasonId, 'cast', { used, pool }, { merge: true });
 }
 
 export function markSeason(ids, seasonId, { cast = false } = {}) {
@@ -42,9 +43,9 @@ export function markSeason(ids, seasonId, { cast = false } = {}) {
         const patch = {};
         if (!record.usedIn?.includes(seasonId)) patch.usedIn = [...(record.usedIn ?? []), seasonId];
         if (cast && !record.inPools?.includes(seasonId)) patch.inPools = [...(record.inPools ?? []), seasonId];
-        if (Object.keys(patch).length) changes.push({ id: record.id, doc: playerFields.lean(patch), merge: true });
+        if (Object.keys(patch).length) changes.push({ id: record.id, patch });
     });
-    if (changes.length) repository.commit(PLAYERS, changes);
+    patchPlayers(changes);
 }
 
 /** Takes a player out of a season's pool; his record and its loading stay. */
@@ -52,11 +53,7 @@ export function leaveSeason(id, seasonId) {
     // For anybody else the removal list (prospect_hidden) is the whole record of it.
     const record = id && repository.isExpert() ? byId(id) : null;
     if (!seasonId || !record?.inPools?.includes(seasonId)) return;
-    repository.commit(PLAYERS, [{
-        id: record.id,
-        doc: playerFields.lean({ inPools: record.inPools.filter(s => s !== seasonId) }),
-        merge: true,
-    }]);
+    patchPlayers([{ id: record.id, patch: { inPools: record.inPools.filter(s => s !== seasonId) } }]);
 }
 
 /**

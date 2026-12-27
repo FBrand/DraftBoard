@@ -14,7 +14,7 @@ import { entriesPath } from './boardEntries';
 import { accessPath, bandsPath, rowsPath } from './depthChartStore';
 import { stagesPath } from './stageStore';
 import { hiddenPath } from './prospectStore';
-import { setupPath } from '../utils/seasonInit';
+import { setupPath } from './setupStore';
 import { remarksPath } from '../utils/evaluations';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 

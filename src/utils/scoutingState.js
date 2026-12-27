@@ -25,7 +25,7 @@
  */
 import { readEntries, writeEntries, hasEntries, openBoardEntries } from '../data/boardEntries';
 import { boardById } from './boardRegistry';
-import { BOARDS_COLLECTION } from './records';
+import { BOARDS_COLLECTION, patch } from './records';
 import { canEdit } from './permissions';
 import { repository } from '../data/repository';
 import { entriesPath } from '../data/boardEntries';
@@ -100,7 +100,7 @@ export function saveState(boardId, state) {
         // Through the board's own field map, or this writes `seeded` in full
         // beside the short names everything else in the document uses — and
         // then boardFields.fat would not know to read it back.
-        repository.update(BOARDS_COLLECTION, boardId, boardFields.lean({ seeded: true }));
+        patch(BOARDS_COLLECTION, boardFields, boardId, { seeded: true });
     }
 }
 

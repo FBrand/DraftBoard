@@ -20,12 +20,11 @@ import { repository } from './repository';
 import { identityKey } from '../utils/nameMatcher';
 
 import { byId, canonicalId } from '../utils/playerRegistry';
-import { entryFields, boardFields } from './fieldNames';
-import { BOARDS_COLLECTION as BOARDS } from '../utils/records';
+import { entryFields, boardFields, only } from './fieldNames';
+import { BOARDS_COLLECTION as BOARDS, item } from '../utils/records';
 import { markSeason } from '../utils/seasonPlayers';
 
 // Written onto the stored document, which is already in short form.
-const ENTRIES_STAMP = boardFields.map.entriesStampedAt;
 
 /**
  * One board's entries, at a path of their own.
@@ -223,14 +222,20 @@ export function writeEntries(boardId, entries) {
     // not stamp, so it does not wake anybody up.
     // By an expert only: nobody else reads a visitor's stamp, and writing it would
     // leave them a private copy of the board's record.
-    if (!theirs && repository.get(BOARDS, boardId)) {
-        items.push({
-            collection: BOARDS,
-            id: boardId,
-            doc: { [ENTRIES_STAMP]: Date.now() },
-            merge: true,
-        });
-    }
+    if (!theirs && repository.get(BOARDS, boardId)) items.push(boardStamp(boardId));
+    return repository.commitMany(items);
+}
+
+const boardStamp = boardId => item(BOARDS, boardFields, boardId, { entriesStampedAt: Date.now() });
+
+const ENTRY_KEYS = new Set(Object.values(entryFields.map));
+
+/** Entries as stored, from a file: written as a save writes them, the board told. */
+export function putEntries(boardId, docs) {
+    const path = entriesPath(boardId);
+    const items = Object.entries(docs).map(([id, doc]) => ({ collection: path, id, doc: only(doc, ENTRY_KEYS) }));
+    markSeason(Object.keys(docs), repository.get(BOARDS, boardId)?.[boardFields.map.seasonId], { cast: true });
+    if (repository.get(BOARDS, boardId)) items.push(boardStamp(boardId));
     return repository.commitMany(items);
 }
 

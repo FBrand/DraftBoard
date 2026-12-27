@@ -7,7 +7,7 @@
 // list here, which quietly stopped naming the scouting boards the moment a
 // board's key became its id — so a session file was being written with no
 // boards in it at all.
-import { ownedKeys, isOwnedKey } from './appStorage';
+import { ownedKeys, isOwnedKey, writeSettings } from './appStorage';
 import { FILE_VERSION, renamed, takeBackup } from './backupFile';
 import { readLive } from '../data/everything';
 import { fromOldLocal, isOldLocal } from './oldLocal';
@@ -179,17 +179,14 @@ export async function importSession(text, { useData = false } = {}) {
         ...held.filter(r => !next.has(JSON.stringify(r.key))).map(r => ({ key: r.key, gone: true })),
         ...next.values(),
     ];
-    await device.write(replace(before, puts));
-    if (device.problem()) {
-        await device.write(replace(device.records().filter(isData).filter(r => taken(r.key)), new Map(before.map(r => [JSON.stringify(r.key), r]))));
+    if (!await repository.replaceOwn(replace(before, puts))) {
+        await repository.replaceOwn(replace(device.records().filter(isData).filter(r => taken(r.key)), new Map(before.map(r => [JSON.stringify(r.key), r]))));
         throw new Error('The session could not be stored (is the browser full?). Nothing was changed.');
     }
 
     const settings = toWrite.filter(([k]) => !OWN.test(k) && !DRAFT.test(k) && k !== QUEUE);
     ownedKeys().forEach(k => localStorage.removeItem(k));
-    try {
-        settings.forEach(([k, v]) => localStorage.setItem(k, v));
-    } catch { /* a setting that cannot be kept is a setting at its default */ }
+    writeSettings(settings);
 
     noteImported();
     return { restored: toWrite.map(([k]) => k) };

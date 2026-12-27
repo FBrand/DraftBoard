@@ -81,6 +81,11 @@ test('an expert restores their own board and is offered nobody else\x27s', async
 
     await change(DAN, own, 7);
     await change('b_2026_ryan', other, 7);
+    // A field no save writes, as a made-up file could bring.
+    const made = JSON.parse(readFileSync(file, 'utf8'));
+    made.data[`boards/${DAN}/entries`][own].zz = 'made up';
+    writeFileSync(file, JSON.stringify(made));
+    const stamped = (await doc(`boards/${DAN}`)).u ?? 0;
     await page.reload();
     await loaded(page, 'lead@example.com');
 
@@ -93,9 +98,35 @@ test('an expert restores their own board and is offered nobody else\x27s', async
     await expect.poll(async () => (await doc(`boards/${DAN}/entries/${own}`)).r).toBe(mine.r);
     expect((await doc(`boards/b_2026_ryan/entries/${other}`)).r).toBe(7);
     expect(before.r).not.toBe(7);
+    expect((await doc(`boards/${DAN}/entries/${own}`)).zz).toBeUndefined();
+    // As after a save: the board says its rankings changed.
+    expect((await doc(`boards/${DAN}`)).u).toBeGreaterThan(stamped);
 });
 
 const uidOf = async email => Object.entries(await collection('authors')).find(([, a]) => a.e === email)[0];
+
+test('a private chart comes back private, and the list says so', async ({ browser }) => {
+    test.setTimeout(300_000);
+    const { page } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
+    const me = await uidOf('lead@example.com');
+    const row = `seasons/s_2026/charts/rosterState/scopes/${me}/rows/O-QB-0`;
+    const access = `seasons/s_2026/chart_access/rosterState_${me}`;
+    await put(row, { order: 0, l: 'QB', c: 2, f: 'offense', s: [{ n: 'Somebody', z: '53' }] });
+    await put(access, { v: 'private', o: me });
+    await page.reload();
+    await loaded(page, 'lead@example.com');
+    const file = await exported(page);
+    await remove(row);
+    await remove(access);
+    await page.reload();
+    await loaded(page, 'lead@example.com');
+
+    const dialog = await offered(page, file);
+    await expect(dialog).toContainText('Your roster 2026, private: 1 missing');
+    await restored(page, dialog);
+    await expect.poll(async () => (await doc(access))?.v).toBe('private');
+    expect((await doc(row)).l).toBe('QB');
+});
 
 for (const noted of [true, false]) {
     test(`a board the admin holds is let go only where a restore broke off: ${noted ? 'it did' : 'they claimed it'}`, async ({ browser }) => {

@@ -246,12 +246,13 @@ function App() {
     const said = takeSaid();
     if (said) setToast(said);
   }, []);
-  const restored = async ({ done, failed }) => {
+  const restored = async ({ done, failed, unanswered }) => {
     setRestoring(null);
     // Stages hold what they read at mount: a reload shows what is there now.
     keepSaid({
-      message: `Restored: ${done.join(', ') || 'nothing'}.${failed.length ? ` Not restored: ${failed.join('; ')}` : ''}`,
-      tone: failed.length ? 'error' : 'success',
+      message: `Restored: ${done.join(', ') || 'nothing'}.${failed.length ? ` Not restored: ${failed.join('; ')}` : ''}${unanswered.length
+        ? ` No answer for: ${unanswered.join(', ')}. It may still arrive; import the file again to check.` : ''}`,
+      tone: failed.length || unanswered.length ? 'error' : 'success',
     });
     window.location.reload();
   };

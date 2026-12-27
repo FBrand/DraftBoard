@@ -21,7 +21,7 @@ import { buildNameIndex, findMatchingIndex } from './nameMatcher';
 import { repository } from '../data/repository';
 import { publishPick } from '../data/publisher';
 import { prefixedId } from './ids';
-import { playerFields } from '../data/fieldNames';
+import { only, playerFields } from '../data/fieldNames';
 import { activeSeason } from './appSettings';
 
 /** One document per player. See data/repository.js. */
@@ -119,6 +119,25 @@ function lean(record) {
     // Long names in the app, short ones in the store — field names were 43% of
     // this collection. See data/fieldNames.js.
     return playerFields.lean(out);
+}
+
+/** Fields of several players as they are to be: `[{id, patch}]`, long names. */
+export function patchPlayers(changes) {
+    if (!changes.length) return;
+    repository.commit(PLAYERS, changes.map(({ id, patch }) => ({ id, doc: playerFields.lean(patch), merge: true })));
+}
+
+const PLAYER_KEYS = new Set(Object.values(playerFields.map));
+
+/** Players as stored, from a file; each stays in every season he has been put in since. */
+export function putPlayers(docs, now = {}) {
+    return repository.commit(PLAYERS, Object.entries(docs).map(([id, doc]) => {
+        const out = only(doc, PLAYER_KEYS);
+        [playerFields.map.usedIn, playerFields.map.inPools].forEach((field) => {
+            if (now[id]?.[field]) out[field] = [...new Set([...now[id][field], ...(doc[field] ?? [])])];
+        });
+        return { id, doc: out };
+    }));
 }
 
 /** Unlike lean(), keeps nulls: in a patch, null is how a fact is cleared. */

@@ -118,3 +118,4 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 - Old session files keep asking about every name (your answer: no change).
 - The older issue lists you pasted on 21 December are mapped item by item in the
   plan's "Where every open item goes"; I did not re-test each one.
+| A39 | A click on a card while following the live draft takes nobody but still locks the card for 1.2 s | `LeftPanel.draftAndHold` holds before it knows whether a pick happened. Also in the live version. Makes `tests/csv/visitor.spec.js` "drafts on their own" fail on a fast run. Found 27 Dec. Two lines to fix; not asked for, not done. |

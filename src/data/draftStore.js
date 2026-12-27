@@ -21,7 +21,7 @@
  * "which pick are we on" has one answer.
  */
 import { repository } from './repository';
-import { claim, release, holderOf, iHold, pendingOn } from './holding';
+import { claim, release, holderOf, iHold, pendingOn, saveHeld, removeHeld } from './holding';
 import { getSessionTeam } from '../utils/appSettings';
 import { seasonFields } from './fieldNames';
 import {
@@ -285,10 +285,7 @@ export function writeDraft(seasonId, state) {
         // cache that never saw the other; a stale `o` is also written back and
         // refused outright. Naming `value` leaves the lead alone without
         // needing to know what it is.
-        repository.commitMany(
-            [{ collection: DRAFT_STATE, id: scope, doc: { value: rest }, merge: true }],
-            privateDraft(seasonId),
-        );
+        saveHeld(DRAFT_STATE, scope, { value: rest }, privateDraft(seasonId));
     }
 }
 
@@ -301,6 +298,10 @@ export function writeDraft(seasonId, state) {
  * and is not touched.
  */
 const someoneElseLeads = seasonId => !!draftLead(seasonId) && !iAmLead(seasonId);
+
+/** The live draft's clock, from a file: who leads is never taken from one. */
+export const putDraftState = docs => Promise.all(Object.entries(docs)
+    .map(([id, doc]) => saveHeld(DRAFT_STATE, id, { value: doc.value ?? {} })));
 
 export function removeDraft(seasonId) {
     const doomed = draftedIn(seasonId);
@@ -315,5 +316,5 @@ export function removeDraft(seasonId) {
             patch: CLEARED,
         })), { mine: someoneElseLeads(seasonId) });
     }
-    return repository.remove(DRAFT_STATE, draftScope(seasonId), { mine: someoneElseLeads(seasonId) });
+    return removeHeld(DRAFT_STATE, draftScope(seasonId), { mine: someoneElseLeads(seasonId) });
 }

@@ -315,6 +315,15 @@ function lineFor(doc, seasonId, kind) {
     return season[char] ?? (season[char] = []);
 }
 
+/** One person's remarks on a player as stored, from a file: `{season: {kind: [{n, t, a}]}}`. */
+export function putRemarks(path, voice, doc) {
+    const chars = new Set(Object.values(KIND_CHAR));
+    const seasons = Object.fromEntries(Object.entries(doc).map(([season, kinds]) => [season,
+        Object.fromEntries(Object.entries(kinds ?? {}).filter(([k, list]) => chars.has(k) && Array.isArray(list))
+            .map(([k, list]) => [k, list.map(({ n, t, a }) => ({ ...(n != null ? { n } : {}), t, a }))]))]));
+    return repository.commit(path, [{ id: voice, doc: seasons }]);
+}
+
 function write(playerId, ownerId, doc) {
     // With access unchecked it would be kept in this browser only.
     if (!canEdit({ kind: 'evaluation' })) return;

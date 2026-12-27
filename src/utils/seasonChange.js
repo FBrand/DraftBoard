@@ -1,6 +1,6 @@
 /** Starting a new season, and taking yourself back to the one before. */
 import { ALL_SCOPES, myScope, openDepthCharts, removeChart, rowsPath } from '../data/depthChartStore';
-import { AUTHORS, BOARDS_COLLECTION, SEASONS, SETTINGS, allOf, oneOf, write } from './records';
+import { AUTHORS, BOARDS_COLLECTION, SEASONS, SETTINGS, allOf, oneOf, patch, write } from './records';
 import { MAINTAINERS, holderOf, release, roleId } from '../data/holding';
 import { authorFields, boardFields, seasonFields } from '../data/fieldNames';
 import { draftLead, removeDraft } from '../data/draftStore';
@@ -103,9 +103,7 @@ async function enterSeason(season) {
     setViewedSeason(season.id);
 }
 
-const setWorkingSeason = (authorId, seasonId) => repository.commit(AUTHORS, [{
-    id: authorId, doc: authorFields.lean({ season: seasonId }), merge: true,
-}]);
+const setWorkingSeason = (authorId, seasonId) => patch(AUTHORS, authorFields, authorId, { season: seasonId });
 
 /**
  * Who else is working in a season. A record with no season of its own is

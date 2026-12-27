@@ -28,7 +28,7 @@
  * written by a person, and inventing somebody called Consensus to own it would
  * make "who said this" a lie.
  */
-import { AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR, SEASONS, SETTINGS, allOf, leaned, newId, oneOf, write } from './records';
+import { AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR, SEASONS, SETTINGS, allOf, newId, oneOf, write } from './records';
 import { MAINTAINERS } from '../data/holding';
 import { authorFields, boardFields } from '../data/fieldNames';
 import { currentSeason, listSeasons, showSeason, viewedSeason, workingSeason } from './seasons';
@@ -303,9 +303,7 @@ export async function claimBoard(id, ownerId, { admin = false } = {}) {
     if (board.ownerId && !ownerRevokedLocally(board.ownerId) && !(admin && unknownOwner(board.ownerId))) {
         return { ok: false, reason: 'owned' };
     }
-    await repository.commitMany([
-        leaned(BOARDS_COLLECTION, boardFields, { ...board, ownerId }),
-    ]);
+    await write(BOARDS_COLLECTION, boardFields, { ...board, ownerId });
     return { ok: true };
 }
 
@@ -322,9 +320,7 @@ export async function orphanBoard(id, ownerId) {
     const board = boardById(id);
     if (!board) return { ok: false, reason: 'not-found' };
     if (board.ownerId !== ownerId) return { ok: false, reason: 'not-owner' };
-    await repository.commitMany([
-        leaned(BOARDS_COLLECTION, boardFields, { ...board, ownerId: null }),
-    ]);
+    await write(BOARDS_COLLECTION, boardFields, { ...board, ownerId: null });
     return { ok: true };
 }
 

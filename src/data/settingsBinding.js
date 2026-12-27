@@ -1,4 +1,5 @@
 import { repository } from './repository';
+import { setSetting } from '../utils/records';
 import { bindSettings, settingsChanged } from '../utils/sharedSettings';
 
 const SETTINGS = 'settings';
@@ -10,7 +11,7 @@ const SETTINGS = 'settings';
 export function bindSharedSettings() {
     bindSettings({
         get: key => repository.get(SETTINGS, 'app')?.[key],
-        set: (key, value) => repository.commit(SETTINGS, [{ id: 'app', doc: { [key]: value }, merge: true }]),
+        set: (key, value) => setSetting('app', { [key]: value }, { merge: true }),
     });
     repository.follow(SETTINGS, settingsChanged);
     return repository.ready(SETTINGS).then(settingsChanged);

@@ -28,6 +28,7 @@
 import { hasChart, hasOwnChart, readChart, writeChart } from '../data/depthChartStore';
 import { STATE_VERSION as ROSTER_VERSION } from './rosterState';
 import { repository } from '../data/repository';
+import { setupPath, writeSetup } from '../data/setupStore';
 
 /**
  * Which stages of a season have been set up. Kept in the shared store and not in
@@ -37,8 +38,6 @@ import { repository } from '../data/repository';
  *     seasons/{seasonId}/setup/season
  *     seasons/{seasonId}/setup/facts
  */
-export const setupPath = (seasonId) => `seasons/${seasonId ?? '_'}/setup`;
-
 const MARKER = 'season';
 
 /** Whether this season's stages have been set up — by anyone, anywhere. */
@@ -49,7 +48,7 @@ export function isInitialised(seasonId) {
 export function markInitialised(seasonId) {
     if (!seasonId || isInitialised(seasonId)) return;
     // The body is when. The season and what this marks are the address.
-    repository.commitMany([{ collection: setupPath(seasonId), id: MARKER, doc: { at: Date.now() } }]);
+    writeSetup(seasonId, MARKER, { at: Date.now() });
 }
 
 /**
@@ -76,7 +75,7 @@ export function openSetup(seasonId) {
 /** Forgets one season, so scrapping it does not leave its id behind forever. */
 export function forgetSeason(seasonId) {
     // `facts`: a marker the old setup script left on a season it filled.
-    repository.commitMany([MARKER, 'facts'].map(id => ({ collection: setupPath(seasonId), id, doc: null })));
+    [MARKER, 'facts'].forEach(id => writeSetup(seasonId, id, null));
 }
 
 /**
