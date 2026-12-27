@@ -92,7 +92,7 @@ written through the app's ordinary writes.
   remarks, own draft.
 - **Admin, besides:** seasons and players first; the shared board and official
   charts by taking the publishing role and giving it back; other experts' missing
-  or differing boards as unheld ones under their author, created held by the
+  boards as unheld ones under their author, created held by the
   admin, written, then released. Settings.
 - **A board is its id; one that exists is never copied.** The database's holder
   decides who may write:
@@ -105,12 +105,15 @@ written through the app's ordinary writes.
 - Nothing that exists is overwritten without its own tick. An unheld board can
   only be deleted once claimed: say so.
 - A board keeps its id, so a broken-off restore is found, finished and released.
-  Each step waits for the store.
+  Each step waits for the store. The admin's browser notes the restore in
+  progress and releases only what is noted: a board held by the admin is
+  otherwise one they claimed. Tests for both.
 - **Season:** entries are only writable in the writer's working season. A place
   of another season says "open that season first"; nothing switches silently.
 - **New project:** a board's author cannot be changed later, so authors are
   matched by e-mail before creating; those not signed in there yet are listed as
-  waiting.
+  waiting. The uid inside an id is mapped too (`b_<uid>_<season>`), or an
+  expert would get a second board beside the one made on arrival.
 - What the rules refuse is named on the list.
 - Tests on the emulator with the real rules: admin on an empty project; one board
   missing and one differing; broken off after the entries and repeated; expert
