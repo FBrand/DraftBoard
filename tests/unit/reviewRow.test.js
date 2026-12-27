@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createRow, choose, edit, repeats, statusOf, NEW } from '../../src/utils/reviewRow';
+import { createRow, choose, edit, repeats, statusOf, submittedPlayer, NEW } from '../../src/utils/reviewRow';
 import { repository } from '../../src/data/repository';
 import { playerFields } from '../../src/data/fieldNames';
 import { PLAYERS } from '../../src/utils/playerRegistry';
@@ -88,5 +88,33 @@ describe('a row under review', () => {
         const row = createRow('scouting', { id: 'p_love', name: 'J. Love' }, { draftYear: 2026 });
         expect(statusOf(row)).toBe('perfect');
         expect(row.fields.name).toBe('Jeremiyah Love');
+    });
+});
+
+describe('what a submitted player form says', () => {
+    const form = (fields, preset = 'roster', more = {}) => ({ preset, fields, choice: 'new', ...more });
+    const said = (fields, options, preset, more) => submittedPlayer(form(fields, preset, more), { team: 'KC', ...options });
+
+    it('keeps a free agency candidate at his club, and keeps what he plays apart from where he stands', () => {
+        const target = said({ name: 'Trey Smith', position: 'IOL', spot: 'RT', team: 'KC' }, { mode: 'candidate' });
+        expect(target).not.toHaveProperty('team');
+        expect(target).toMatchObject({ position: 'IOL', rosterRow: 'RT' });
+        const signed = said({ name: 'Test Tackle', position: 'ot' }, { mode: 'roster', suffix: 'FA', rows: ['LT', 'RT'] });
+        expect([signed.position, signed.rosterRow, signed.team, signed.arrival]).toEqual(['OT', undefined, 'KC', 'FA']);
+    });
+
+    it('does not say a target came from the club he is at', () => {
+        const at = { pool: [{ id: 'p_1', team: 'LV' }], choice: 'p_1' };
+        expect(said({ name: 'A', position: 'QB', previousTeam: 'LV' }, { mode: 'candidate', suffix: 'TR' }, 'roster', at)).not.toHaveProperty('previousTeam');
+        expect(said({ name: 'A', position: 'QB', previousTeam: 'DEN' }, { mode: 'candidate', suffix: 'TR' }, 'roster', at).previousTeam).toBe('DEN');
+    });
+
+    it('takes the spot for the position, and the row his position names', () => {
+        expect(said({ name: 'B', spot: 'K' }, { mode: 'roster' })).toMatchObject({ position: 'K', rosterRow: 'K' });
+        expect(said({ name: 'C', position: 'qb' }, { mode: 'roster', rows: ['QB'] })).toMatchObject({ rosterRow: 'QB' });
+    });
+
+    it('says a signing with no club has none, in the UDFA stage', () => {
+        expect(said({ name: 'D', position: 'WR', team: '' }, { mode: 'postdraft' }, 'udfa').team).toBe('');
     });
 });
