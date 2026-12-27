@@ -58,32 +58,12 @@ function unionOfFiles(files) {
 
 
 /**
- * Which boards' entries to read at boot.
- *
- * Every board holds an entry per player — 328 each here, four boards, 1,312
- * documents — and only Scouting ever looks at more than one of them at a
- * time. On the free tier that is most of a page load's read budget spent on
- * three boards nobody has opened.
- *
- * Scouting asks for all of them (see its own note about the info card paging
- * between analysts' takes). Everything else takes the active board alone,
- * which is enough because of what the OTHER consumers actually need:
- *
- *   - the pool, which a seeded board rebuilds from its own entries;
- *   - nothing else: every entry carries the player id.
- *
- * Both are satisfied by one board, because the seeder writes a placement for
- * every player, not only the ranked ones, so one board carries the whole cast.
+ * Which boards' entries to read: all of them for whoever pages between boards,
+ * none for the closed player card. The board on screen is loaded by whoever
+ * shows it, through its listener; read here first it would be fetched twice.
  */
 function boardsToOpen(all) {
-    const boards = listBoards(null, { all: true });
-    if (all) return boards.map(b => b.id);
-    const slug = (() => {
-        try { return new URLSearchParams(window.location.search).get('board') ?? ''; }
-        catch { return ''; }
-    })();
-    const active = boards.find(b => b.slug === slug) ?? boards[0];
-    return active ? [active.id] : [];
+    return all ? listBoards(null, { all: true }).map(b => b.id) : [];
 }
 
 function loadPools({ allBoards = false } = {}) {

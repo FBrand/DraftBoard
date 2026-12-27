@@ -27,8 +27,9 @@ export default function useBoardPlayers(players, view, draftedPlayers = []) {
             setOpened(wanted);
             setEpoch(e => e + 1);
         };
-        openBoardEntries([wanted]).then(changed);
+        // Followed first: the listener's first answer is then the load, not a second read.
         const stop = repository.follow(entriesPath(wanted), changed);
+        openBoardEntries([wanted]).then(changed);
         return () => { stale = true; stop(); };
     }, [wanted]);
 
