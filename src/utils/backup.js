@@ -38,6 +38,10 @@ export function watchBackups() {
     });
 }
 
+/** Whether a file written now would hold this person's work: not from a database never read. */
+export const canBackUp = () => device.readable();
+export const NO_BACKUP = 'This browser\'s storage could not be read, so a file would not hold your saved work. Reload the page first.';
+
 /** A file holding everything was downloaded. */
 export const noteBackup = () => save({ at: Date.now() });
 /** What is here came out of a file, so a file holds it. */
@@ -53,7 +57,8 @@ export const forgetBackups = () => {
  */
 export function backupState(now = Date.now()) {
     const { at = null, since, last = 0, quiet } = read();
-    const unsent = device.versions('queue:').map(v => v / 1000);
+    // A download holds what was waiting to be sent then.
+    const unsent = device.versions('queue:').map(v => v / 1000).filter(time => time > (at ?? 0));
     const oldest = Math.min(since ?? Infinity, ...unsent);
     // "Not now" lasts a week, and after it only something new brings the line back.
     const hushed = quiet && (now - quiet < QUIET || Math.max(last, ...unsent) <= quiet);

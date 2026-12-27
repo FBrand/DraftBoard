@@ -3,6 +3,7 @@ import { device } from '../../src/data/device';
 import { repository } from '../../src/data/repository';
 import { backupState, noteBackup, noteImported, notNow, watchBackups } from '../../src/utils/backup';
 import { exportSession, importSession, leftOut } from '../../src/utils/appSession';
+import { setCurrentUser } from '../../src/utils/permissions';
 
 /** The reminder says only that there is work a file does not hold; an import takes only what is one's own. */
 const DAY = 86_400_000;
@@ -49,6 +50,15 @@ describe('the backup reminder', () => {
         expect(due()).toBe(START);
     });
 
+    it('is answered by a download also for writes still unsent, which the file holds', async () => {
+        await device.put('queue:layered(firebase)', 'boards', 'b1', { collection: 'boards', id: 'b1' });
+        at(2);
+        noteBackup();
+        expect(due()).toBeNull();
+        at(9);
+        expect(due()).toBeNull();
+    });
+
     it('counts unsent writes only while they are unsent', async () => {
         await device.put('queue:layered(firebase)', 'boards', 'b1', { collection: 'boards', id: 'b1' });
         at(2);
@@ -61,7 +71,8 @@ describe('the backup reminder', () => {
 describe('a file from another browser', () => {
     let who = 'me', expert = false, real;
     beforeAll(() => {
-        real = { identity: repository.adapter.identity, isExpert: repository.adapter.isExpert };
+        real = { identity: repository.adapter.identity, isExpert: repository.adapter.isExpert, name: repository.adapter.name };
+        repository.adapter.name = 'layered(firebase)';
         repository.adapter.identity = () => who;
         repository.adapter.isExpert = () => expert;
     });
@@ -74,7 +85,7 @@ describe('a file from another browser', () => {
         await device.put('mine:firebase', 'authors', 'them', { n: 'Them' });
         await device.put('mine:firebase', 'boards', 'b1', { l: 'Theirs', a: 'them', o: 'them' });
         await device.put('mine:firebase', 'seasons/s/charts/rosterState/scopes/them/rows', 'QB', { l: 'QB' });
-        await device.put('queue:memory', 'boards', 'b9', { collection: 'boards', id: 'b9', doc: {} });
+        await device.put('queue:layered(firebase)', 'boards', 'b9', { collection: 'boards', id: 'b9', doc: {} });
         await device.put('draft', 's', '', { on: true });
         const file = exportSession();
         globalThis.resetStorage();
@@ -90,20 +101,20 @@ describe('a file from another browser', () => {
         expect(device.get('mine:firebase', 'authors', 'me')).toEqual({ n: 'Them' });
         expect(device.get('mine:firebase', 'boards', 'b1')).toEqual({ l: 'Theirs', a: 'me', o: 'me' });
         expect(device.get('mine:firebase', 'seasons/s/charts/rosterState/scopes/me/rows', 'QB')).toEqual({ l: 'QB' });
-        expect(holds('queue:memory')).toEqual([]);
+        expect(holds('queue:layered(firebase)')).toEqual([]);
     });
 
     it('brings an expert neither work nor unsent writes, and leaves what they hold', async () => {
         const file = await theirs();
         expert = true;
         await device.put('mine:firebase', 'boards', 'held', { l: 'Kept' });
-        await device.put('queue:memory', 'boards', 'unsent', { collection: 'boards', id: 'unsent', doc: {} });
+        await device.put('queue:layered(firebase)', 'boards', 'unsent', { collection: 'boards', id: 'unsent', doc: {} });
 
         expect(leftOut(file)).toMatch(/not taken/);
         await importSession(file);
 
         expect(holds('mine:firebase').map(r => r.key[2])).toEqual(['held']);
-        expect(holds('queue:memory').map(r => r.key[2])).toEqual(['unsent']);
+        expect(holds('queue:layered(firebase)').map(r => r.key[2])).toEqual(['unsent']);
         expect(device.get('draft', 's', '')).toEqual({ on: true });
     });
 
@@ -115,8 +126,28 @@ describe('a file from another browser', () => {
             expect(leftOut(file)).toBeNull();
             await importSession(file);
             expect(holds('mine:firebase')).toHaveLength(3);
-            expect(holds('queue:memory')).toHaveLength(1);
+            expect(holds('queue:layered(firebase)')).toHaveLength(1);
         });
+
+    it('is refused, changing nothing, while access is not checked or nobody is named yet', async () => {
+        const file = await theirs();
+        await device.put('mine:firebase', 'boards', 'held', { l: 'Kept' });
+        setCurrentUser({ id: 'me', unconfirmed: true });
+        await expect(importSession(file)).rejects.toThrow(/Nothing was changed/);
+        setCurrentUser(null);
+        who = null;
+        await expect(importSession(file)).rejects.toThrow(/Nothing was changed/);
+        expect(holds('mine:firebase').map(r => r.key[2])).toEqual(['held']);
+    });
+
+    it('is refused where it is from another build, changing nothing', async () => {
+        await device.put('mine:firebase', 'boards', 'held', { l: 'Kept' });
+        for (const data of [{ db_players: '{}' }, { db_own_csv_v1: '{"mine":{}}' }]) {
+            await expect(importSession(JSON.stringify({ format: 'draftboard-session', version: 1, data })))
+                .rejects.toThrow(/another version/);
+        }
+        expect(holds('mine:firebase')).toHaveLength(1);
+    });
 
     it('finds an old expert file\x27s identity in its unsent writes', async () => {
         const file = JSON.stringify({ format: 'draftboard-session', version: 1, data: {
@@ -124,6 +155,6 @@ describe('a file from another browser', () => {
         } });
         expert = true;
         await importSession(file);
-        expect(holds('queue:memory')).toHaveLength(1);
+        expect(holds('queue:layered(firebase)')).toHaveLength(1);
     });
 });

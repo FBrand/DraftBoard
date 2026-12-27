@@ -26,7 +26,7 @@ import useBoardAccess from './hooks/useBoardAccess';
 import Toast from './components/Toast';
 import { ConfirmDialog } from './components/Dialogs';
 import { exportSession, importSession, leftOut, sessionFilename } from './utils/appSession';
-import { noteBackup } from './utils/backup';
+import { NO_BACKUP, canBackUp, noteBackup } from './utils/backup';
 import { BackupDialog, BackupReminder } from './components/Backup';
 import { unidentified, withIds } from './utils/sessionIds';
 import { createRow } from './utils/reviewRow';
@@ -147,6 +147,7 @@ function App() {
   const unread = useStoreNotices(loading, setToast);
 
   const handleSessionExport = () => {
+    if (!canBackUp()) { setToast({ message: NO_BACKUP, tone: 'error' }); return; }
     downloadText(sessionFilename(), exportSession(), 'application/json');
     noteBackup();
     setToast({ message: 'Full session exported.', tone: 'success' });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { backupState, followBackup, notNow } from '../utils/backup';
+import { NO_BACKUP, backupState, canBackUp, followBackup, notNow } from '../utils/backup';
 import { askToKeep, keptByBrowser } from '../utils/appStorage';
 import useEscapeKey from '../hooks/useEscapeKey';
 
@@ -49,6 +49,7 @@ export function BackupDialog({ onDownload, onClose }) {
                     <button type="button" className="close-button" onClick={onClose}>×</button>
                 </div>
                 <div className="backup-body">
+                    {!canBackUp() && <div role="alert">{NO_BACKUP}</div>}
                     {kept && <div>{PROMISE[kept]}</div>}
                     {(kept === 'open' || kept === 'refused') && (
                         <div>
@@ -64,7 +65,7 @@ export function BackupDialog({ onDownload, onClose }) {
                 </div>
                 <div className="modal-actions">
                     <button type="button" className="action-button secondary" onClick={onClose}>Close</button>
-                    <button type="button" className="action-button primary" onClick={onDownload}>Download backup</button>
+                    <button type="button" className="action-button primary" onClick={onDownload} disabled={!canBackUp()}>Download backup</button>
                 </div>
             </div>
         </div>

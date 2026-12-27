@@ -20,6 +20,7 @@ import { ownedKeys, isOwnedKey } from './appStorage';
 import { device } from '../data/device';
 import { repository } from '../data/repository';
 import { noteImported } from './backup';
+import { editRefusal, getCurrentUser } from './permissions';
 
 export const SESSION_VERSION = 1;
 
@@ -116,6 +117,24 @@ export function takenFrom(parsed) {
     return { rename: owner && me && !mine ? [owner, me] : null, own: true, queue: mine };
 }
 
+/** Whose file this is cannot be judged yet. */
+function unready() {
+    // Signed in but not checked passes for a visitor, who takes a file's work as their own.
+    if (getCurrentUser()?.unconfirmed) return editRefusal()?.message;
+    return repository.identity() == null ? 'The app is not ready yet. Try again in a moment.' : null;
+}
+
+/** A file whose data this build never reads would replace what is held with nothing. */
+function fromAnotherBuild(data) {
+    const backend = /^layered\((.*)\)$/.exec(repository.adapter.name)?.[1];
+    const names = Object.keys(data);
+    const local = names.some(k => k.startsWith('db_') && !OWN.test(k));
+    const own = names.map(k => OWN.exec(k)?.[1]).filter(Boolean);
+    return backend
+        ? !own.includes(backend) && (local || own.length > 0)
+        : !local && own.length > 0;
+}
+
 /** What a file holds that will be left out, in words; null when everything is taken. */
 export function leftOut(text) {
     let parsed;
@@ -124,7 +143,7 @@ export function leftOut(text) {
     const { own, queue } = takenFrom(parsed);
     const has = test => Object.keys(parsed.data).some(test);
     const lost = [!own && has(k => OWN.test(k)) && 'its own changes', !queue && has(k => k === QUEUE) && 'its unsent changes'].filter(Boolean);
-    return lost.length ? `The file is not from this account, so ${lost.join(' and ')} are not taken; what you have stays.` : null;
+    return lost.length ? `The file does not say it is from this account, so ${lost.join(' and ')} are not taken; what you have stays.` : null;
 }
 
 /** `value` with the identity `from` turned into `to`, wherever it stands. */
@@ -192,6 +211,10 @@ export async function importSession(text) {
         toWrite.push([k, v]);
     });
     if (!toWrite.length) throw new Error('Session file contained no recognizable DraftBoard data.');
+    if (fromAnotherBuild(parsed.data)) {
+        throw new Error('This file is from another version of DraftBoard and holds nothing this one reads. Nothing was changed.');
+    }
+    if (unready()) throw new Error(`${unready()} Nothing was changed.`);
 
     // The file replaces what is held, so that a stage it does not mention does
     // not linger — for the parts it is taken for: what it may not bring leaves
