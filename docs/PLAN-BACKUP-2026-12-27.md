@@ -4,7 +4,7 @@ User, 27 Dec: "CSV IS local. never asked for 2 of them!" / "For a visitor its
 worth shit once the db is gone." / "remove your local version, rebuild session
 ex/import as propper backup. plan, reviewer, implement on nightly branch"
 
-## 0. The branch
+## 0. The branch (done: `firebase0.2` merged in, `bd82b1d`)
 Take the folder backup out (dropped by the user); clean slate stays and no longer
 needs it. `75cff1f` (cross-build patch) is replaced by B.
 
@@ -12,12 +12,16 @@ needs it. `75cff1f` (cross-build patch) is replaced by B.
 1. `backend.js`: `csv` is the default. `localAdapter.js` leaves `src/`; `memory` stays.
 2. `npm run dev` and `npm run build` give the CSV version, with `data-example/`
    as its `data/` folder (what `build-csv.sh` does today).
-3. `deploy.yml`: the root site is built that way. Takes effect only when merged
-   into `master`, which is the user's call. `/csv/` stays.
-4. Unit tests: the old adapter moves to `tests/support/` as a stand-in store.
-   It is not shipped.
+3. `deploy.yml`: the root site is built that way, with a storage name of its own
+   (not `csv:`, or root and `/csv/` would share people's data). Takes effect only
+   when merged into `master`, which is the user's call. `/csv/` stays.
+4. Unit tests: they already run on `memoryAdapter` (967 pass); the four files
+   that import the local adapter are moved onto it. It is not kept anywhere.
 5. Browser tests (desktop and phone, 62 files) run on the CSV version. The test
    helper writes its state into the visitor's own layer. Biggest part of the work.
+   Five files first, with time per test, before the other 57. No assertion goes
+   silently: dropped tests are listed with the reason. `tests/csv/` specs that
+   then cover the same go.
 6. Anything only the local build used (e.g. starting data, "Load Current State")
    goes where nothing else needs it. The seeder and its snapshot stay.
 
@@ -28,24 +32,45 @@ with `data` = published documents by path, `own` = this person's changes.
 
 1. **Export** reads every collection the person may see, all seasons: settings,
    seasons, authors, names, players, boards and entries, charts, remarks, draft
-   state, season sub-collections; for an expert also the invite list. Others'
-   private boards are not readable and so not in it. No unsent writes.
-2. **Import, visitor:** `own` is taken, renamed to the importer. `data` is laid
-   into the own layer too when the published data cannot be read or is empty, or
-   when the person ticks "restore the data from the file". Otherwise it is left,
-   so later changes by the experts keep arriving.
-3. **Import, expert:** only the importer's own places (boards they own, their
-   chart, their remarks, their draft), shown as a list of differences and written
-   only on confirm. Nothing else is written from a file.
-4. **Database lost:** `seed-firestore.mjs --backup <file>` fills a new one
-   (service account, run by the admin). Seeding stays in the seeder.
-5. **Old files** (version 1, also the root site's `db_` files): what differs from
-   the published data is taken as own changes, for a visitor.
+   state, season sub-collections; for an expert also the invite list, and the
+   dialog says the file holds e-mail addresses. Others' private boards are not
+   readable and so not in it.
+   - `data` is what the person sees, their unsent edits included.
+   - A read that fails is named in the file and on screen; the file never passes
+     for complete. Offline, "Save to a file" still writes what the page holds.
+   - A full read is reused for a day in the same browser.
+2. **Import, visitor:** `own` is taken, renamed to the importer. `data` is **not**
+   mixed into `own`. It goes to an area of its own, "restored", which takes the
+   place of the published data as a whole and lies under `own`. Either live or
+   file, never document by document. Live wins whenever the database answers and
+   holds a season; the file is used only when it cannot be read, is empty, or the
+   person chose it. While it is shown: "Showing the data from your file of
+   <date>" with "Back to live".
+   - Database gone means no anonymous session either, so a visitor identity that
+     needs no Firebase (as on CSV) lets the import go ahead.
+   - Tests: Firebase build with database and login blocked, empty browser,
+     import: board, chart, draft and published data are there. Same file on
+     `/csv/`.
+3. **Import, expert:** ownership is judged by the live database, never by the
+   file. Written only after a list of differences and a confirm, and only: board
+   entries, chart rows and bands, the person's own remarks, their own draft, with
+   known fields. Never a board's owner, author or visibility. Frozen seasons, and
+   a board of theirs that no longer exists, are listed as not restorable.
+4. **Database lost:** the seeder gets `--export <file>` (service account, reads
+   everything: the only complete backup) and `--backup <file>` to fill a new
+   project. Admins and invites in a file are listed and asked about separately.
+   A new project gives everybody a new uid, so boards and charts are mapped to
+   their owners by e-mail. Seeding stays in the seeder.
+5. **Old files** (version 1, also the root site's `db_` files), last and in a
+   commit of its own. Files from `master`'s version have no ids and need the
+   review step that exists today.
 
 ## Cost and limits
-One export is about 2,500 reads on today's data (one remarks query per player).
-The free tier has 50,000 a day, so about 20 exports a day across everybody.
-Cheaper needs a rules change, which needs the user's go.
+One export is about 2,500 reads on today's data (one remarks query per player),
+and each further board adds about 330 per season. The free tier has 50,000 a
+day, and the reminder asks every visitor to export: on a show day ten people can
+use half of it. The one-day reuse limits repeats in one browser, not across
+people. Cheaper needs a rules change, which needs the user's go.
 
 ## Order
 0, A, then B1+B2, B3, B4, B5; a commit each. Full test run after A and at the end.
