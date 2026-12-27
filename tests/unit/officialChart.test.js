@@ -8,6 +8,7 @@ import {
     saveState, loadState, loadOfficial, publishOfficial, adoptOfficial,
     fillFromOfficial, officialStamp, isOwn, makeSlot, countDisplaced,
 } from '../../src/utils/rosterState';
+import { adoptQuestion } from '../../src/utils/officialVersion';
 
 /**
  * Publishing and adopting, which are the only two ways a personal roster and
@@ -208,5 +209,13 @@ describe('adopting official, with players outside the depth chart', () => {
         saveState(withReserve(['Mahomes'], ['Shared Injury']));
 
         expect(adoptOfficial().displaced).toBe(0);
+    });
+});
+
+describe('the question before taking the official chart', () => {
+    it('says that whoever it does not carry goes to the cut panel, and that nobody is deleted', () => {
+        expect(adoptQuestion('roster', 2)).toBe('Your roster is replaced by the official one. 2 players you have who the official roster does not carry move to the cut panel — nobody is deleted.');
+        expect(adoptQuestion('roster', 1)).toContain('1 player you have');
+        expect(adoptQuestion('free agency', 0)).toBe('Your free agency is replaced by the official one. Nobody you have is lost.');
     });
 });
