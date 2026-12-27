@@ -126,7 +126,7 @@ export default function ScoutingView({ players }) {
     // (whose read the rules refuse) and an offline session both degrade to
     // "no reason to think anybody is revoked", which hides the control
     // rather than offering one that would fail. See ownerRevokedLocally.
-    const [invitesLoaded, setInvitesLoaded] = useState(0);
+    const [, setInvitesLoaded] = useState(0);
     useEffect(() => {
         if (!isExpert()) return undefined;
         const stops = [followInvites, followAdmins].map(follow => follow(() => setInvitesLoaded(n => n + 1)));
@@ -136,12 +136,7 @@ export default function ScoutingView({ players }) {
     // Whether the Claim control should be offered at all. Answered from the
     // cache above; the rules re-ask against live data when the claim is
     // actually attempted, and they are the ones that decide.
-    const claimable = useMemo(
-        () => boardClaimableBy(boardById(activeBoard), getCurrentUser()?.id ?? null, { admin: isAdmin() }),
-        // invitesLoaded: the list arrived, so the answer may have changed.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [activeBoard, invitesLoaded],
-    );
+    const claimable = boardClaimableBy(boardById(activeBoard), getCurrentUser()?.id ?? null, { admin: isAdmin() });
 
     const state = boards[activeBoard] ?? { version: 1, entries: [] };
 
