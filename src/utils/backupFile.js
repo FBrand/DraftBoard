@@ -10,8 +10,7 @@ import { isExpertNow, ownArea } from '../data/sessionRecords';
 import { ownedKeys, isOwnedKey } from './appStorage';
 
 export const FILE_VERSION = 2;
-const DAY = 86_400_000;
-// The last full read, so that a second file the same day costs no reads.
+// What earlier files read, so that the next one reads only what is not here.
 const READ = ['full', 'data', ''];
 
 export const fileData = () => showingFile();
@@ -30,11 +29,9 @@ function held() {
 async function published(here) {
     if (here) return { data: held(), missing: ['everything this page had not read'] };
     const last = device.get(...READ);
-    if (last && last.who === repository.identity() && Date.now() - last.at < DAY) {
-        return { data: { ...last.data, ...held() }, missing: [] };
-    }
-    const out = await readEverything();
-    if (!out.missing.length) await device.put(...READ, { at: Date.now(), who: repository.identity(), data: out.data });
+    // Somebody else sees other things.
+    const out = await readEverything({ saved: last?.who === repository.identity() ? last.copy : {} });
+    await device.put(...READ, { who: repository.identity(), copy: out.copy });
     return out;
 }
 

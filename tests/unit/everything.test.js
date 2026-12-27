@@ -26,6 +26,16 @@ describe('everything, for a backup', () => {
         expect(missing).toEqual([]);
     });
 
+    it('asks the database for nothing that an earlier call saved', async () => {
+        const { copy, data } = await readEverything();
+        repository.invalidate();
+        const load = vi.spyOn(repository.adapter, 'load');
+        const again = await readEverything({ saved: copy });
+        expect(load).not.toHaveBeenCalled();
+        expect(again.data).toEqual(data);
+        load.mockRestore();
+    });
+
     it('names what could not be read', async () => {
         repository.adapter.readFailed = path => ['boards/b_1/entries', 'players'].includes(path);
         const { missing } = await readEverything();

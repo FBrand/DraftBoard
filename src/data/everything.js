@@ -4,7 +4,9 @@
  * not mixed in: the file holds that apart, and a copy here would come back after
  * they had removed it.
  *
- * A collection that could not be read is named, so that a file never passes for
+ * The database is asked only for what is not here already: what the page holds
+ * comes first, then the copy saved by an earlier call. A collection that could
+ * not be read and is nowhere here is named, so that a file never passes for
  * complete. One the person may not read is not part of their data.
  */
 import { repository } from './repository';
@@ -22,17 +24,20 @@ const TOP = ['settings', 'seasons', 'authors', 'author_names', 'maintainers', 'd
 const EXPERTS = ['email2author', 'admins'];
 const AT_ONCE = 40;
 
-export async function readEverything() {
-    const data = {}, missing = [];
+/** `saved`: the `copy` an earlier call returned, every collection it read, empty ones too. */
+export async function readEverything({ saved = {} } = {}) {
+    const data = {}, copy = {}, missing = [];
     const read = async (path) => {
-        await repository.ready(path, { quiet: true }).catch(() => {});
-        if (repository.loadFailed(path) && repository.adapter.readError?.(path)?.code !== 'permission-denied') {
-            missing.push(path);
-        }
-        const docs = repository.published(path);
+        const here = repository.hasRead(path);
+        if (!here && !Object.hasOwn(saved, path)) await repository.ready(path, { quiet: true }).catch(() => {});
+        const failed = repository.loadFailed(path) && repository.adapter.readError?.(path)?.code !== 'permission-denied';
+        if (repository.hasRead(path) && !failed) copy[path] = repository.published(path);
+        else if (Object.hasOwn(saved, path)) copy[path] = saved[path];
+        else if (failed) missing.push(path);
+        const docs = copy[path] ?? repository.published(path);
         if (Object.keys(docs).length) data[path] = docs;
         // What this person sees, their own included, says what else there is to read.
-        return repository.docs(path) ?? {};
+        return { ...docs, ...repository.docs(path) };
     };
     const readAll = async (paths) => {
         for (let i = 0; i < paths.length; i += AT_ONCE) await Promise.all(paths.slice(i, i + AT_ONCE).map(read));
@@ -40,9 +45,15 @@ export async function readEverything() {
 
     const me = repository.identity();
     await readAll([...TOP, ...(repository.isExpert() ? EXPERTS : [])]);
-    // Loaded for one season until somebody asks for the rest.
-    await ensureAllPlayers().catch(() => missing.push('players'));
-    const players = Object.keys(await read('players'));
+    // Loaded for one season until somebody asks for the rest: asked for only where
+    // no copy has them all, and what the page holds is newer than the copy.
+    if (!saved.players) await ensureAllPlayers().catch(() => missing.push('players'));
+    const loaded = await read('players');
+    if (saved.players) {
+        copy.players = { ...saved.players, ...(repository.hasRead('players') ? repository.published('players') : {}) };
+        data.players = copy.players;
+    }
+    const players = Object.keys({ ...copy.players, ...loaded });
 
     for (const season of Object.keys(data.seasons ?? {})) {
         const access = await read(accessPath(season));
@@ -57,5 +68,7 @@ export async function readEverything() {
     }
     await readAll(Object.keys(data.boards ?? {}).map(entriesPath));
     await readAll(players.map(remarksPath));
-    return { data, missing: [...new Set(missing)] };
+    // Players short of the rest are not saved as if they were all.
+    if (missing.includes('players')) delete copy.players;
+    return { data, copy, missing: [...new Set(missing)] };
 }
