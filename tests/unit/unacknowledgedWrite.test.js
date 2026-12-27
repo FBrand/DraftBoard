@@ -183,12 +183,13 @@ describe('a patch refused while a newer one of the same record is unanswered', (
         expect((await queued()).find(w => !w.refused).doc).toEqual({ team: 'KC' });
     });
 
-    it('both survive a session file', async () => {
+    it('are both in a session file, and neither is taken from it', async () => {
         await twoPatches();
         const file = JSON.parse(exportSession());
         globalThis.resetStorage();
         await importSession(JSON.stringify({ ...file, owner: { id: repository.identity() } }));
-        expect((await queued()).map(w => !!w.refused).sort()).toEqual([false, true]);
+        expect(JSON.parse(file.data.pending_writes_v1).map(w => !!w.refused).sort()).toEqual([false, true]);
+        expect(await queued()).toEqual([]);
     });
 });
 
