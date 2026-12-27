@@ -212,3 +212,23 @@ If a row turns out to need a change in behaviour, it stops and comes back here.
 
 Phone run: layout, boardZoom and touchDrag set their own phone size and run identically in the
 desktop run; they leave the phone run.
+
+## Part 5: the two unit tests that replace Firebase without being adapter tests
+
+"Firebase Mock only in dedicated firebase adapter tests."
+
+| sharedWritePath.test (5) | To |
+|---|---|
+| a merge keeps the rest of a document | delete: rules/writePath "keeps the draft state when the lead is claimed" |
+| refused, not stored, still said after a reload | delete: rules/writePath, same name |
+| a batch across collections lands whole or not | delete: rules/writePath, same name |
+| a file from before 22 December is ignored | unit on the memory adapter |
+| two patches to one record keep both halves | unit on the memory adapter |
+
+Each delete only after the named test has been seen failing on the fault.
+
+`auth.test.js` (5): the sign-in state machine (a check that fails is not a demotion, a confirmed
+refusal is, one demotion at a time). Its subject is what the code does with the sign-in SDK's
+answers. Proposed: it counts as the adapter's own test and stays, renamed
+`firebaseAuth.test.js`. The other way is an interface between `utils/auth.js` and the SDK,
+which is an app change for a test.
