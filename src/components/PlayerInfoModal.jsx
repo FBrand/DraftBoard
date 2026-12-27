@@ -7,7 +7,8 @@ import useBoardRankings from '../hooks/useBoardRankings';
 
 import { allBoards, boardById, boardBySlug } from '../utils/boardRegistry';
 import { voiceName } from '../utils/people';
-import { currentSeason, listSeasons } from '../utils/seasons';
+import { currentSeason, listSeasons, viewedSeason } from '../utils/seasons';
+import { cardBoards } from '../utils/cardBoards';
 import { myVoice, remarksFor, voicesFor, addRemark, removeRemark, openEvaluations, remarkPaths } from '../utils/evaluations';
 import useStoreChanges from '../hooks/useStoreChanges';
 
@@ -233,8 +234,14 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
 
     if (!player) return null;
 
+    // The year tells two seasons' boards of one name apart.
+    const season = viewedSeason()?.id;
+    const year = listSeasons().find(s => s.id === boardById(activeBoard)?.seasonId)?.year;
+    const label = boardById(activeBoard)?.label ?? '';
+    const boardLabel = boardById(activeBoard)?.seasonId === season ? label : `${label} ${year ?? ''}`.trim();
+
     const cycleBoard = (dir) => {
-        const ids = boardList.map(b => b.id);
+        const ids = cardBoards(boardList, boards, playerId, season).map(b => b.id);
         const i = ids.indexOf(activeBoard);
         setActiveBoard(ids[(i + dir + ids.length) % ids.length]);
     };
@@ -248,7 +255,7 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
             entry={entryFor(resolved.name, resolved)}
             allVoiceNotes={allVoiceNotes}
             onClose={onClose}
-            boardLabel={boardById(activeBoard)?.label ?? ''}
+            boardLabel={boardLabel}
             onPrevBoard={() => cycleBoard(-1)}
             onNextBoard={() => cycleBoard(1)}
             onEntryChange={editsOpinions ? saveEntry : undefined}
