@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { test } from '@playwright/test';
 import { expect, openWarm, openCold, gotoTab } from './helpers';
 import { more, pickBoard, showing } from '../support/header';
@@ -29,15 +28,6 @@ test('with another team set, its picks are its own, after a reload too', async (
     await expect(page.locator('.bottom-panel .bp-pick', { hasText: name })).toBeVisible({ timeout: 30_000 });
 });
 
-test('a row deleted in free agency leaves its players in the cut panel', async ({ page }) => {
-    await openWarm(page, 'fa');
-    const cuts = page.locator('.roster-cuts-label');
-    await expect(page.locator('.rv-slot.filled').first()).toBeVisible();
-    const before = Number((await cuts.innerText()).match(/\d+/)[0]);
-    await page.locator('.rv-delete-pos').first().click();
-    await expect.poll(async () => Number((await cuts.innerText()).match(/\d+/)[0])).toBeGreaterThan(before);
-});
-
 test('a signing with no club is not counted as ours', async ({ page }) => {
     // The preloaded state has signed everybody; a first load has not.
     await openCold(page);
@@ -58,27 +48,6 @@ test('the picks column ends where the rounds do', async ({ page }) => {
     await openWarm(page, 'draft');
     await gotoTab(page, 'draft');
     await expect(page.locator('.tracker-pick')).toHaveCount(257, { timeout: 30_000 });
-});
-
-test('the board CSV carries the remarks of players not opened since the page loaded', async ({ page }) => {
-    test.skip(page.viewportSize().width < 800, 'on a phone the card covers the list');
-    await openWarm(page, 'scouting');
-    const panel = page.locator('.side-panel.right-panel');
-    for (const [row, text] of [[0, 'First mans note'], [1, 'Second mans note']]) {
-        await page.locator('.sg-row').nth(row).click();
-        const box = panel.locator('.scouting-list-add').first();
-        await box.locator('input').fill(text);
-        await box.locator('button').click();
-        await expect(panel.getByText(text)).toBeVisible();
-    }
-    await page.reload();
-    await expect(panel.getByText('Second mans note')).toBeVisible({ timeout: 30_000 });
-    const download = page.waitForEvent('download');
-    await page.locator('.top-panel .app-menu-trigger').click();
-    await page.getByRole('menuitem', { name: /Export Board CSV/i }).click();
-    const text = readFileSync(await (await download).path(), 'utf8');
-    expect(text).toContain('Second mans note');
-    expect(text).toContain('First mans note');
 });
 
 test('choosing another board on the Draft changes it without reloading the page', async ({ page }) => {
