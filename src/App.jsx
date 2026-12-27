@@ -53,6 +53,21 @@ const holdsData = (text) => {
   try { return Object.keys(JSON.parse(text).data?.seasons ?? {}).length > 0; } catch { return false; }
 };
 
+// What an import has to say is shown after the reload it causes. A browser that
+// blocks storage throws on touching it.
+const keepSaid = (toast) => {
+  try { sessionStorage.setItem('import_said', JSON.stringify(toast)); } catch { /* not said */ }
+};
+const takeSaid = () => {
+  try {
+    const said = sessionStorage.getItem('import_said');
+    sessionStorage.removeItem('import_said');
+    return JSON.parse(said);
+  } catch {
+    return null;
+  }
+};
+
 /** The file, where it is a backup of the current layout. */
 const backupOf = (text) => {
   try {
@@ -215,18 +230,16 @@ function App() {
   const [useData, setUseData] = useState(false);
   const [restoring, setRestoring] = useState(null);
   React.useEffect(() => {
-    const said = sessionStorage.getItem('import_said');
-    if (!said) return;
-    sessionStorage.removeItem('import_said');
-    setToast(JSON.parse(said));
+    const said = takeSaid();
+    if (said) setToast(said);
   }, []);
   const restored = async ({ done, failed }) => {
     setRestoring(null);
     // Stages hold what they read at mount: a reload shows what is there now.
-    sessionStorage.setItem('import_said', JSON.stringify({
+    keepSaid({
       message: `Restored: ${done.join(', ') || 'nothing'}.${failed.length ? ` Not restored: ${failed.join('; ')}` : ''}`,
       tone: failed.length ? 'error' : 'success',
-    }));
+    });
     window.location.reload();
   };
   const applySessionImport = async (reviewed) => {
@@ -235,7 +248,7 @@ function App() {
     try {
       const { said } = await importSession(old ? withIds(text, reviewed) : text, { useData });
       // Shown after the reload.
-      if (said) sessionStorage.setItem('import_said', JSON.stringify({ message: said, tone: 'success' }));
+      if (said) keepSaid({ message: said, tone: 'success' });
       // Every stage keeps its state in its own hook/module, seeded from
       // localStorage at mount — a reload is the honest way to re-seed them
       // all rather than threading setters through five views.
