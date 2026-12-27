@@ -39,9 +39,14 @@ test('"local and official seasons merge once both are present": the files bring 
     await open(page, 'scouting');
     const year = await rollOver(page);
     await tab(page, 'scouting');
-    await addPlayers(page, ['Viewer Alpha', 'Viewer Beta']);
+    await addPlayers(page, ['Viewer Alpha', 'Viewer Beta', 'Viewer Gamma']);
     await tag(page, 'Viewer Alpha');
     await place(page, 'Viewer Beta', 2);
+    await tab(page, 'draft');
+    await tab(page, 'scouting');
+    await place(page, 'Viewer Gamma', 3);
+    await tab(page, 'draft');
+    await draft(page, 'Viewer Gamma');
     const mine = (await ownLayer(page, 'csv')).players ?? {};
     const idOf = name => Object.keys(mine).find(id => mine[id].n === name);
 
@@ -56,6 +61,10 @@ test('"local and official seasons merge once both are present": the files bring 
     await reload(page);
 
     expect((await seasonRows(page)).filter(r => r.startsWith(String(year)))).toHaveLength(1);
+    await page.locator('.top-panel').getByRole('button', { name: /^More/ }).click();
+    await expect(page.getByRole('menuitem', { name: 'Follow the live draft' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await tab(page, 'scouting');
     await expect(boardOption(page, 'Consensus')).toHaveCount(1);
     await expect(row(page, 'File Gamma')).toBeVisible();
     await expectTagged(page, 'Viewer Alpha');
