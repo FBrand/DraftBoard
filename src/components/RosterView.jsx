@@ -14,7 +14,7 @@ import {
     SPECIALIST_IDS, hasRosterSourceAdapter, fetchAdapterRoster, parseHTMLToRoster
 } from '../utils/rosterState';
 import * as faState from '../utils/faState';
-import { movePlayer, moveRow, setSpots, addRow, placeSigning, tidy } from '../utils/chartEdits';
+import { movePlayer, moveRow, setSpots, addRow, placeSigning, signedNotice, tidy } from '../utils/chartEdits';
 import UnrankedModal from './UnrankedModal';
 import DepthChartGrid from './DepthChartGrid';
 import ChartSelector from './ChartSelector';
@@ -193,22 +193,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         });
         setState(placed.state);
 
-        if (placed.at === 'spot') {
-            setToast({ message: `Signed ${displayName} — ${placed.spot}.`, tone: 'success' });
-        } else if (placed.at === 'cuts') {
-            const { holder, spot } = placed;
-            setToast({
-                message: `${displayName} is in the cut panel: ${holder
-                    ? `${holder.name ?? holder} has the ${spot} spot`
-                    : `no depth-chart row takes ${position}`}.`,
-                tone: 'info',
-            });
-        } else {
-            const chip = [...state.positionConfig.offense, ...state.positionConfig.defense]
-                .find(p => p.id === placed.rowId);
-            const where = { 53: '53-man', ps: 'practice squad', r: 'reserve' }[placed.at];
-            setToast({ message: `Signed ${displayName} — ${chip?.label ?? position}, ${where}.`, tone: 'success' });
-        }
+        setToast(signedNotice(placed, displayName, position, state.positionConfig));
     };
 
     const performMove = useCallback((src, dst) => {
