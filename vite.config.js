@@ -27,13 +27,8 @@ function exampleData() {
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_')
-  // Without its storage name a deployment would no longer see what people saved on it.
-  // A build that names no backend is the root site's, whose name is the empty one.
-  if (command === 'build' && ['firebase', 'csv'].includes(env.VITE_BACKEND) && !env.VITE_STORAGE_PREFIX) {
-    throw new Error('Set VITE_STORAGE_PREFIX for a ' + env.VITE_BACKEND + ' build: fb: or csv: (see .env.example).')
-  }
   const ownFolder = (env.VITE_BACKEND || 'csv') === 'csv'
     && (env.VITE_DATA_URL || 'data/') === 'data/' && env.VITE_DATA_LIST !== 'github'
   let outDir = 'dist'

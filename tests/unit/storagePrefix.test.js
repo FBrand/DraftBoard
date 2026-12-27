@@ -1,7 +1,20 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { prefixed } from '../../src/data/storagePrefix';
+import { folderName, prefixed } from '../../src/data/storagePrefix';
 
 beforeEach(() => localStorage.clear());
+
+describe('the storage name', () => {
+    it.each([
+        ['/DraftBoard/csv/index.html', 'DraftBoard/csv'],
+        ['/DraftBoard/csv/', 'DraftBoard/csv'],
+        ['/DraftBoard//csv/', 'DraftBoard/csv'],
+        ['/DraftBoard/%63sv/', 'DraftBoard/csv'],
+        ['/DraftBoard/', 'DraftBoard'],
+        ['/', ''],
+        ['//', ''],
+        ['/bad%zz/', 'bad%zz'],
+    ])('of %s is "%s"', (path, name) => expect(folderName(path)).toBe(name));
+});
 
 describe('the shared build\'s own storage', () => {
     it('neither sees nor clears what the other builds keep', () => {

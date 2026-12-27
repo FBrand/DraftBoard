@@ -183,7 +183,7 @@ test('a draft that cannot be read is not written over', async ({ page }) => {
     await page.addInitScript(() => {
         if (sessionStorage.getItem('seeded')) return;
         sessionStorage.setItem('seeded', '1');
-        localStorage.setItem('csv:note_seed', JSON.stringify([{ key: ['draft', 's_2026', ''], v: 1,
+        localStorage.setItem('note_seed', JSON.stringify([{ key: ['draft', 's_2026', ''], v: 1,
             doc: { on: true, draftedPlayers: [null], ourPicksLeft: [1], currentPick: 1 } }]));
     });
     await open(page, 'draft');

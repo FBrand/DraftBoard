@@ -29,7 +29,6 @@ import './storagePrefix';
 import { device as browser } from './device';
 import { createAdapter } from './backend';
 import { classifyWriteError } from './writeErrors';
-import { takeOldAreas } from './oldAreas';
 
 /** Where a queued write is kept: a refused one beside, not over, an unanswered one of the same document. */
 export const queueRecordId = w => (w.refused ? `${w.id}\u0001refused` : w.id);
@@ -1235,7 +1234,6 @@ export function createRepository(adapter, { device = browser } = {}) {
      */
     async function start() {
         await device.open();
-        takeOldAreas(device);
         adapter.recall?.();
         restoreQueue();
         return adapter.start?.();

@@ -95,7 +95,7 @@ for (const [build, base] of Object.entries(BUILDS)) {
         // session file does not carry that, so it restores in the same browser.
         await reloading(page, () => page.evaluate(async () => {
             const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-            const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_') && !n.startsWith('draftboard_copy_'));
+            const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_'));
             const db = await request(indexedDB.open(name));
             await request(db.transaction('records', 'readwrite').objectStore('records').clear());
             window.location.reload();

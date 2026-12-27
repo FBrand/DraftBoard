@@ -12,8 +12,8 @@ needs it. `75cff1f` (cross-build patch) is replaced by B.
 1. `backend.js`: `csv` is the default. `localAdapter.js` leaves `src/`; `memory` stays.
 2. `npm run dev` and `npm run build` give the CSV version, with `data-example/`
    as its `data/` folder (what `build-csv.sh` does today).
-3. `deploy.yml`: the root site is built that way, with a storage name of its own
-   (not `csv:`, or root and `/csv/` would share people's data). Takes effect only
+3. `deploy.yml`: the root site is built that way; its storage name comes from
+   its folder, so root and `/csv/` keep apart. Takes effect only
    when merged into `master`, which is the user's call. `/csv/` stays.
 4. Unit tests: they already run on `memoryAdapter` (967 pass); the four files
    that import the local adapter are moved onto it. It is not kept anywhere.
@@ -138,8 +138,7 @@ backend interface."
 
 1. `name` leaves every adapter (firebase, csv, memory, layered).
 2. Own work is kept in the area `mine`, unsent writes in `queue`.
-3. At start, once: every record of an area beginning `mine:` or `queue:` moves
-   there, by the prefix alone, so people on the two live builds keep their work.
+3. Nothing is moved from the old areas `mine:*` and `queue:*`.
 4. Old session files: `db_own_<anything>_v1` is read as own work; what the word
    says is not used. The cross-build branch in `sessionRecords.js` goes.
 5. `layering.test.js` forbids `adapter.name`.
@@ -158,3 +157,36 @@ people. Cheaper needs a rules change, which needs the user's go.
 ## Order
 0, A, then B1+B2, B3, B4, B5; a commit each. Full test run after A and at the end.
 Nothing is pushed.
+
+## The storage name comes from the folder
+
+User, 27 Dec: "No storage name in build", then "Accepted" for: each app names its
+storage after the folder it is served from, repository name included.
+
+1. Name = the address's folder, decoded, empty parts dropped, joined by `/`:
+   `/DraftBoard/csv/index.html` gives `DraftBoard/csv`, `/` gives nothing.
+2. Database `draftboard_<name>`, backup copy `draftboard-copy_<name>` (no folder
+   name can make the two meet), settings
+   keys `<name>:<key>`, plain keys where the name is empty.
+3. `VITE_STORAGE_PREFIX` goes: the refusal in `vite.config.js`, both build
+   scripts, both test scripts, `deploy.yml`, `.env.example`.
+4. The move of old area names goes too (`data/oldAreas.js`, its test, point 3
+   above): those records lie in `draftboard_fb:` and `draftboard_csv:`, which
+   are no longer opened.
+5. Tests: unit tests for point 1 (`/DraftBoard/csv/index.html`,
+   `/DraftBoard/csv/`, `/`, `//`, encoded); the storage switch fixtures stay green. `tests/support/kept.js` tells the builds
+   apart by the database name today; in tests all are served at `/`, so it goes
+   by the port instead. No browser test of the two databases (user).
+
+What is lost: own work, drafts and settings saved on the live `/csv/` and
+`/firebase2/` versions, unless exported there before the push and imported
+after. An expert's unsent or refused changes on `/firebase2/` are lost even with
+an export (no import takes them), so the save bar must show nothing unsaved
+before the push. Moving a site to another folder or domain does the same. The
+old databases stay in the browser, taking space: the way back for anyone who
+forgot to export.
+
+A folder keeps its backend: another build put into the same folder opens the
+same store. In development, every `npm run dev` on one port does.
+
+Goes out in one push with the backup rebuild, so people export once.

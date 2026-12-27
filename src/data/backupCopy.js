@@ -2,9 +2,10 @@
  * What earlier backup files read, so that the next one reads only what is not
  * here. A database of its own: the app's is loaded whole at every start.
  */
+import { storageName } from './storagePrefix';
 import { indexedBacking } from './indexedBacking';
 
-const backing = indexedBacking(`draftboard_copy_${import.meta.env?.VITE_STORAGE_PREFIX ?? ''}`);
+const backing = indexedBacking(`draftboard-copy_${storageName}`);
 
 export const backupCopy = {
     async read() {
