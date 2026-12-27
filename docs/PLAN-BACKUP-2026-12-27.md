@@ -131,6 +131,19 @@ Players they added there are offered as missing to an expert too (the rules let
 any expert create one). The name review runs first, as for a visitor. Test on
 the emulator with the master fixture.
 
+## The backend has no name
+
+User, 27 Dec: "Declined. App does not know backend. remove name return from
+backend interface."
+
+1. `name` leaves every adapter (firebase, csv, memory, layered).
+2. Own work is kept in the area `mine`, unsent writes in `queue`.
+3. At start, once: every record of an area beginning `mine:` or `queue:` moves
+   there, by the prefix alone, so people on the two live builds keep their work.
+4. Old session files: `db_own_<anything>_v1` is read as own work; what the word
+   says is not used. The cross-build branch in `sessionRecords.js` goes.
+5. `layering.test.js` forbids `adapter.name`.
+
 ## Cost and limits
 One export is about 2,500 reads on today's data (one remarks query per player),
 and each further board adds about 330 per season. The free tier has 50,000 a
