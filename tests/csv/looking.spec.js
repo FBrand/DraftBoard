@@ -1,12 +1,18 @@
 /** What a visitor sees and does while only looking, or on their own work. */
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { example, loaded, open, serve } from './helpers';
 import { switcher } from '../support/header';
 import { ownLayer, settled, tab } from '../support/viewer';
 
 for (const [view, label] of [['roster', 'Whose roster'], ['fa', 'Whose free agency']]) {
-    test(`${view}: official can be looked at by a visitor`, async ({ page }) => {
+    test(`${view}: a visitor only looking keeps following the official one, which can be chosen`, async ({ page }) => {
         await open(page, view);
+        // Only looking first: nothing of it becomes their own.
+        await expect(page.locator('.rv-slot-name').first()).toBeVisible();
+        await page.waitForTimeout(2500);
+        expect(Object.keys(await ownLayer(page, 'csv')).filter(k => k.includes('/charts/'))).toEqual([]);
+        await expect(page.locator('.official-bar-state')).toContainText('Showing the official');
         const whose = switcher(page, label);
         const official = whose.getByRole('button', { name: 'Official', exact: true });
         await expect(official).toHaveCount(1);
@@ -22,14 +28,6 @@ for (const [view, label] of [['roster', 'Whose roster'], ['fa', 'Whose free agen
         await page.waitForTimeout(3000);
         await expect(whose.locator('.switcher-btn.active')).toHaveText('Official');
         await expect(page.locator('.rv-slot.filled').first()).toBeVisible();
-    });
-
-    test(`${view}: a visitor who only looks keeps following the official one`, async ({ page }) => {
-        await open(page, view);
-        await expect(page.locator('.rv-slot-name').first()).toBeVisible();
-        await page.waitForTimeout(2500);
-        expect(Object.keys(await ownLayer(page, 'csv')).filter(k => k.includes('/charts/'))).toEqual([]);
-        await expect(page.locator('.official-bar-state')).toContainText('Showing the official');
     });
 }
 
@@ -99,4 +97,25 @@ test('a new season does not start with last year\x27s picks', async ({ page }) =
     await open(page, 'draft');
     await expect(page.locator('.pick-info')).toContainText('#1');
     await expect(page.locator('.our-picks-tracker')).toContainText('none left');
+});
+
+test('a visitor\x27s board export has their notes', async ({ page }) => {
+    await open(page, 'scouting');
+    const panel = page.locator('.side-panel.right-panel');
+    for (const [row, text] of [[0, 'Seen from the stands'], [1, 'Fast off the line']]) {
+        await page.locator('.sg-row').nth(row).click();
+        const box = panel.locator('.scouting-list-add').first();
+        await box.locator('input').fill(text);
+        await box.locator('button').click();
+        await expect(panel.getByText(text)).toBeVisible();
+    }
+    await page.reload();
+    await loaded(page);
+    await expect(panel.getByText('Fast off the line')).toBeVisible();
+    const download = page.waitForEvent('download');
+    await page.locator('.top-panel .app-menu-trigger').click();
+    await page.getByRole('menuitem', { name: /Export Board CSV/i }).click();
+    const text = readFileSync(await (await download).path(), 'utf8');
+    expect(text).toContain('Seen from the stands');
+    expect(text).toContain('Fast off the line');
 });

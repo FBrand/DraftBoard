@@ -19,8 +19,28 @@ async function onDraft(browser) {
     return page;
 }
 
-test('a viewer sees the board on screen change as the experts change it', async ({ browser }) => {
-    const page = await onDraft(browser);
+// X (L): a viewer's screen following live.
+test('a viewer sees the board on screen change as the experts change it, fetched once a visit', async ({ browser }) => {
+    const { page, traces } = await open(browser);
+    for (const view of ['draft', 'udfa']) {
+        traces.length = 0;
+        await page.goto(`/?view=${view}`);
+        await expect(page.locator('.board-grid')).toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(3000);
+        expect(fetches(traces, 'b_consensus'), view).toBe(1);
+    }
+    // Away and back: the board is fetched again, once.
+    await pickBoard(page, 'Dan');
+    await page.waitForTimeout(2000);
+    traces.length = 0;
+    await pickBoard(page, 'Consensus');
+    await page.waitForTimeout(2000);
+    expect(fetches(traces, 'b_consensus'), 'back again').toBe(1);
+
+    // Back on the draft, to watch the experts change it.
+    await page.goto('/?view=draft');
+    await expect(page.locator('.board-grid [class*=card]').first()).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(2000);
     const [board] = Object.keys(await collection('boards')).filter(id => id.startsWith('b_consensus'));
     // Kept by us and never ranked, so the board shows him, at the bottom.
     const [id] = Object.entries(await collection('players')).find(([, p]) => p.n === 'Jaydn Ott');
@@ -41,8 +61,8 @@ test('a first board switch goes from one board to the other, with nothing betwee
 
 const fetches = (traces, board) => traces.filter(t => new RegExp(`^\\[trace\\] (read|snapshot) boards/${board}\\S*/entries `).test(t)).length;
 
-for (const email of [null, 'lead@example.com']) {
-    test(`a visit fetches the board on screen once, for ${email ? 'an expert' : 'a viewer'}`, async ({ browser }) => {
+for (const email of ['lead@example.com']) {
+    test(`a visit fetches the board on screen once, for an expert`, async ({ browser }) => {
         const { page, traces } = await open(browser, { email });
         for (const view of ['draft', 'udfa']) {
             traces.length = 0;
