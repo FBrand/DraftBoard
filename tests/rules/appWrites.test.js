@@ -70,6 +70,23 @@ describe('the board list, per person', () => {
     });
 });
 
+describe('an official chart', () => {
+    it('is written by the app\x27s chart writer in the publishing role, and by nobody without it', async () => {
+        const app = await as('dan');
+        const rows = 'seasons/s_1/charts/rosterState/scopes/official/rows';
+        await Promise.all([rows, 'seasons/s_1/charts/rosterState/scopes/official/bands', 'maintainers'].map(p => app.repository.ready(p)));
+        const chart = { positionConfig: { offense: [{ id: 'QB', label: 'QB', slots53: 2 }], defense: [] }, depthChart: {}, reserve: [], cuts: [] };
+        app.writeChart('rosterState', 's_1', chart, 'official');
+        await new Promise(done => setTimeout(done, 1000));
+        expect(await stored(rows, 'QB')).toBeNull();
+        app.repository.discardRefused();
+
+        await new Promise((resolve) => { if (!app.claim(app.MAINTAINERS, 's_1_rosterState', resolve)) resolve(); });
+        app.writeChart('rosterState', 's_1', chart, 'official');
+        await vi.waitFor(async () => expect(await stored(rows, 'QB')).toMatchObject({ l: 'QB' }));
+    });
+});
+
 describe('a board and a remark', () => {
     it('claiming writes the ownership', async () => {
         await seed({ 'boards/b_free': board({ v: 'public' }) });

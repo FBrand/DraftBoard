@@ -5,11 +5,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
  * the database a stand-in. Charts and markers here load when somebody asks,
  * and a collection an unknown person may not read is refused, as it is live.
  */
-const fake = vi.hoisted(() => ({ db: {}, who: null, watchers: new Set() }));
+const fake = vi.hoisted(() => ({ db: {}, who: null, watchers: new Set(), scopes: new Map() }));
 
 vi.mock('../../src/data/backend', async () => {
     const { createLayeredAdapter } = await import('../../src/data/layeredAdapter');
-    const scopes = new Map();
+    const scopes = fake.scopes;
     const select = (path) => {
         const scope = scopes.get(path);
         return structuredClone(Object.fromEntries(Object.entries(fake.db[path] ?? {})
@@ -80,6 +80,7 @@ const chart = name => ({
 
 beforeEach(() => {
     globalThis.resetStorage();
+    fake.scopes.clear();
     fake.who = 'me';
     fake.db = {
         seasons: { s_2026: { y: 2026, t: 'open' } },
@@ -163,6 +164,68 @@ describe('entering a season', () => {
     });
 });
 
+describe('two experts and one new season', () => {
+    const boardsIn = season => Object.values(fake.db.boards).filter(b => b.s === season);
+    const as = async (who) => { fake.who = who; return pageLoad(); };
+    const officialRows = () => structuredClone(fake.db[rows('fa_state_v1', 's_2031', 'official')]);
+
+    it('share it without moving each other, and it is scrapped only when the last one leaves', async () => {
+        fake.db.authors = { me: { n: 'Me', w: 's_2026' }, other: { n: 'Other', w: 's_2026' } };
+        let app = await as('me');
+        app.writeChart('rosterState', 's_2026', chart('Kelce'), 'official');
+        await settle();
+        await app.startSeason(2031);
+        await settle();
+        expect([fake.db.settings.show.s, fake.db.authors.other.w]).toEqual(['s_2026', 's_2026']);
+        const laid = officialRows();
+        expect(JSON.stringify(laid)).toContain('Kelce');
+
+        app = await as('other');
+        await app.startSeason(2031);
+        await settle();
+        expect(fake.db.authors.other.w).toBe('s_2031');
+        expect(Object.values(fake.db.seasons).filter(s => s.y === 2031)).toHaveLength(1);
+        expect(officialRows(), 'the official board is laid once').toEqual(laid);
+        const boards = boardsIn('s_2031');
+        expect(boards.filter(b => !b.a)).toHaveLength(1);
+        expect(boards.map(b => b.o).filter(Boolean).sort()).toEqual(['me', 'other']);
+
+        await (await as('me')).scrapSeason();
+        await settle();
+        expect(fake.db.seasons.s_2031.t).not.toBe('scrapped');
+        await (await as('other')).scrapSeason();
+        await settle();
+        expect(fake.db.seasons.s_2031.t).toBe('scrapped');
+        expect(boardsIn('s_2031')).toHaveLength(boards.length);
+        app = await as('other');
+        expect(app.listSeasons().map(s => s.year)).not.toContain(2031);
+
+        await app.startSeason(2031);
+        await settle();
+        expect(fake.db.seasons.s_2031.t).toBe('open');
+        expect(boardsIn('s_2031')).toHaveLength(boards.length);
+    });
+});
+
+describe('the players a page holds after a rollover', () => {
+    it('are the new season\x27s and no others', async () => {
+        fake.db.players.p_gone = { n: 'Gone Lastyear', p: 'QB', z: ['s_2026'] };
+        let app = await pageLoad();
+        // As a page does: the players are there before anybody rolls over.
+        await (await import('../../src/utils/playerRegistry')).openRegistry();
+        app.writeChart('rosterState', 's_2026', chart('Kelce'));
+        await settle();
+        await app.startSeason(2027);
+        await settle();
+
+        app = await pageLoad();
+        const { openRegistry, loadRegistry } = await import('../../src/utils/playerRegistry');
+        await openRegistry();
+        await settle();
+        expect(loadRegistry().map(p => p.id)).toEqual(['p1']);
+    });
+});
+
 describe('somebody who signs in after the page has loaded', () => {
     const signIn = async (season) => {
         fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
@@ -232,9 +295,11 @@ describe('a season everybody has left', () => {
 
     it('is not removed by somebody who is no admin, being the show’s season', async () => {
         fake.db.admins = {};
+        fake.db[rows('rosterState', 's_2027', 'official')] = { te: { order: 0, l: 'TE', s: [{ n: 'Kelce' }] } };
         const app = await pageLoad();
         expect(await app.scrapSeason()).toEqual({ ok: false, reason: 'show-season' });
         await settle();
+        expect(Object.keys(fake.db[rows('rosterState', 's_2027', 'official')])).toEqual(['te']);
         expect(fake.db.seasons.s_2027.t).toBe('open');
         expect(fake.db.settings.show.s).toBe('s_2027');
     });
