@@ -143,7 +143,7 @@ test('an admin fills a project that has lost its boards, players and charts', as
     ];
     const before = {};
     for (const path of paths) before[path] = Object.keys(await collection(path)).sort();
-    for (const path of paths) for (const id of before[path]) await remove(`${path}/${id}`);
+    for (const path of paths) await Promise.all(before[path].map(id => remove(`${path}/${id}`)));
     for (const board of [SHARED, DAN, 'b_2026_ryan']) await remove(`boards/${board}`);
     await page.reload();
     await loaded(page, 'lead@example.com');
