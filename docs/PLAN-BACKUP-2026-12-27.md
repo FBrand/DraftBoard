@@ -83,6 +83,33 @@ with `data` = published documents by path, `own` = this person's changes.
   own work, the charts the importer's own; tested with a file exported by a
   `master` build.
 
+## B3 as settled (user and Reviewer, 27 Dec); replaces B3 above
+
+No rules change. A list of differences per place, each with its own tick, then
+written through the app's ordinary writes.
+
+- **Expert:** own boards (a missing one is created again, held), own chart, own
+  remarks, own draft.
+- **Admin, besides:** seasons and players first; the shared board and official
+  charts by taking the publishing role and giving it back; other experts' missing
+  or differing boards as unheld ones under their author, created held by the
+  admin, written, then released. Settings.
+- Nothing that exists is overwritten without its own tick. A missing board is
+  ticked, a differing one is not and comes back under its own name ("Dan, backup
+  of 27 Dec"). An unheld board can only be deleted once claimed: say so.
+- A restored board keeps the original id where free, otherwise one made from the
+  file's date and id, so a broken-off restore is found, finished and released.
+  Each step waits for the store.
+- **Season:** entries are only writable in the writer's working season. A place
+  of another season says "open that season first"; nothing switches silently.
+- **New project:** a board's author cannot be changed later, so authors are
+  matched by e-mail before creating; those not signed in there yet are listed as
+  waiting.
+- What the rules refuse is named on the list.
+- Tests on the emulator with the real rules: admin on an empty project; one board
+  missing and one differing; broken off after the entries and repeated; expert
+  with their own file and with the admin's.
+
 ## Cost and limits
 One export is about 2,500 reads on today's data (one remarks query per player),
 and each further board adds about 330 per season. The free tier has 50,000 a
