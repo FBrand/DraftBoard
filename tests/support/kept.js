@@ -1,22 +1,41 @@
 /**
  * What the app keeps in the browser, for a test to look at: settings from
  * localStorage, and the data from the browser database under the names it had
- * when it was localStorage (`db_<collection>`, `db_own_<name>_v1`,
- * `own_draft_<season>`, `pending_writes_v1`).
+ * when it was localStorage (`db_own_<name>_v1`, `own_draft_<season>`,
+ * `pending_writes_v1`).
+ *
+ * On the default build `db_<collection>` is what the app shows: the example
+ * folder's documents with this browser's own work over them, and writing one
+ * writes own work. The seeder's snapshot holds the same documents as the folder.
  */
+import { readFileSync } from 'node:fs';
+
+let shipped = null;
+function example() {
+    if (!shipped) {
+        const { email2author: _invites, ...rest } = JSON.parse(readFileSync('public/seed-snapshot.json', 'utf8')).collections;
+        shipped = rest;
+    }
+    return shipped;
+}
 
 /** Runs in the page. */
-async function openStorage() {
+async function openStorage(files) {
     const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
     const name = (await indexedDB.databases()).map(d => d.name).find(n => n.startsWith('draftboard_'));
     const db = name ? await request(indexedDB.open(name)) : null;
     const read = () => db.transaction('records').objectStore('records');
     const [keys, values] = db ? await Promise.all([request(read().getAllKeys()), request(read().getAll())]) : [[], []];
     const held = {};
+    // The default build alone keeps no storage name, and reads the example folder.
+    const shown = name === 'draftboard_' ? structuredClone(files) : {};
     keys.forEach(([area, collection, id], i) => {
         const doc = values[i].doc;
-        if (area === 'local') (held[`db_${collection}`] ??= {})[id] = doc;
-        else if (area === 'draft') held[`own_draft_${collection}`] = doc;
+        if (area === 'mine:csv' && name === 'draftboard_') {
+            if (doc === null) delete shown[collection]?.[id];
+            else (shown[collection] ??= {})[id] = doc;
+        }
+        if (area === 'draft') held[`own_draft_${collection}`] = doc;
         else if (area.startsWith('queue:')) (held.pending_writes_v1 ??= []).push(doc);
         else {
             const file = held[`db_own_${area.slice('mine:'.length)}_v1`] ??= { mine: {}, v: 4 };
@@ -27,14 +46,21 @@ async function openStorage() {
     const real = window.localStorage;
     const store = {};
     for (let i = 0; i < real.length; i += 1) store[real.key(i)] = real.getItem(real.key(i));
+    Object.entries(shown).forEach(([collection, docs]) => { held[`db_${collection}`] = docs; });
     Object.entries(held).forEach(([k, v]) => { store[k] = JSON.stringify(v); });
     const writes = [];
-    /** A test may lay a whole local collection: its records are replaced. */
+    /** A test may lay a whole collection: what differs from what is shown becomes own work. */
     const replace = (collection, docs) => new Promise((resolve, reject) => {
         const transaction = db.transaction('records', 'readwrite');
         const records = transaction.objectStore('records');
-        keys.filter(k => k[0] === 'local' && k[1] === collection && !(k[2] in docs)).forEach(k => records.delete(k));
-        Object.entries(docs).forEach(([id, doc]) => records.put({ v: Date.now() * 1000, doc }, ['local', collection, id]));
+        const before = shown[collection] ?? {};
+        const own = (id, doc) => records.put({ v: Date.now() * 1000, doc }, ['mine:csv', collection, id]);
+        Object.entries(docs).forEach(([id, doc]) => { if (JSON.stringify(before[id]) !== JSON.stringify(doc)) own(id, doc); });
+        Object.keys(before).filter(id => !(id in docs)).forEach((id) => {
+            if (files[collection]?.[id]) own(id, null);
+            else records.delete(['mine:csv', collection, id]);
+        });
+        shown[collection] = docs;
         transaction.oncomplete = resolve;
         transaction.onabort = () => reject(transaction.error);
     });
@@ -57,7 +83,7 @@ async function openStorage() {
 /** `page.evaluate(fn, arg)`, with `localStorage` inside `fn` standing for all of the above. */
 export function inStore(page, fn, arg) {
     return page.evaluate(`(async () => {
-        const localStorage = await (${openStorage})();
+        const localStorage = await (${openStorage})(${JSON.stringify(example())});
         const out = await (${fn})(${arg === undefined ? '' : JSON.stringify(arg)});
         await localStorage.done();
         return out;

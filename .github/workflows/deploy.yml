@@ -45,16 +45,10 @@ jobs:
             exit 1
           fi
 
-      # A local build starts from a generated data file, which is not in git.
-      # Without this step a new visitor gets no season, players or boards.
-      - name: Generate the local starting data
-        if: github.ref != 'refs/heads/firebase' && github.ref != 'refs/heads/firebase0.2'
-        run: npm run seed:snapshot
-
       - name: Build
         # The config is injected for every branch and only USED by a build that
         # asks for the firebase backend. On master and pastel-lantern the vars
-        # are empty and nothing reads them, so those builds are unchanged.
+        # are empty and nothing reads them: those are CSV builds of data-example/.
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: warroomsuite.firebaseapp.com
