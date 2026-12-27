@@ -63,6 +63,9 @@ describe('leaving a season, two experts', () => {
         const app = await page('dan');
         expect(await app.scrapSeason()).toMatchObject({ ok: true, scrapped: true });
         expect((await stored('seasons', 's_2')).t).toBe('scrapped');
+        expect(await stored(chart('official'), 'te')).toBeNull();
+        expect(await stored(chart('dan'), 'te')).toBeNull();
+        expect(app.repository.refusedWrites()).toEqual([]);
     });
 
     it('deletes nothing where the rules refuse the hide', async () => {

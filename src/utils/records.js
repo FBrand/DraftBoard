@@ -88,7 +88,6 @@ const now = items => repository.commitNow(items).catch((err) => {
 /** The label on an author whose access was taken or given back. Nothing decides by it. */
 const label = (authorId, deactivated) => (authorId ? [item(AUTHORS, authorFields, authorId, { deactivated })] : []);
 
-/** An invite, for whoever has none; `authorId`: theirs, where they signed in before. */
 /** Who is in a season, uid -> true or false in one document: rules cannot list a collection. */
 export const membersPath = seasonId => `seasons/${seasonId}/members`;
 const MEMBERS = 'all';
@@ -131,6 +130,7 @@ async function unlisted(uid) {
     return lists.filter(([, list]) => list?.[uid] === true).map(([id]) => member(id, uid, false));
 }
 
+/** An invite, for whoever has none; `authorId`: theirs, where they signed in before. */
 export const invitePerson = (email, by, authorId) => now([
     { collection: EMAIL2AUTHOR, id: email, doc: { invitedBy: by, invitedAt: new Date().toISOString() }, ifAbsent: true },
     ...label(authorId, null),

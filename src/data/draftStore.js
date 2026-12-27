@@ -316,5 +316,7 @@ export function removeDraft(seasonId) {
             patch: CLEARED,
         })), { mine: someoneElseLeads(seasonId) });
     }
+    // Deleting a record that is not there is refused by the rules.
+    if (!repository.get(DRAFT_STATE, draftScope(seasonId))) return Promise.resolve();
     return removeHeld(DRAFT_STATE, draftScope(seasonId), { mine: someoneElseLeads(seasonId) });
 }

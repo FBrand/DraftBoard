@@ -38,7 +38,14 @@ export async function startSeason(year) {
 
     const from = workingSeason();
     const show = showSeason();
-    const found = listSeasons({ all: true }).find(s => s.year === n);
+    const stored = () => listSeasons({ all: true }).find(s => s.year === n);
+    // Starting a scrapped year again deletes what is left in it: asked of the
+    // store now, as somebody may have reopened it since this page loaded it.
+    if (repository.isExpert() && stored()?.status === 'scrapped') {
+        await repository.reread(SEASONS);
+        if (repository.loadFailed(SEASONS)) throw new Error(UNREAD);
+    }
+    const found = stored();
     const scrapped = found?.status === 'scrapped';
     // Already working there, or an older season: that is for looking at.
     if (found && !scrapped && from && n <= from.year) return null;

@@ -423,6 +423,16 @@ describe('who is in a season', () => {
             expect(await mine()).toContain('Rice');
         });
 
+        it('clears nothing where another reopened the year since the page loaded', async () => {
+            left({ me: false });
+            const app = await pageLoad();
+            fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
+            await app.startSeason(2027);
+            await settle();
+            expect(await official()).toEqual(['Rice']);
+            expect(fake.db.players.p2.k).toBe(3);
+        });
+
         it('clears nothing in a season others are still in', async () => {
             left({ me: false });
             fake.db.seasons.s_2027.t = 'open';
