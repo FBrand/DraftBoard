@@ -36,7 +36,14 @@ export async function emulatorUp() {
 
 /** Empties this worker's project, subcollections included. */
 async function wipe() {
-    const a = await fetch(`http://${HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+    const url = `http://${HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`;
+    let a = await fetch(url, { method: 'DELETE' });
+    // 409: a write of the last test's pages is still being applied.
+    for (let again = 1; a.status === 409 && again <= 5; again += 1) {
+        console.log(`Firestore emulator wipe refused (409), trying again: ${again}`);
+        await new Promise(r => setTimeout(r, 500));
+        a = await fetch(url, { method: 'DELETE' });
+    }
     if (!a.ok) throw new Error(`Firestore emulator wipe failed (HTTP ${a.status})`);
 }
 
