@@ -57,6 +57,7 @@ table. The plan is built except the relay (K), the reading half of publishing
 | A35 | A file from the old app is not imported for an expert or admin | It would have to go through the restore list. |
 | A36 | Matching in `master` files picks near-identical names by itself | Your rule wants a perfect match or your choice. Open question: ignore fields the old file lacks (2 to confirm) or not (81). |
 | A37 | Corrections made to players in the old app are not carried over | The old app rewrites player records itself, so they cannot be told apart. |
+| A38 | Load `@vitejs/plugin-react` only for the dev server, not for build or preview | Relayed 27 Dec from your other session: "hand over to implementer to build with the next package changes". With the next package change, on the usual plan and review. In `vite.config.js`: no static import; `plugins` gets `(await import('@vitejs/plugin-react')).default()` only where `command === 'serve' && !isPreview`; keep the storage-name check and the example-data plugin. Check all builds, the dev server's instant reload, and Vitest. |
 
 ## B. Going live
 
