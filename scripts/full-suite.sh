@@ -56,7 +56,7 @@ until curl -s -o /dev/null "http://$EMULATOR_HOST" && curl -s -o /dev/null "http
 # Always built anew: an old one lying about hid that the seeder no longer ran.
 npm run seed:snapshot >"$LOGS/seed.log" 2>&1 || { echo "seeder FAILED"; grep -v "^ *at " "$LOGS/seed.log" | tail -8; exit 1; }
 
-# None of these needs a browser, so they run side by side.
+# The builds and the unit tests run side by side.
 T=$(date +%s)
 # The builds take turns: Vite allows one at a time per folder.
 { env VITE_BACKEND= VITE_DATA_URL= VITE_DATA_LIST= VITE_FIREBASE_EMULATOR= VITE_FIREBASE_PROJECT_ID= VITE_FIREBASE_API_KEY= \
@@ -64,16 +64,19 @@ T=$(date +%s)
   VITE_FIREBASE_MESSAGING_SENDER_ID= npx vite build --outDir dist-full >"$LOGS/build-local.log" 2>&1 || { echo "local build FAILED"; tail -20 "$LOGS/build-local.log"; exit 1; }
 sh scripts/build-firebase.sh dist-full-fb >"$LOGS/build-shared.log" 2>&1 || { echo "shared build FAILED"; tail -20 "$LOGS/build-shared.log"; exit 1; }
 sh scripts/build-csv.sh dist-full-csv >"$LOGS/build-csv.log" 2>&1 || { echo "CSV build FAILED"; tail -20 "$LOGS/build-csv.log"; exit 1; }; } 9>&- & A=$!
-C=; D=
+D=
 if [ $# -eq 0 ]; then
-  npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 9>&- & C=$!
   npx vitest run >"$LOGS/unit.log" 2>&1 9>&- & D=$!
 fi
 STATUS=0
 [ -z "$D" ] || wait $D || STATUS=1
 wait $A || exit 1
-[ -z "$C" ] || wait $C || STATUS=1
-# The rules finish first: beside the browser tests they time out on each other's locks.
+# The rules by themselves: beside the builds and the unit tests their large writes
+# time out, and beside the browser tests they time out on each other's locks.
+if [ $# -eq 0 ]; then
+    npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 9>&- & C=$!
+    wait $C || STATUS=1
+fi
 took "builds, unit and rules" "$T"
 
 # A new database for the browser tests: one that has served the rules tests is
