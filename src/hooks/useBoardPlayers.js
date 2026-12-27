@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import useUrlParam from './useUrlParam';
+import useStoreChanges from './useStoreChanges';
+import { BOARDS_COLLECTION } from '../utils/records';
 import { repository } from '../data/repository';
 import { entriesPath, openBoardEntries } from '../data/boardEntries';
 import { boardById, boardBySlug, listBoards } from '../utils/boardRegistry';
@@ -8,6 +10,8 @@ import { resolveBoardPlayers, placeOnBoard, readOnBoard, mayPlace } from '../uti
 /** The pool as the selected board has it, following that board's changes. */
 export default function useBoardPlayers(players, view, draftedPlayers = []) {
     const [slug] = useUrlParam('board', '');
+    // The list arrives after the first draw, and nothing else need draw this again.
+    useStoreChanges([BOARDS_COLLECTION]);
     const wanted = (boardBySlug(slug) ?? listBoards()[0])?.id ?? null;
     const [opened, setOpened] = useState(wanted);
     const [epoch, setEpoch] = useState(0);
