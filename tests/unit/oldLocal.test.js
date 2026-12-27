@@ -7,7 +7,8 @@ const file = JSON.parse(readFileSync('tests/fixtures/sessions/master.json', 'utf
 const published = JSON.parse(readFileSync('public/seed-snapshot.json', 'utf8')).collections;
 const names = id => published.players[id]?.n;
 
-describe('a file of the old local app', () => {
+// The one matcher compares every player of the file with every published one.
+describe('a file of the old local app', { timeout: 30_000 }, () => {
     const { own, drafts, settings } = fromOldLocal(file.data, published, 'v_me');
 
     it('is told from a file of somebody\x27s own work', () => {
@@ -28,10 +29,8 @@ describe('a file of the old local app', () => {
         expect(Object.keys(own.players)).toEqual(['p_zednewco']);
     });
 
-    it('keeps their roster as their own chart, the moved player on injured reserve', () => {
-        const reserve = own['seasons/s_2026/charts/rosterState/scopes/v_me/bands'].reserve.s;
-        expect(reserve.map(s => s.n)).toContain('Tyquan Thornton');
-        expect(own['seasons/s_2026/charts/fa_state_v1/scopes/v_me/rows'], 'free agency was not touched').toBeUndefined();
+    it('leaves out a chart naming somebody it cannot match for certain', () => {
+        expect(Object.keys(own).filter(p => p.includes('/charts/'))).toEqual([]);
     });
 
     it('keeps their draft, two picks', () => {
@@ -49,7 +48,7 @@ describe('a file of the old local app', () => {
     });
 
     it('says what was taken and what was not', () => {
-        expect(fromOldLocal(file.data, published, 'v_me').taken).toMatch(/1 board, 1 tag.*your roster.*a draft with 2 picks.*Not taken: corrections/);
+        expect(fromOldLocal(file.data, published, 'v_me').taken).toMatch(/1 board, 1 tag.*a draft with 2 picks.*Not taken: corrections.*does not name for certain/);
     });
 
     const get = (data, key) => JSON.parse(data[key]);

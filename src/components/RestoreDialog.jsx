@@ -41,6 +41,7 @@ export default function RestoreDialog({ file, onDone, onClose }) {
                     {error && <div role="alert">{error}</div>}
                     {!places && !error && <p>Comparing the file with the database…</p>}
                     {places && !places.length && <p>The database holds everything in this file.</p>}
+                    {places && file.unsure && <p>{file.unsure}</p>}
                     {places?.map(p => (
                         <div key={p.key}>
                             <label>

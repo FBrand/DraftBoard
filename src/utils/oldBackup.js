@@ -35,7 +35,7 @@ export async function oldAsBackup(parsed) {
     const me = repository.identity();
     // Live, not the saved copy: a remark written since that copy would be lost under this.
     const { data: published } = await readLive();
-    const { own, drafts, settings } = fromOldLocal(parsed.data, published, me);
+    const { own, drafts, settings, unsure } = fromOldLocal(parsed.data, published, me);
     const data = {};
     Object.entries(own).forEach(([path, docs]) => {
         const board = ENTRIES.exec(path)?.[1];
@@ -60,7 +60,7 @@ export async function oldAsBackup(parsed) {
         }
     });
     return {
-        format: 'draftboard-session', version: 2, oldLocal: true,
+        format: 'draftboard-session', version: 2, oldLocal: true, unsure,
         exportedAt: parsed.exportedAt, owner: { id: me }, data, drafts, settings,
     };
 }

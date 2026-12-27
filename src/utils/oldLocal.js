@@ -3,8 +3,9 @@
  * turned into what differs from the published data: that is this person's work.
  *
  * An id from there says nothing here: seasons are told by their year, boards by
- * season and slug, players by name (and position, school or draft year where the
- * name is not one man's). Its one chart per stage and season becomes their own.
+ * season and slug, players by the one matcher, a perfect match only. What concerns
+ * anybody it cannot decide is left out and named. Its one chart per stage and
+ * season becomes their own.
  *
  * The old app filled itself with data older than what is published now: only
  * what it changed afterwards is theirs. It wrote each collection in one go, so
@@ -13,7 +14,7 @@
  */
 import { boardFields, entryFields, playerFields, seasonFields, slotFields } from '../data/fieldNames';
 import { viewerLayer } from '../data/viewerLayer';
-import { nameKey, basePos } from './nameMatcher';
+import { match } from './matchPlayer';
 import { isSettingKey } from './appStorage';
 
 const ENTRIES = /^boards\/([^/]+)\/entries$/;
@@ -38,35 +39,6 @@ function since(docs, born) {
         filled = at;
     }
     return doc => (doc?.[entryFields.map.updatedAt] ?? 0) > filled;
-}
-
-/** Who a player of the file is here, or null. */
-function finder(published) {
-    const byName = new Map();
-    Object.entries(published).forEach(([id, doc]) => {
-        const p = playerFields.fat(doc);
-        const key = nameKey(p.name ?? '');
-        if (!byName.has(key)) byName.set(key, []);
-        byName.get(key).push({ ...p, id });
-    });
-    return (old) => {
-        const all = byName.get(nameKey(old.name ?? '')) ?? [];
-        const narrow = [
-            p => !old.position || basePos(p.position) === basePos(old.position),
-            p => !old.school || (p.school ?? '').toLowerCase() === old.school.toLowerCase(),
-            p => !old.draftYear || p.draftYear === old.draftYear,
-        ].reduce((left, keep) => (left.length > 1 ? left.filter(keep) : left), all);
-        if (narrow.length === 1) return narrow[0].id;
-        if (all.length) return null;
-        // Since renamed in part ("Peter" for "Pete"): the same family name in the same class.
-        const [first, ...rest] = (old.name ?? '').toLowerCase().split(' ');
-        const near = [...byName.values()].flat().filter((p) => {
-            const [theirs, ...family] = (p.name ?? '').toLowerCase().split(' ');
-            return p.draftYear === old.draftYear && family.join(' ') === rest.join(' ')
-                && (theirs.startsWith(first) || first.startsWith(theirs));
-        });
-        return near.length === 1 ? near[0].id : null;
-    };
 }
 
 /**
@@ -95,14 +67,19 @@ export function fromOldLocal(data, published, me) {
         if (!there) put('seasons', id, { ...doc, [seasonFields.map.madeHere]: true });
     });
 
-    // Players by name. What the old app knew of them is older than what is published.
-    const find = finder(published.players ?? {});
-    const players = {}, unknown = {};
+    // What the old app knew of a player is older than what is published. Only a perfect match is taken.
+    const registry = Object.entries(published.players ?? {}).map(([id, doc]) => ({ ...playerFields.fat(doc), id }));
+    const players = {}, unknown = {}, undecided = {}, left = new Set();
     Object.entries(file.players ?? {}).forEach(([id, doc]) => {
-        const there = find(playerFields.fat(doc));
-        players[id] = there ?? id;
-        if (!there) unknown[id] = doc;
+        const { id: _fileId, ...row } = playerFields.fat(doc);
+        const { exactMatch, matches } = match(row, { players: registry });
+        players[id] = exactMatch?.id ?? id;
+        if (exactMatch) return;
+        if (matches.length) undecided[id] = row.name;
+        else unknown[id] = doc;
     });
+    /** Whether any of these is somebody the file does not name for certain; they are noted. */
+    const unsure = ids => ids.filter(id => undecided[id]).map(id => left.add(undecided[id])).length > 0;
     const player = id => players[id] ?? id;
 
     // Boards by season and slug.
@@ -133,6 +110,7 @@ export function fromOldLocal(data, published, me) {
                 const { [entryFields.map.updatedAt]: when, ...entry } = doc;
                 // On a published board only what they changed; on their own, all but who they never placed.
                 if (isPublished[entries[1]] ? !changed(doc) : unknown[id] && entry.r == null && !entry.g) return;
+                if (unsure([id])) return;
                 if (!now) { put(at, player(id), doc); return; }
                 const { [entryFields.map.updatedAt]: _then, ...stored } = now;
                 const kept = viewerLayer.write(at, entry, stored);
@@ -141,6 +119,7 @@ export function fromOldLocal(data, published, me) {
             });
         } else if (chart) {
             const [, season, stage, kind] = chart;
+            if (unsure(Object.values(docs).flatMap(doc => (doc?.s ?? []).map?.(slot => slot?.[slotFields.map.playerId]) ?? []))) return;
             const here = seasons[season] ?? season;
             const moved = Object.fromEntries(Object.entries(docs).map(([id, doc]) => [id, Array.isArray(doc?.s)
                 ? { ...doc, s: doc.s.map(slot => (slot?.[slotFields.map.playerId] ? { ...slot, [slotFields.map.playerId]: player(slot[slotFields.map.playerId]) } : slot)) }
@@ -154,6 +133,7 @@ export function fromOldLocal(data, published, me) {
                 Object.entries(moved).forEach(([id, doc]) => put(`seasons/${here}/charts/${stage}/scopes/${me}/${kind}`, id, doc));
             }
         } else if (remarks) {
+            if (unsure([remarks[1]])) return;
             const who = player(remarks[1]);
             const at = `evaluations/${who}/remarks`;
             // Said already, by whoever: the old app filed them by board.
@@ -175,6 +155,7 @@ export function fromOldLocal(data, published, me) {
         const season = /^own_draft_(.+)$/.exec(key)?.[1];
         if (!season) return;
         const draft = JSON.parse(value);
+        if (unsure((draft.draftedPlayers ?? []).map(p => p.playerId))) return;
         drafts[seasons[season] ?? season] = {
             ...draft, draftedPlayers: (draft.draftedPlayers ?? []).map(p => ({ ...p, playerId: player(p.playerId) })),
         };
@@ -182,11 +163,22 @@ export function fromOldLocal(data, published, me) {
     // A player nobody here knows comes along where they added him, or their work names him.
     const named = JSON.stringify([own, drafts]);
     Object.entries(unknown).forEach(([id, doc]) => { if (named.includes(id)) put('players', id, doc); });
-    return { own, drafts, settings, taken: summary(own, drafts) };
+    Object.entries(drafts).forEach(([season, draft]) => {
+        if (unsure(draft.draftedPlayers.map(p => p.playerId))) delete drafts[season];
+    });
+    const note = unsureText([...left]);
+    return { own, drafts, settings, unsure: note, taken: summary(own, drafts, note) };
+}
+
+/** Who was left out for want of a certain match, in words; null for nobody. */
+function unsureText(left) {
+    if (!left.length) return null;
+    const names = `${left.slice(0, 10).join(', ')}${left.length > 10 ? ', …' : ''}`;
+    return `Left out: what concerns ${left.length} player${left.length === 1 ? '' : 's'} the file does not name for certain (${names}), with any chart or draft holding them.`;
 }
 
 /** What was taken, in words, so that a person sees what is missing. */
-function summary(own, drafts) {
+function summary(own, drafts, unsure) {
     const of = test => Object.entries(own).filter(([path]) => test(path));
     const count = (n, one) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : null);
     const entries = of(path => ENTRIES.test(path)).flatMap(([, docs]) => Object.values(docs));
@@ -201,7 +193,7 @@ function summary(own, drafts) {
         count(Object.keys(own.players ?? {}).length, 'added player'),
         count(of(path => REMARKS.test(path)).length, 'remarked player'),
     ].filter(Boolean).join(', ');
-    return `Taken: ${got || 'nothing you had changed'}. Not taken: corrections to player records.`;
+    return `Taken: ${got || 'nothing you had changed'}. Not taken: corrections to player records.${unsure ? ` ${unsure}` : ''}`;
 }
 
 /** The picks the file holds where they are not the published ones: a draft of their own. */

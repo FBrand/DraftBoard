@@ -171,12 +171,13 @@ test('an expert imports a file of the old app: what was theirs there is theirs h
     await expect(dialog.getByRole('checkbox', { name: /Players you added: \d+ missing/ })).toBeChecked();
     await expect(dialog.getByRole('checkbox', { name: /Your changes to the shared board 2026 from the old app/ })).toBeDisabled();
     await expect(dialog).toContainText('only an admin can write the shared board');
+    await expect(dialog).toContainText('does not name for certain');
     await restored(page, dialog);
 
     await expect.poll(async () => (await mine(uid))?.[1]).toMatchObject({ o: uid, a: uid, v: 'expert', s: 's_2026' });
     expect((await mine(uid))[1].h, 'not marked as one browser\x27s own').toBeUndefined();
     const rows = await collection(`seasons/s_2026/charts/rosterState/scopes/${uid}/rows`);
-    expect(Object.keys(rows).length).toBeGreaterThan(10);
+    expect(rows, 'a chart naming somebody not matched for certain is left out').toEqual({});
     expect((await doc('players/p_zednewco')).n).toBe('Zed Newcomer');
     expect(await collection(`boards/${SHARED}/entries`), 'the show\x27s board is as it was').toEqual(shared);
 });
