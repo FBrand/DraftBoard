@@ -4,6 +4,7 @@
  */
 import { canonicalPosition, rowsFor } from './positionTaxonomy';
 import { createChartState, STATE_VERSION } from './chartState';
+import { byId } from './playerRegistry';
 
 // Reasonable 53-man slot defaults by major position
 const DEFAULT_SLOTS53 = {
@@ -20,6 +21,9 @@ export function slots53ForPos(posId) {
     const major = posId.split('.')[0];
     return DEFAULT_SLOTS53[major] ?? 2;
 }
+
+/** A slot's man by his name as it is now; what the slot holds, where there is no record. */
+export const slotName = (id, stored) => (id && byId(id)?.name) || stored;
 
 export const SPECIALIST_IDS = ['P', 'K', 'LS'];
 

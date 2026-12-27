@@ -3,7 +3,7 @@ import {
     DndContext, DragOverlay, useDraggable, useDroppable,
     useSensor, useSensors, MouseSensor, TouchSensor
 } from '@dnd-kit/core';
-import { SPECIALIST_IDS, POS_TRANSLATIONS } from '../utils/rosterState';
+import { SPECIALIST_IDS, POS_TRANSLATIONS, slotName } from '../utils/rosterState';
 import { slotIdentity } from '../utils/formatName';
 import { isUndraftedSigning, roundForPick } from '../utils/draftPhase';
 
@@ -67,7 +67,8 @@ function slotMeta(slot, masterPlayers, draftedPlayers) {
     // The slot's own id, so the card opens on him even when no list holds him.
     const id = slot?.playerId ?? null;
 
-    return { displayName, nameColor, topLabel, displayPos, id };
+    // His name as it is now; the slot keeps what it was filled with, for where there is no record.
+    return { displayName: slotName(id, displayName), nameColor, topLabel, displayPos, id };
 }
 
 // ── Shared card content (also reused by the DragOverlay clone) ────────────
