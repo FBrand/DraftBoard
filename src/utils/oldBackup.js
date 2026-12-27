@@ -3,12 +3,11 @@
  * was changed there, laid over the published documents it belongs to, in the
  * shape of a backup, so that it goes through the same list of places.
  */
-import { fromOldLocal } from './oldLocal';
+import { fromOldLocal, playersOf } from './oldLocal';
 import { readLive } from '../data/everything';
 import { boardFields, seasonFields } from '../data/fieldNames';
 import { viewerLayer } from '../data/viewerLayer';
 import { repository } from '../data/repository';
-import { playerFields } from '../data/fieldNames';
 import { isPlayer } from './reviewRow';
 
 const ENTRIES = /^boards\/([^/]+)\/entries$/;
@@ -38,9 +37,7 @@ export async function oldQuestions(parsed) {
     const { data: published } = await readLive();
     if (!Object.keys(published.players ?? {}).length) throw new Error('The published players could not be read.');
     const { questions } = fromOldLocal(parsed.data, published, repository.identity());
-    const players = Object.entries(published.players).map(([id, doc]) => ({ ...playerFields.fat(doc), id }))
-        .filter(p => !p.mergedInto);
-    return { rows: questions, players };
+    return { rows: questions, players: playersOf(published) };
 }
 
 /** A review's outcome as fromOldLocal takes it; a row that is gone was left out. */
@@ -54,7 +51,7 @@ export async function oldAsBackup(parsed, choices) {
     const me = repository.identity();
     // Live, not the saved copy: a remark written since that copy would be lost under this.
     const { data: published } = await readLive();
-    const { own, drafts, settings, questions } = fromOldLocal(parsed.data, published, me, choices);
+    const { own, drafts, settings, questions, added } = fromOldLocal(parsed.data, published, me, choices);
     if (questions.length) throw new Error('The published players have changed meanwhile. Import the file again.');
     const data = {};
     Object.entries(own).forEach(([path, docs]) => {
@@ -80,7 +77,7 @@ export async function oldAsBackup(parsed, choices) {
         }
     });
     return {
-        format: 'draftboard-session', version: 2, oldLocal: true,
+        format: 'draftboard-session', version: 2, oldLocal: true, added,
         exportedAt: parsed.exportedAt, owner: { id: me }, data, drafts, settings,
     };
 }

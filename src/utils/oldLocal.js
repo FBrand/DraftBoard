@@ -15,11 +15,13 @@
 import { boardFields, entryFields, playerFields, seasonFields, slotFields } from '../data/fieldNames';
 import { viewerLayer } from '../data/viewerLayer';
 import { match } from './matchPlayer';
+import { nameKey } from './nameMatcher';
 import { isSettingKey } from './appStorage';
 
 const ENTRIES = /^boards\/([^/]+)\/entries$/;
 const CHART = /^seasons\/([^/]+)\/charts\/([^/]+)\/(?:scopes\/([^/]+)\/)?(rows|bands)$/;
 const REMARKS = /^evaluations\/([^/]+)\/remarks$/;
+const STAGES = /^seasons\/([^/]+)\/stages$/;
 
 /** Whether a version 1 file holds the old app's whole data, not somebody's own work. */
 export const isOldLocal = data => Object.keys(data).some(k => k.startsWith('db_') && !/^db_own_.+_v1$/.test(k));
@@ -27,6 +29,46 @@ export const isOldLocal = data => Object.keys(data).some(k => k.startsWith('db_'
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = value => (Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object'
     ? Object.fromEntries(Object.keys(value).sort().map(k => [k, sorted(value[k])])) : value);
+
+/** The players of the published data anybody can be taken to be. */
+export const playersOf = published => Object.entries(published.players ?? {})
+    .map(([id, doc]) => ({ ...playerFields.fat(doc), id }))
+    .filter(p => !p.mergedInto);
+
+/** The file's own player a name means: the perfect match, else the only one of that name. */
+export function ownIdOf(entered, players) {
+    const { exactMatch, matches } = match(entered, { players });
+    const named = matches.filter(m => nameKey(m.player.name) === nameKey(entered.name));
+    return exactMatch?.id ?? (named.length === 1 ? named[0].player.id : null);
+}
+
+const hashed = text => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261).toString(36);
+
+/**
+ * Who was typed in under "+ Add Players", per season of the file, by the file's
+ * id for them. The old app made a record only at its next load: without one
+ * here, they are given one.
+ */
+function typedIn(file) {
+    const own = playersOf(file);
+    const out = {};
+    Object.entries(file).forEach(([path, docs]) => {
+        const season = STAGES.exec(path)?.[1];
+        const list = (season && docs.prospects_v1?.value?.players) || [];
+        list.forEach((p) => {
+            const year = seasonFields.fat(file.seasons?.[season] ?? {}).year;
+            const entered = { name: p.name, position: p.position ?? '', school: p.school ?? '', ...(year ? { draftYear: year } : {}) };
+            let id = ownIdOf(entered, own);
+            if (!id) {
+                // The same for every run over this file: the answers are filed by it.
+                id = `p_old${hashed(JSON.stringify([season, p.name, p.position, p.school, p.createdAt]))}`;
+                file.players = { ...file.players, [id]: playerFields.lean(entered) };
+            }
+            (out[season] ??= []).push(id);
+        });
+    });
+    return out;
+}
 
 /** Whether a record of this collection was changed after the collection was filled. `born`: when its season started. */
 function since(docs, born) {
@@ -48,7 +90,8 @@ function since(docs, born) {
  * @param {Record<string, string|object|null>} [choices]  the answers, by the file's
  *   player id: a published id, a new player's {name, position, school}, or null
  *   to leave them out
- * @returns {{own: object, drafts: object, settings: object, questions: object[], taken: string}}
+ * @returns {{own: object, drafts: object, settings: object, questions: object[], added: object, taken: string}}
+ *   `added`: season -> ids to mark as of its class (utils/seasonPlayers)
  */
 export function fromOldLocal(data, published, me, choices = {}) {
     const file = {}, settings = {};
@@ -71,7 +114,8 @@ export function fromOldLocal(data, published, me, choices = {}) {
     });
 
     // What the old app knew of a player is older than what is published. Only a perfect match is taken.
-    const registry = Object.entries(published.players ?? {}).map(([id, doc]) => ({ ...playerFields.fat(doc), id }));
+    const registry = playersOf(published);
+    const typed = typedIn(file);
     const players = {}, unmatched = {}, left = new Set();
     Object.entries(file.players ?? {}).forEach(([id, doc]) => {
         const { id: _fileId, ...row } = playerFields.fat(doc);
@@ -160,11 +204,17 @@ export function fromOldLocal(data, published, me, choices = {}) {
                 }) }
                 : doc]));
             const official = published[`seasons/${here}/charts/${stage}/scopes/official/${kind}`] ?? {};
-            // Names and arrival are the registry's to say; who stands where is the chart.
-            const placed = all => sorted(Object.fromEntries(Object.entries(all).filter(([id]) => id !== 'meta')
-                .map(([id, doc]) => [id, (doc.s ?? []).map((s, i) => (s && !holes.has(`${id}:${i}`) ? [s[slotFields.map.playerId], s[slotFields.map.zone]] : null))])
-                .filter(([, slots]) => slots.some(Boolean))));
-            return { kind, moved, differs: !same(placed(moved), placed(official)) };
+            // The rows as laid out and who stands where; names and arrival are the registry's to say.
+            const shape = all => sorted(Object.fromEntries(Object.entries(all).filter(([id]) => id !== 'meta')
+                .map(([id, doc]) => {
+                    const slots = (doc.s ?? []).map((s, i) => (s && !holes.has(`${id}:${i}`) ? [s[slotFields.map.playerId], s[slotFields.map.zone]] : null));
+                    while (slots.length && !slots.at(-1)) slots.pop();
+                    const { s: _slots, [entryFields.map.updatedAt]: _when, ...row } = doc;
+                    return [id, { ...row, s: slots }];
+                })
+                // An empty reserve or cuts list is the same as none.
+                .filter(([, row]) => kind === 'rows' || row.s.length)));
+            return { kind, moved, differs: !same(shape(moved), shape(official)) };
         });
         if (!halves.some(h => h.differs)) return;
         // Rows and bands together: a chart is read from one scope, reserve and cuts with it.
@@ -185,9 +235,18 @@ export function fromOldLocal(data, published, me, choices = {}) {
                 .map(p => ({ ...p, playerId: player(p.playerId) })),
         };
     });
+    // Who they added to a season's class, where that season does not have them yet.
+    const added = {};
+    Object.entries(typed).forEach(([season, ids]) => {
+        const here = seasons[season] ?? season;
+        const wanted = [...new Set(ids.filter(id => !left.has(id)).map(player))]
+            .filter(id => !playerFields.fat(published.players?.[id] ?? {}).inPools?.includes(here));
+        if (wanted.length) added[here] = wanted;
+    });
+
     // Whoever their work names without a perfect match: asked about, and once
     // answered as new, taken along as a player of their own.
-    const named = JSON.stringify([own, drafts]);
+    const named = JSON.stringify([own, drafts, added]);
     const questions = [];
     Object.entries(unmatched).forEach(([id, doc]) => {
         if (!named.includes(id)) return;
@@ -196,7 +255,7 @@ export function fromOldLocal(data, published, me, choices = {}) {
         const { name, position = '', school = '', draftYear = null } = playerFields.fat(doc);
         questions.push({ at: id, name, position, school, draftYear });
     });
-    return { own, drafts, settings, questions, taken: summary(own, drafts) };
+    return { own, drafts, settings, questions, added, taken: summary(own, drafts) };
 }
 
 /** What was taken, in words, so that a person sees what is missing. */

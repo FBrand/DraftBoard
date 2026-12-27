@@ -5,7 +5,7 @@
 import { playerFields, rowFields, slotFields, seasonFields, boardFields } from '../data/fieldNames';
 import { recordFor } from './playerRegistry';
 import { NEW, isPlayer } from './reviewRow';
-import { match } from './matchPlayer';
+import { ownIdOf } from './oldLocal';
 import { nameKey } from './nameMatcher';
 import { canonicalPosition } from './positionTaxonomy';
 
@@ -133,9 +133,7 @@ export function withOwnIds(text) {
     const old = unidentified(text);
     if (!old) return text;
     return withIds(text, old.rows.map(({ at, ...entered }) => {
-        const { exactMatch, matches } = match(entered, { players: old.players });
-        const named = matches.filter(m => nameKey(m.player.name) === nameKey(entered.name));
-        const id = exactMatch?.id ?? (named.length === 1 ? named[0].player.id : null);
+        const id = ownIdOf(entered, old.players);
         return { at, review: id ? { choice: id } : { choice: NEW, fields: { ...entered, draftYear: entered.draftYear ?? '' } } };
     }));
 }

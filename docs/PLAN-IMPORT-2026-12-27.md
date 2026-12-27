@@ -112,6 +112,16 @@ match". A second review screen would be a second one.
 A3: no "take the only candidate" button; every uncertain player is confirmed one by one.
 D: "no atm". Not built; A32 stays open and known. Not to be asked again.
 
+## Amendment (signed 27 Dec): the old app's "stages"
+
+`prospects_v1` in a season's stages is not copied: this app reads none of it. Its three parts:
+- `players` (typed under "+ Add Players", a record only after a later load): matched or asked like
+  anybody else, then marked as of that season's class, unranked (`seasonPlayers.addToSeasons`).
+- `hidden` (removals, by name): resolved through the file's own players, then asked like anybody
+  else; a line "Players you had removed" per season, written by `prospectStore.writeHidden`, never
+  ticked by itself. A record's `h` flag goes the same way. Built with B.
+- `edits`: the old app renamed the record too wherever there is an id, so B covers them.
+
 ## From the old browser tests (27 Dec)
 
 `sessionIds.spec.js` (switched off) is deleted. Its check, that an old session file asks who is

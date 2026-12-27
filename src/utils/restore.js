@@ -21,6 +21,7 @@ import { accessPath, askAccess, putChart, setChartVisibility, visibilitySaid } f
 import { landed } from '../data/landed';
 import { createStoredBoard, holdBoard, putSeasons, putSettings } from './records';
 import { putPlayers } from './playerRegistry';
+import { addToSeasons } from './seasonPlayers';
 import { putRemarks } from './evaluations';
 import { amAdmin } from './people';
 import { workingSeason } from './seasons';
@@ -161,6 +162,10 @@ export async function restorePlan(parsed) {
         const added = diff('players').missing;
         place('players', 'Players you added', 'missing', Object.keys(added).length, () => step('players', added, putPlayers), unreadable(['players']));
     }
+    // Who they typed into a class in the old app, after the players themselves.
+    const added = parsed.added ?? {};
+    place('added', 'Players you had added to the class', 'missing', Object.values(added).flat().length,
+        () => landed(['players'], () => addToSeasons(added)), unreadable(['players']));
     // A season only the file has: its boards and charts wait for it.
     const unknownSeason = season => (parsed.oldLocal && data.seasons?.[season] && !live.seasons?.[season]
         ? `${year(season)} is not in the database: ${admin ? 'restore the season first' : 'an admin restores it first'}` : undefined);

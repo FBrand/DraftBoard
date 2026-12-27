@@ -472,7 +472,9 @@ function App() {
               { draftYear: r.draftYear ?? '' }, pendingImport.old.players, pendingImport.old.players),
           }))}
           note={() => (pendingImport.old.oldLocal
-            ? 'These are the ones the app cannot match for certain. A line left out leaves that player out of what is imported.'
+            ? `These are the ones the app cannot match for certain. A line left out leaves that player out of what is imported.${
+              // An expert gets the list of places next; for anybody else this is the last step.
+              isExpertNow ? '' : ' Importing replaces your current draft, roster, free agency, and scouting data.'}`
             : 'These are the ones the file names without an id. Importing replaces your current draft, roster, free agency, and scouting data.')}
           mayRepeat={!pendingImport.old.oldLocal}
           onConfirm={applySessionImport}

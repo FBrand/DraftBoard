@@ -48,6 +48,13 @@ export function markSeason(ids, seasonId, { cast = false } = {}) {
     patchPlayers(changes);
 }
 
+/** Marks players as of a season's class: `added` is season -> ids. */
+export async function addToSeasons(added) {
+    if (!Object.keys(added ?? {}).length) return;
+    await ensureAllPlayers();
+    Object.entries(added).forEach(([seasonId, ids]) => markSeason(ids, seasonId, { cast: true }));
+}
+
 /** Takes a player out of a season's pool; his record and its loading stay. */
 export function leaveSeason(id, seasonId) {
     // For anybody else the removal list (prospect_hidden) is the whole record of it.

@@ -242,4 +242,38 @@ describe('a file of the old app, restored a second time', () => {
         await offered['remarks:different'].apply();
         expect(repository.get('evaluations/p_1/remarks', me()).s_1.s.map(r => r.t).sort()).toEqual(['Said in the old app', 'Said since']);
     });
+
+    it('puts a player they typed into a class there, once the line is restored', async () => {
+        const { oldAsBackup } = await import('../../src/utils/oldBackup');
+        await project();
+        await repository.set('players', 'p_1', { n: 'Fernando Mendoza', p: 'QB', s: 'Indiana', y: 2026 });
+        const old = {
+            db_seasons: { s_old: { y: 2026 } },
+            'db_seasons/s_old/stages': { prospects_v1: { value: { version: 1, edits: [], hidden: [],
+                players: [{ name: 'Fernando Mendoza', position: 'QB', school: 'Indiana', addedBy: null, createdAt: 'then' }] } } },
+        };
+        const offered = await places(await oldAsBackup({ data: Object.fromEntries(Object.entries(old).map(([k, v]) => [k, JSON.stringify(v)])) }));
+        expect(offered['added:missing']).toMatchObject({ on: true, count: 1 });
+        await offered['added:missing'].apply();
+        expect(repository.get('players', 'p_1').i).toContain('s_1');
+    });
+
+    it('does the same for a visitor, in their own lists and not on the player', async () => {
+        const { importSession } = await import('../../src/utils/appSession');
+        await project();
+        await repository.set('players', 'p_1', { n: 'Fernando Mendoza', p: 'QB', s: 'Indiana', y: 2026 });
+        const data = {
+            db_seasons: JSON.stringify({ s_old: { y: 2026 } }),
+            'db_seasons/s_old/stages': JSON.stringify({ prospects_v1: { value: { version: 1, edits: [], hidden: [],
+                players: [{ name: 'Fernando Mendoza', position: 'QB', school: 'Indiana', addedBy: null, createdAt: 'then' }] } } }),
+        };
+        repository.adapter.isExpert = () => false;
+        try {
+            await importSession(JSON.stringify({ format: 'draftboard-session', version: 1, data }));
+            expect(repository.get('seasons/s_1/setup', 'cast')).toMatchObject({ pool: ['p_1'] });
+            expect(repository.get('players', 'p_1').i).toBeUndefined();
+        } finally {
+            repository.adapter.isExpert = () => true;
+        }
+    });
 });

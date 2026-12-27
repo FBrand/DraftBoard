@@ -25,6 +25,7 @@ test('a file of the old app asks about every uncertain player, and writes nothin
     let before;
     await choose(page, async () => { before = await kept(page); });
     const modal = await review(page);
+    await expect(modal.locator('.ap-hint')).toContainText('Importing replaces your current draft, roster');
     // Nothing is chosen for anybody who has a candidate.
     const open = modal.locator('.ap-item').filter({ has: page.locator('[role="option"]').nth(1) });
     await expect(open.first()).toBeVisible();

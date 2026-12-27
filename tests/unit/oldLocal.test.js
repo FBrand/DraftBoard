@@ -127,6 +127,58 @@ describe('a file of the old local app', { timeout: 30_000 }, () => {
         expect(chartsIn(fromOldLocal(data, published, 'v_me', choices).own)).toEqual(['rosterState bands', 'rosterState rows']);
     });
 
+    const faRows = () => Object.keys(file.data).find(k => k.endsWith('/charts/fa_state_v1/rows'));
+    const firstRow = rows => Object.values(rows)[0];
+    it.each([
+        ['a row renamed', rows => { firstRow(rows).l = 'XX'; }],
+        ['an empty row added', rows => { rows['O-XX-9'] = { order: 99, l: 'XX', c: 1, f: 'offense', s: [] }; }],
+        ['a row\x27s spots changed', rows => { firstRow(rows).c += 1; }],
+        ['the rows reordered', rows => { firstRow(rows).order += 50; }],
+    ])('takes a chart whose layout they changed: %s', (_, change) => {
+        const rows = get(file.data, faRows());
+        change(rows);
+        const data = { ...file.data, [faRows()]: JSON.stringify(rows) };
+        expect(chartsIn(fromOldLocal(data, published, 'v_me', choices).own)).toContain('fa_state_v1 rows');
+    });
+
+    it('takes a merged-away record for nobody', () => {
+        const merged = structuredClone(published);
+        const [id, doc] = Object.entries(merged.players).find(([, p]) => p.n === 'Fernando Mendoza');
+        merged.players.p_twin = { ...doc, g: id };
+        expect(fromOldLocal(file.data, merged, 'v_me').questions.map(q => q.name)).not.toContain('Fernando Mendoza');
+    });
+
+    /** As master stores what was typed under "+ Add Players", until a later load makes a record. */
+    const typed = (...players) => {
+        const season = Object.keys(get(file.data, 'db_seasons'))[0];
+        return { ...file.data, [`db_seasons/${season}/stages`]: JSON.stringify({ prospects_v1: { value: {
+            version: 1, edits: [], hidden: [],
+            players: players.map(p => ({ ...p, addedBy: null, createdAt: '2026-01-02T00:00:00.000Z' })),
+        } } }) };
+    };
+
+    it('asks about a player typed in and never ranked, and takes them into that season', () => {
+        const data = typed({ name: 'Typed Inprospect', position: 'WR', school: 'Nowhere' });
+        const asking = fromOldLocal(data, published, 'v_me', choices).questions;
+        expect(asking.map(q => q.name)).toEqual(['Typed Inprospect']);
+        const [{ at, name, position, school }] = asking;
+        const out = fromOldLocal(data, published, 'v_me', { ...choices, [at]: { name, position, school } });
+        expect(out.own.players[at].n).toBe('Typed Inprospect');
+        expect(out.added).toEqual({ s_2026: [at] });
+    });
+
+    it('takes a published player typed in where that season lacks them, and leaves a left-out one', () => {
+        const [id, doc] = Object.entries(published.players).find(([, p]) => p.n === 'Fernando Mendoza');
+        const data = typed({ name: doc.n, position: doc.p, school: doc.s });
+        expect(fromOldLocal(data, published, 'v_me', choices).added).toEqual({});
+        const without = structuredClone(published);
+        without.players[id].i = [];
+        expect(fromOldLocal(data, without, 'v_me', choices).added).toEqual({ s_2026: [id] });
+        const gone = typed({ name: 'Typed Inprospect', position: 'WR', school: 'Nowhere' });
+        const [q] = fromOldLocal(gone, published, 'v_me', choices).questions;
+        expect(fromOldLocal(gone, published, 'v_me', { ...choices, [q.at]: null }).added).toEqual({});
+    });
+
     it('asks once about a person it also names without an id, and stores the answer', () => {
         const data = { ...file.data };
         const key = Object.keys(data).find(k => k.endsWith('/charts/rosterState/rows'));

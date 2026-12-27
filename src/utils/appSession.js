@@ -11,6 +11,7 @@ import { ownedKeys, isOwnedKey, writeSettings } from './appStorage';
 import { FILE_VERSION, renamed, takeBackup } from './backupFile';
 import { readLive } from '../data/everything';
 import { fromOldLocal, isOldLocal } from './oldLocal';
+import { addToSeasons } from './seasonPlayers';
 import { device } from '../data/device';
 import { repository } from '../data/repository';
 import { DRAFT, OWN, QUEUE, isData, recordsOf } from '../data/sessionRecords';
@@ -115,9 +116,10 @@ async function takeOldLocal(parsed, choices) {
     } catch {
         throw new Error('The session file is damaged. Nothing was changed.');
     }
-    const { taken, questions, ...work } = turned;
+    const { taken, questions, added, ...work } = turned;
     if (questions.length) throw new Error('The published players have changed meanwhile. Import the file again. Nothing was changed.');
     await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...work });
+    await addToSeasons(added);
     noteImported();
     return { restored: Object.keys(work.own), said: taken };
 }
