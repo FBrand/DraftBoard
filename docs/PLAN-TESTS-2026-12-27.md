@@ -143,3 +143,52 @@ that the app opens and every tab shows: `tests/csv/visitor.spec.js`, "the folder
 visitor sees". UI changed: also the browser tests of the affected screens. Before a push:
 everything once, under 15 minutes. Changes that cannot reach the app (documents, rules,
 scripts): no browser tests.
+
+## Part 3: the older browser tests (tests/fast, tests/csv)
+
+Same rule. Every test read. Moved tests are saved twice: desktop and phone.
+
+- **U** unit: the logic it checks is in `utils/` or `data/` today. No app change.
+- **M** unit after that logic is moved out of a component or hook (app change).
+- **B** stays: the screen or the whole flow is the subject.
+
+| File: test | Checks | To | Unit of |
+|---|---|---|---|
+| addKnownPlayer | adding a known player keeps place and tag | U | prospects |
+| core: OT signed to a row (2) | stays OT, goes to the row | U | chartEdits.placeSigning |
+| noRowToCuts (2) | a position no row takes: cut panel | U | placeSigning |
+| specialistRow (2) | kicker with a taken spot: cut panel, reason | U | placeSigning |
+| faRoundTrip | candidate CSV comes back as it went | U | rosterList |
+| faSpots | removing a spot hides nobody | U | chartEdits |
+| faTarget | target keeps his club, blanks filled | U | placeSigning, fillBlanks |
+| officialRoster: take official (2) | replaced are cut; IR stays | U | rosterState / officialVersion |
+| rosterSyncTwice | second sync undoes no hand edit | U | rosterSync |
+| swapPick | swap changes that pick only | U | draftMoves |
+| seasonRollover | free agency from roster, rollback restores | U | seasonChange (seasonModel) |
+| seasonYear | signing imported into 2027 is 2027 | U | rosterImport |
+| reviewBugs: deleted FA row | its players cut | U | chartEdits |
+| reviewBugs: no-club signing | not counted as ours | U | draftPhase |
+| reviewBugs: picks column | ends with the rounds | U | draftPhase |
+| reviewBugs: export remarks | notes of players not opened | U, there already | openEvaluations.test |
+| cleanSlate: own board | rankings and tags go, the rest stays | U | cleanSlate |
+| readdRemoved | a removed player added again is back | U | prospects |
+| playerRecords: fold | one player shown, pointer kept | U | playerRegistry.merge |
+| loadPicks: saved file loads back | signings, next pick | U | sessionSerializer |
+| loadPicks: asks only what it keeps | no board position asked | U | reviewRow |
+| importSummary | reviewed before written, board position | U | reviewRow, boardImport |
+| namesakes: player form | a known name must be resolved | U | reviewRow, playerForm |
+| loadPicks: names the left out | veterans left out and named | M | useDraftState |
+| alreadyInLeague | veteran not offered, namesake apart | M | the offer's filter |
+| backup: what the browser will do (4) | four sentences | M | Backup.jsx |
+| newBoard | every player, unranked | M | useBoardRankings.loadPools |
+| activeTabVisible, bigImport, boardZoom, candidateCard, columnOrder, correctedName, core (rest), deleteProtection, doubleClickDraft, draftComplete, draftOffBoard, fullFolder, importReview, irActivation, layout, lineupMatrix, masterFile, modalReach, namesakes (two of a name), newSeason2027, noNewRecords, officialRoster (first load), onlyLooking, pasteChart, phoneDraftHold, pickAtOnce, pickRound, playerRecords (picks keep a name), positionSuggest, remarksByAuthor, removePlayer, renameBoard, reviewBugs (own team, other board), reviewList, rolloverYear, storageFull, touchDrag, udfaImport, undoPicks, writeRefused, backup (reminder), cleanSlate (dialog), boardPlacements, addPlayers, addPlayersRows, archivedDraft | screen, gesture, layout or flow | B | |
+| sessionIds, sessionRoundTrip | marked fixme, run nothing | delete | |
+| csv/visitor, csv/noLogin | the CSV build as a visitor has it | B | |
+
+U: 27 desktop tests, about 370 test-seconds with their phone runs (estimate from the average per
+test). M: 7 tests, about 90; not proposed unless U is not enough. With U done the sum should
+be about 2100 test-seconds, under the 2300.
+
+## Also
+
+`sameBars` (52 s): read each bar as soon as it is drawn instead of waiting for it to hold still.
