@@ -16,7 +16,6 @@ vi.mock('../../src/data/backend', async () => {
         });
     };
     const adapter = {
-        name: 'firebase',
         async load(path) {
             if (fake.down) throw Object.assign(new Error('offline'), { code: 'unavailable' });
             return structuredClone(fake.db[path] ?? {});

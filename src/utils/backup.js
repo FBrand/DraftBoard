@@ -11,7 +11,7 @@ const DAY = 86_400_000;
 const QUIET = 7 * DAY;
 
 /** Areas of the device store that exist nowhere else. Unsent writes are not counted: a file does not bring them back. */
-const onlyHere = area => area === 'draft' || area.startsWith('mine:');
+const onlyHere = area => area === 'draft' || area === 'mine';
 
 const read = () => {
     try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }

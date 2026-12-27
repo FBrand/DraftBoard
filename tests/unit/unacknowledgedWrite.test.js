@@ -198,7 +198,7 @@ describe('a refused write an earlier version kept under the plain id', () => {
     beforeEach(() => { globalThis.resetStorage(); });
 
     it('stays discarded', async () => {
-        leaveQueued('hanging', [{ collection: 'players', id: 'p1', doc: { n: 'x' }, refused: true }]);
+        leaveQueued([{ collection: 'players', id: 'p1', doc: { n: 'x' }, refused: true }]);
         const adapter = { ...hangingAdapter(), name: 'hanging' };
         const repo = createRepository(adapter);
         await repo.start();

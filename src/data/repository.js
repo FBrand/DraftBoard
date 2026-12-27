@@ -29,6 +29,7 @@ import './storagePrefix';
 import { device as browser } from './device';
 import { createAdapter } from './backend';
 import { classifyWriteError } from './writeErrors';
+import { takeOldAreas } from './oldAreas';
 
 /** Where a queued write is kept: a refused one beside, not over, an unanswered one of the same document. */
 export const queueRecordId = w => (w.refused ? `${w.id}\u0001refused` : w.id);
@@ -629,7 +630,7 @@ export function createRepository(adapter, { device = browser } = {}) {
     // This is the difference between "your change is being retried" and "your
     // change was being retried". Without it the promise of not losing work
     // lasts until the next refresh, which is not a promise.
-    const QUEUE = `queue:${adapter.name}`;
+    const QUEUE = 'queue';
 
     // Refused AND unacknowledged. A write the store never answered is not
     // safe just because nothing threw: offline, the Firestore SDK neither
@@ -1234,6 +1235,7 @@ export function createRepository(adapter, { device = browser } = {}) {
      */
     async function start() {
         await device.open();
+        takeOldAreas(device);
         adapter.recall?.();
         restoreQueue();
         return adapter.start?.();

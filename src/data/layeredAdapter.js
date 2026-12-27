@@ -42,8 +42,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
     const first = new Map();      // the first answer of a followed one
 
     // ── This person's own work, in this browser ─────────────────────────────
-    // One area per backend, so two cannot read each other's.
-    const AREA = `mine:${remote.name}`;
+    const AREA = 'mine';
     /** Keeps these documents, [collection, id], as `mine` now holds them. */
     const remember = (touched) => device.write(touched.map(([collection, id]) => {
         const key = [AREA, collection, id];
@@ -153,8 +152,6 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
     }
 
     const adapter = {
-        name: `layered(${remote.name})`,
-
         peek: view,
         /** What the backend said, without this person's own work. */
         published: path => ({ ...(shared.get(path) ?? {}) }),

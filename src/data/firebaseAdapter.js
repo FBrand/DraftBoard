@@ -104,7 +104,6 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
     }
 
     return {
-        name: 'firebase',
 
         /** Experts sign in here. The one thing about a backend the app is told. */
         signIn: true,

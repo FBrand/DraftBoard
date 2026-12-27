@@ -6,7 +6,7 @@ import { device } from '../data/device';
 import { repository } from '../data/repository';
 import { readEverything } from '../data/everything';
 import { answers, backToLive, keepFileData, showingFile } from '../data/restored';
-import { isExpertNow, ownArea } from '../data/sessionRecords';
+import { isExpertNow } from '../data/sessionRecords';
 import { backupCopy } from '../data/backupCopy';
 import { ownedKeys, isSettingKey } from './appStorage';
 
@@ -45,15 +45,13 @@ async function published(here) {
     return out;
 }
 
-const records = prefix => device.records().filter(({ key: [area] }) => area.startsWith(prefix));
-
 /** The file as text. `here`: only what the page holds, for when the database is out of reach. */
 export async function backupFile({ here = false } = {}) {
     const { data, at = {}, missing } = await published(here);
     const read = Object.fromEntries(Object.keys(data).filter(p => at[p]).map(p => [p, new Date(at[p]).toISOString()]));
     const own = {}, drafts = {};
-    records('mine:').forEach(({ key: [, path, id], doc }) => { (own[path] ??= {})[id] = doc; });
-    records('draft').forEach(({ key: [, season], doc }) => { drafts[season] = doc; });
+    device.records('mine').forEach(({ key: [, path, id], doc }) => { (own[path] ??= {})[id] = doc; });
+    device.records('draft').forEach(({ key: [, season], doc }) => { drafts[season] = doc; });
     const settings = Object.fromEntries(ownedKeys().map(k => [k, localStorage.getItem(k)]));
     return JSON.stringify({
         format: 'draftboard-session',
@@ -111,12 +109,11 @@ export async function takeBackup(parsed, { useData = false, remote = repository.
     // Somebody else's draft and settings are not an expert's to take over.
     const theirs = expert && from !== me;
     const puts = [];
-    const gone = theirs ? [] : records('draft').map(({ key }) => ({ key, gone: true }));
+    const gone = theirs ? [] : device.records('draft').map(({ key }) => ({ key, gone: true }));
     if (!expert) {
-        const area = ownArea();
-        gone.push(...records('mine:').map(({ key }) => ({ key, gone: true })));
+        gone.push(...device.records('mine').map(({ key }) => ({ key, gone: true })));
         Object.entries(rename(own)).forEach(([path, docs]) => Object.entries(docs)
-            .forEach(([id, doc]) => puts.push({ key: [area, path, id], doc })));
+            .forEach(([id, doc]) => puts.push({ key: ['mine', path, id], doc })));
     }
     if (!theirs) Object.entries(drafts).forEach(([season, doc]) => puts.push({ key: ['draft', season, ''], doc }));
 

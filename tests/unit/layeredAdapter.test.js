@@ -279,7 +279,7 @@ describe('a followed collection whose listener dies before it has answered', () 
 describe('a saved queue', () => {
     it('comes back with what was waiting and what was refused', async () => {
         const entry = (id, more) => ({ collection: 'boards', id, doc: { l: id }, op: 'set', attempts: 0, ...more });
-        leaveQueued('layered(pushy)', [entry('waiting'), entry('refused', { refused: true })]);
+        leaveQueued([entry('waiting'), entry('refused', { refused: true })]);
         const sent = [];
         const remote = shared({ commit: async (path, changes) => { sent.push(...changes.map(c => c.id)); } });
 

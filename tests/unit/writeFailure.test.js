@@ -244,7 +244,7 @@ describe('unsaved work outliving the tab', () => {
     });
 
     it('survives a queued record that is nonsense rather than refusing to start', async () => {
-        leaveQueued('test', [{ id: 'nowhere', collection: '' }]);
+        leaveQueued([{ id: 'nowhere', collection: '' }]);
         const repo = createRepository(adapterThat());
         await repo.start();
         expect(repo.syncState().state).toBe('saved');

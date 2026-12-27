@@ -26,8 +26,8 @@ const holds = area => Object.fromEntries(device.records(area).map(r => [r.key.sl
 async function theirs() {
     await repository.set('seasons', 's_1', { y: 2026 });
     who = 'them';
-    await device.put('mine:memory', 'boards', 'b_theirs', { l: 'Theirs', o: 'them' });
-    await device.put('mine:memory', 'boards/b_1/entries', 'p_1', { g: null });
+    await device.put('mine', 'boards', 'b_theirs', { l: 'Theirs', o: 'them' });
+    await device.put('mine', 'boards/b_1/entries', 'p_1', { g: null });
     await device.put('draft', 's_1', '', { on: true });
     localStorage.setItem('session_team_v1', 'KC');
     const file = await backupFile();
@@ -69,7 +69,7 @@ describe('the backup file', () => {
         const taken = await importSession(file);
 
         expect(taken.fromFile).toBeFalsy();
-        expect(holds('mine:memory')).toEqual({ 'boards b_theirs': { l: 'Theirs', o: 'me' }, 'boards/b_1/entries p_1': { g: null } });
+        expect(holds('mine')).toEqual({ 'boards b_theirs': { l: 'Theirs', o: 'me' }, 'boards/b_1/entries p_1': { g: null } });
         expect(holds('draft')).toEqual({ s_1: { on: true } });
         expect(holds('restored')).toEqual({});
         expect(localStorage.getItem('session_team_v1')).toBe('KC');
@@ -102,7 +102,7 @@ describe('the backup file', () => {
         who = 'them';
         expect(leftOut(file)).toMatch(/only your drafts and settings/);
         await importSession(file);
-        expect(holds('mine:memory')).toEqual({});
+        expect(holds('mine')).toEqual({});
         expect(holds('restored')).toEqual({});
         expect(holds('draft')).toEqual({ s_1: { on: true } });
         expect(localStorage.getItem('session_team_v1')).toBe('KC');
@@ -113,6 +113,6 @@ describe('the backup file', () => {
         for (const own of [{ 'boards/b_1': { p: {} } }, { boards: { b_1: 'x' } }, { boards: { __proto__x: {}, constructor: {} } }]) {
             await expect(importSession(JSON.stringify({ ...file, own }))).rejects.toThrow(/damaged/);
         }
-        expect(holds('mine:memory')).toEqual({});
+        expect(holds('mine')).toEqual({});
     });
 });

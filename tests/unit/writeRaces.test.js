@@ -26,7 +26,6 @@ const database = (docs) => {
         });
     };
     const adapter = {
-        name: 'firebase',
         async load(path) {
             if (state.failReads > 0) { state.failReads -= 1; throw Object.assign(new Error('offline'), { code: state.failCode }); }
             return select(path);

@@ -16,7 +16,7 @@ vi.mock('../../src/data/backend', async () => {
         else fake.db[path][id] = merge ? { ...fake.db[path][id], ...doc } : doc;
     });
     const remote = {
-        name: 'firebase', signIn: true,
+        signIn: true,
         async load(p) { return structuredClone(fake.db[p] ?? {}); },
         set: (path, id, doc) => put([{ path, id, doc }]),
         remove: (path, id) => put([{ path, id, doc: null }]),
@@ -57,7 +57,7 @@ async function boot() {
 
 const layer = () => {
     const out = {};
-    disk.data.forEach(({ key: [area, collection, id], doc }) => { if (area === 'mine:firebase') (out[collection] ??= {})[id] = doc; });
+    disk.data.forEach(({ key: [area, collection, id], doc }) => { if (area === 'mine') (out[collection] ??= {})[id] = doc; });
     return out;
 };
 const experts2027 = () => {

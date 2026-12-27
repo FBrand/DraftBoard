@@ -68,7 +68,6 @@ export function createMemoryAdapter({ latency = 0, failWrites = false } = {}) {
     };
 
     return {
-        name: 'memory',
 
         // No loadSync. See the note above — its absence is the feature.
 

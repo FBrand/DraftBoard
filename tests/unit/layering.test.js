@@ -17,6 +17,10 @@ describe('layering', () => {
         expect(offending('src/components', /\b(resolveAll|readEntries|byId)\(/)).toEqual([]);
     });
 
+    it('asks no backend for its name', () => {
+        expect(offending('src', /\b(adapter|remote)\.name\b/)).toEqual([]);
+    });
+
     it('keeps the sign-in code out of the data layer', () => {
         // A static import is what would close the cycle; loading it later does not.
         expect(offending('src/data', /from ['"](\.\.\/)+utils\/auth['"]/)).toEqual([]);

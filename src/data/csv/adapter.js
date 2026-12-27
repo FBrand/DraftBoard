@@ -75,7 +75,6 @@ export function createCsvAdapter({ address, listing = 'index', identity, fetch: 
     const unwritable = async () => { throw new Error('The data files cannot be written.'); };
 
     return {
-        name: 'csv',
         load,
         set: unwritable,
         remove: unwritable,

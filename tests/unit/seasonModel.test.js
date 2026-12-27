@@ -27,7 +27,6 @@ vi.mock('../../src/data/backend', async () => {
         fake.watchers.forEach(push => push());
     };
     const adapter = {
-        name: 'firebase',
         async load(path) { readable(path); return select(path); },
         set: (path, id, doc) => write([{ path, id, doc }]),
         remove: (path, id) => write([{ path, id, doc: null }]),

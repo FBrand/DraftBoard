@@ -58,6 +58,23 @@ for (const [build, base] of Object.entries(BUILDS)) {
     });
 }
 
+test('the CSV and the shared build on one address keep two databases', async ({ browser }) => {
+    test.setTimeout(120_000);
+    const context = await visitor(browser, BUILDS.csv);
+    // As the deployed site has them: two folders of one address.
+    await context.route(`${BUILDS.csv}/shared/**`, async (route) => {
+        const url = route.request().url().replace(`${BUILDS.csv}/shared`, `http://localhost:${process.env.SHARED_PORT ?? 4184}`);
+        await route.fulfill({ response: await route.fetch({ url }) });
+    });
+    await visit(context, 'scouting');
+    const shared = await context.newPage();
+    await shared.goto(`${BUILDS.csv}/shared/?view=scouting`);
+    const names = () => shared.evaluate(async () => (await indexedDB.databases()).map(d => d.name)
+        .filter(n => !n.startsWith('draftboard_copy_')).sort());
+    await expect.poll(names, { timeout: 30_000 }).toEqual(['draftboard_csv:', 'draftboard_fb:']);
+    await context.close();
+});
+
 test('one failed read at the start costs nobody their work: local', async ({ browser }) => {
     test.setTimeout(120_000);
     const context = await visitor(browser, BUILDS.local);

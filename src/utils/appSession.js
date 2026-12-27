@@ -168,7 +168,7 @@ export async function importSession(text, { useData = false } = {}) {
     // not linger — for the parts it is taken for: what it may not bring leaves
     // what is here alone. All of it in one write: the database takes all or none.
     const { rename, own } = takenFrom(parsed);
-    const taken = ([area]) => (area.startsWith('mine:') ? own : !area.startsWith('queue:'));
+    const taken = ([area]) => (area === 'mine' ? own : area !== 'queue');
     const before = device.records().filter(isData).filter(r => taken(r.key));
     const puts = new Map(toWrite.filter(([k]) => OWN.test(k) || DRAFT.test(k) || k === QUEUE)
         .flatMap(([k, v]) => recordsOf(k, JSON.parse(v)))

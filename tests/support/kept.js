@@ -39,7 +39,7 @@ async function openStorage(files, cast) {
     const shown = name === 'draftboard_' ? structuredClone(files) : {};
     keys.forEach(([area, collection, id], i) => {
         const doc = values[i].doc;
-        if (area === 'mine:csv' && name === 'draftboard_') {
+        if (area === 'mine' && name === 'draftboard_') {
             const under = shown[collection]?.[id];
             if (doc === null) delete shown[collection]?.[id];
             // On a board only the fields that differ are kept, a null for one taken away (data/viewerLayer.js).
@@ -48,9 +48,9 @@ async function openStorage(files, cast) {
             } else (shown[collection] ??= {})[id] = doc;
         }
         if (area === 'draft') held[`own_draft_${collection}`] = doc;
-        else if (area.startsWith('queue:')) (held.pending_writes_v1 ??= []).push(doc);
+        else if (area === 'queue') (held.pending_writes_v1 ??= []).push(doc);
         else {
-            const file = held[`db_own_${area.slice('mine:'.length)}_v1`] ??= { mine: {}, v: 4 };
+            const file = held[`db_own_${name === 'draftboard_fb:' ? 'firebase' : 'csv'}_v1`] ??= { mine: {}, v: 4 };
             (file.mine[collection] ??= {})[id] = doc;
         }
     });
@@ -66,11 +66,11 @@ async function openStorage(files, cast) {
         const transaction = db.transaction('records', 'readwrite');
         const records = transaction.objectStore('records');
         const before = shown[collection] ?? {};
-        const own = (id, doc) => records.put({ v: Date.now() * 1000, doc }, ['mine:csv', collection, id]);
+        const own = (id, doc) => records.put({ v: Date.now() * 1000, doc }, ['mine', collection, id]);
         Object.entries(docs).forEach(([id, doc]) => { if (JSON.stringify(before[id]) !== JSON.stringify(doc)) own(id, doc); });
         Object.keys(before).filter(id => !(id in docs)).forEach((id) => {
             if (files[collection]?.[id]) own(id, null);
-            else records.delete(['mine:csv', collection, id]);
+            else records.delete(['mine', collection, id]);
         });
         shown[collection] = docs;
         transaction.oncomplete = resolve;
