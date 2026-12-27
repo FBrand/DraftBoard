@@ -22,7 +22,7 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 
 | # | What | Detail |
 |---|---|---|
-| A1 | Test run is over your limits (10 min in all, Playwright 5, unit 1) | Night branch, 27 Dec: about 27 min in all while other work ran beside it. Desktop and phone alone 7.6 min. Five minutes needs tests dropped or split off (your call). |
+| A1 | Test run is over your limits (10 min in all, Playwright 5, unit 1) | Night branch, 27 Dec: about 27 min in all while other work ran beside it. Desktop and phone alone 7.6 min. Five minutes needs tests dropped or split off (your call). User, 27 Dec: speed the tests up with no loss. |
 | A2 | Unreliable tests | Night branch: the database is new for the browser tests (the late timeouts are gone) and a refused wipe is tried again. `csvCompile` "the example folder" timed out once beside another run. Two browser tests need internet for Google fonts. |
 | A3 | (night branch) Vulnerable packages | Safe updates, Vitest 5 and Firebase 13; no findings left in shipped packages. Not pushed. |
 | A4 | (night branch) Stale documents | `ROADMAP.md` brought up to date. The open parts of `BUGS.md` and the coverage summary are still old pictures. |
@@ -55,7 +55,7 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 | A31 | Small faults from the audit of 27 Dec | One Escape closes the clean-slate question and the Backup dialog behind it; a clean slate that fails says nothing; a paused folder copy hides the "Not backed up" line; after sign-out an expert's unsent writes keep the marker on "retrying"; the tab icon is a 404 on `/firebase2/`. |
 | A32 | A made-up `owner` in a session file | **Open, live.** Closed for version 2 files only. A version 1 file (what the live version writes) is believed about its owner: its own work is laid over an expert's screen, and "Make official" or their next edit publishes it. Proposed: an expert takes no own work from a version 1 file, and is told so. Needs your go. |
 | A33 | (night branch) No local backend; the session file is a backup with the database data | Plan `PLAN-BACKUP-2026-12-27.md`. Visitor restore, `master` files, expert and admin restore. Not pushed. |
-| A34 | Rules: any expert can create a board nobody holds under another expert's name | `ownershipWouldBeSafe` checks the holder, not the author. The admin restore relies on it, so "only an admin restores others' boards" is the app's doing. Close at the next rules change. |
+| A34 | Any expert can create a board nobody holds under another expert's name | Not a fault (user, 27 Dec: "Experts may create boards for others."). |
 | A35 | (night branch) A file from the old app imports for an expert or admin too | Through the restore list; their changes to the shared board unticked. Tested with a file a `master` build exported. |
 | A36 | Matching in `master` files picks near-identical names by itself | Your rule wants a perfect match or your choice. Open question: ignore fields the old file lacks (2 to confirm) or not (81). |
 | A37 | Corrections made to players in the old app are not carried over | The old app rewrites player records itself, so they cannot be told apart. |
