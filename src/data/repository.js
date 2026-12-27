@@ -1119,6 +1119,21 @@ export function createRepository(adapter, { device = browser } = {}) {
             items.map(({ collection, id, doc, merge }) => ({ path: collection, id, doc, merge })), opts)));
     }
 
+    /**
+     * Written now or not at all: never queued, and shown only once the store
+     * has it. For what must not happen later, such as inviting somebody.
+     */
+    async function commitNow(items) {
+        const written = await adapter.commitNow(items.map(({ collection, ...item }) => ({ path: collection, ...item })));
+        written.forEach(({ path, id, doc, merge }) => {
+            supersede(path, id, doc, merge);
+            // A collection not held stays so: one document must not pass for all of it.
+            if (cache.has(path)) applyLocal(path, id, doc && merge ? { ...cache.get(path)[id], ...doc } : doc);
+        });
+        persistQueue();
+        announce();
+    }
+
     /** What both kinds of batch do around the adapter's own call, `send`. */
     function writeBatch(items, op, send) {
         const byCollection = new Map();
@@ -1253,7 +1268,7 @@ export function createRepository(adapter, { device = browser } = {}) {
     return {
         ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, published, readAt, collections, loadFailed, isLive, canSignIn, follow, get, all,
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
-        set, update, remove, commit, commitMany, clear, subscribe, invalidate,
+        set, update, remove, commit, commitMany, commitNow, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
         identity, newAuthorId, isExpert, isQueued, isLanded, hasUnread,
     };

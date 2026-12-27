@@ -122,6 +122,12 @@ export function createMemoryAdapter({ latency = 0, failWrites = false } = {}) {
                 docs => items.filter(i => i.path === path).forEach(c => apply(docs, c)))));
         },
 
+        async commitNow(items) {
+            const written = items.filter(i => !(i.ifAbsent && read(i.path)[i.id]));
+            await this.commitMany(written);
+            return written;
+        },
+
         async clear(collection) {
             await wait();
             store.delete(collection);

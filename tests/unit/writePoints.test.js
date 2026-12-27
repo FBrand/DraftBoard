@@ -41,6 +41,16 @@ describe('one writing point per record', () => {
         expect(others(naming(kind), [owner])).toEqual([]);
     });
 
+    it('writes what must not wait from records only', () => {
+        expect(others(/repository\.commitNow\(/, ['src/utils/records.js'])).toEqual([]);
+    });
+
+    it('writes Firestore from its adapter only', () => {
+        const writes = /\b(setDoc|updateDoc|deleteDoc|addDoc|writeBatch|runTransaction)\b/;
+        expect(files.filter(([, text]) => text.includes('firebase/firestore') && writes.test(text)).map(([file]) => file))
+            .toEqual(['src/data/firebaseAdapter.js']);
+    });
+
     it('writes the browser database from its owners only', () => {
         expect(others(/\bdevice\.(write|put|remove)\(/, [
             'src/data/repository.js', 'src/data/layeredAdapter.js', 'src/data/ownDraft.js', 'src/data/restored.js',

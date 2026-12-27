@@ -188,6 +188,16 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
         commitMany: (items, opts) => write(
             (items ?? []).map(c => ({ collection: c.path, id: c.id, doc: c.doc, merge: c.merge })), opts?.mine),
 
+        /** The backend's own, never `mine`: refused where this person may not publish. */
+        async commitNow(items) {
+            if (canWrite && !canWrite()) throw new Error('Not signed in as an expert, or a file is being shown. Nothing was changed.');
+            const written = await remote.commitNow(items);
+            const changes = written.map(({ path, ...c }) => ({ collection: path, ...c }));
+            applied(changes);
+            new Set(changes.map(c => c.collection)).forEach(announce);
+            return written;
+        },
+
         /** Drops what the backend said and what is mine, for this collection. */
         async clear(path) {
             const held = Object.keys(mine.get(path) ?? {}).map(id => [path, id]);

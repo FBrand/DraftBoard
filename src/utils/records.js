@@ -73,6 +73,44 @@ export const newId = (prefix) => prefixedId(
 
 export const SETTINGS = 'settings';
 
+/** Who may invite and remove experts, keyed by email like the invites. */
+export const ADMINS = 'admins';
+
+/** Admin acts and a new author's record: done now or not at all, never left to be sent later. */
+const now = items => repository.commitNow(items).catch((err) => {
+    let why = err.message;
+    if (err.unanswered) why = 'No answer from the database. It may have been done: close this and look again.';
+    else if (err.code === 'permission-denied') why = 'The database did not allow it. Nothing was changed.';
+    else if (err.code === 'unavailable') why = 'The database could not be reached. Nothing was changed.';
+    throw Object.assign(new Error(why), { code: err.code, unanswered: err.unanswered });
+});
+
+/** The label on an author whose access was taken or given back. Nothing decides by it. */
+const label = (authorId, deactivated) => (authorId ? [item(AUTHORS, authorFields, authorId, { deactivated })] : []);
+
+/** An invite, for whoever has none; `authorId`: theirs, where they signed in before. */
+export const invitePerson = (email, by, authorId) => now([
+    { collection: EMAIL2AUTHOR, id: email, doc: { invitedBy: by, invitedAt: new Date().toISOString() }, ifAbsent: true },
+    ...label(authorId, null),
+]);
+
+/** Takes the invite, and the admin entry with it so a later invite does not restore that. */
+export const revokePerson = (email, authorId) => now([
+    { collection: EMAIL2AUTHOR, id: email, doc: null },
+    { collection: ADMINS, id: email, doc: null },
+    ...label(authorId, true),
+]);
+
+export const makeAdmin = (email, admin, by) => now([admin
+    ? { collection: ADMINS, id: email, doc: { addedBy: by, addedAt: new Date().toISOString() }, ifAbsent: true }
+    : { collection: ADMINS, id: email, doc: null }]);
+
+/** At sign-in: the name anybody may read, and the author record where there is none yet. */
+export const signInAuthor = (id, record) => now([
+    { collection: AUTHOR_NAMES, id, doc: { n: record.name } },
+    { collection: AUTHORS, id, doc: authorFields.lean(record), ifAbsent: true },
+]);
+
 // `f`: the file a seeded board was filled from.
 const BOARD_KEYS = new Set([...Object.values(boardFields.map), 'f']);
 const SEASON_KEYS = new Set(Object.values(seasonFields.map));

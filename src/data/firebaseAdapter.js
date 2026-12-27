@@ -63,6 +63,13 @@ function assertCollection(path) {
 const unanswered = snap => !!snap.metadata?.fromCache && snap.empty;
 const notReached = () => Object.assign(new Error('The database could not be reached.'), { code: 'unavailable' });
 
+// The answer that may have been lost on the way back.
+const UNCLEAR = new Set(['unavailable', 'deadline-exceeded', 'unknown', 'internal', 'cancelled', 'aborted']);
+
+/** Whether the server's document is as `item` would leave it. */
+const holds = (snap, { doc }) => (doc === null ? !snap.exists()
+    : snap.exists() && Object.entries(doc).every(([k, v]) => snap.data()[k] === v));
+
 /**
  * @param {object}   [config]
  * @param {Function} [config.identity]  () => the signed-in uid, or null
@@ -342,6 +349,40 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
                 });
                 await batch.commit();
             }
+        },
+
+        /**
+         * Now or not at all: a transaction is never held back to be sent later,
+         * as a batch is. `ifAbsent`: written only where there is no such
+         * document. Answers what was written.
+         */
+        async commitNow(items) {
+            items.forEach(({ path }) => assertCollection(path));
+            const { db, doc: docRef, runTransaction, getDocFromServer } = await api();
+            const ref = ({ path, id }) => docRef(db, path, id);
+            let written = [];
+            let sent = false;
+            try {
+                // Run again by the SDK where it fails: once sent, it stays possibly done.
+                await runTransaction(db, async (tx) => {
+                    // Every one is read, so that without a connection it fails before anything is sent.
+                    const there = await Promise.all(items.map(item => tx.get(ref(item))));
+                    written = items.filter((item, i) => !(item.ifAbsent && there[i].exists()));
+                    written.forEach((item) => {
+                        if (item.doc === null) tx.delete(ref(item));
+                        else if (item.merge) tx.set(ref(item), item.doc, { merge: true });
+                        else tx.set(ref(item), item.doc);
+                    });
+                    sent = true;
+                });
+            } catch (err) {
+                if (!sent || !UNCLEAR.has(err?.code)) throw err;
+                // Lost on the way there or on the way back: ask what is there.
+                const found = await Promise.all(written.map(item => getDocFromServer(ref(item))))
+                    .catch(() => { throw Object.assign(err, { unanswered: true }); });
+                if (!written.every((item, i) => holds(found[i], item))) throw err;
+            }
+            return written;
         },
 
         /**
