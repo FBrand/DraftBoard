@@ -10,6 +10,7 @@
 import { repository } from '../data/repository';
 import { readEverything } from '../data/everything';
 import { MAINTAINERS, claim, holderOf, release, roleId } from '../data/holding';
+import { DRAFT_STATE } from '../data/draftStore';
 import { boardFields, seasonFields } from '../data/fieldNames';
 import { entriesPath } from '../data/boardEntries';
 import { amAdmin } from './people';
@@ -55,21 +56,21 @@ async function write(path, docs, { merge } = {}) {
     if (!repository.isLanded([path])) throw new Error('the database did not take it');
 }
 
-/** Takes a publishing role for as long as `act` needs it, where it was not held already. */
-async function inRole(season, key, act) {
-    const id = roleId(season, key);
-    await repository.reread(MAINTAINERS);
-    const had = holderOf(MAINTAINERS, id) === repository.identity();
+/** Takes a role for as long as `act` needs it, where it was not held already. */
+async function holding(collection, id, what, act) {
+    await repository.reread(collection);
+    const had = holderOf(collection, id) === repository.identity();
     if (!had) {
-        await new Promise((resolve) => { if (!claim(MAINTAINERS, id, resolve)) resolve(); });
-        if (holderOf(MAINTAINERS, id) !== repository.identity()) throw new Error('somebody else holds the publishing role');
+        await new Promise((resolve) => { if (!claim(collection, id, resolve)) resolve(); });
+        if (holderOf(collection, id) !== repository.identity()) throw new Error(`somebody else ${what}`);
     }
     try {
         await act();
     } finally {
-        if (!had) await new Promise((resolve) => { if (!release(MAINTAINERS, id, resolve)) resolve(); });
+        if (!had) await new Promise((resolve) => { if (!release(collection, id, resolve)) resolve(); });
     }
 }
+const inRole = (season, key, act) => holding(MAINTAINERS, roleId(season, key), 'holds the publishing role', act);
 
 /**
  * The places of a version 2 file that differ from the database, each with how
@@ -111,10 +112,15 @@ export async function restorePlan(parsed) {
     };
 
     if (admin) {
-        for (const [path, label] of [['seasons', 'Seasons'], ['players', 'Players'], ['settings', 'Settings']]) {
-            const change = diff(path);
-            place(path, label, change, () => write(path, change.docs));
-        }
+        const seasons = diff('seasons'), players = diff('players'), settings = diff('settings');
+        place('seasons', 'Seasons', seasons, () => write('seasons', seasons.docs));
+        // A pick in the show's draft is the draft lead's to write.
+        const show = live.settings?.show?.s;
+        const picked = Object.values(players.docs).some(p => p.k != null && p.y === year(show));
+        place('players', 'Players', players, picked
+            ? () => holding(DRAFT_STATE, show, 'leads the draft', () => write('players', players.docs))
+            : () => write('players', players.docs));
+        place('settings', 'Settings', settings, () => write('settings', settings.docs));
     }
 
     for (const [id, stored] of Object.entries(data.boards ?? {})) {

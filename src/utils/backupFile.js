@@ -63,6 +63,7 @@ export async function backupFile({ here = false } = {}) {
         version: FILE_VERSION,
         exportedAt: new Date().toISOString(),
         owner: { id: repository.identity(), expert: repository.isExpert() },
+        ...(repository.isExpert() ? { note: 'Other experts’ private boards are not in this file: each backs up their own.' } : {}),
         missing, read, data, own, drafts, settings,
     }, null, 1);
 }
