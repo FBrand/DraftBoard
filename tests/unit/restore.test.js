@@ -258,6 +258,25 @@ describe('a file of the old app, restored a second time', () => {
         expect(repository.get('players', 'p_1').i).toContain('s_1');
     });
 
+    it('offers removals and corrections unticked, and says which would make two alike', async () => {
+        const { restorePlaces } = await import('../../src/utils/restore');
+        await project();
+        await repository.set('players', 'p_1', { n: 'Fernando Mendoza', p: 'QB', s: 'Indiana', y: 2026, i: ['s_1'] });
+        await repository.set('players', 'p_2', { n: 'Fernando Mendosa', p: 'QB', s: 'Indiana', y: 2026 });
+        const offered = await places(file({}, {
+            oldLocal: true,
+            removed: { s_1: [{ id: 'p_1', name: 'Fernando Mendoza' }] },
+            corrections: [{ id: 'p_2', name: 'Fernando Mendosa', changes: { name: 'Fernando Mendoza' } }],
+        }));
+        expect(offered['removed:s_1:different']).toMatchObject({ on: false, count: 1 });
+        expect(offered['corrections:different']).toMatchObject({ on: false, count: 1 });
+        const out = await restorePlaces([offered['corrections:different'], offered['removed:s_1:different']]);
+        expect(out.failed.join()).toMatch(/Fernando Mendosa.*alike/);
+        expect(repository.get('players', 'p_2').n).toBe('Fernando Mendosa');
+        expect(repository.get('seasons/s_1/prospect_hidden', 'p_1')).toBeTruthy();
+        expect(repository.get('players', 'p_1').i).toEqual([]);
+    });
+
     it('does the same for a visitor, in their own lists and not on the player', async () => {
         const { importSession } = await import('../../src/utils/appSession');
         await project();

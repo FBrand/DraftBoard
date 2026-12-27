@@ -22,6 +22,9 @@ import { landed } from '../data/landed';
 import { createStoredBoard, holdBoard, putSeasons, putSettings } from './records';
 import { putPlayers } from './playerRegistry';
 import { addToSeasons } from './seasonPlayers';
+import { correctPlayers } from './oldBackup';
+import { removeFromSeasons } from './prospects';
+import { hiddenPath } from '../data/prospectStore';
 import { putRemarks } from './evaluations';
 import { amAdmin } from './people';
 import { workingSeason } from './seasons';
@@ -162,6 +165,19 @@ export async function restorePlan(parsed) {
         const added = diff('players').missing;
         place('players', 'Players you added', 'missing', Object.keys(added).length, () => step('players', added, putPlayers), unreadable(['players']));
     }
+    // Corrections made to players in the old app: any expert may write a player.
+    const fixes = parsed.corrections ?? [];
+    const some = list => list.slice(0, 5).map(f => f.name).join(', ') + (list.length > 5 ? ', …' : '');
+    place('corrections', `Player corrections from the old app (${some(fixes)})`, 'different', fixes.length,
+        () => landed(['players'], async () => {
+            const alike = await correctPlayers(fixes);
+            if (alike.length) throw new Error(`not made for ${alike.join(', ')}, as two players would be alike`);
+        }), unreadable(['players']));
+    Object.entries(parsed.removed ?? {}).forEach(([season, list]) => {
+        place(`removed:${season}`, `Players you had removed from ${year(season)} (${some(list)})`, 'different', list.length,
+            () => landed(['players', hiddenPath(season)], () => removeFromSeasons({ [season]: list })),
+            unreadable(['players']));
+    });
     // Who they typed into a class in the old app, after the players themselves.
     const added = parsed.added ?? {};
     place('added', 'Players you had added to the class', 'missing', Object.values(added).flat().length,

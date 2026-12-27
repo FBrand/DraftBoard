@@ -12,6 +12,8 @@ import { FILE_VERSION, renamed, takeBackup } from './backupFile';
 import { readLive } from '../data/everything';
 import { fromOldLocal, isOldLocal } from './oldLocal';
 import { addToSeasons } from './seasonPlayers';
+import { removeFromSeasons } from './prospects';
+import { correctPlayers } from './oldBackup';
 import { device } from '../data/device';
 import { repository } from '../data/repository';
 import { DRAFT, OWN, QUEUE, isData, recordsOf } from '../data/sessionRecords';
@@ -106,7 +108,7 @@ export function sessionFilename() {
 }
 
 /** A file of the old local app: what differs from the published data becomes own work. */
-async function takeOldLocal(parsed, choices) {
+async function takeOldLocal(parsed, choices, { correct, drop }) {
     if (unready()) throw new Error(`${unready()} Nothing was changed.`);
     if (repository.isExpert()) throw new Error('A file of the old local app is not restored for an expert yet. Nothing was changed.');
     const me = repository.identity();
@@ -116,12 +118,15 @@ async function takeOldLocal(parsed, choices) {
     } catch {
         throw new Error('The session file is damaged. Nothing was changed.');
     }
-    const { taken, questions, added, ...work } = turned;
+    const { taken, questions, added, removed, corrections, ...work } = turned;
     if (questions.length) throw new Error('The published players have changed meanwhile. Import the file again. Nothing was changed.');
     await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...work });
     await addToSeasons(added);
+    if (drop) await removeFromSeasons(removed);
+    const alike = correct ? await correctPlayers(corrections) : [];
     noteImported();
-    return { restored: Object.keys(work.own), said: taken };
+    const said = alike.length ? `${taken} Not corrected, as two players would be alike: ${alike.join(', ')}.` : taken;
+    return { restored: Object.keys(work.own), said };
 }
 
 /**
@@ -131,7 +136,7 @@ async function takeOldLocal(parsed, choices) {
  *
  * Returns a summary of what was restored so the caller can report it.
  */
-export async function importSession(text, { useData = false, choices } = {}) {
+export async function importSession(text, { useData = false, choices, correct = false, drop = false } = {}) {
     let parsed;
     try {
         parsed = JSON.parse(text);
@@ -154,7 +159,7 @@ export async function importSession(text, { useData = false, choices } = {}) {
         return taken;
     }
 
-    if (isOldLocal(parsed.data)) return takeOldLocal(parsed, choices);
+    if (isOldLocal(parsed.data)) return takeOldLocal(parsed, choices, { correct, drop });
 
     // Everything is checked before anything is touched, so a damaged file
     // cannot leave the app half-restored.

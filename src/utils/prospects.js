@@ -7,7 +7,7 @@
  */
 import { byId, createPlayer } from './playerRegistry';
 import { normalisedCsv } from './csvFile';
-import { markSeason, leaveSeason } from './seasonPlayers';
+import { ensureAllPlayers, markSeason, leaveSeason } from './seasonPlayers';
 import { readHidden, removeHidden, writeHidden } from '../data/prospectStore';
 import { viewedSeason } from './seasons';
 import { parseRemarksCell, splitRecords, BOARD_CSV_COLUMNS } from './boardCsv';
@@ -46,8 +46,19 @@ export function addProspect({ name, position, school }) {
 
 export function deletePlayer({ id }) {
     if (!id || !seasonId()) return;
-    leaveSeason(id, seasonId());
-    writeHidden(seasonId(), id);
+    removeFrom(id, seasonId());
+}
+
+function removeFrom(id, season) {
+    leaveSeason(id, season);
+    writeHidden(season, id);
+}
+
+/** Takes players out of seasons' pools: `removed` is season -> {id}. */
+export async function removeFromSeasons(removed) {
+    if (!Object.keys(removed ?? {}).length) return;
+    await ensureAllPlayers();
+    Object.entries(removed).forEach(([season, list]) => list.forEach(({ id }) => removeFrom(id, season)));
 }
 
 /** Puts known players into this season's pool, back again if they were removed. */

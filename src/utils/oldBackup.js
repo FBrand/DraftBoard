@@ -9,6 +9,9 @@ import { boardFields, seasonFields } from '../data/fieldNames';
 import { viewerLayer } from '../data/viewerLayer';
 import { repository } from '../data/repository';
 import { isPlayer } from './reviewRow';
+import { byId, rename, setFacts } from './playerRegistry';
+import { ensureAllPlayers } from './seasonPlayers';
+import { twinOf } from './matchPlayer';
 
 const ENTRIES = /^boards\/([^/]+)\/entries$/;
 const REMARKS = /^evaluations\/[^/]+\/remarks$/;
@@ -36,8 +39,15 @@ function together(now = {}, then = {}) {
 export async function oldQuestions(parsed) {
     const { data: published } = await readLive();
     if (!Object.keys(published.players ?? {}).length) throw new Error('The published players could not be read.');
-    const { questions } = fromOldLocal(parsed.data, published, repository.identity());
-    return { rows: questions, players: playersOf(published) };
+    const { questions, corrections, removed } = fromOldLocal(parsed.data, published, repository.identity());
+    return { rows: questions, players: playersOf(published), offers: { corrections, removed } };
+}
+
+/** What a visitor may tick, once everybody has been answered. */
+export async function oldOffers(parsed, choices) {
+    const { data: published } = await readLive();
+    const { corrections, removed } = fromOldLocal(parsed.data, published, repository.identity(), choices);
+    return { corrections, removed };
 }
 
 /** A review's outcome as fromOldLocal takes it; a row that is gone was left out. */
@@ -47,11 +57,31 @@ export const choicesOf = (rows, reviewed) => Object.fromEntries(rows.map(({ at }
     return [at, isPlayer(review) ? review.choice : review.fields];
 }));
 
+/**
+ * Makes the corrections somebody ticked, through the registry. A rename that would
+ * leave two players nobody could tell apart is not made: returns their names.
+ */
+export async function correctPlayers(list) {
+    await ensureAllPlayers();
+    const alike = [];
+    list.forEach(({ id, name, changes }) => {
+        const before = byId(id);
+        if (!before) return;
+        const { athleticMatrixTotal, athleticMatrixPosition, ...identity } = changes;
+        if (twinOf(id, { ...before, ...identity })) alike.push(name);
+        else rename(id, identity);
+        const scores = Object.fromEntries(Object.entries({ athleticMatrixTotal, athleticMatrixPosition })
+            .filter(([, v]) => v != null));
+        if (Object.keys(scores).length) setFacts(id, scores);
+    });
+    return alike;
+}
+
 export async function oldAsBackup(parsed, choices) {
     const me = repository.identity();
     // Live, not the saved copy: a remark written since that copy would be lost under this.
     const { data: published } = await readLive();
-    const { own, drafts, settings, questions, added } = fromOldLocal(parsed.data, published, me, choices);
+    const { own, drafts, settings, questions, added, removed, corrections } = fromOldLocal(parsed.data, published, me, choices);
     if (questions.length) throw new Error('The published players have changed meanwhile. Import the file again.');
     const data = {};
     Object.entries(own).forEach(([path, docs]) => {
@@ -77,7 +107,7 @@ export async function oldAsBackup(parsed, choices) {
         }
     });
     return {
-        format: 'draftboard-session', version: 2, oldLocal: true, added,
+        format: 'draftboard-session', version: 2, oldLocal: true, added, removed, corrections,
         exportedAt: parsed.exportedAt, owner: { id: me }, data, drafts, settings,
     };
 }

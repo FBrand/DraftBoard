@@ -91,7 +91,7 @@ describe('a file of the old local app', { timeout: 30_000 }, () => {
     });
 
     it('says what was taken and what was not', () => {
-        expect(fromOldLocal(file.data, published, 'v_me', choices).taken).toMatch(/1 board, 1 tag.*a draft with 2 picks.*Not taken: corrections/);
+        expect(fromOldLocal(file.data, published, 'v_me', choices).taken).toMatch(/1 board, 1 tag.*a draft with 2 picks/);
     });
 
     const get = (data, key) => JSON.parse(data[key]);
@@ -177,6 +177,58 @@ describe('a file of the old local app', { timeout: 30_000 }, () => {
         const gone = typed({ name: 'Typed Inprospect', position: 'WR', school: 'Nowhere' });
         const [q] = fromOldLocal(gone, published, 'v_me', choices).questions;
         expect(fromOldLocal(gone, published, 'v_me', { ...choices, [q.at]: null }).added).toEqual({});
+    });
+
+    it('lists what they corrected on a player, and nothing they did not', () => {
+        const data = { ...file.data };
+        const players = get(data, 'db_players');
+        // One as the old app filled it: stamped first, and published under the same name.
+        const [id, doc] = Object.entries(players).sort(([, x], [, y]) => x.e - y.e)
+            .find(([, p]) => Object.values(published.players).filter(q => q.n === p.n && q.s === p.s).length === 1);
+        const later = Math.max(...Object.values(players).map(p => p.e ?? 0)) + 90_000;
+        const there = Object.keys(published.players).find(k => published.players[k].n === doc.n);
+        const corrected = () => fromOldLocal(data, published, 'v_me', choices).corrections.filter(c => c.id === there);
+        data.db_players = JSON.stringify({ ...players, [id]: { ...doc, m: 9.5 } });
+        expect(corrected()).toEqual([]);
+        data.db_players = JSON.stringify({ ...players, [id]: { ...doc, m: 9.5, e: later } });
+        expect(corrected()).toEqual([{ id: there, name: doc.n, changes: { athleticMatrixTotal: 9.5 } }]);
+    });
+
+    const stage = state => {
+        const season = Object.keys(get(file.data, 'db_seasons'))[0];
+        return { ...file.data, [`db_seasons/${season}/stages`]: JSON.stringify({ prospects_v1: { value: {
+            version: 1, players: [], edits: [], hidden: [], ...state,
+        } } }) };
+    };
+    const mendoza = () => Object.entries(published.players).find(([, p]) => p.n === 'Fernando Mendoza');
+
+    it('offers who they removed by name, asking where the name is not certain', () => {
+        const [id, doc] = mendoza();
+        const sure = stage({ hidden: [{ name: doc.n, position: doc.p, school: doc.s }] });
+        expect(fromOldLocal(sure, published, 'v_me', choices).removed).toEqual({ s_2026: [{ id, name: doc.n }] });
+        const off = stage({ hidden: [{ name: 'Fernando Mendosa', position: doc.p, school: doc.s }] });
+        const asking = fromOldLocal(off, published, 'v_me', choices);
+        const [q] = asking.questions;
+        expect([q.name, asking.removed]).toEqual(['Fernando Mendosa', {}]);
+        const out = fromOldLocal(off, published, 'v_me', { ...choices, [q.at]: id });
+        expect([out.removed.s_2026.map(p => p.id), out.own.players?.[q.at]]).toEqual([[id], undefined]);
+    });
+
+    it('asks nothing about a removed player nobody published resembles', () => {
+        const data = stage({ hidden: [{ name: 'Zz Qqq', position: 'P', school: 'Nowhere' }] });
+        const out = fromOldLocal(data, published, 'v_me', choices);
+        expect([out.questions, out.removed]).toEqual([[], {}]);
+    });
+
+    it('offers no correction for a player answered as new', () => {
+        const data = { ...file.data };
+        const players = get(data, 'db_players');
+        const later = Math.max(...Object.values(players).map(p => p.e ?? 0)) + 90_000;
+        const at = asked[0].at;
+        data.db_players = JSON.stringify({ ...players, [at]: { ...players[at], m: 9.5, e: later } });
+        const asNew = { ...choices, [at]: { name: asked[0].name, position: asked[0].position, school: asked[0].school } };
+        const scored = out => out.corrections.filter(c => c.changes.athleticMatrixTotal === 9.5);
+        expect(scored(fromOldLocal(data, published, 'v_me', asNew))).toEqual([]);
     });
 
     it('asks once about a person it also names without an id, and stores the answer', () => {

@@ -40,6 +40,9 @@ test('a file of the old app brings its work to this one', async ({ page }) => {
     await choose(page);
     await page.evaluate(() => { window.__same = true; });
     await answerReview(page);
+    // Their corrections to players are theirs to tick.
+    await expect(page.getByRole('checkbox', { name: /player corrections from the old app/ })).not.toBeChecked();
+    await page.getByRole('button', { name: 'Replace everything' }).click();
     await page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
 
     await gotoTab(page, 'roster');

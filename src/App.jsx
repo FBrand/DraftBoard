@@ -28,7 +28,7 @@ import { ConfirmDialog } from './components/Dialogs';
 import { importSession, leftOut, sessionFilename } from './utils/appSession';
 import { backupFile } from './utils/backupFile';
 import RestoreDialog from './components/RestoreDialog';
-import { choicesOf, oldAsBackup, oldQuestions } from './utils/oldBackup';
+import { choicesOf, oldAsBackup, oldOffers, oldQuestions } from './utils/oldBackup';
 import { isOldLocal } from './utils/oldLocal';
 import { NO_BACKUP, canBackUp, noteBackup } from './utils/backup';
 import { BackupDialog, BackupReminder, FileData } from './components/Backup';
@@ -226,6 +226,13 @@ function App() {
     setPendingImport({ name: file.name, text, old });
   };
 
+  /** The confirm a visitor gets, with what they may tick: nothing is ticked for them. */
+  const offer = (pending, offers) => {
+    setCorrect(false);
+    setDrop(false);
+    setPendingImport({ ...pending, corrections: offers.corrections, removed: Object.values(offers.removed).flat() });
+  };
+
   /** A file of the old local app: whoever the app cannot match for certain is asked about first. */
   const openOldFile = async (name, raw) => {
     setToast({ message: 'Comparing the file with the published data…' });
@@ -235,7 +242,7 @@ function App() {
       setToast(null);
       if (ask.rows.length) { setPendingImport({ name, text, old: { ...ask, oldLocal: true } }); return; }
       if (isExpertNow) await openRestore(text);
-      else setPendingImport({ name, text });
+      else offer({ name, text }, ask.offers);
     } catch (err) {
       setToast({ message: `Could not read the file: ${err.message}`, tone: 'error' });
     }
@@ -258,6 +265,8 @@ function App() {
   };
 
   const [useData, setUseData] = useState(false);
+  const [correct, setCorrect] = useState(false);
+  const [drop, setDrop] = useState(false);
   const [restoring, setRestoring] = useState(null);
   React.useEffect(() => {
     const said = takeSaid();
@@ -289,14 +298,20 @@ function App() {
   };
 
   const applySessionImport = async (reviewed) => {
-    const { text, old } = pendingImport;
+    const { name, text, old, choices: answered } = pendingImport;
     setPendingImport(null);
-    const choices = old?.oldLocal ? choicesOf(old.rows, reviewed) : undefined;
+    const choices = old?.oldLocal ? choicesOf(old.rows, reviewed) : answered;
     const file = old && !old.oldLocal ? withIds(text, reviewed) : text;
     // Asked about the names first, an expert then gets the list.
     if (old && isExpertNow && await openRestore(file, choices)) return;
     try {
-      const { said } = await importSession(file, { useData, choices });
+      // A visitor is offered the corrections of those they have just named.
+      const offers = old?.oldLocal ? await oldOffers(oldFileOf(text), choices) : null;
+      if (offers && (offers.corrections.length || Object.keys(offers.removed).length)) {
+        offer({ name, text, choices }, offers);
+        return;
+      }
+      const { said } = await importSession(file, { useData, choices, correct, drop });
       // Shown after the reload.
       if (said) keepSaid({ message: said, tone: 'success' });
       // Every stage keeps its state in its own hook/module, seeded from
@@ -492,6 +507,18 @@ function App() {
           onConfirm={() => applySessionImport()}
           onCancel={() => setPendingImport(null)}
         >
+          {pendingImport.corrections?.length > 0 && (
+            <label>
+              <input type="checkbox" checked={correct} onChange={e => setCorrect(e.target.checked)} />{' '}
+              Also take your player corrections from the old app ({pendingImport.corrections.map(c => c.name).join(', ')})
+            </label>
+          )}
+          {pendingImport.removed?.length > 0 && (
+            <label>
+              <input type="checkbox" checked={drop} onChange={e => setDrop(e.target.checked)} />{' '}
+              Also remove the players you had removed ({pendingImport.removed.map(p => p.name).join(', ')})
+            </label>
+          )}
           {holdsData(pendingImport.text) && (
             <label>
               <input type="checkbox" checked={useData} onChange={e => setUseData(e.target.checked)} />{' '}
