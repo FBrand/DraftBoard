@@ -45,6 +45,9 @@ async function published(here) {
     return out;
 }
 
+/** The published data as this person may see it, to compare a file with. */
+export const publishedData = async () => (await published(false)).data;
+
 const records = prefix => device.records().filter(({ key: [area] }) => area.startsWith(prefix));
 
 /** The file as text. `here`: only what the page holds, for when the database is out of reach. */

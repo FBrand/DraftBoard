@@ -8,10 +8,11 @@
 // board's key became its id — so a session file was being written with no
 // boards in it at all.
 import { ownedKeys, isOwnedKey } from './appStorage';
-import { FILE_VERSION, renamed, takeBackup } from './backupFile';
+import { FILE_VERSION, renamed, publishedData, takeBackup } from './backupFile';
+import { fromOldLocal, isOldLocal } from './oldLocal';
 import { device } from '../data/device';
 import { repository } from '../data/repository';
-import { DRAFT, OWN, QUEUE, fromAnotherBuild, isData, recordsOf } from '../data/sessionRecords';
+import { DRAFT, OWN, QUEUE, isData, recordsOf } from '../data/sessionRecords';
 import { noteImported } from './backup';
 import { editRefusal, getCurrentUser } from './permissions';
 
@@ -82,14 +83,16 @@ export function leftOut(text) {
 
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** A collection, or a draft of one's own: JSON, and every record in it a record. */
+/** Own work, or a draft of one's own: JSON, and every record in it a record. */
 function damaged(key, value) {
-    const collection = key.startsWith('db_');
-    if (!collection && !DRAFT.test(key) && key !== QUEUE) return false;
+    if (!OWN.test(key) && !DRAFT.test(key) && key !== QUEUE) return false;
     try {
         const parsed = JSON.parse(value);
         if (key === QUEUE) return !Array.isArray(parsed);
-        return !isObject(parsed) || (collection && !OWN.test(key) && !Object.values(parsed).every(isObject));
+        if (!isObject(parsed)) return true;
+        // A null record is one they took away.
+        return OWN.test(key) && !Object.values(parsed.mine ?? {})
+            .every(docs => isObject(docs) && Object.values(docs).every(d => d === null || isObject(d)));
     } catch {
         return true;
     }
@@ -98,6 +101,22 @@ export function sessionFilename() {
     const d = new Date();
     const pad = n => String(n).padStart(2, '0');
     return `draftboard_session_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+}
+
+/** A file of the old local app: what differs from the published data becomes own work. */
+async function takeOldLocal(parsed) {
+    if (unready()) throw new Error(`${unready()} Nothing was changed.`);
+    if (repository.isExpert()) throw new Error('A file of the old local app is not restored for an expert yet. Nothing was changed.');
+    const me = repository.identity();
+    let turned;
+    try {
+        turned = fromOldLocal(parsed.data, await publishedData(), me);
+    } catch {
+        throw new Error('The session file is damaged. Nothing was changed.');
+    }
+    await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...turned });
+    noteImported();
+    return { restored: Object.keys(turned.own) };
 }
 
 /**
@@ -130,6 +149,8 @@ export async function importSession(text, { useData = false } = {}) {
         return taken;
     }
 
+    if (isOldLocal(parsed.data)) return takeOldLocal(parsed);
+
     // Everything is checked before anything is touched, so a damaged file
     // cannot leave the app half-restored.
     const toWrite = [];
@@ -139,9 +160,6 @@ export async function importSession(text, { useData = false } = {}) {
         toWrite.push([k, v]);
     });
     if (!toWrite.length) throw new Error('Session file contained no recognizable DraftBoard data.');
-    if (fromAnotherBuild(parsed.data)) {
-        throw new Error('This file is from another version of DraftBoard and holds nothing this one reads. Nothing was changed.');
-    }
     if (unready()) throw new Error(`${unready()} Nothing was changed.`);
 
     // The file replaces what is held, so that a stage it does not mention does
@@ -150,7 +168,7 @@ export async function importSession(text, { useData = false } = {}) {
     const { rename, own } = takenFrom(parsed);
     const taken = ([area]) => (area.startsWith('mine:') ? own : !area.startsWith('queue:'));
     const before = device.records().filter(isData).filter(r => taken(r.key));
-    const puts = new Map(toWrite.filter(([k]) => k.startsWith('db_') || DRAFT.test(k) || k === QUEUE)
+    const puts = new Map(toWrite.filter(([k]) => OWN.test(k) || DRAFT.test(k) || k === QUEUE)
         .flatMap(([k, v]) => recordsOf(k, JSON.parse(v)))
         .filter(r => taken(r.key))
         .map(r => (rename ? { key: r.key.map(part => renamed(part, ...rename)), doc: renamed(r.doc, ...rename) } : r))
@@ -165,7 +183,7 @@ export async function importSession(text, { useData = false } = {}) {
         throw new Error('The session could not be stored (is the browser full?). Nothing was changed.');
     }
 
-    const settings = toWrite.filter(([k]) => !k.startsWith('db_') && !DRAFT.test(k) && k !== QUEUE);
+    const settings = toWrite.filter(([k]) => !OWN.test(k) && !DRAFT.test(k) && k !== QUEUE);
     ownedKeys().forEach(k => localStorage.removeItem(k));
     try {
         settings.forEach(([k, v]) => localStorage.setItem(k, v));

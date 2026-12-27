@@ -130,15 +130,6 @@ describe('a file from another browser', () => {
         expect(holds('mine:firebase').map(r => r.key[2])).toEqual(['held']);
     });
 
-    it('is refused where it is from another build, changing nothing', async () => {
-        await device.put('mine:firebase', 'boards', 'held', { l: 'Kept' });
-        for (const data of [{ db_players: '{}' }]) {
-            await expect(importSession(JSON.stringify({ format: 'draftboard-session', version: 1, data })))
-                .rejects.toThrow(/another version/);
-        }
-        expect(holds('mine:firebase')).toHaveLength(1);
-    });
-
     it('from the other backend becomes a visitor\x27s own here, also what names what this one lacks', async () => {
         const file = JSON.stringify({ format: 'draftboard-session', version: 1, owner: { id: 'them', expert: false }, data: {
             db_own_csv_v1: JSON.stringify({ mine: {
