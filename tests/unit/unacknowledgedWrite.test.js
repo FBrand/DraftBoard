@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createRepository } from '../../src/data/repository';
 import { device } from '../../src/data/device';
-import { queued as onDisk } from '../support/memoryBacking';
+import { leaveQueued, queued as onDisk } from '../support/memoryBacking';
 import { repository } from '../../src/data/repository';
 import { exportSession, importSession } from '../../src/utils/appSession';
 
@@ -189,5 +189,22 @@ describe('a patch refused while a newer one of the same record is unanswered', (
         globalThis.resetStorage();
         await importSession(JSON.stringify({ ...file, owner: { id: repository.identity() } }));
         expect((await queued()).map(w => !!w.refused).sort()).toEqual([false, true]);
+    });
+});
+
+describe('a refused write an earlier version kept under the plain id', () => {
+    beforeEach(() => { globalThis.resetStorage(); });
+
+    it('stays discarded', async () => {
+        leaveQueued('hanging', [{ collection: 'players', id: 'p1', doc: { n: 'x' }, refused: true }]);
+        const adapter = { ...hangingAdapter(), name: 'hanging' };
+        const repo = createRepository(adapter);
+        await repo.start();
+        expect(repo.discardRefused()).toBe(1);
+        await new Promise(r => setTimeout(r, 20));
+
+        const next = createRepository(adapter);
+        await next.start();
+        expect(next.syncState().state).toBe('saved');
     });
 });

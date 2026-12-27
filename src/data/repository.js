@@ -31,12 +31,12 @@ import { localAdapter } from './localAdapter';
 import { createAdapter } from './backend';
 import { classifyWriteError } from './writeErrors';
 
-/**
- * @param {import('./types').Adapter} adapter
- */
 /** Where a queued write is kept: a refused one beside, not over, an unanswered one of the same document. */
 export const queueRecordId = w => (w.refused ? `${w.id}\u0001refused` : w.id);
 
+/**
+ * @param {import('./types').Adapter} adapter
+ */
 export function createRepository(adapter = localAdapter, { device = browser } = {}) {
     const cache = new Map();       // collection -> { [id]: doc }
     const loading = new Map();     // collection -> Promise
@@ -711,13 +711,13 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
     });
 
     function restoreQueue() {
-        device.records(QUEUE).forEach(({ doc }) => {
+        // By the record's own key: an earlier version kept a refused write under the plain id.
+        device.records(QUEUE).forEach(({ key: [, , id], doc }) => {
             // Its number belonged to the last page's count. Unnumbered, it
             // gives way to anything written from now on.
             const { seq: _counted, ...w } = doc ?? {};
             if (!w.collection || !w.id) return;
             const key = keyOf(w.collection, w.id);
-            const id = queueRecordId(w);
             noted.set(keyOf(w.collection, id), { json: JSON.stringify(doc), collection: w.collection, id, v: device.version(QUEUE, w.collection, id) });
             if (w.refused) refused.set(key, { ...w });
             else pending.set(key, { ...w, attempts: 0 });
