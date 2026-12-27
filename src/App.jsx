@@ -312,7 +312,7 @@ function App() {
               { label: 'Backup…', onClick: () => setBackupOpen(true), title: 'Whether the browser keeps your data, and a copy of it' },
               { label: 'Export Full Session…', onClick: handleSessionExport, title: 'Every stage — draft, roster, FA, scouting — in one JSON file' },
               { label: 'Import Full Session…', file: { accept: '.json', onFile: handleSessionFile }, title: 'Replaces all current state' },
-              { label: 'Load Current State', onClick: () => setPendingInit(true), title: 'The real offseason as it happened — completed draft and the roster it produced' },
+              { label: 'Discard my changes…', onClick: () => setPendingInit(true), title: 'Everything this browser keeps of its own; what is published stays' },
             ]}
           />
         </div>
@@ -389,9 +389,9 @@ function App() {
 
       {pendingInit && (
         <ConfirmDialog
-          title="Load the current state?"
-          message="Reloads the real offseason: the completed draft and the roster that came out of free agency, the draft and UDFA signings. Your current work is discarded."
-          confirmLabel="Load it"
+          title="Discard your changes?"
+          message="Everything this browser keeps of its own is thrown away: your boards, charts, drafts and tags. What is published stays. Export first if you may want it back."
+          confirmLabel="Discard"
           onConfirm={async () => { await wipeAppData(); window.location.reload(); }}
           onCancel={() => setPendingInit(false)}
         />
