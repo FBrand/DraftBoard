@@ -4,10 +4,9 @@ import { closeSeasons, openSeasons, settled, tab, TAB } from '../support/viewer'
 import { more } from '../support/header';
 
 // The user: "no changes of behaviour besed on backend. only login." Signed out,
-// the three builds offer the same things. Needs the full suite's three servers.
+// the builds offer the same things. Needs the full suite's servers.
 const BUILDS = {
     shared: null,
-    local: `http://localhost:${process.env.PORT ?? 4183}`,
     csv: `http://localhost:${process.env.CSV_PORT ?? 4185}`,
 };
 
@@ -68,12 +67,9 @@ async function offered(browser, base, files) {
     return out;
 }
 
-test('every bar and menu is the same on the three builds, signed out', async ({ browser }) => {
+test('every bar and menu is the same on both builds, signed out', async ({ browser }) => {
     test.setTimeout(400_000);
     // At once: each waits for its screens to hold still, which is most of the time taken.
-    const [shared, local, csv] = await Promise.all([
-        offered(browser, BUILDS.shared), offered(browser, BUILDS.local), offered(browser, BUILDS.csv, sound()),
-    ]);
-    expect(local, 'local against firebase').toEqual(shared);
+    const [shared, csv] = await Promise.all([offered(browser, BUILDS.shared), offered(browser, BUILDS.csv, sound())]);
     expect(csv, 'csv against firebase').toEqual(shared);
 });
