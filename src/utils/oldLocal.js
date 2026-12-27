@@ -152,6 +152,15 @@ export function fromOldLocal(data, published, me) {
     });
 
     const drafts = draftsOf(file, published, seasons, players, changed);
+    // A draft worked on alone was kept apart, and stands as it is.
+    Object.entries(data).forEach(([key, value]) => {
+        const season = /^own_draft_(.+)$/.exec(key)?.[1];
+        if (!season) return;
+        const draft = JSON.parse(value);
+        drafts[seasons[season] ?? season] = {
+            ...draft, draftedPlayers: (draft.draftedPlayers ?? []).map(p => ({ ...p, playerId: player(p.playerId) })),
+        };
+    });
     // A player nobody here knows comes along where they added him, or their work names him.
     const named = JSON.stringify([own, drafts]);
     Object.entries(unknown).forEach(([id, doc]) => { if (changed(doc) || named.includes(id)) put('players', id, doc); });
