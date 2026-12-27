@@ -19,7 +19,7 @@ async function onDraft(browser) {
     return page;
 }
 
-// X (L): a viewer's screen following live.
+// X (L), a viewer's live view: stays until there is a backend with live data and no database.
 test('a viewer sees the board on screen change as the experts change it, fetched once a visit', async ({ browser }) => {
     const { page, traces } = await open(browser);
     for (const view of ['draft', 'udfa']) {
@@ -50,6 +50,7 @@ test('a viewer sees the board on screen change as the experts change it, fetched
     await expect.poll(() => shown(page), { timeout: 30_000 }).toBe(2);
 });
 
+// To tests/csv with the fix of the unstarred frame there (follow-up A41).
 test('a first board switch goes from one board to the other, with nothing between', async ({ browser }) => {
     const page = await onDraft(browser);
     await record(page);
@@ -62,6 +63,7 @@ test('a first board switch goes from one board to the other, with nothing betwee
 const fetches = (traces, board) => traces.filter(t => new RegExp(`^\\[trace\\] (read|snapshot) boards/${board}\\S*/entries `).test(t)).length;
 
 for (const email of ['lead@example.com']) {
+    // X (L): stays until there is a backend with a sign-in and no database.
     test(`a visit fetches the board on screen once, for an expert`, async ({ browser }) => {
         const { page, traces } = await open(browser, { email });
         for (const view of ['draft', 'udfa']) {
@@ -81,6 +83,7 @@ for (const email of ['lead@example.com']) {
     });
 }
 
+// X (L), a viewer's live view: stays until there is a backend with live data and no database.
 test('a board taken out of a viewer\'s sight raises no alarm', async ({ browser }) => {
     const page = await onDraft(browser);
     await pickBoard(page, 'Dan');

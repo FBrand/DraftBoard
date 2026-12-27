@@ -46,6 +46,7 @@ const tick = (dialog, name) => dialog.getByRole('checkbox', { name }).check();
 
 const change = async (board, id, round) => put(`boards/${board}/entries/${id}`, { ...await doc(`boards/${board}/entries/${id}`), r: round });
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('an expert restores their own board and is offered nobody else\x27s', async ({ browser }) => {
     test.setTimeout(300_000);
     const { page } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
@@ -84,6 +85,7 @@ test('an expert restores their own board and is offered nobody else\x27s', async
 const MASTER = 'tests/fixtures/sessions/master.json';
 const mine = async uid => Object.entries(await collection('boards')).find(([, b]) => b.l === 'Mine' && b.a === uid);
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('an expert imports a file of the old app: what was theirs there is theirs here', async ({ browser }) => {
     test.setTimeout(300_000);
     const { page, uid } = await open(browser, { view: 'scouting', email: 'lead@example.com' });

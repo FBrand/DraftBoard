@@ -8,6 +8,7 @@ const ownCharts = page => inStore(page, () => Object.keys(JSON.parse(localStorag
 
 for (const email of ['looking@example.com']) {
     for (const view of ['roster', 'fa']) {
+        // X (R): stays until unit tests can draw components; its fault sits in the drawing.
         test(`${view}: an expert who only looks keeps following the official one`, async ({ browser }) => {
             const { page, uid } = await open(browser, { view, email });
             await expect(page.locator('.rv-slot-name').first()).toBeVisible({ timeout: 30_000 });

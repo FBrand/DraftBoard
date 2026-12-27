@@ -16,6 +16,7 @@ test.beforeEach(async () => {
     await put(`draft_state/${season}`, { value: { currentPick: 1, ourPicksLeft: [9, 29], remotePicks: [] } });
 });
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('an expert\'s own picks reach nobody, and the lead\'s do not reach them', async ({ browser }) => {
     test.setTimeout(240_000);
     const email = 'own@example.com';
@@ -37,6 +38,7 @@ test('an expert\'s own picks reach nobody, and the lead\'s do not reach them', a
     await expect(onTheClock(me)).toContainText('#2');
 });
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('whoever holds the lead leads after a reload, whatever they did alone before', async ({ browser }) => {
     const email = 'both@example.com';
     const { page, uid } = await open(browser, { email });

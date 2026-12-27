@@ -4,6 +4,7 @@ import { switcher } from '../support/header';
 /** Official can be chosen and stays chosen, whoever is looking. */
 for (const [view, label] of [['roster', 'Whose roster'], ['fa', 'Whose free agency']]) {
     for (const email of ['looker@example.com']) {
+        // X (L): stays until there is a backend with a sign-in and no database.
         test(`${view}: official can be looked at by an expert`, async ({ browser }) => {
             const { page } = await open(browser, { view, email });
             const whose = switcher(page, label);

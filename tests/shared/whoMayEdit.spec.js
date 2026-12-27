@@ -14,6 +14,7 @@ const pickBoard = async (page, name) => {
     await expect(page.locator('.side-panel.right-panel')).toContainText('Fernando Mendoza');
 };
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('an expert changes nothing on a board nobody holds, until claiming it', async ({ browser }) => {
     const email = 'claims@example.com';
     const { page } = await open(browser, { view: 'scouting', email });
@@ -36,6 +37,7 @@ test('an expert changes nothing on a board nobody holds, until claiming it', asy
     await expect.poll(async () => JSON.stringify(await entriesOf('dan')), { timeout: 20_000 }).not.toBe(before);
 });
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('somebody whose access could not be checked is told so before their work goes nowhere', async ({ browser }) => {
     const { page } = await open(browser, { view: 'roster' });
     await page.waitForSelector('.rv-slot-name', { timeout: 40_000 });

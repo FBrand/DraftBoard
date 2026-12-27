@@ -30,6 +30,7 @@ for (const [name, turn] of [
     ['that was set up', { value: { currentPick: 1, ourPicksLeft: [9, 29], remotePicks: [] } }],
     ['nobody has opened yet', { o: null }],
 ]) {
+    // X (L), a viewer's live view: stays until there is a backend with live data and no database.
     test(`a viewer keeps up with the lead's picks, in a draft ${name}`, async ({ browser }) => {
         await putAll((await picked()).map(([id, p]) => [`players/${id}`,
             Object.fromEntries(Object.entries(p).filter(([k]) => !PICK.includes(k)))]));
@@ -51,6 +52,7 @@ for (const [name, turn] of [
 }
 
 for (const email of [null, 'watching@example.com']) {
+    // Viewer: X (L), a viewer's live view: stays until there is a backend with live data and no database. Expert: X (R): stays until unit tests can draw components; its fault sits in the drawing.
     test(`the show moving on copies no picks into the new season, for ${email ? 'an expert' : 'a viewer'}`, async ({ browser }) => {
         await put('seasons/s_2033', { y: 2033, t: 'open', d: false });
         const { page, traces } = await open(browser, { email });
@@ -72,6 +74,7 @@ for (const email of [null, 'watching@example.com']) {
     });
 }
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('signing in on an open page shows the draft of the season you work in', async ({ browser }) => {
     const email = 'elsewhere@example.com';
     await put('seasons/s_2035', { y: 2035, t: 'open', d: false });

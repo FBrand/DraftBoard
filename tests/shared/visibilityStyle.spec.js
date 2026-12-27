@@ -5,6 +5,7 @@ import { tab } from '../support/viewer';
 const GOLD = 'rgb(255, 184, 28)';
 
 /** "visibility should have your yellow style everywhere, owner the older white one." */
+// X (L): stays until there is a backend with a sign-in and no database.
 test('who can see something is gold, whose it is and "Group by" are not', async ({ browser }) => {
     test.setTimeout(180_000);
     const { page } = await open(browser, { view: 'scouting', email: 'lead@example.com' });

@@ -67,6 +67,7 @@ async function offered(browser, base, files) {
     return out;
 }
 
+// X (L): compares the two builds; stays until that comparison has another way.
 test('every bar and menu is the same on both builds, signed out', async ({ browser }) => {
     test.setTimeout(400_000);
     // At once: each waits for its screens to hold still, which is most of the time taken.

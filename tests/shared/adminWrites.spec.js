@@ -21,6 +21,7 @@ async function experts(browser) {
     return { page, uid, row, invite };
 }
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('an admin invites, makes an admin, takes it back, removes and reinstates', async ({ browser }) => {
     const { page, row, invite } = await experts(browser);
     await invite('new@example.com');

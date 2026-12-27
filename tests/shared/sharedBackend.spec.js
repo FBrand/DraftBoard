@@ -13,6 +13,7 @@ test.describe('the shared backend', () => {
      * app — his own board missing from the switcher — until he thinks to
      * refresh.
      */
+    // X (L): stays until there is a backend with a sign-in and no database.
     test('an expert who signs in sees his board without reloading', async ({ page }) => {
         // Only experts may see it, for this test: the shipped board is public.
         const [danId] = Object.entries(await collection('boards')).find(([, b]) => b.g === 'dan');

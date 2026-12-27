@@ -2,6 +2,7 @@ import { collection, doc } from './emulator.mjs';
 import { test, expect, open } from './harness';
 
 /** The shared board is its maintainer's: claiming it is what lets an expert edit, and others only read. */
+// X (L): stays until there is a backend with a sign-in and no database.
 test('one expert maintains the shared board and another cannot edit it', async ({ browser }) => {
     const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);
     const control = page => page.locator('.lead-control', { hasText: 'shared board' });

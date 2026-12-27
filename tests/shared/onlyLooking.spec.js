@@ -13,6 +13,7 @@ const everything = async () => {
 };
 
 for (const email of ['around@example.com']) {
+    // X (R): stays until unit tests can draw components; its fault sits in the drawing.
     test(`an expert who looks at every stage changes nothing`, async ({ browser }) => {
         const before = await everything();
         const { page } = await open(browser, { email });

@@ -2,6 +2,7 @@ import { test, expect, open } from './harness';
 import { pickBoard } from '../support/header';
 
 for (const email of ['calm@example.com']) {
+    // X (L): stays until there is a backend with a sign-in and no database.
     test(`an ordinary visit raises no alarm, for an expert`, async ({ browser }) => {
         const { page } = await open(browser, { email });
         // Kept, because a toast that came and went is still an alarm.

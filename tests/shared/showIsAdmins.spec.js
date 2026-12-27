@@ -6,6 +6,7 @@ const admin = 'boss@example.com';
 const offer = page => page.getByRole('button', { name: /Make it the show/i });
 const secondSeason = () => put('seasons/s_second', { y: 2027, t: 'open' });
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('an admin moves the show: coming back signed in, and signing in on an open page', async ({ browser }) => {
     await put(`admins/${admin}`, { addedBy: 'test-harness' });
     await secondSeason();
