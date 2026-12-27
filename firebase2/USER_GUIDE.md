@@ -107,10 +107,13 @@ In either of the last two it offers **Try again** and **Save to a file**.
 "Save to a file" is the session export, and it is the one thing that does not
 need storage to be working. Take it.
 
+The file is a record of changes that have not reached the database: importing it
+does not send them.
+
 Your changes are not thrown away when a save fails, and they survive a reload —
 the app remembers what it still owes and picks up where it left off. But
-nothing leaves the machine until it is exported, so if the marker is red before
-a show, export.
+nothing leaves the machine until it is sent, so if the marker is red before a
+show, get it saved first.
 
 ---
 
@@ -575,6 +578,10 @@ in one.
 **A browser can delete it on its own.** **Manage → Backup** says whether yours
 has agreed not to, and lets you ask where it has not (Firefox asks you). Safari
 may delete it after 7 days of use without a visit, whatever it answered.
+
+An app **added to the home screen** is spared Safari's 7 days. On an iPhone or
+iPad it keeps its own storage, apart from Safari's, so it opens empty: download
+a backup first, add the app, then **Import Full Session** inside it.
 
 So keep a copy: **Download backup** in that dialog, or **Export Full Session**,
 which writes the same file. When there is work only this browser holds and no
