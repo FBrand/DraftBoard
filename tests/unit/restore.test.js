@@ -14,6 +14,7 @@ const me = () => repository.identity();
 beforeEach(async () => {
     globalThis.resetStorage();
     repository.adapter.readFailed = undefined;
+    repository.discardRefused();
     repository.invalidate();
     await repository.set('authors', me(), { n: 'Me', e: 'a@x' });
     await repository.set('admins', 'a@x', { addedBy: 'x' });
@@ -85,5 +86,128 @@ describe('what a restore offers', () => {
         await expect(offered['boards/b_1/entries:missing'].apply()).rejects.toThrow(/did not take it/);
         expect(JSON.parse(localStorage.getItem('restore_held_v1'))).toEqual([]);
         repository.adapter.commit = real.commit;
+    });
+});
+
+/** A project with a 2026 season the show is in, the shared board, and its class. */
+async function project({ admin = true } = {}) {
+    if (!admin) await repository.remove('admins', 'a@x');
+    await repository.set('seasons', 's_1', { y: 2026, t: 'open' });
+    await repository.set('settings', 'show', { s: 's_1' });
+}
+const SHARED = { g: 'consensus', l: 'Consensus', a: null, o: null, s: 's_1' };
+const DANS = { g: 'dan', l: 'Dan', a: 'a_dan', o: null, s: 's_1' };
+const everything = () => ({
+    authors: { a_dan: { n: 'Dan' } },
+    boards: { b_c: SHARED, b_dan: DANS },
+    'boards/b_c/entries': { p_1: { r: 1 } },
+    'boards/b_dan/entries': { p_1: { r: 2 }, p_2: { r: 3 } },
+});
+const role = () => repository.get('maintainers', 's_1_consensus')?.o ?? null;
+
+describe('a restore by an admin', () => {
+    it('offers a changed shared ranking unticked, and brings a board that is gone back held by nobody', async () => {
+        await project();
+        await repository.set('boards', 'b_c', SHARED);
+        await repository.set('boards/b_c/entries', 'p_1', { r: 7 });
+        const offered = await places(file(everything()));
+
+        expect(offered['boards/b_c/entries:different']).toMatchObject({ on: false, count: 1 });
+        expect(offered['boards/b_dan/entries:missing']).toMatchObject({ on: true, label: "Dan's board 2026" });
+        await offered['boards/b_dan/entries:missing'].apply();
+        await offered['boards/b_c/entries:different'].apply();
+        expect(repository.get('boards', 'b_dan')).toMatchObject({ a: 'a_dan', o: null, l: 'Dan' });
+        expect(Object.keys(repository.docs('boards/b_dan/entries')).sort()).toEqual(['p_1', 'p_2']);
+        expect(repository.get('boards/b_c/entries', 'p_1').r).toBe(1);
+        expect(role(), 'the publishing role is given back').toBeNull();
+    });
+
+    it.each([['where an earlier restore broke off', true, null], ['not one they claimed', false, 'me']])(
+        'lets a board they hold go %s', async (_, noted, holder) => {
+            await project();
+            await repository.set('boards', 'b_dan', { ...DANS, o: me() });
+            if (noted) localStorage.setItem('restore_held_v1', JSON.stringify(['b_dan']));
+            await (await places(file(everything())))['boards/b_dan/entries:missing'].apply();
+            expect(Object.keys(repository.docs('boards/b_dan/entries'))).toHaveLength(2);
+            expect(repository.get('boards', 'b_dan').o).toBe(holder === 'me' ? me() : null);
+        });
+
+    it('fills a project that has lost its season, boards, players and official chart', async () => {
+        const lost = {
+            ...everything(),
+            seasons: { s_1: { y: 2026, t: 'open' } },
+            settings: { show: { s: 's_1' } },
+            players: { p_1: { n: 'One' }, p_2: { n: 'Two' } },
+            'seasons/s_1/charts/rosterState/scopes/official/rows': { 'O-QB-0': { order: 0, l: 'QB' } },
+        };
+        const offered = await restorePlan(file(lost));
+        expect(offered.filter(p => !p.on)).toEqual([]);
+        const { restorePlaces } = await import('../../src/utils/restore');
+        expect((await restorePlaces(offered)).failed).toEqual([]);
+        for (const path of ['seasons', 'players', 'boards/b_c/entries', 'boards/b_dan/entries', 'seasons/s_1/charts/rosterState/scopes/official/rows']) {
+            expect(Object.keys(repository.docs(path) ?? {}).sort(), path).toEqual(Object.keys(lost[path]).sort());
+        }
+        expect([repository.get('boards', 'b_c').o ?? null, repository.get('boards', 'b_dan').a]).toEqual([null, 'a_dan']);
+    });
+});
+
+describe('a restore by an expert', () => {
+    it('offers nothing that is not theirs', async () => {
+        await project({ admin: false });
+        await repository.set('boards', 'b_c', SHARED);
+        await repository.set('boards/b_c/entries', 'p_1', { r: 7 });
+        expect(Object.keys(await places(file(everything()))).filter(k => k.startsWith('boards'))).toEqual([]);
+    });
+
+    it('brings a private chart back private, and says so', async () => {
+        await project({ admin: false });
+        const rows = `seasons/s_1/charts/rosterState/scopes/${me()}/rows`;
+        const offered = await places(file({
+            [rows]: { 'O-QB-0': { order: 0, l: 'QB' } },
+            'seasons/s_1/chart_access': { [`rosterState_${me()}`]: { v: 'private', o: me() } },
+        }));
+        const chart = offered[`s_1/rosterState/${me()}:missing`];
+        expect(chart).toMatchObject({ on: true, label: 'Your roster 2026, private' });
+        await chart.apply();
+        expect(repository.get('seasons/s_1/chart_access', `rosterState_${me()}`).v).toBe('private');
+        expect(repository.get(rows, 'O-QB-0').l).toBe('QB');
+    });
+});
+
+describe('a file of the old app, restored a second time', () => {
+    it('offers what differs, on their board and on the shared one, unticked', async () => {
+        await project();
+        await repository.set('boards', 'b_c', SHARED);
+        await repository.set('boards/b_c/entries', 'p_1', { r: 7 });
+        await repository.set('boards', 'b_m', { g: 'mine', l: 'Mine', a: me(), o: me(), s: 's_1' });
+        await repository.set('boards/b_m/entries', 'p_1', { r: 6 });
+        const offered = await places(file({
+            boards: { b_c: SHARED, b_m: { g: 'mine', l: 'Mine', a: me(), o: me(), s: 's_1' } },
+            'boards/b_c/entries': { p_1: { r: 1 } },
+            'boards/b_m/entries': { p_1: { r: 2 } },
+        }, { oldLocal: true }));
+
+        expect(offered['boards/b_m/entries:different']).toMatchObject({ on: false, count: 1 });
+        expect(offered['boards/b_m/entries:missing']).toBeUndefined();
+        expect(offered['boards/b_c/entries:different']).toMatchObject({ on: false, label: 'Your changes to the shared board 2026 from the old app' });
+    });
+
+    it('lays a remark from the old app beside one written since, not over it', async () => {
+        const { oldAsBackup } = await import('../../src/utils/oldBackup');
+        await project();
+        await repository.set('players', 'p_1', { n: 'Fernando Mendoza', p: 'QB', s: 'Indiana', y: 2026 });
+        await repository.set('evaluations/p_1/remarks', me(), { s_1: { s: [{ t: 'Said since', a: 2 }] } });
+        const old = {
+            db_seasons: { s_old: { y: 2026 } },
+            db_players: { p_old: { n: 'Fernando Mendoza', p: 'QB', s: 'Indiana', y: 2026 } },
+            db_boards: { b_old: { g: 'consensus', l: 'Consensus', a: null, s: 's_old' } },
+            'db_evaluations/p_old/remarks': { b_old: { s_old: { s: [{ t: 'Said in the old app', a: 1 }] } } },
+        };
+        const backup = await oldAsBackup({ data: Object.fromEntries(Object.entries(old).map(([k, v]) => [k, JSON.stringify(v)])) });
+        const offered = await places(backup);
+
+        expect(offered['remarks:different']).toMatchObject({ on: false, count: 1 });
+        await offered['remarks:different'].apply();
+        expect(repository.get('evaluations/p_1/remarks', me()).s_1.s.map(r => r.t).sort()).toEqual(['Said in the old app', 'Said since']);
     });
 });
