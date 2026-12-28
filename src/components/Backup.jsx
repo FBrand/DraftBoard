@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NO_BACKUP, backupState, canBackUp, followBackup, inDatabase, notNow } from '../utils/backup';
 import { askToKeep, keptByBrowser } from '../utils/appStorage';
 import useEscapeKey from '../hooks/useEscapeKey';
@@ -47,28 +47,40 @@ export function BackupReminder({ onOpen }) {
     );
 }
 
-const PROMISE = {
-    granted: 'The browser has agreed not to delete this data by itself.',
-    open: 'The browser may delete this data. A backup is your copy.',
-    refused: 'The browser may delete this data. A backup is your copy. The browser said no.',
-    unsupported: 'This browser cannot promise to keep this data. A backup is your copy.',
-};
+// An iPad calls itself a Mac: only touch gives it away.
+const iOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
-// For somebody signed in "this" is only what has not gone to the database.
-const PROMISE_IN_DATABASE = {
-    granted: 'The browser has agreed not to delete that by itself.',
-    open: 'The browser may delete that.',
-    refused: 'The browser may delete that. The browser said no.',
-    unsupported: 'This browser cannot promise to keep that.',
-};
-
-export function BackupDialog({ onDownload, onClose }) {
-    const database = inDatabase();
+/** Where this browser holds the only copy: what may happen to it, and what helps. */
+function OnlyHere() {
+    // 'granted', 'open', 'refused' or 'unsupported'; null while it is asked.
     const [kept, setKept] = useState(null);
-    const [{ at }, setState] = useState(() => backupState());
     useEffect(() => { keptByBrowser().then(setKept); }, []);
+    return (
+        <>
+            <div>All your data lives in this browser only. The browser might delete it without warning.</div>
+            <div>Allowing permanent storage, or adding the app to your home screen or desktop, reduces that risk. A backup file lets you restore your data.</div>
+            {(kept === 'open' || kept === 'refused') && (
+                <div>
+                    <button type="button" className="action-pill" onClick={() => askToKeep().then(setKept)}>Allow permanent storage</button>
+                    {kept === 'refused' && ' The browser said no.'}
+                </div>
+            )}
+            {kept === 'granted' && <div>Permanent storage is allowed.</div>}
+            {iOS() && <div>The home screen app starts empty. Download a backup first and import it there.</div>}
+        </>
+    );
+}
+
+export function BackupDialog({ onDownload, onImport, onClose }) {
+    const database = inDatabase();
+    const [{ at }, setState] = useState(() => backupState());
+    const file = useRef(null);
     useEffect(() => followBackup(() => setState(backupState())), []);
     useEscapeKey(onClose);
+
+    // Closed at once, so that nothing of the import opens on top of this.
+    const chosen = (e) => { onImport(e); onClose(); };
 
     return (
         <div className="modal-overlay" onClick={onClose}>
@@ -79,26 +91,19 @@ export function BackupDialog({ onDownload, onClose }) {
                 </div>
                 <div className="backup-body">
                     {!canBackUp() && <div role="alert">{NO_BACKUP}</div>}
-                    {database && <div>Your work, your own drafts and your settings are saved in the database. Only in this browser: changes not sent yet, which tab you have open and whether focus mode is on.</div>}
-                    {kept && <div>{(database ? PROMISE_IN_DATABASE : PROMISE)[kept]}</div>}
-                    {(kept === 'open' || kept === 'refused') && (
-                        <div>
-                            <button type="button" className="action-pill" onClick={() => askToKeep().then(setKept)}>
-                                Ask the browser to keep it
-                            </button>
-                        </div>
-                    )}
-                    <div>{at ? `Last download started ${day(at)}. Check that the file is there.` : 'No backup downloaded from this browser yet.'}</div>
-                    {database && <div>The file holds the data you can see, the e-mail addresses of invited experts among it. Other experts’ private boards are not in it: each backs up their own.</div>}
-                    <div className="backup-note">
-                        {database
-                            ? 'Clearing site data deletes only changes not sent yet. On another device or in the home-screen app, sign in and your work is there.'
-                            : 'Clearing site data deletes everything, and on Safari so may 7 days of use without a visit. An app added to the home screen is spared that, but on an iPhone or iPad it starts empty: download a backup first and import it there.'}
-                    </div>
+                    {database ? (
+                        <>
+                            <div>Save a copy of the database content you see as a file.</div>
+                            <div>The file includes the invited experts’ e-mail addresses, but not other experts’ private boards.</div>
+                        </>
+                    ) : <OnlyHere />}
+                    <div>{at ? `Last download: ${day(at)}` : 'No backup downloaded yet.'}</div>
                 </div>
                 <div className="modal-actions">
-                    <button type="button" className="action-button secondary" onClick={onClose}>Close</button>
+                    <input type="file" accept=".json" ref={file} onChange={chosen} hidden />
+                    <button type="button" className="action-button secondary" onClick={() => file.current.click()}>Import backup</button>
                     <button type="button" className="action-button primary" onClick={onDownload} disabled={!canBackUp()}>Download backup</button>
+                    <button type="button" className="action-button secondary" onClick={onClose}>Close</button>
                 </div>
             </div>
         </div>

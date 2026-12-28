@@ -7,10 +7,11 @@ import { test, expect } from '@playwright/test';
 import { expectTagged, listed, newBoard, ownLayer, reload, reloading, row, settled, tab, tag, TAB } from '../support/viewer';
 import { answerReview } from '../support/review';
 import { ownBoard, pickPersonal } from '../support/header';
-import { BUILDS, FROM_FIREBASE, HURT, PLAYER, exported, fresh, imported, manage, shows, visit, visitor, work } from '../support/files';
+import { BUILDS, FROM_FIREBASE, HURT, PLAYER, exported, fresh, imported, shows, visit, visitor, work } from '../support/files';
+import { importBackup } from '../support/header';
 import { dragTo } from '../fast/helpers';
 
-test('a viewer\'s own work comes back from a Full Session file', async ({ browser }) => {
+test('a viewer\'s own work comes back from a backup file', async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await fresh(browser, 'scouting');
     const hurt = await work(page);
@@ -34,9 +35,7 @@ test('a viewer\'s own work comes back from a Full Session file', async ({ browse
     // A damaged file is said to be, and changes nothing.
     const broken = JSON.parse(readFileSync(file, 'utf8'));
     broken.own = { 'boards/b_x/entries': { p_1: 'nobody' } };
-    const chooser = page.waitForEvent('filechooser');
-    await manage(page, 'Import Full Session…');
-    await (await chooser).setFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(broken)) });
+    await importBackup(page, { name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(broken)) });
     await page.getByRole('button', { name: 'Replace everything' }).click();
     await expect(page.getByText(/damaged\. Nothing was changed/i)).toBeVisible();
     await shows(page, hurt);
@@ -82,15 +81,13 @@ async function asTheirs(page, build, from) {
 
 // The files from before the switch: of the CSV builds themselves, and of the Firebase build.
 for (const [build, base, from] of [['local', BUILDS.local, 'local'], ['csv', BUILDS.csv, 'csv'], ['csv', BUILDS.csv, 'firebase']]) {
-    test(`a Full Session file from before the switch brings a viewer's work back: ${from}`, async ({ browser }) => {
+    test(`a backup file from before the switch brings a viewer's work back: ${from}`, async ({ browser }) => {
         test.setTimeout(180_000);
         const context = await visitor(browser, base);
         const page = await visit(context, 'roster');
         const text = await asTheirs(page, build, from);
 
-        const chooser = page.waitForEvent('filechooser');
-        await manage(page, 'Import Full Session…');
-        await (await chooser).setFiles({ name: 'session.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+        await importBackup(page, { name: 'session.json', mimeType: 'application/json', buffer: Buffer.from(text) });
         // The old app's own file names players the app cannot match for certain.
         await reloading(page, () => (from === 'local' ? answerReview(page)
             : page.getByRole('button', { name: 'Replace everything' }).click()));

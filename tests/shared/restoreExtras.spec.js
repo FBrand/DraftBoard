@@ -1,6 +1,7 @@
 import { collection, doc, remove } from './emulator.mjs';
 import { test, expect, open } from './harness';
-import { exported, manage } from '../support/files';
+import { exported } from '../support/files';
+import { importBackup } from '../support/header';
 import { NAME, SAID, addSpot, remark } from '../support/fileExtras';
 import { tab } from '../support/viewer';
 
@@ -19,9 +20,7 @@ test('expert: a deleted remark and free agency chart come back, a later remark i
     const file = await exported(page, 'expert');
 
     const offered = async () => {
-        const chooser = page.waitForEvent('filechooser');
-        await manage(page, 'Import Full Session…');
-        await (await chooser).setFiles(file);
+        await importBackup(page, file);
         const list = page.locator('.restore-dialog');
         await expect(list).toBeVisible({ timeout: 60_000 });
         await expect(list).not.toContainText('Comparing', { timeout: 90_000 });

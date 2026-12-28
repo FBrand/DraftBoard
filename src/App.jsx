@@ -210,7 +210,7 @@ function App() {
       const since = oldest && Date.now() - Date.parse(oldest) > 86_400_000 ? ` Some of it was read on ${new Date(oldest).toLocaleDateString()}.` : '';
       setToast(missing.length
         ? { message: `Exported, but not complete: ${missing.slice(0, 3).join(', ')}.`, tone: 'error' }
-        : { message: `Full session exported.${since}`, tone: 'success' });
+        : { message: `Backup downloaded.${since}`, tone: 'success' });
     } catch (err) {
       setToast({ message: `Could not write the file: ${err.message}`, tone: 'error' });
     }
@@ -390,9 +390,7 @@ function App() {
                 : null,
               hasProblems ? { label: 'Data problems…', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
               { label: 'Seasons…', onClick: () => setSeasonOpen(true), title: 'Switch season, roll over to a new one, or roll back' },
-              { label: 'Backup…', onClick: () => setBackupOpen(true), title: 'Whether the browser keeps your data, and a copy of it' },
-              { label: 'Export Full Session…', onClick: handleSessionExport, title: 'Every stage — draft, roster, FA, scouting — in one JSON file' },
-              { label: 'Import Full Session…', file: { accept: '.json', onFile: handleSessionFile }, title: 'Replaces all current state' },
+              { label: 'Backup…', onClick: () => setBackupOpen(true), title: 'Save or import a backup file' },
               { label: 'Discard my changes…', onClick: () => setPendingInit(true), title: 'Everything this browser keeps of its own; what is published stays' },
             ]}
           />
@@ -480,11 +478,11 @@ function App() {
         />
       )}
 
-      {backupOpen && <BackupDialog onDownload={handleSessionExport} onClose={() => setBackupOpen(false)} />}
+      {backupOpen && <BackupDialog onDownload={handleSessionExport} onImport={handleSessionFile} onClose={() => setBackupOpen(false)} />}
 
       {pendingImport?.old && (
         <ImportModal
-          title="Import full session?"
+          title="Import backup?"
           rows={pendingImport.old.rows}
           review={rows => rows.map(r => ({
             ...r,
@@ -506,7 +504,7 @@ function App() {
 
       {pendingImport && !pendingImport.old && (
         <ConfirmDialog
-          title="Import full session?"
+          title="Import backup?"
           message={`Restoring "${pendingImport.name}" replaces your current draft, roster, free agency, and scouting data. This cannot be undone. ${leftOut(pendingImport.text) ?? ''}`}
           confirmLabel="Replace everything"
           onConfirm={() => applySessionImport()}

@@ -28,3 +28,25 @@ export async function pickPersonal(page, name) {
     await board(page).getByRole('button', { name: /▾$/ }).click();
     await page.getByRole('menuitem', { name, exact: true }).click();
 }
+
+export async function openBackup(page) {
+    await page.locator('.view-tabbar-actions .app-menu-trigger').click();
+    await page.getByRole('menuitem', { name: 'Backup…' }).click();
+}
+
+/** Downloads from the Backup window, saves it where asked and closes the window. */
+export async function downloadBackup(page, path) {
+    await openBackup(page);
+    const download = page.waitForEvent('download', { timeout: 90_000 });
+    await page.locator('.backup-dialog').getByRole('button', { name: 'Download backup' }).click();
+    await (await download).saveAs(path);
+    await page.locator('.backup-dialog').getByRole('button', { name: 'Close' }).click();
+    return path;
+}
+
+export async function importBackup(page, file) {
+    await openBackup(page);
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('.backup-dialog').getByRole('button', { name: 'Import backup' }).click();
+    await (await chooser).setFiles(file);
+}

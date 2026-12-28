@@ -1,14 +1,10 @@
 /** A board copied through the screen: what reaches the database, and back from a file. */
 import { collection, doc, remove } from './emulator.mjs';
 import { test, expect, open, loaded } from './harness';
-import { more, pickBoard } from '../support/header';
+import { downloadBackup, importBackup, more, pickBoard } from '../support/header';
 
 const DAN = 'b_2026_dan';
 const made = async label => Object.entries(await collection('boards')).find(([, b]) => b.l === label);
-const manage = async (page, item) => {
-    await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-    await page.getByRole('menuitem', { name: item }).click();
-};
 
 // X (L): stays until there is a backend with a sign-in and no database.
 test('an expert copies a board for themselves and for another, and gets theirs back from a backup', async ({ browser }) => {
@@ -46,19 +42,14 @@ test('an expert copies a board for themselves and for another, and gets theirs b
         expect(Object.values(copied).filter(e => e.r).length).toBe(ranked);
     }
 
-    const download = page.waitForEvent('download', { timeout: 90_000 });
-    await manage(page, 'Export Full Session…');
-    const file = test.info().outputPath('backup.json');
-    await (await download).saveAs(file);
+    const file = await downloadBackup(page, test.info().outputPath('backup.json'));
 
     const [player] = Object.keys(await collection(`boards/${mine}/entries`));
     const before = await doc(`boards/${mine}/entries/${player}`);
     await remove(`boards/${mine}/entries/${player}`);
     await page.reload();
     await loaded(page, 'lead@example.com');
-    const chooser = page.waitForEvent('filechooser');
-    await manage(page, 'Import Full Session…');
-    await (await chooser).setFiles(file);
+    await importBackup(page, file);
     const dialog = page.locator('.restore-dialog');
     await expect(dialog).not.toContainText('Comparing', { timeout: 90_000 });
     await expect(dialog.getByRole('checkbox', { name: /Mine's board 2026: 1 missing/ })).toBeChecked();

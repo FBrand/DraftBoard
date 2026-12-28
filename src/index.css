@@ -3981,9 +3981,9 @@ body.export-mode .card-glow {
 
 .backup-due { color: var(--chiefs-gold); background: rgba(255, 184, 28, 0.12); margin-right: 10px; }
 .backup-due .sync-dot { background: var(--chiefs-gold); }
-.backup-dialog { max-width: 520px; }
+.backup-dialog { max-width: 600px; }
+.backup-dialog .modal-actions button { white-space: nowrap; padding-left: 16px; padding-right: 16px; font-size: 0.95rem; }
 .backup-body { display: flex; flex-direction: column; gap: 14px; padding: 20px 28px; font-size: 0.95rem; line-height: 1.45; }
-.backup-note { opacity: 0.65; font-size: 0.8rem; }
 
 @keyframes sync-pulse {
   0%, 100% { opacity: 1; }

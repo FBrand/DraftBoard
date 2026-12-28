@@ -1,15 +1,15 @@
-/** What the Backup dialog says to somebody whose work is in the database. */
+/** What the Backup window says to somebody whose work is in the database. */
 import { test, expect, open } from './harness';
+import { openBackup } from '../support/header';
 
 // X (L): stays until there is a backend with a sign-in and no database.
-test('the Backup dialog tells an expert what only this browser holds', async ({ browser }) => {
+test('the Backup window offers an expert a copy of the database, and says nothing about this browser', async ({ browser }) => {
     const { page } = await open(browser, { view: 'scouting', email: 'second@example.com' });
-    await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-    await page.getByRole('menuitem', { name: 'Backup…' }).click();
+    await openBackup(page);
     const dialog = page.locator('.backup-dialog');
-    await expect(dialog).toContainText('Your work, your own drafts and your settings are saved in the database. Only in this browser: changes not sent yet, which tab you have open and whether focus mode is on.');
-    await expect(dialog).toContainText('Clearing site data deletes only changes not sent yet.');
-    for (const untrue of ['deletes everything', 'starts empty', 'your copy', 'this data']) {
-        await expect(dialog).not.toContainText(untrue);
-    }
+    await expect(dialog).toContainText('Save a copy of the database content you see as a file.');
+    await expect(dialog).toContainText('The file includes the invited experts’ e-mail addresses, but not other experts’ private boards.');
+    await expect(dialog).toContainText('No backup downloaded yet.');
+    for (const local of [/browser/i, /permanent storage/i, /home screen/i, /site data/i]) await expect(dialog).not.toContainText(local);
+    for (const name of ['Import backup', 'Download backup', 'Close']) await expect(dialog.getByRole('button', { name })).toBeVisible();
 });

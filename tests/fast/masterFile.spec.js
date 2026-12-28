@@ -2,17 +2,16 @@ import { test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { expect, openCold, gotoTab } from './helpers';
 import { answerReview, review } from '../support/review';
-import { pickPersonal } from '../support/header';
+import { importBackup, pickPersonal } from '../support/header';
 
 /** A file exported by the app on master: a tag, a board, a roster move and two picks. It names players the app cannot match for certain. */
 const choose = async (page, onOpen = () => {}) => {
     await openCold(page, 'roster');
     await expect(page.locator('.rv-slot.filled').first()).toBeVisible({ timeout: 30_000 });
     await onOpen();
-    const chooser = page.waitForEvent('filechooser');
-    await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-    await page.getByRole('menuitem', { name: 'Import Full Session…' }).click();
-    await (await chooser).setFiles({ name: 'master.json', mimeType: 'application/json', buffer: readFileSync('tests/fixtures/sessions/master.json') });
+    await importBackup(page, { name: 'master.json', mimeType: 'application/json', buffer: readFileSync('tests/fixtures/sessions/master.json') });
+    // The window is gone before anything of the import opens over it.
+    await expect(page.locator('.backup-dialog')).toHaveCount(0);
 };
 
 const kept = page => page.evaluate(async () => {

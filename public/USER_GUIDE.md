@@ -37,10 +37,11 @@ session.
 **Manage → Discard my changes** throws away everything this browser keeps of its
 own, after asking. What is published stays, and is what you see again.
 
-**Manage → Export Full Session** writes a backup file: all the data you can see,
+**Manage → Backup** holds both ways: **Download backup** and **Import backup**.
+A backup file has all the data you can see,
 your own changes over it, your drafts and your settings, though not which tab is
 open or focus mode. It is the same kind of
-file on every version, and **Import Full Session** reads it on any of them. The
+file on every version, and **Import backup** reads it on any of them. The
 per-tab CSV exports are separate and narrower.
 
 - What an earlier export already read is not read again; after exporting, the
@@ -624,16 +625,15 @@ in one.
 **A browser can delete it on its own.** This is about work kept in the browser.
 Signed in as an expert, your work, your own drafts and your settings are in the
 database; only changes not sent yet, which tab is open and focus mode are in the
-browser. **Manage → Backup** says whether yours
-has agreed not to, and lets you ask where it has not (Firefox asks you). Safari
-may delete it after 7 days of use without a visit, whatever it answered.
+browser. Where your data is only in the browser, **Manage → Backup** lets you
+allow permanent storage (Firefox asks you). Safari may delete it after 7 days of
+use without a visit, whatever it answered.
 
 An app **added to the home screen** is spared Safari's 7 days. On an iPhone or
 iPad it keeps its own storage, apart from Safari's, so it opens empty: download
-a backup first, add the app, then **Import Full Session** inside it.
+a backup first, add the app, then **Import backup** inside it.
 
-So keep a copy: **Download backup** in that dialog, or **Export Full Session**,
-which writes the same file. When there is work only this browser holds and no
+So keep a copy: **Download backup** in that window. When there is work only this browser holds and no
 download for a day, a line beside the Manage menu says so; **Not now** puts it
 away for a week. The app cannot see whether the file was saved, so check that it
 is there. Keep the one from the night before a draft.

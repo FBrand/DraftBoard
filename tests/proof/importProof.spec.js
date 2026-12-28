@@ -5,7 +5,8 @@
 import { test, open, loaded } from '../shared/harness';
 import { inviteExpert, reseed } from '../shared/emulator.mjs';
 import { expect } from '@playwright/test';
-import { BUILDS, PLAYER, exported, manage, work, visit, visitor } from '../support/files';
+import { BUILDS, PLAYER, exported, work, visit, visitor } from '../support/files';
+import { importBackup } from '../support/header';
 import { answerReview } from '../support/review';
 import { draft, openCard, row, settled, tab } from '../support/viewer';
 import { pickBoard } from '../support/header';
@@ -63,9 +64,7 @@ async function changeWork(page) {
 
 /** Picks the file and answers whatever comes up. Returns what came up, in order. */
 async function importFile(page, file, { tickAll = false } = {}) {
-    const chooser = page.waitForEvent('filechooser');
-    await manage(page, 'Import Full Session…');
-    await (await chooser).setFiles(file);
+    await importBackup(page, file);
     const review = page.locator('.modal-content.add-prospects');
     const list = page.locator('.restore-dialog');
     const confirm = page.getByRole('button', { name: 'Replace everything' });

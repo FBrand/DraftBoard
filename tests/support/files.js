@@ -1,7 +1,7 @@
 /** What a visitor does with files and with their browser storage, for the specs that try it. */
 import { expect, test } from '@playwright/test';
 import { expectTagged, newBoard, reloading, settled, tab, tag, draft } from './viewer';
-import { more, pickBoard } from './header';
+import { downloadBackup, importBackup, more, pickBoard } from './header';
 import { dragTo } from '../fast/helpers';
 
 export const BUILDS = {
@@ -37,17 +37,11 @@ export const manage = async (page, item) => {
 };
 
 export const exported = async (page, name) => {
-    const download = page.waitForEvent('download', { timeout: 90_000 });
-    await manage(page, 'Export Full Session…');
-    const file = test.info().outputPath(`${name}.json`);
-    await (await download).saveAs(file);
-    return file;
+    return downloadBackup(page, test.info().outputPath(`${name}.json`));
 };
 
 export const imported = async (page, file) => {
-    const chooser = page.waitForEvent('filechooser');
-    await manage(page, 'Import Full Session…');
-    await (await chooser).setFiles(file);
+    await importBackup(page, file);
     await reloading(page, () => page.getByRole('button', { name: 'Replace everything' }).click());
 };
 
