@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expect, openWarm } from './helpers';
+import { ownBoard } from '../support/header';
 
 /**
  * Deleting a player is for a mistake, not for losing somebody's work.
@@ -16,7 +17,7 @@ import { expect, openWarm } from './helpers';
  */
 test('scouting: a player other boards have worked on cannot be removed outright', async ({ page }) => {
     await openWarm(page, 'scouting');
-    await page.waitForSelector('.sg-row', { timeout: 45_000 });
+    await ownBoard(page);
 
     const panel = page.locator('.side-panel.right-panel');
     await page.locator('.sg-row').first().click();
@@ -33,6 +34,7 @@ test('scouting: a player other boards have worked on cannot be removed outright'
     await expect(clear).toHaveCount(1);
 
     const named = (await panel.locator('.scouting-prospect-admin').innerText()).toUpperCase();
+    expect(named).toContain('MINE');
     expect(named).toContain('CONSENSUS');
 
     await clear.first().click();
@@ -42,7 +44,7 @@ test('scouting: a player other boards have worked on cannot be removed outright'
     // work on him, and the card says which.
     await expect.poll(async () =>
         (await panel.locator('.scouting-prospect-admin').innerText()).toUpperCase(),
-    { timeout: 15_000 }).not.toContain('CONSENSUS');
+    { timeout: 15_000 }).not.toContain('MINE');
 
     await expect(panel.locator('button').filter({ hasText: /^Remove player$/ })).toHaveCount(0);
     await expect(panel.locator('.scouting-prospect-admin')).toContainText(/clear those first/i);

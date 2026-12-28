@@ -120,6 +120,7 @@ export default function ScoutingView({ players }) {
     useStoreChanges([MAINTAINERS]);
     const readOnly = !canEdit({
         kind: 'placement', ownerId: boardById(activeBoard)?.ownerId, shared: !boardById(activeBoard)?.authorId,
+        madeHere: boardById(activeBoard)?.madeHere,
     });
     // How the middle column is grouped. A view preference, not board data —
     // it changes how the same players are read, never where they sit.
@@ -318,7 +319,8 @@ export default function ScoutingView({ players }) {
 
         invalidatePools();
         if (pendingBoard) return makeBoard({ ...pendingBoard, entries });
-        commitBoard(entries);
+        // On a board that may not be changed the players only join the season.
+        if (!readOnly) commitBoard(entries);
         return undefined;
     };
 
@@ -632,6 +634,7 @@ export default function ScoutingView({ players }) {
                         remarks={selectedRemarks}
                         seasons={seasons}
                         onAddRemark={handleAddRemark}
+                        remarksOpen={!isExpert()}
                         onRemoveRemark={handleRemoveRemark}
                         onPlayerSave={handlePlayerSave}
                         onPlayerDelete={handlePlayerDelete}
@@ -701,6 +704,7 @@ export default function ScoutingView({ players }) {
                     remarks={selectedRemarks}
                     seasons={seasons}
                     onAddRemark={handleAddRemark}
+                    remarksOpen={!isExpert()}
                     onRemoveRemark={handleRemoveRemark}
                     onPlayerSave={handlePlayerSave}
                     onPlayerDelete={handlePlayerDelete}

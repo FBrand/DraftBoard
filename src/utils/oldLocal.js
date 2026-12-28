@@ -13,7 +13,6 @@
  * starts when the season did; a collection rewritten later is all theirs.
  */
 import { boardFields, entryFields, playerFields, seasonFields, slotFields } from '../data/fieldNames';
-import { viewerLayer } from '../data/viewerLayer';
 import { match } from './matchPlayer';
 import { nameKey } from './nameMatcher';
 import { isSettingKey } from './appStorage';
@@ -32,6 +31,57 @@ const CORRECTABLE = ['name', 'position', 'school', 'athleticMatrixTotal', 'athle
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = value => (Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object'
     ? Object.fromEntries(Object.keys(value).sort().map(k => [k, sorted(value[k])])) : value);
+
+const e = entryFields.map;
+/** Where a player stands is one part of an entry; every other field its own. */
+const PLACE = [e.round, e.tier, e.withinGroup, e.cleared];
+
+/** The parts of an old entry that differ from the published one. */
+function changedParts(doc, theirs) {
+    const out = {};
+    const changed = field => !same(doc[field] ?? null, theirs[field] ?? null);
+    new Set([...Object.keys(doc), ...Object.keys(theirs)]).forEach((field) => {
+        if (field === e.updatedAt || PLACE.includes(field) || !changed(field)) return;
+        // Every entry is written with a position; leaving it out is not clearing it.
+        if (field === e.position && doc[field] === undefined) return;
+        out[field] = doc[field] ?? null;
+    });
+    if (PLACE.some(changed)) PLACE.forEach((field) => { out[field] = doc[field] ?? null; });
+    return out;
+}
+
+/** The published entry with those parts over it; a null is one taken away. */
+export function withParts(theirs, parts) {
+    const out = { ...theirs };
+    Object.entries(parts).forEach(([field, value]) => {
+        if (value === null) delete out[field]; else out[field] = value;
+    });
+    return out;
+}
+
+/**
+ * A visitor's changes to published boards, as copies of those boards with the
+ * changes made: nothing of theirs lies over a board of the experts'.
+ */
+export function asCopies(own, published, me) {
+    const out = { ...own };
+    Object.entries(own).forEach(([path, changes]) => {
+        const id = ENTRIES.exec(path)?.[1];
+        const board = id && published.boards?.[id];
+        if (!board) return;
+        const b = boardFields.fat(board);
+        const copy = `${id}_mine`;
+        out.boards = {
+            ...out.boards,
+            [copy]: boardFields.lean({ ...b, slug: `${b.slug}-mine`, label: `${b.label} (mine)`, authorId: me, ownerId: me, madeHere: true }),
+        };
+        const entries = { ...published[path] };
+        Object.entries(changes).forEach(([player, parts]) => { entries[player] = withParts(entries[player] ?? {}, parts); });
+        out[`boards/${copy}/entries`] = entries;
+        delete out[path];
+    });
+    return out;
+}
 
 /** The players of the published data anybody can be taken to be. */
 export const playersOf = published => Object.entries(published.players ?? {})
@@ -186,7 +236,7 @@ export function fromOldLocal(data, published, me, choices = {}) {
                 if (left.has(id)) return;
                 if (!now) { put(at, player(id), doc); return; }
                 const { [entryFields.map.updatedAt]: _then, ...stored } = now;
-                const kept = viewerLayer.write(at, entry, stored);
+                const kept = changedParts(entry, stored);
                 // A null is a field they cleared, which is a change too.
                 if (Object.keys(kept).length) put(at, player(id), { ...kept, ...(when ? { [entryFields.map.updatedAt]: when } : {}) });
             });

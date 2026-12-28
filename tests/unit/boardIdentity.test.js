@@ -145,7 +145,8 @@ describe('rolling a season over', () => {
 
     it('creates the shared board, which nobody\'s arrival would otherwise make', async () => {
         const made = await startSeason(currentSeason().year + 1);
-        expect(listBoards(made.id).map(b => [b.id, b.authorId])).toEqual([[`b_consensus_${made.id}`, null]]);
+        // A visitor's has an id of its own, beside the one the experts' will have.
+        expect(listBoards(made.id).map(b => [b.id, b.authorId])).toEqual([[`b_consensus_${made.id}_mine`, null]]);
     });
 
     it('is one season per year, however many roll over to it', async () => {
@@ -236,9 +237,9 @@ describe('looking at an archived season', () => {
     it('shows that season’s boards rather than the current one’s', async () => {
         const first = currentSeason();
         const made = await startSeason(first.year + 1);
-        await createBoard({ label: 'New Year Board', authorName: 'Alex' });
+        await createBoard({ label: 'New Year Board' });
 
-        expect(listBoards().map(b => b.label)).toEqual(['Consensus', 'New Year Board']);
+        expect(listBoards().map(b => b.label)).toEqual(['Consensus (mine)', 'New Year Board']);
 
         setViewedSeason(first.id);
         expect(viewedSeason().id).toBe(first.id);

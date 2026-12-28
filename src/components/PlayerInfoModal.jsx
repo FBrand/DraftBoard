@@ -9,6 +9,7 @@ import { allBoards, boardById, boardBySlug } from '../utils/boardRegistry';
 import { voiceName } from '../utils/people';
 import { currentSeason, listSeasons, viewedSeason } from '../utils/seasons';
 import { cardBoards } from '../utils/cardBoards';
+import { mayPlace } from '../utils/boardPlayers';
 import { myVoice, remarksFor, voicesFor, addRemark, removeRemark, openEvaluations, remarkPaths } from '../utils/evaluations';
 import useStoreChanges from '../hooks/useStoreChanges';
 
@@ -240,6 +241,9 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
     const label = boardById(activeBoard)?.label ?? '';
     const boardLabel = boardById(activeBoard)?.seasonId === season ? label : `${label} ${year ?? ''}`.trim();
 
+    // The take and the position are the board's, so offered only where it may be changed.
+    const mayChange = !!activeBoard && mayPlace(activeBoard);
+
     const cycleBoard = (dir) => {
         const ids = cardBoards(boardList, boards, playerId, season).map(b => b.id);
         const i = ids.indexOf(activeBoard);
@@ -258,9 +262,9 @@ export default function PlayerInfoModal({ player, players = [], onClose, editsOp
             boardLabel={boardLabel}
             onPrevBoard={() => cycleBoard(-1)}
             onNextBoard={() => cycleBoard(1)}
-            onEntryChange={editsOpinions ? saveEntry : undefined}
+            onEntryChange={editsOpinions && mayChange ? saveEntry : undefined}
             // Position is the board's opinion wherever the card was opened.
-            onBoardPosition={position => saveEntry({ position })}
+            onBoardPosition={mayChange ? position => saveEntry({ position }) : undefined}
             remarks={remarks}
             seasons={listSeasons()}
             onAddRemark={playerId ? handleAddRemark : undefined}

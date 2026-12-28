@@ -26,7 +26,7 @@ const PATIENCE = 10_000;
  *   published. Asked on every write, never captured: signing in happens while the
  *   app is running.
  * @param {Function} [options.onRemoteError]
- * @param {object} [options.layer]  how `mine` lies over `shared` (viewerLayer);
+ * @param {object} [options.layer]  where `shared` wins over `mine` (viewerLayer);
  *   without it a document of one's own simply replaces the other
  */
 export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: rules, device = browser } = {}) {
@@ -68,10 +68,10 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
 
     const view = (collection) => {
         const out = { ...(shared.get(collection) ?? {}) };
+        if (rules?.closed(collection, path => shared.get(path))) return out;
         Object.entries(mine.get(collection) ?? {}).forEach(([id, doc]) => {
             if (doc === null) delete out[id];
-            else if (!out[id] || !rules) out[id] = doc;
-            else if (!rules.covered(collection, doc, out[id])) out[id] = rules.read(collection, out[id], doc);
+            else if (!out[id] || !rules?.covered(collection, doc, out[id])) out[id] = doc;
         });
         return out;
     };
@@ -101,8 +101,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
             const layer = { ...(mine.get(collection) ?? {}) };
             // A patch is applied to the document as it is shown.
             const under = view(collection)[id];
-            const next = merge && doc ? { ...(under ?? {}), ...doc } : doc;
-            layer[id] = next && rules ? rules.write(collection, next, shared.get(collection)?.[id]) : next;
+            layer[id] = merge && doc ? { ...(under ?? {}), ...doc } : doc;
             mine.set(collection, layer);
         });
         remember(changes.map(c => [c.collection, c.id]));

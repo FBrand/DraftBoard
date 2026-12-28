@@ -55,6 +55,7 @@ export default function Identity({ player, playerId, boardLabel, readOnly, posit
                         {/* Position is this board's opinion of him — name and
                             school are facts and change everywhere. */}
                         <PositionInput className="text-input" value={base.position}
+                            disabled={readOnly && !onBoardPosition && (prospect || !!onPlayerSave)}
                             aria-label="Position on this board"
                             title={`Position on ${boardLabel || 'this board'} — other analysts keep theirs`}
                             placeholder="Position (this board)"

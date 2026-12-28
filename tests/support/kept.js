@@ -42,12 +42,10 @@ async function openStorage(files, cast, ports) {
     keys.forEach(([area, collection, id], i) => {
         const doc = values[i].doc;
         if (area === 'mine' && build === 'default') {
-            const under = shown[collection]?.[id];
-            if (doc === null) delete shown[collection]?.[id];
-            // On a board only the fields that differ are kept, a null for one taken away (data/viewerLayer.js).
-            else if (under && /^boards\/[^/]+\/entries$/.test(collection)) {
-                shown[collection][id] = Object.fromEntries(Object.entries({ ...under, ...doc }).filter(([, v]) => v !== null));
-            } else (shown[collection] ??= {})[id] = doc;
+                if (doc === null) delete shown[collection]?.[id];
+            // Nothing of this browser's shows over a published board (data/viewerLayer.js).
+            else if (files.boards?.[/^boards\/([^/]+)\/entries$/.exec(collection)?.[1]]) return;
+            else (shown[collection] ??= {})[id] = doc;
         }
         if (area === 'draft') held[`own_draft_${collection}`] = doc;
         else if (area === 'queue') (held.pending_writes_v1 ??= []).push(doc);

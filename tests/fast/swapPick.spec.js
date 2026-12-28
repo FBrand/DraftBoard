@@ -1,12 +1,15 @@
 import { test, expect } from '@playwright/test';
-import { openWarm } from './helpers';
+import { openWarm, gotoTab } from './helpers';
+import { ownBoard } from '../support/header';
 import { draftAlone, ownPicks } from '../support/ownDraft';
 import { inStore } from '../support/kept';
 
 const holder = async (page, pick) => (await ownPicks(page)).filter(p => p.pickNumber === pick).map(p => p.name);
 
 test('swapping a pick changes who was taken there, and nothing else', async ({ page }) => {
-    await openWarm(page, 'draft', { full: true });
+    await openWarm(page, 'scouting', { full: true });
+    await ownBoard(page);
+    await gotoTab(page, 'draft');
     const headline = page.locator('.pick-info:visible').first();
     await expect(headline).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
     await draftAlone(page);

@@ -1,4 +1,4 @@
-import { pickBoard } from '../support/header';
+import { ownBoard, pickPersonal } from '../support/header';
 import { test } from '@playwright/test';
 import { expect, openWarm, closeCardModal } from './helpers';
 import { inStore } from '../support/kept';
@@ -10,7 +10,7 @@ const records = page => inStore(page, name => Object.entries(JSON.parse(localSto
 
 test('scouting: two players of one name are two players', async ({ page }) => {
     await openWarm(page, 'scouting');
-    await page.waitForSelector('.sg-row', { timeout: 45_000 });
+    await ownBoard(page);
     await page.getByRole('button', { name: '+ Add Players' }).click();
     const modal = page.locator('.add-prospects');
     await modal.getByPlaceholder('Player name').first().fill(NAME);
@@ -47,12 +47,12 @@ test('scouting: two players of one name are two players', async ({ page }) => {
 
     // He was added on one board, and every board ranks both of them.
     await closeCardModal(page);
-    await pickBoard(page, 'Dan');
+    await pickPersonal(page, 'Dan');
     await expect(rows).toHaveCount(2);
 
     const tags = await inStore(page, (name) => {
         const players = JSON.parse(localStorage.getItem('db_players'));
-        const board = Object.entries(JSON.parse(localStorage.getItem('db_boards'))).find(([, b]) => b.g === 'consensus')[0];
+        const board = Object.entries(JSON.parse(localStorage.getItem('db_boards'))).find(([, b]) => b.g === 'mine')[0];
         const entries = JSON.parse(localStorage.getItem(`db_boards/${board}/entries`));
         return Object.fromEntries(Object.entries(players).filter(([, p]) => p.n === name)
             .map(([id, p]) => [p.p, JSON.stringify(entries[id] ?? {}).includes('avoid')]));

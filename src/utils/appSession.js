@@ -10,7 +10,7 @@
 import { ownedKeys, isOwnedKey, isSettingKey, writeSettings } from './appStorage';
 import { FILE_VERSION, renamed, takeBackup } from './backupFile';
 import { readLive } from '../data/everything';
-import { fromOldLocal, isOldLocal } from './oldLocal';
+import { asCopies, fromOldLocal, isOldLocal } from './oldLocal';
 import { addToSeasons } from './seasonPlayers';
 import { removeFromSeasons } from './prospects';
 import { correctPlayers } from './oldBackup';
@@ -64,6 +64,9 @@ function unready() {
     return repository.identity() == null ? 'The app is not ready yet. Try again in a moment.' : null;
 }
 
+const changesPublishedBoards = parsed => Object.keys(parsed.own ?? {})
+    .some(path => !!parsed.data.boards?.[/^boards\/([^/]+)\/entries$/.exec(path)?.[1]]);
+
 /** What a file holds that will be left out, in words; null when everything is taken. */
 export function leftOut(text) {
     let parsed;
@@ -74,6 +77,8 @@ export function leftOut(text) {
             repository.isExpert() && (parsed.owner?.id === repository.identity()
                 ? 'As an expert, only your drafts and settings are taken from it for now.'
                 : 'As an expert, nothing is taken from somebody else\'s file for now.'),
+            !repository.isExpert() && changesPublishedBoards(parsed)
+                && 'Changes it holds to the experts\' boards are not shown: copy the board to change it.',
             parsed.missing?.length && `The file says it could not read: ${parsed.missing.slice(0, 3).join(', ')}.`,
         ].filter(Boolean).join(' ') || null;
     }
@@ -112,15 +117,16 @@ async function takeOldLocal(parsed, choices, { correct, drop }) {
     if (unready()) throw new Error(`${unready()} Nothing was changed.`);
     if (repository.isExpert()) throw new Error('A file of the old local app is not restored for an expert yet. Nothing was changed.');
     const me = repository.identity();
-    let turned;
+    let turned, published;
     try {
-        turned = fromOldLocal(parsed.data, (await readLive()).data, me, choices);
+        published = (await readLive()).data;
+        turned = fromOldLocal(parsed.data, published, me, choices);
     } catch {
         throw new Error('The session file is damaged. Nothing was changed.');
     }
     const { taken, questions, added, removed, corrections, ...work } = turned;
     if (questions.length) throw new Error('The published players have changed meanwhile. Import the file again. Nothing was changed.');
-    await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...work });
+    await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...work, own: asCopies(work.own, published, me) });
     await addToSeasons(added);
     if (drop) await removeFromSeasons(removed);
     const alike = correct ? await correctPlayers(corrections) : [];

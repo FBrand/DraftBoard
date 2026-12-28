@@ -119,6 +119,25 @@ describe('a visitor\x27s season, and the experts\x27', () => {
         expect(app.workingSeason().id).toBe('s_2027');
     });
 
+    it('keeps the visitor\x27s own ranking of a year the experts start later, beside theirs', async () => {
+        let app = await boot();
+        await app.startSeason(2027);
+        await tick();
+        const own = () => app.listBoards(app.listSeasons().find(s => s.year === 2027).id).filter(b => b.madeHere && !b.authorId);
+        const [mine] = own();
+        const player = app.loadRegistry().find(p => p.inPools?.length);
+        app.saveState(mine.id, { version: 1, entries: [{ ...app.makeEntry(player.name, player.position, player.school, player.id), round: 2 }] });
+        await tick();
+        experts2027();
+        fake.db.boards[BOARD] = officialBoard('Consensus');
+        app = await boot();
+        await app.openBoardEntries([mine.id]);
+
+        expect(own().map(b => b.label)).toEqual(['Consensus (mine)']);
+        expect(app.loadState(mine.id).entries[0]).toMatchObject({ round: 2 });
+        expect(app.listBoards().map(b => b.id)).toContain(BOARD);
+    });
+
     it('keeps hearing of the board\x27s new name after editing it past the merge', async () => {
         let app = await boot();
         await app.startSeason(2027);
@@ -152,25 +171,6 @@ describe('a visitor\x27s season, and the experts\x27', () => {
         expect(app.listBoards().map(b => b.id)).not.toContain(dan.id);
     });
 
-    it('shows the experts\x27 reading of a player the visitor only tagged', async () => {
-        let app = await boot();
-        await app.startSeason(2027);
-        await tick();
-        await app.openBoardEntries([BOARD]);
-        const player = app.loadRegistry().find(p => p.position === 'EDGE' && p.inPools?.length);
-        await app.writeEntries(BOARD, [{ ...app.makeEntry(player.name, player.position, player.school, player.id), tag: 'like' }]);
-        await tick();
-        expect(app.loadState(BOARD).entries[0].position).toBe('EDGE');
-        experts2027();
-        fake.db.boards[BOARD] = officialBoard('Official');
-        fake.db[`boards/${BOARD}/entries`] = { [player.id]: { p: 'LB.O', r: 1, i: 1, w: 1 } };
-        app = await boot();
-        await app.openBoardEntries([BOARD]);
-        await tick();
-
-        expect(app.loadState(BOARD).entries[0]).toMatchObject({ position: 'LB.O', round: 1, tag: 'like' });
-    });
-
     it('starts and leaves nothing while an expert\x27s access is not yet confirmed', async () => {
         const app = await boot();
         app.setCurrentUser({ id: 'ex', unconfirmed: true });
@@ -195,28 +195,6 @@ describe('a visitor\x27s season, and the experts\x27', () => {
 });
 
 describe('what a visitor changes on the experts\x27 boards', () => {
-    const edge = app => app.loadRegistry().find(p => p.position === 'EDGE' && p.inPools?.length);
-
-    it('keeps their own reading of a player where the experts read him otherwise', async () => {
-        let app = await boot();
-        const dan = app.listBoards().find(b => b.slug === 'dan');
-        const player = edge(app);
-        fake.db[`boards/${dan.id}/entries`] = { ...fake.db[`boards/${dan.id}/entries`], [player.id]: { p: 'LB.O', r: 1, i: 1, w: 1 } };
-        app = await boot();
-        await app.openBoardEntries([dan.id]);
-        const shown = () => app.loadState(dan.id).entries.find(e => e.playerId === player.id);
-        const change = async (patch) => {
-            app.saveState(dan.id, { ...app.loadState(dan.id), entries: app.loadState(dan.id).entries.map(e => (e.playerId === player.id ? { ...e, ...patch } : e)) });
-            await tick();
-        };
-        await change({ position: 'EDGE' });
-        await change({ tag: 'like' });
-        app = await boot();
-        await app.openBoardEntries([dan.id]);
-
-        expect(shown()).toMatchObject({ position: 'EDGE', tag: 'like' });
-    });
-
     it('does not keep a published board listed that was made private, copy or not', async () => {
         let app = await boot();
         const dan = app.listBoards().find(b => b.slug === 'dan');
@@ -240,7 +218,7 @@ describe('whatever a visitor does', () => {
         ]);
         const { merge } = await import('../../src/utils/playerRegistry');
         expect(await merge(first, second)).toBe(true);
-        await app.createBoard({ label: 'Mine', authorName: 'A Visitor' });
+        await app.createBoard({ label: 'Mine' });
         await tick();
 
         expect(fake.db).toEqual(before);

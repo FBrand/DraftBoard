@@ -7,6 +7,7 @@ import { loadState, saveState, makeEntry } from '../../src/utils/scoutingState';
 import { allBoards } from '../../src/utils/boardRegistry';
 import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../../src/utils/draftPhase';
 import { repository } from '../../src/data/repository';
+import { asExpert } from '../support/asExpert';
 import { device } from '../../src/data/device';
 
 /**
@@ -14,6 +15,9 @@ import { device } from '../../src/data/device';
  * which way it comes back up after a wipe (`init-modes.spec.js`), and that one
  * analyst's board is not another's (`scouting.spec.js`, `undo.spec.js`).
  */
+// An expert: a visitor may not change the seeded boards.
+asExpert();
+
 beforeEach(async () => {
     globalThis.resetStorage();
     repository.invalidate();

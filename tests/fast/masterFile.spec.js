@@ -2,6 +2,7 @@ import { test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { expect, openCold, gotoTab } from './helpers';
 import { answerReview, review } from '../support/review';
+import { pickPersonal } from '../support/header';
 
 /** A file exported by the app on master: a tag, a board, a roster move and two picks. It names players the app cannot match for certain. */
 const choose = async (page, onOpen = () => {}) => {
@@ -52,8 +53,8 @@ test('a file of the old app brings its work to this one', async ({ page }) => {
     await gotoTab(page, 'draft');
     await expect(page.locator('.pick-section'), 'their draft').toContainText('#3', { timeout: 30_000 });
     await gotoTab(page, 'scouting');
+    // What they changed on the show's board is their copy of it, beside their own board.
+    await pickPersonal(page, 'Consensus (mine)');
     await expect(page.locator('.sg-row', { hasText: 'Fernando Mendoza' }).getByTitle('Avoid')).toHaveCount(1, { timeout: 30_000 });
-    // With four boards the personal ones are in a menu.
-    await page.locator('.top-panel').getByRole('button', { name: /^Experts ▾$/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Mine', exact: true })).toBeVisible();
+    await pickPersonal(page, 'Mine');
 });

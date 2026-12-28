@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { expectTagged, listed, newBoard, ownLayer, reload, reloading, row, settled, tab, tag, TAB } from '../support/viewer';
 import { answerReview } from '../support/review';
+import { ownBoard, pickPersonal } from '../support/header';
 import { BUILDS, FROM_FIREBASE, HURT, PLAYER, exported, fresh, imported, manage, shows, visit, visitor, work } from '../support/files';
 import { dragTo } from '../fast/helpers';
 
@@ -127,7 +128,10 @@ test('one failed read at the start costs nobody their work: local', async ({ bro
 test('two open tabs keep each other\'s changes to different players: CSV', async ({ browser }) => {
     test.setTimeout(120_000);
     const context = await visitor(browser, BUILDS.csv);
-    const [one, two] = [await visit(context, 'scouting'), await visit(context, 'scouting')];
+    const one = await visit(context, 'scouting');
+    await ownBoard(one);
+    const two = await visit(context, 'scouting');
+    await pickPersonal(two, 'Mine');
     await tag(one, PLAYER);
     await tag(two, 'Caleb Downs');
     await reload(one);

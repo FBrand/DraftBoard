@@ -214,6 +214,10 @@ tier, the tags and your reading of positions; remarks belong to the person who
 wrote them and stay where they are. Both are offered only while the season on
 screen is the one you work in.
 
+**A viewer changes only boards they made.** The experts' boards can be read,
+exported and copied; to move or tag a player, copy the board first. Remarks are
+your own and can be written on any player.
+
 On the shared version an expert also chooses the **author**, among the experts
 who have signed in, and who can see the board. A board made for another expert
 is held by nobody until they claim it. A viewer's board is their own and stays

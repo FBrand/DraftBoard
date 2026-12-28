@@ -24,6 +24,7 @@
  * whether an edit is allowed is a bug waiting for a Tuesday.
  */
 import { showingFile } from '../data/restored';
+import { repository } from '../data/repository';
 import { viewedSeason, workingSeason, showSeason } from './seasons';
 import { maintains } from '../data/holding';
 
@@ -109,8 +110,14 @@ export function editRefusal(subject = {}) {
         }
     }
 
+    // A visitor changes only boards made in their browser, a copy included (SPEC §6).
+    // A visitor is whoever's writes stay in this browser.
+    if (subject.kind === 'placement' && !subject.madeHere && !repository.isExpert()) {
+        return { reason: 'published', message: 'This board belongs to the experts. Copy it to make your own.' };
+    }
+
     // A board nobody holds is every expert's to see and nobody's to write until
-    // somebody claims it (SPEC §6). Viewers keep their own copy of it.
+    // somebody claims it (SPEC §6).
     if (subject.kind === 'placement' && !subject.shared && !subject.ownerId && isExpert()) {
         return { reason: 'unclaimed', message: 'Nobody holds this board. Claim it to edit it.' };
     }

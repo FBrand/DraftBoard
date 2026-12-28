@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers';
+import { ownBoard } from '../support/header';
 
 /** The backup dialog, and the line that says there is work only this browser holds. */
 const dialog = page => page.locator('.backup-dialog');
@@ -14,7 +15,7 @@ test.skip(({ viewport }) => viewport.width < 1000, 'the card needs the desktop l
 test('a change is offered for backup a day later, and a download answers it', async ({ page }) => {
     await page.clock.install();
     await openWarm(page, 'scouting');
-    await page.waitForSelector('.sg-row', { timeout: 30_000 });
+    await ownBoard(page);
     await expect(reminder(page)).toHaveCount(0);
     await openDialog(page);
     await expect(dialog(page)).toContainText('No backup downloaded from this browser yet.');
@@ -36,6 +37,7 @@ test('a change is offered for backup a day later, and a download answers it', as
 test('"Not now" puts the reminder away', async ({ page }) => {
     await page.clock.install();
     await openWarm(page, 'scouting');
+    await ownBoard(page);
     await page.locator('.sg-row').first().click();
     await page.locator('.scouting-tag-btn', { hasText: 'Avoid' }).first().click();
     await page.clock.fastForward('25:00:00');

@@ -113,3 +113,12 @@ Rules; the window and the mechanism; viewers and the layer and the old import; u
 ## Reviewer's sign-off (28 Dec): signed with the one-write design and these, all taken in above
 
 SPEC: the text is proposed, the user decides. This does not hold back the expert store's go.
+
+## Added while building, for the Reviewer
+
+- Remarks stay writable on a locked board for a visitor (the card had put them behind the pencil).
+- A visitor's shared board in a season they start has an id and label of its own
+  ("Consensus (mine)"): under the experts' id their ranking would be hidden once that year is
+  published.
+- A file with a visitor's changes over published boards says before the import that they are not
+  shown.

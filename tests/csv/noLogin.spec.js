@@ -4,7 +4,7 @@ import {
     addPlayers, expectRound, expectTagged, ownLayer, draft, place, reload, listed,
     rollOver, row, seasonRows, submitBoard, tab, tag,
 } from '../support/viewer';
-import { boardOption } from '../support/header';
+import { pickBoard } from '../support/header';
 
 test('"csv version missing season rollover": a visitor starts a season and works in it', async ({ page }) => {
     await open(page, 'roster');
@@ -65,10 +65,12 @@ test('"local and official seasons merge once both are present": the files bring 
     await expect(page.getByRole('menuitem', { name: 'Follow the live draft' })).toBeVisible();
     await page.keyboard.press('Escape');
     await tab(page, 'scouting');
-    await expect(boardOption(page, 'Consensus')).toHaveCount(1);
+    // The files' board is theirs to read; the visitor's own stays beside it.
+    await pickBoard(page, 'Consensus');
     await expect(row(page, 'File Gamma')).toBeVisible();
+    await expect(row(page, 'Viewer Alpha')).not.toContainText('???');
+    await pickBoard(page, 'Consensus (mine)');
     await expectTagged(page, 'Viewer Alpha');
-    await expectRound(page, 'Viewer Alpha', 3);
     await expectRound(page, 'Viewer Beta', 2);
 });
 
