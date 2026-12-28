@@ -99,19 +99,21 @@ setSeasonSource({
  * about which one you work in.
  */
 export function viewedSeason() {
-    let stored = null;
-    try { stored = localStorage.getItem(VIEWED_KEY); } catch { /* ignore */ }
-    const found = stored ? listSeasons().find(s => s.id === stored) : null;
-    if (found) return found;
-
-    // Settled once per person for the life of the page: somebody moving the
-    // show must not switch the season under what is already on screen.
+    let local = null;
+    try { local = localStorage.getItem(VIEWED_KEY); } catch { /* ignore */ }
+    const find = id => (id ? listSeasons().find(s => s.id === id) : null);
     const who = repository.identity();
+    // An expert's is in their record; the browser's copy stands in until that is read.
+    const record = myRecord();
+    if (!record && find(local)) return find(local);
+
+    // Settled once per person for the life of the page: neither the show moving nor
+    // another device may switch the season under what is already on screen.
     if (settled?.who === who) {
-        const held = listSeasons().find(s => s.id === settled.id);
+        const held = find(settled.id);
         if (held) return held;
     }
-    const season = currentSeason();
+    const season = (record && find(authorFields.fat(record).viewed ?? local)) || currentSeason();
     // Neither the pointer nor an expert's own season is known before it is read.
     const known = repository.hasRead(SETTINGS) && repository.hasRead(SEASONS)
         && (!repository.isExpert() || !!repository.get(AUTHORS, who));
@@ -121,10 +123,17 @@ export function viewedSeason() {
 
 let settled = null;
 
+const myRecord = () => (repository.isExpert() ? repository.get(AUTHORS, repository.identity()) : null);
+
 export function setViewedSeason(seasonId) {
     try {
         if (!seasonId) localStorage.removeItem(VIEWED_KEY);
         else localStorage.setItem(VIEWED_KEY, seasonId);
     } catch { /* ignore */ }
+    const record = myRecord();
+    if (record && (authorFields.fat(record).viewed ?? null) !== (seasonId ?? null)) {
+        patch(AUTHORS, authorFields, repository.identity(), { viewed: seasonId ?? null });
+    }
+    settled = null;
     return viewedSeason();
 }

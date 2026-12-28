@@ -199,4 +199,6 @@ export const authorFields = renamer({
     createdAt: 'c',
     // The season this expert is working in (SPEC §5).
     season: 'w',
+    // And the one they are looking at.
+    viewed: 'v',
 }, 'author');
