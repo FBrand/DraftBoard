@@ -875,7 +875,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         const key = keyOf(collection, id);
         const held = pending.get(key);
         const attempts = held?.attempts ?? 0;
-        // In startSendingx27s order: what is saved is compared as text, and must not differ by that alone.
+        // In the order startSending writes them: what is saved is compared as text, and must not differ by that alone.
         let next = { collection, id, doc, op, merge, seq, by, attempts };
         if (held && (held.seq ?? 0) > seq) {
             // The one arriving is older: it goes underneath.

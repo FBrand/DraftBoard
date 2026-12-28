@@ -1,17 +1,22 @@
 /** A40, on screen: what has not reached the database stays its author's. */
-import { remove } from './emulator.mjs';
+import { doc, remove } from './emulator.mjs';
 import { test, expect, open, loaded, signIn } from './harness';
-import { openHim, remark } from '../support/fileExtras';
+import { openHim, openRemarks } from '../support/fileExtras';
 
 const MINE = 'second@example.com';
 
 // X (L): stays until there is a backend with a sign-in and no database.
 test('signing out with a refused change asks first, and the next expert sees nothing of it', async ({ browser }) => {
-    const { page } = await open(browser, { view: 'scouting', email: MINE });
+    const { page, uid } = await open(browser, { view: 'scouting', email: MINE });
     await openHim(page);
+    // The page writes them into the season's list by itself: before the removal, or it counts too.
+    await expect.poll(async () => (await doc('seasons/s_2026/members/all'))?.[uid]).toBe(true);
     // Removed while the page is open: the database refuses what they write next.
     await remove(`email2author/${MINE}`);
-    await remark(page, 'Refused remark');
+    // No look for it on the card: a refused write leaves the screen at once.
+    const field = await openRemarks(page);
+    await field.fill('Refused remark');
+    await field.press('Enter');
     const bar = page.locator('.sync-status');
     await expect(bar).toContainText(/the database refused/, { timeout: 30_000 });
 
