@@ -6,7 +6,10 @@
   batch, entering a season included.
 - Step 1 is `firestore.rules` as of `55c2eb1`. The branch's file already holds step 3,
   so deploy step 1 with: `git show 55c2eb1:firestore.rules`.
-- Step 3 goes out only after the experts have opened the new app once.
+- Step 3 need not wait for the experts to open the new app (28 Dec, replaces that condition): it
+  only restricts, and the app writes its own entry in the same write that hides a season. A tab
+  still on the old app is refused the hide until reloaded; that expert's own charts go, as on any
+  rollback. It goes out together with the rules review's R1 to R6.
 - Each deploy needs the user's go.
 
 Builds on PLAN-WRITES: season writes go through `utils/records.js`.
