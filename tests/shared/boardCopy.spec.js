@@ -65,3 +65,40 @@ test('an expert copies a board for themselves and for another, and gets theirs b
     await dialog.getByRole('button', { name: 'Restore ticked' }).click();
     await expect.poll(async () => doc(`boards/${mine}/entries/${player}`), { timeout: 90_000 }).toEqual(before);
 });
+
+// X (L): stays until there is a backend with a sign-in and no database.
+test('a refused write keeps the file\'s review, and the second try makes nobody twice', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const other = await open(browser, { email: 'second@example.com' });
+    const { page } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
+    const csv = 'group,name,position\n1.1,Quill Ashgrove,QB\n';
+
+    await more(page, 'New Board…');
+    await page.getByLabel('Board Name').fill('From a file');
+    await page.getByLabel('Author').selectOption(other.uid);
+    await expect(page.getByLabel('Who can see it').locator('option[value="private"]'))
+        .toHaveText('Only the author, once claimed; until then every expert');
+    await page.getByLabel('Start From').selectOption('csv');
+    await page.locator('.new-board input[type="file"]')
+        .setInputFiles({ name: 'board.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await page.getByRole('button', { name: 'Create Board', exact: true }).click();
+    const review = page.locator('.modal-content.add-prospects');
+    await expect(review.locator('.ap-item')).toHaveCount(1);
+
+    await page.route(/documents:commit/, route => route.fulfill({
+        status: 403, contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'no' } }),
+    }));
+    await review.getByRole('button', { name: /to board$/ }).click();
+    await expect(review).toContainText('Nothing was changed', { timeout: 30_000 });
+    await expect(review.locator('.ap-item')).toHaveCount(1);
+    expect(await made('From a file')).toBeUndefined();
+
+    await page.unroute(/documents:commit/);
+    await review.getByRole('button', { name: /to board$/ }).click();
+    await expect(review).toHaveCount(0, { timeout: 30_000 });
+    const [board] = await made('From a file');
+    const players = Object.entries(await collection('players')).filter(([, p]) => p.n === 'Quill Ashgrove');
+    expect(players).toHaveLength(1);
+    expect(Object.keys(await collection(`boards/${board}/entries`))).toEqual([players[0][0]]);
+});

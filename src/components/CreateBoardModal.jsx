@@ -119,7 +119,8 @@ export default function CreateBoardModal({ isOpen, onClose, onCreate, boards = [
                                     className="text-input visibility-select"
                                 >
                                     <option value="expert">Experts only — while you're still working on it</option>
-                                    <option value="private">Just you</option>
+                                    {/* Held by nobody, another's board is every expert's to see until claimed. */}
+                                    <option value="private">{author === me ? 'Just you' : 'Only the author, once claimed; until then every expert'}</option>
                                     <option value="public">Everyone, including viewers</option>
                                 </select>
                             </div>

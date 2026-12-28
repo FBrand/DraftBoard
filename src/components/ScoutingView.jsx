@@ -102,6 +102,8 @@ export default function ScoutingView({ players }) {
     const [pendingImport, setPendingImport] = useState(null);
     // A board waiting for the review of the file it starts from.
     const [pendingBoard, setPendingBoard] = useState(null);
+    // What the open review has made so far: what it asked for -> the new player's id.
+    const created = useRef(new Map());
     const [renaming, setRenaming] = useState(null);
     const [toast, setToast] = useState(null);
     const dismissToast = useCallback(() => setToast(null), []);
@@ -286,7 +288,13 @@ export default function ScoutingView({ players }) {
         restorePlayers(known.map(r => r.playerId));
         setHidden(hiddenPlayers());
         playerRegistry.fillBlanksMany(known.map(r => ({ id: r.playerId, position: r.position, school: r.school })));
-        const ids = rows.map(r => r.playerId ?? addProspect({ name: r.name, position: r.position, school: r.school }));
+        // A review sent again after a failure must not make its new players again.
+        const ids = rows.map((r) => {
+            if (r.playerId) return r.playerId;
+            const asked = `${r.key}|${r.name}|${r.position}|${r.school}`;
+            if (!created.current.has(asked)) created.current.set(asked, addProspect({ name: r.name, position: r.position, school: r.school }));
+            return created.current.get(asked);
+        });
 
         // The measurements are his, not the board's: one write for all of them.
         playerRegistry.setFactsMany(rows.map((r, i) => ({
@@ -308,12 +316,10 @@ export default function ScoutingView({ players }) {
             .map(({ row, id }) => ({ ...toPoolPlayer(row), id }))];
         const entries = addPlayers(pendingBoard ? [] : boards[activeBoard].entries, rows.map((r, i) => ({ ...r, id: ids[i] })), pool);
 
-        if (pendingBoard) {
-            makeBoard({ ...pendingBoard, entries })
-                .catch(err => setToast({ message: `The board was not created. ${err.message}`, tone: 'error' }));
-        } else commitBoard(entries);
         invalidatePools();
-        setAddOpen(false);
+        if (pendingBoard) return makeBoard({ ...pendingBoard, entries });
+        commitBoard(entries);
+        return undefined;
     };
 
     // Correcting a player's base data. Name, position and school together are
@@ -673,7 +679,7 @@ export default function ScoutingView({ players }) {
             {addOpen && (
                 <AddProspectsModal
                     isOpen
-                    onClose={() => { setAddOpen(false); setPendingImport(null); setPendingBoard(null); }}
+                    onClose={() => { setAddOpen(false); setPendingImport(null); setPendingBoard(null); created.current.clear(); }}
                     onSubmit={handleAddProspects}
                     initialRows={pendingImport}
                     boardLocked={!pendingBoard && readOnly}

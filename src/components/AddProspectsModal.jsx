@@ -92,6 +92,7 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
         return initialRows.map(r => reviewed(blankRow(r), players));
     });
     const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
     const nameRefs = useRef([]);
 
     useEffect(() => {
@@ -178,9 +179,12 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
     const removeBullet = (i, key, j) =>
         setRow(i, { [key]: rows[i][key].filter((_, k) => k !== j) });
 
-    const submit = () => {
-        if (blockedCount) return;
-        onSubmit(rows.map(({ review, ...r }) => ({
+    // Stays open until what was asked is done: a review that failed must not be lost.
+    const submit = async () => {
+        if (blockedCount || busy) return;
+        setBusy(true);
+        setError('');
+        const answered = rows.map(({ review, ...r }) => ({
             ...r,
             playerId: isPlayer(review) ? review.choice : null,
             name: r.name.trim(),
@@ -190,8 +194,15 @@ export default function AddProspectsModal({ isOpen, onClose, onSubmit, initialRo
             strengths: r.strengths.map(s => s.trim()).filter(Boolean),
             weaknesses: r.weaknesses.map(s => s.trim()).filter(Boolean),
             notes: r.notes.map(s => s.trim()).filter(Boolean),
-        })));
-        onClose();
+        }));
+        try {
+            await onSubmit(answered);
+            onClose();
+        } catch (err) {
+            setError(err?.message ?? 'That did not work.');
+        } finally {
+            setBusy(false);
+        }
     };
 
     // After every hook, so the hook order never changes with visibility.
