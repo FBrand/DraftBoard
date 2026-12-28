@@ -50,16 +50,6 @@ test('a viewer sees the board on screen change as the experts change it, fetched
     await expect.poll(() => shown(page), { timeout: 30_000 }).toBe(2);
 });
 
-// To tests/csv with the fix of the unstarred frame there (follow-up A41).
-test('a first board switch goes from one board to the other, with nothing between', async ({ browser }) => {
-    const page = await onDraft(browser);
-    await record(page);
-    await pickBoard(page, 'Dan');
-    await expect.poll(() => shown(page)).toBeGreaterThan(1);
-    await page.waitForTimeout(1500);
-    expect(await shown(page)).toBe(2);
-});
-
 const fetches = (traces, board) => traces.filter(t => new RegExp(`^\\[trace\\] (read|snapshot) boards/${board}\\S*/entries `).test(t)).length;
 
 for (const email of ['lead@example.com']) {

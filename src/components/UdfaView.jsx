@@ -23,14 +23,14 @@ import { readCsvFile } from '../utils/csvFile';
 // looked like the same action, but draftPlayer stamps the current pick number
 // and advances the draft, so clicking a UDFA card mid-draft consumed a real
 // pick and recorded the signing in draft order.
-export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, undoAction, draftEditable, following, currentPick, onInfoOpen }) {
+export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, undoAction, draftEditable, following, currentPick, onInfoOpen, boardId }) {
     const [isUnrankedOpen, setIsUnrankedOpen] = useState(false);
     // Clicking a card used to sign him outright. A signing records a team and
     // a league-entry fact, and doing that on one click — during a broadcast,
     // on a board you are scrolling — is a keystroke away from a signing
     // nobody meant. It opens the same modal Draft uses, prefilled.
     const [signPlayer, setSignPlayer] = useState(null);
-    const tagFor = usePlayerTags();
+    const tagFor = usePlayerTags(boardId);
     const team = getSessionTeam();
 
     // OUR undrafted signings, not the league's. The counter read every team's,

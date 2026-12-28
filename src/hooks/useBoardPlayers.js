@@ -61,5 +61,6 @@ export default function useBoardPlayers(players, view, draftedPlayers = []) {
         setEpoch(e => e + 1);
     }, [boardId]);
 
-    return [shown, placePlayer, mayPlace(boardId) ? readAs : null];
+    // The board on screen, which lags the one asked for: whatever marks it follows this.
+    return [shown, placePlayer, mayPlace(boardId) ? readAs : null, boardId];
 }

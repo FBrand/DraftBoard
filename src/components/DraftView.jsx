@@ -27,10 +27,10 @@ import { readCsvFile } from '../utils/csvFile';
 export default function DraftView({
     players, ourPicksLeft, draftedPlayers, yourPicks, currentPick,
     draftPlayer, updateOurPicks,
-    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs,
+    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs, boardId,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const tagFor = usePlayerTags();
+    const tagFor = usePlayerTags(boardId);
     const [isUnrankedModalOpen, setIsUnrankedModalOpen] = useState(false);
     // The board is editable during a draft for the same reason Scouting's is:
     // a player rises on Friday night and the board has to say so before you

@@ -149,7 +149,7 @@ function App() {
   const setView = (id) => setViewParam(id);
 
   // Draft and UDFA show the selected board's placements (SPEC §3).
-  const [boardPlayers, placePlayer, readAs] = useBoardPlayers(players, view, draftedPlayers);
+  const [boardPlayers, placePlayer, readAs, shownBoard] = useBoardPlayers(players, view, draftedPlayers);
 
   React.useEffect(() => {
     if (loading || !authUser) return;
@@ -432,12 +432,14 @@ function App() {
               signUndrafted={signUndrafted}
               placePlayer={placePlayer}
               readAs={readAs}
+              boardId={shownBoard}
               onInfoOpen={setInfoPlayer}
             />
       )}
 
       {!loading && view === 'udfa' && (
             <UdfaView
+              boardId={shownBoard}
               players={boardPlayers}
               draftedPlayers={draftedPlayers}
               columnOrder={columnOrder}
