@@ -20,7 +20,6 @@ IMAGE=mcr.microsoft.com/playwright:v1.55.1-noble
 MODULES="$(readlink -f node_modules)"; ROOT="$(dirname "$MODULES")"
 # A run by hand as root leaves files this one cannot replace.
 docker run --rm -v "$PWD":/w --entrypoint rm "$IMAGE" -rf /w/test-results
-START=$(date +%s)
 took() { echo "$1: $(($(date +%s) - $2))s"; }
 
 # Java and the emulator, kept in an image: fetching them took over a minute.
@@ -32,6 +31,7 @@ if ! docker image inspect "$EMULATOR_IMAGE" >/dev/null 2>&1; then
     && docker commit full-suite-emu-build "$EMULATOR_IMAGE" >/dev/null
   docker rm -f full-suite-emu-build >/dev/null 2>&1
 fi
+START=$(date +%s)
 # The database: a new one every run, because it slows down the longer it lives,
 # until tests time out. Started without firebase-tools, which logs every request.
 docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1
