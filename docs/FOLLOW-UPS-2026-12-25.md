@@ -7,6 +7,11 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 ## Now
 
+28 Dec: `firebase0.2-upstream` is the working branch, `firebase0.2` the preview, `night-2026-12-27`
+frozen until nothing useful is left in it, then deleted. Items below that say "(night branch)" are on
+`firebase0.2-upstream`, except A15. Before upstream goes to `firebase0.2`, database rules step 1
+(`git show 55c2eb1:firestore.rules`) has to be deployed.
+
 Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are also on `firebase0.2` are live: A6, A12, A13, A14, A21 to A24, A26, A27, A28.
 
 | # | What |
@@ -36,7 +41,7 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 | A12 | (night branch) Unused holdovers file and its script removed | `CLAUDE.md` still names both. |
 | A13 | (night branch) A refused write replaces a newer unanswered one of the same record in the saved queue (rare) | A reload at that moment forgets the newer edit. Older than the restructure. |
 | A14 | (night branch) A signed-out viewer on the shared build got no live updates of the board on the draft page, and the first switch showed everybody unplaced | Fixed in `e6a8f5c`. Live on `/firebase2/` until it is pushed. |
-| A15 | (night branch) "Start this season clean" | For signed-out people. An expert has none: it would empty database data that no file holds. |
+| A15 | (night branch only, left out 28 Dec) "Start this season clean" | For signed-out people. An expert has none: it would empty database data that no file holds. |
 | A16 | (fixed: no import loop left, measured 26 Dec over 168 files) Six files imported each other in a loop | Code review S6. |
 | A17 | Tests still wait fixed times | Code review D7. Measured 27 Dec: they are a small share of the run, and the long ones test time-outs. Not worth it for speed. |
 | A18 | Never reviewed: the second half of `firestore.rules` line by line, phone performance, the look beyond the headers. Complexity not re-measured since the restructure | From the code review of 26 Dec. |

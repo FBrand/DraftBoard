@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NO_BACKUP, backupState, canBackUp, followBackup, notNow } from '../utils/backup';
+import { NO_BACKUP, backupState, canBackUp, followBackup, inDatabase, notNow } from '../utils/backup';
 import { askToKeep, keptByBrowser } from '../utils/appStorage';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { leaveFileData, fileData } from '../utils/backupFile';
@@ -79,6 +79,7 @@ export function BackupDialog({ onDownload, onClose }) {
                         </div>
                     )}
                     <div>{at ? `Last download started ${day(at)}. Check that the file is there.` : 'No backup downloaded from this browser yet.'}</div>
+                    {inDatabase() && <div>The file holds the data you can see, the e-mail addresses of invited experts among it. Other experts’ private boards are not in it: each backs up their own.</div>}
                     <div className="backup-note">
                         Clearing site data deletes everything, and on Safari so may 7 days of use without a visit.
                         An app added to the home screen is spared that, but on an iPhone or iPad it starts empty:
