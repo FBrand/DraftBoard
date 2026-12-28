@@ -69,7 +69,7 @@ test('"local and official seasons merge once both are present": the files bring 
     await pickBoard(page, 'Consensus');
     await expect(row(page, 'File Gamma')).toBeVisible();
     await expect(row(page, 'Viewer Alpha')).not.toContainText('???');
-    await pickBoard(page, 'Consensus (mine)');
+    await pickBoard(page, String(year));
     await expectTagged(page, 'Viewer Alpha');
     await expectRound(page, 'Viewer Beta', 2);
 });

@@ -133,7 +133,7 @@ describe('a visitor\x27s season, and the experts\x27', () => {
         app = await boot();
         await app.openBoardEntries([mine.id]);
 
-        expect(own().map(b => b.label)).toEqual(['Consensus (mine)']);
+        expect(own().map(b => b.label)).toEqual(['2027']);
         expect(app.loadState(mine.id).entries[0]).toMatchObject({ round: 2 });
         expect(app.listBoards().map(b => b.id)).toContain(BOARD);
     });

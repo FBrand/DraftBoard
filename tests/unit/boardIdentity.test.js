@@ -239,7 +239,7 @@ describe('looking at an archived season', () => {
         const made = await startSeason(first.year + 1);
         await createBoard({ label: 'New Year Board' });
 
-        expect(listBoards().map(b => b.label)).toEqual(['Consensus (mine)', 'New Year Board']);
+        expect(listBoards().map(b => b.label)).toEqual([String(made.year), 'New Year Board']);
 
         setViewedSeason(first.id);
         expect(viewedSeason().id).toBe(first.id);

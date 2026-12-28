@@ -122,7 +122,7 @@ async function enterSeason(season, left) {
         // A visitor's has an id of its own: under the experts' it would give way to theirs.
         const own = !repository.isExpert();
         await board(`b_consensus_${season.id}${own ? '_mine' : ''}`, {
-            slug: own ? 'consensus-mine' : 'consensus', label: own ? 'Consensus (mine)' : 'Consensus',
+            slug: own ? 'consensus-mine' : 'consensus', label: own ? String(season.year) : 'Consensus',
             authorId: null, visibility: 'public', order: 0,
         });
     }
