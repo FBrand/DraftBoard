@@ -40,12 +40,11 @@ export async function oldQuestions(parsed) {
     const { data: published } = await readLive();
     if (!Object.keys(published.players ?? {}).length) throw new Error('The published players could not be read.');
     const { questions, corrections, removed } = fromOldLocal(parsed.data, published, repository.identity());
-    return { rows: questions, players: playersOf(published), offers: { corrections, removed } };
+    return { rows: questions, players: playersOf(published), published, offers: { corrections, removed } };
 }
 
-/** What a visitor may tick, once everybody has been answered. */
-export async function oldOffers(parsed, choices) {
-    const { data: published } = await readLive();
+/** What a visitor may tick, once everybody has been answered: from what oldQuestions read. */
+export function oldOffers(parsed, published, choices) {
     const { corrections, removed } = fromOldLocal(parsed.data, published, repository.identity(), choices);
     return { corrections, removed };
 }
@@ -56,6 +55,12 @@ export const choicesOf = (rows, reviewed) => Object.fromEntries(rows.map(({ at }
     if (!review) return [at, null];
     return [at, isPlayer(review) ? review.choice : review.fields];
 }));
+
+const CALLED = { athleticMatrixTotal: 'athletic matrix total', athleticMatrixPosition: 'athletic matrix by position' };
+
+/** A correction in words, for whoever is to tick it. */
+export const inWords = ({ name, changes, was }) => `${name}: ${Object.entries(changes)
+    .map(([k, v]) => `${CALLED[k] ?? k} ${was?.[k] || 'none'} to ${v}`).join(', ')}`;
 
 /**
  * Makes the corrections somebody ticked, through the registry. A rename that would
@@ -68,8 +73,10 @@ export async function correctPlayers(list) {
         const before = byId(id);
         if (!before) return;
         const { athleticMatrixTotal, athleticMatrixPosition, ...identity } = changes;
-        if (twinOf(id, { ...before, ...identity })) alike.push(name);
-        else rename(id, identity);
+        if (Object.keys(identity).length) {
+            if (twinOf(id, { ...before, ...identity })) alike.push(name);
+            else rename(id, identity);
+        }
         const scores = Object.fromEntries(Object.entries({ athleticMatrixTotal, athleticMatrixPosition })
             .filter(([, v]) => v != null));
         if (Object.keys(scores).length) setFacts(id, scores);

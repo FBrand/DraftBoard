@@ -42,6 +42,7 @@ test('a file of the old app brings its work to this one', async ({ page }) => {
     await answerReview(page);
     // Their corrections to players are theirs to tick.
     await expect(page.getByRole('checkbox', { name: /player corrections from the old app/ })).not.toBeChecked();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Niles King: position DE to LB' })).toBeVisible();
     await page.getByRole('button', { name: 'Replace everything' }).click();
     await page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
 

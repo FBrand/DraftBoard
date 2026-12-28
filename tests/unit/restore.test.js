@@ -266,15 +266,27 @@ describe('a file of the old app, restored a second time', () => {
         const offered = await places(file({}, {
             oldLocal: true,
             removed: { s_1: [{ id: 'p_1', name: 'Fernando Mendoza' }] },
-            corrections: [{ id: 'p_2', name: 'Fernando Mendosa', changes: { name: 'Fernando Mendoza' } }],
+            corrections: [{ id: 'p_2', name: 'Fernando Mendosa', changes: { name: 'Fernando Mendoza' }, was: { name: 'Fernando Mendosa' } }],
         }));
         expect(offered['removed:s_1:different']).toMatchObject({ on: false, count: 1 });
         expect(offered['corrections:different']).toMatchObject({ on: false, count: 1 });
+        expect(offered['corrections:different'].details).toEqual(['Fernando Mendosa: name Fernando Mendosa to Fernando Mendoza']);
+        expect(offered['removed:s_1:different'].details).toEqual(['Fernando Mendoza']);
         const out = await restorePlaces([offered['corrections:different'], offered['removed:s_1:different']]);
         expect(out.failed.join()).toMatch(/Fernando Mendosa.*alike/);
         expect(repository.get('players', 'p_2').n).toBe('Fernando Mendosa');
         expect(repository.get('seasons/s_1/prospect_hidden', 'p_1')).toBeTruthy();
         expect(repository.get('players', 'p_1').i).toEqual([]);
+    });
+
+    it('asks after a twin only when name, position or school changes', async () => {
+        const { correctPlayers } = await import('../../src/utils/oldBackup');
+        await project();
+        const twin = { n: 'Fernando Mendoza', p: 'QB', s: 'Indiana', y: 2026 };
+        await repository.set('players', 'p_1', twin);
+        await repository.set('players', 'p_2', twin);
+        expect(await correctPlayers([{ id: 'p_1', name: twin.n, changes: { athleticMatrixTotal: 9 } }])).toEqual([]);
+        expect(repository.get('players', 'p_1').m).toBe(9);
     });
 
     it('does the same for a visitor, in their own lists and not on the player', async () => {

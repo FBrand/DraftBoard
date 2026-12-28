@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { restorePlan, restorePlaces } from '../utils/restore';
 import useEscapeKey from '../hooks/useEscapeKey';
+import TickedList from './TickedList';
 
 /** What a backup file would put back, place by place: nothing is written that is not ticked. */
 export default function RestoreDialog({ file, onDone, onClose }) {
@@ -48,6 +49,7 @@ export default function RestoreDialog({ file, onDone, onClose }) {
                                 {p.label}: {p.count} {p.kind}
                                 {p.blocked && ` — ${p.blocked}`}
                             </label>
+                            {p.details && <TickedList lines={p.details} />}
                         </div>
                     ))}
                     {!!places?.length && <p>What is missing is ticked. What differs has most likely changed since the file was made, so it is not: tick it to put the file's version back. Nothing the database holds beyond the file is deleted. A board nobody holds can only be deleted after it is claimed.</p>}

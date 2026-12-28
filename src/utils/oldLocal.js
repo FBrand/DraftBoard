@@ -149,7 +149,9 @@ export function fromOldLocal(data, published, me, choices = {}) {
         const mine = playerFields.fat(doc), theirs = playerFields.fat(there);
         const changes = Object.fromEntries(CORRECTABLE
             .filter(k => mine[k] != null && mine[k] !== '' && mine[k] !== theirs[k]).map(k => [k, mine[k]]));
-        if (Object.keys(changes).length) corrections.push({ id: published_, name: theirs.name, changes });
+        if (!Object.keys(changes).length) return;
+        const was = Object.fromEntries(Object.keys(changes).map(k => [k, theirs[k] ?? null]));
+        corrections.push({ id: published_, name: theirs.name, changes, was });
     });
 
     // Boards by season and slug.

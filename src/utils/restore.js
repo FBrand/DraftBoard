@@ -22,7 +22,7 @@ import { landed } from '../data/landed';
 import { createStoredBoard, holdBoard, putSeasons, putSettings } from './records';
 import { putPlayers } from './playerRegistry';
 import { addToSeasons } from './seasonPlayers';
-import { correctPlayers } from './oldBackup';
+import { correctPlayers, inWords } from './oldBackup';
 import { removeFromSeasons } from './prospects';
 import { hiddenPath } from '../data/prospectStore';
 import { putRemarks } from './evaluations';
@@ -133,10 +133,10 @@ export async function restorePlan(parsed) {
     };
 
     const places = [];
-    const place = (key, label, kind, count, apply, blocked, unticked) => {
+    const place = (key, label, kind, count, apply, blocked, unticked, details) => {
         if (!count) return;
         places.push({
-            key: `${key}:${kind}`, label, kind, count, apply,
+            key: `${key}:${kind}`, label, kind, count, apply, ...(details ? { details } : {}),
             on: kind === 'missing' && !!apply && !blocked && !unticked,
             ...(blocked ? { blocked } : {}),
         });
@@ -167,16 +167,15 @@ export async function restorePlan(parsed) {
     }
     // Corrections made to players in the old app: any expert may write a player.
     const fixes = parsed.corrections ?? [];
-    const some = list => list.slice(0, 5).map(f => f.name).join(', ') + (list.length > 5 ? ', …' : '');
-    place('corrections', `Player corrections from the old app (${some(fixes)})`, 'different', fixes.length,
+    place('corrections', 'Player corrections from the old app', 'different', fixes.length,
         () => landed(['players'], async () => {
             const alike = await correctPlayers(fixes);
             if (alike.length) throw new Error(`not made for ${alike.join(', ')}, as two players would be alike`);
-        }), unreadable(['players']));
+        }), unreadable(['players']), true, fixes.map(inWords));
     Object.entries(parsed.removed ?? {}).forEach(([season, list]) => {
-        place(`removed:${season}`, `Players you had removed from ${year(season)} (${some(list)})`, 'different', list.length,
+        place(`removed:${season}`, `Players you had removed from ${year(season)}`, 'different', list.length,
             () => landed(['players', hiddenPath(season)], () => removeFromSeasons({ [season]: list })),
-            unreadable(['players']));
+            unreadable(['players']), true, list.map(p => p.name));
     });
     // Who they typed into a class in the old app, after the players themselves.
     const added = parsed.added ?? {};

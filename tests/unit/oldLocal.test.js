@@ -191,7 +191,7 @@ describe('a file of the old local app', { timeout: 30_000 }, () => {
         data.db_players = JSON.stringify({ ...players, [id]: { ...doc, m: 9.5 } });
         expect(corrected()).toEqual([]);
         data.db_players = JSON.stringify({ ...players, [id]: { ...doc, m: 9.5, e: later } });
-        expect(corrected()).toEqual([{ id: there, name: doc.n, changes: { athleticMatrixTotal: 9.5 } }]);
+        expect(corrected()).toEqual([{ id: there, name: doc.n, changes: { athleticMatrixTotal: 9.5 }, was: { athleticMatrixTotal: null } }]);
     });
 
     const stage = state => {

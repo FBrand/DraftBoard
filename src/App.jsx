@@ -28,7 +28,8 @@ import { ConfirmDialog } from './components/Dialogs';
 import { importSession, leftOut, sessionFilename } from './utils/appSession';
 import { backupFile } from './utils/backupFile';
 import RestoreDialog from './components/RestoreDialog';
-import { choicesOf, oldAsBackup, oldOffers, oldQuestions } from './utils/oldBackup';
+import { choicesOf, inWords, oldAsBackup, oldOffers, oldQuestions } from './utils/oldBackup';
+import TickedList from './components/TickedList';
 import { isOldLocal } from './utils/oldLocal';
 import { NO_BACKUP, canBackUp, noteBackup } from './utils/backup';
 import { BackupDialog, BackupReminder, FileData } from './components/Backup';
@@ -306,7 +307,7 @@ function App() {
     if (old && isExpertNow && await openRestore(file, choices)) return;
     try {
       // A visitor is offered the corrections of those they have just named.
-      const offers = old?.oldLocal ? await oldOffers(oldFileOf(text), choices) : null;
+      const offers = old?.oldLocal ? oldOffers(oldFileOf(text), old.published, choices) : null;
       if (offers && (offers.corrections.length || Object.keys(offers.removed).length)) {
         offer({ name, text, choices }, offers);
         return;
@@ -508,16 +509,22 @@ function App() {
           onCancel={() => setPendingImport(null)}
         >
           {pendingImport.corrections?.length > 0 && (
-            <label>
-              <input type="checkbox" checked={correct} onChange={e => setCorrect(e.target.checked)} />{' '}
-              Also take your player corrections from the old app ({pendingImport.corrections.map(c => c.name).join(', ')})
-            </label>
+            <>
+              <label>
+                <input type="checkbox" checked={correct} onChange={e => setCorrect(e.target.checked)} />{' '}
+                Also take your player corrections from the old app:
+              </label>
+              <TickedList lines={pendingImport.corrections.map(inWords)} />
+            </>
           )}
           {pendingImport.removed?.length > 0 && (
-            <label>
-              <input type="checkbox" checked={drop} onChange={e => setDrop(e.target.checked)} />{' '}
-              Also remove the players you had removed ({pendingImport.removed.map(p => p.name).join(', ')})
-            </label>
+            <>
+              <label>
+                <input type="checkbox" checked={drop} onChange={e => setDrop(e.target.checked)} />{' '}
+                Also remove the players you had removed:
+              </label>
+              <TickedList lines={pendingImport.removed.map(p => p.name)} />
+            </>
           )}
           {holdsData(pendingImport.text) && (
             <label>
