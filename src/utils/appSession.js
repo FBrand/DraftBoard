@@ -69,9 +69,9 @@ export function leftOut(text) {
             parsed.missing?.length && `The file says it could not read: ${parsed.missing.slice(0, 3).join(', ')}.`,
         ].filter(Boolean).join(' ') || null;
     }
+    if (repository.isExpert()) return 'This is an older file: as an expert, only its settings are taken from it. What you have stays.';
     const has = test => Object.keys(parsed.data).some(test);
     const said = [
-        repository.isExpert() && has(k => OWN.test(k) || DRAFT.test(k)) && 'This is an older file: as an expert, only its settings are taken from it. What you have stays.',
         has(k => k === QUEUE) && 'Changes it holds that were never sent to the database are not taken.',
     ].filter(Boolean);
     return said.join(' ') || null;

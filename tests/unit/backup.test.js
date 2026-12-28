@@ -110,7 +110,7 @@ describe('a file from another browser', () => {
         await device.put('mine', 'boards', 'held', { l: 'Kept' });
         await device.put('queue', 'boards', 'unsent', { collection: 'boards', id: 'unsent', doc: {} });
 
-        expect(leftOut(file)).toMatch(/not taken/);
+        expect(leftOut(file)).toMatch(/only its settings/);
         await importSession(file);
 
         expect(holds('mine').map(r => r.key[2])).toEqual(['held']);

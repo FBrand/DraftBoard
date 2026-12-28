@@ -279,6 +279,8 @@ function App() {
     const said = takeSaid();
     if (said) setToast(said);
   }, []);
+  // For an expert only an older file gets as far as the confirm, and it brings no work.
+  const settingsOnly = isExpertNow && pendingImport && leftOut(pendingImport.text);
   const restored = async ({ done, failed, unanswered }) => {
     setRestoring(null);
     // Stages hold what they read at mount: a reload shows what is there now.
@@ -515,8 +517,8 @@ function App() {
       {pendingImport && !pendingImport.old && (
         <ConfirmDialog
           title="Import backup?"
-          message={`Restoring "${pendingImport.name}" replaces your current draft, roster, free agency, and scouting data. This cannot be undone. ${leftOut(pendingImport.text) ?? ''}`}
-          confirmLabel="Replace everything"
+          message={settingsOnly || `Restoring "${pendingImport.name}" replaces your current draft, roster, free agency, and scouting data. This cannot be undone. ${leftOut(pendingImport.text) ?? ''}`}
+          confirmLabel={settingsOnly ? 'Import settings' : 'Replace everything'}
           onConfirm={() => applySessionImport()}
           onCancel={() => setPendingImport(null)}
         >
