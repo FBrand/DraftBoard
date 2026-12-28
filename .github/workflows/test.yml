@@ -107,6 +107,7 @@ jobs:
         run: |
           grep -hE '^ +[0-9]+ (passed|failed|skipped|flaky)' dist-full-logs/browser.log | sed 's/^ */::notice::/'
           grep -hE '✘' dist-full-logs/browser.log | sed 's/^ */::error::/' || true
+          sed 's/\x1b\[[0-9;]*m//g' dist-full-logs/browser.log | grep -E '^ +(([A-Za-z]*Error|Expected|Received)[: ]|> +[0-9]+ \||- waiting for )' | head -8 | sed 's/^ */::error::/' || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
