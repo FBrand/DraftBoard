@@ -600,7 +600,8 @@ describe('board/author ownership: claim and orphan', () => {
     it('deleting the consensus board and recreating it solely owned is refused too - not just editing it in place', async () => {
         const db = expert('ryan-uid');
         await maintain('ryan-uid');
-        await assertSucceeds(deleteDoc(doc(db, 'boards/b_consensus')));
+        // No board is deleted at all, so recreating it is not a way in either.
+        await assertFails(deleteDoc(doc(db, 'boards/b_consensus')));
         await assertFails(setDoc(doc(db, 'boards/b_consensus'), {
             l: 'Consensus', a: null, o: 'ryan-uid', s: 's_1',
         }));
@@ -1173,8 +1174,13 @@ describe('who may say who was picked', () => {
         await assertFails(deleteDoc(as('ryan-uid')));
     });
 
-    it('lets any expert clear a pick while nobody leads, as scrapping needs', async () => {
+    it('lets any expert clear a pick while nobody leads only once the season is scrapped', async () => {
         await set(null, picked);
+        // Releasing the lead leaves the picks where they are (SPEC 6).
+        await assertFails(updateDoc(as('ryan-uid'), { k: null }));
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'seasons/s_1'), { y: 2026, t: 'scrapped' });
+        });
         await assertSucceeds(updateDoc(as('ryan-uid'), { k: null }));
     });
 
