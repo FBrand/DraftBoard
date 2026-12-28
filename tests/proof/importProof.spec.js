@@ -7,7 +7,9 @@ import { inviteExpert, reseed } from '../shared/emulator.mjs';
 import { expect } from '@playwright/test';
 import { BUILDS, PLAYER, exported, manage, work, visit, visitor } from '../support/files';
 import { answerReview } from '../support/review';
-import { row, settled, tab } from '../support/viewer';
+import { draft, openCard, row, settled, tab } from '../support/viewer';
+import { pickBoard } from '../support/header';
+import { dragTo } from '../fast/helpers';
 
 const FIXTURE = name => `tests/fixtures/sessions/${name}.json`;
 const PEOPLE = { visitor: null, expert: 'second@example.com', admin: 'lead@example.com' };
@@ -37,8 +39,30 @@ async function page_(browser, build, role, { gone } = {}) {
     return visit(context, 'roster');
 }
 
+/** Changes the work after the file was made: one more on reserve, the tag off, one more pick. */
+async function changeWork(page) {
+    await tab(page, 'roster');
+    const reserve = page.locator('.roster-ir .rv-slot.filled');
+    const held = await reserve.count();
+    await dragTo(page, page.locator('.roster-grid .rv-slot.filled:not(.roster-ir .rv-slot):not(.roster-cuts .rv-slot)').first(), page.locator('.roster-ir').first());
+    await expect(reserve).toHaveCount(held + 1);
+    await tab(page, 'scouting');
+    await pickBoard(page, 'Mine').catch(async () => {
+        await page.locator('.top-panel').getByRole('button', { name: /^(Experts|Mine) ▾$/ }).click();
+        await page.getByRole('menuitem', { name: 'Mine', exact: true }).click();
+    });
+    await openCard(page, PLAYER);
+    const avoid = page.locator('.side-panel.right-panel .scouting-tag-btn', { hasText: 'Avoid' });
+    await avoid.click();
+    await expect(avoid).not.toHaveClass(/active/);
+    await tab(page, 'draft');
+    await pickBoard(page, 'Consensus');
+    await draft(page, 'Arvell Reese');
+    await expect(page.locator('.pick-section')).toContainText('#3');
+}
+
 /** Picks the file and answers whatever comes up. Returns what came up, in order. */
-async function importFile(page, file) {
+async function importFile(page, file, { tickAll = false } = {}) {
     const chooser = page.waitForEvent('filechooser');
     await manage(page, 'Import Full Session…');
     await (await chooser).setFiles(file);
@@ -61,6 +85,10 @@ async function importFile(page, file) {
             await expect(list).not.toContainText('Comparing', { timeout: 90_000 });
             const lines = await list.locator('label').allInnerTexts();
             seen.push(`list [${lines.map(l => l.trim()).join('; ')}]`);
+            // 'Import it and take everything': what differs is ticked by hand.
+            const open = list.locator('input[type=checkbox]:enabled:not(:checked)');
+            // Clicked, not checked: a ticked box leaves this selection.
+            while (tickAll && await open.count()) await open.first().click();
             const go = list.getByRole('button', { name: 'Restore ticked' });
             if (await go.isEnabled()) await go.click();
             else { await list.getByRole('button', { name: 'Close' }).click(); break; }
@@ -105,7 +133,7 @@ async function observe(page) {
     }
     await page.waitForTimeout(800);
     tags.push(there ? `Mine ${await tagged()}` : `no board Mine, menu [${(await (async () => { if (!await menu.count()) return []; await menu.first().click(); await page.waitForTimeout(500); const all = await page.getByRole('menuitem').allInnerTexts(); await page.keyboard.press('Escape'); return all; })()).join('/')}] buttons [${(await page.locator('.top-panel button').allInnerTexts()).join('/').replace(/\s+/g, ' ')}]`);
-    return `draft ${pick.match(/#\d+/)?.[0] ?? '-'}, Thornton ${/Thornton/.test(reserve) ? 'on IR' : 'not on IR'}, `
+    return `draft ${pick.match(/#\d+/)?.[0] ?? '-'}, Thornton ${/Thornton/.test(reserve) ? 'on IR' : 'not on IR'}, reserve ${reserve.match(/\d+/)?.[0] ?? '-'}, `
         + `${tags.join(', ')}${banner === '-' ? '' : ', file data shown'}`;
 }
 
@@ -127,7 +155,14 @@ for (const [build, role] of CELLS) {
                 }
                 if (state !== 'same') page = await page_(browser, build, role, { gone: state === 'gone' });
                 else await page.reload().then(() => (build === 'firebase' ? loaded(page, PEOPLE[role] ?? undefined) : settled(page)));
-                const asked = await importFile(page, file).catch(e => `FAILED: ${e.message.split('\n')[0]}`);
+                let before = '';
+                if (state === 'same') {
+                    await changeWork(page);
+                    before = `changed to: ${await observe(page)} -> `;
+                    await page.reload();
+                    await (build === 'firebase' ? loaded(page, PEOPLE[role] ?? undefined) : settled(page));
+                }
+                const asked = await importFile(page, file, { tickAll: state === 'same' }).catch(e => `FAILED: ${e.message.split('\n')[0]}`);
                 const then = await observe(page).catch(e => `FAILED to look: ${e.message.split('\n')[0]}`);
                 let back = '';
                 if (state === 'gone' && kind === 'live') {
@@ -139,7 +174,7 @@ for (const [build, role] of CELLS) {
                     await (build === 'firebase' ? loaded(page, PEOPLE[role] ?? undefined) : settled(page));
                     back = ` | data back: ${await observe(page)}`;
                 }
-                console.log(`CELL | ${role} | ${build} | ${kind} | ${state} | ${asked} | ${then}${back}`);
+                console.log(`CELL | ${role} | ${build} | ${kind} | ${state} | ${before}${asked} | ${then}${back}`);
             });
         }
     }
