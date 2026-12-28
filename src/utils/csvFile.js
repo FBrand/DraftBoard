@@ -2,7 +2,7 @@
  * The one reader of a CSV file's text: the separator settled, stray quotes made
  * harmless, and which line each row is on. Every import goes through it.
  */
-import { csvField, parseCsvLine } from './csvUtils';
+import { csvField, parseCsvLine, unguarded } from './csvUtils';
 
 /** UTF-8, or what a German Excel writes as plain "CSV". */
 export function decodeText(bytes) {
@@ -88,7 +88,7 @@ export function readCsv(raw) {
     const separator = first.includes(';') && !first.includes(',') ? ';' : ',';
     const { out, unclosed } = records(source, separator);
 
-    const rows = out.filter(r => r.cells).map(r => ({ cells: r.cells.map(c => c.trim()), line: r.line }));
+    const rows = out.filter(r => r.cells).map(r => ({ cells: r.cells.map(c => unguarded(c.trim())), line: r.line }));
     const header = (rows[0]?.cells ?? parseCsvLine('')).map(h => h.toLowerCase());
 
     const problems = unclosed.map(line => ({ line, text: 'A quote opened on this line is never closed.' }));
@@ -101,7 +101,7 @@ export function readCsv(raw) {
     // Name -> the lines holding it, in order; built on the first question.
     let lines = null;
     return {
-        text: out.map(r => r.comment ?? r.cells.map(csvField).join(',')).join('\n'),
+        text: out.map(r => r.comment ?? r.cells.map(c => csvField(unguarded(c))).join(',')).join('\n'),
         header,
         rows,
         problems,

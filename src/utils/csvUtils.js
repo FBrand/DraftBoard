@@ -9,6 +9,11 @@
 // A plain `line.split(',')` corrupts any field containing a literal comma.
 // Handles quoted fields and doubled-quote escaping; doesn't handle a quoted
 // field spanning multiple physical lines, since callers split on '\n' first.
+// A spreadsheet runs a cell starting with these: written with a ' in front, read without it.
+const FORMULA = /^[=+\-@]./s;
+const NUMBER = /^[+-]?\d+([.,]\d+)?$/;
+export const unguarded = cell => (cell[0] === "'" && FORMULA.test(cell.slice(1)) ? cell.slice(1) : cell);
+
 export function parseCsvLine(line, separator = ',') {
     const fields = [];
     let cur = '';
@@ -32,13 +37,14 @@ export function parseCsvLine(line, separator = ',') {
         }
     }
     fields.push(cur);
-    return fields;
+    return fields.map(unguarded);
 }
 
 // Counterpart to parseCsvLine: quote any field containing a comma, quote
 // character, or newline (RFC 4180 style), doubling embedded quotes.
 export function csvField(value) {
-    const s = String(value ?? '');
+    const plain = String(value ?? '');
+    const s = FORMULA.test(plain) && !NUMBER.test(plain) ? `'${plain}` : plain;
     if (/[",\n]/.test(s)) {
         return `"${s.replace(/"/g, '""')}"`;
     }
