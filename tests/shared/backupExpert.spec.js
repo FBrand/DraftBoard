@@ -7,8 +7,8 @@ test('the Backup dialog tells an expert what only this browser holds', async ({ 
     await page.locator('.view-tabbar-actions .app-menu-trigger').click();
     await page.getByRole('menuitem', { name: 'Backup…' }).click();
     const dialog = page.locator('.backup-dialog');
-    await expect(dialog).toContainText('Your boards, roster, free agency and remarks are saved in the database. Only in this browser: your own draft, your view settings and changes not sent yet.');
-    await expect(dialog).toContainText('Clearing site data deletes only what is in this browser.');
+    await expect(dialog).toContainText('Your work, your own drafts and your settings are saved in the database. Only in this browser: changes not sent yet, which tab you have open and whether focus mode is on.');
+    await expect(dialog).toContainText('Clearing site data deletes only changes not sent yet.');
     for (const untrue of ['deletes everything', 'starts empty', 'your copy', 'this data']) {
         await expect(dialog).not.toContainText(untrue);
     }

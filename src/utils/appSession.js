@@ -7,7 +7,7 @@
 // list here, which quietly stopped naming the scouting boards the moment a
 // board's key became its id — so a session file was being written with no
 // boards in it at all.
-import { ownedKeys, isOwnedKey, writeSettings } from './appStorage';
+import { ownedKeys, isOwnedKey, isSettingKey, writeSettings } from './appStorage';
 import { FILE_VERSION, renamed, takeBackup } from './backupFile';
 import { readLive } from '../data/everything';
 import { fromOldLocal, isOldLocal } from './oldLocal';
@@ -193,8 +193,8 @@ export async function importSession(text, { useData = false, choices, correct = 
     }
 
     const settings = toWrite.filter(([k]) => !OWN.test(k) && !DRAFT.test(k) && k !== QUEUE);
-    ownedKeys().forEach(k => localStorage.removeItem(k));
-    writeSettings(settings);
+    ownedKeys().filter(isSettingKey).forEach(k => localStorage.removeItem(k));
+    writeSettings(settings.filter(([k]) => isSettingKey(k)));
 
     noteImported();
     return { restored: toWrite.map(([k]) => k) };

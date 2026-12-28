@@ -79,7 +79,7 @@ export function BackupDialog({ onDownload, onClose }) {
                 </div>
                 <div className="backup-body">
                     {!canBackUp() && <div role="alert">{NO_BACKUP}</div>}
-                    {database && <div>Your boards, roster, free agency and remarks are saved in the database. Only in this browser: your own draft, your view settings and changes not sent yet.</div>}
+                    {database && <div>Your work, your own drafts and your settings are saved in the database. Only in this browser: changes not sent yet, which tab you have open and whether focus mode is on.</div>}
                     {kept && <div>{(database ? PROMISE_IN_DATABASE : PROMISE)[kept]}</div>}
                     {(kept === 'open' || kept === 'refused') && (
                         <div>
@@ -92,7 +92,7 @@ export function BackupDialog({ onDownload, onClose }) {
                     {database && <div>The file holds the data you can see, the e-mail addresses of invited experts among it. Other experts’ private boards are not in it: each backs up their own.</div>}
                     <div className="backup-note">
                         {database
-                            ? 'Clearing site data deletes only what is in this browser. On another device or in the home-screen app, sign in and your work is there; your own draft is not.'
+                            ? 'Clearing site data deletes only changes not sent yet. On another device or in the home-screen app, sign in and your work is there.'
                             : 'Clearing site data deletes everything, and on Safari so may 7 days of use without a visit. An app added to the home screen is spared that, but on an iPhone or iPad it starts empty: download a backup first and import it there.'}
                     </div>
                 </div>

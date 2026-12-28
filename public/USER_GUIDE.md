@@ -38,7 +38,8 @@ session.
 own, after asking. What is published stays, and is what you see again.
 
 **Manage → Export Full Session** writes a backup file: all the data you can see,
-your own changes over it, your drafts and your settings. It is the same kind of
+your own changes over it, your drafts and your settings, though not which tab is
+open or focus mode. It is the same kind of
 file on every version, and **Import Full Session** reads it on any of them. The
 per-tab CSV exports are separate and narrower.
 
@@ -120,8 +121,8 @@ an admin can roll back in a way that removes the show's season.
 
 ## Is my work saved?
 
-Nothing is uploaded anywhere (see *Where your work is kept*), but the app still
-writes to storage, and storage can refuse — a full disk is the usual reason.
+Whether your work goes to a database or stays in this browser (see *Where your
+work is kept*), the app writes it to storage, and storage can refuse — a full disk is the usual reason.
 
 Most of the time there is nothing to see. When there is, a small marker appears
 next to the Manage menu:
@@ -304,6 +305,12 @@ differs, or one of them has no draft year.
 
 ### Settings
 
+**Team** is whose offseason you are working on. Until you choose one it is the
+show's team, which an admin sets; an expert's choice goes with them to their other
+devices. The live draft is always the show's. An expert whose team is not the
+show's can sign players to their own roster without changing those players' club
+for everybody.
+
 **Scouting → Settings** holds the **positional value** order and the
 **athletic matrix** weights. Both are global rather than per board: if analysts
 disagree about what a position is worth, that belongs in where they place
@@ -341,7 +348,9 @@ instead.
 - **⛶ Full Board** shows everyone, dimming the players already gone.
 - You **follow** the published draft, on the shared version the lead's picks as
   they are made. **Draft on your own** starts your own version from where it had
-  got to; it stays on your machine. **Follow the live draft** switches back, and
+  got to; nobody else sees it. Signed in as an expert, it is kept in the database
+  and is there on your other devices; otherwise it stays in this browser.
+  **Follow the live draft** switches back, and
   yours is kept. All of these, and claiming or releasing the lead where you can
   sign in, are in the Draft Board's **More** menu. To begin yours again instead,
   use **Start yours again from here** while following. In a season only you have,
@@ -593,8 +602,7 @@ second and gives you a point to come back to.
 
 In the local version, everything lives in your **browser's storage** on the
 machine you are using, and nothing is uploaded or synced. In the shared version
-that is true of what you have not published: a viewer's changes, and a draft you
-make on your own. It survives closing the tab, quitting the browser and
+that is true of a viewer's changes and a viewer's own draft. It survives closing the tab, quitting the browser and
 restarting the computer.
 
 Two things will lose it, and they are worth knowing before a show:
@@ -604,8 +612,9 @@ incognito window throws it away when you close the window. Don't build a board
 in one.
 
 **A browser can delete it on its own.** This is about work kept in the browser.
-Signed in as an expert, your work is in the database; only your own draft, your
-view settings and changes not sent yet are in the browser. **Manage → Backup** says whether yours
+Signed in as an expert, your work, your own drafts and your settings are in the
+database; only changes not sent yet, which tab is open and focus mode are in the
+browser. **Manage → Backup** says whether yours
 has agreed not to, and lets you ask where it has not (Firefox asks you). Safari
 may delete it after 7 days of use without a visit, whatever it answered.
 

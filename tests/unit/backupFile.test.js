@@ -133,3 +133,18 @@ describe('the backup file', () => {
         expect(holds('mine')).toEqual({});
     });
 });
+
+describe('what only says how the screen was left', () => {
+    it('is in no backup file, and a file that has it is taken without it', async () => {
+        localStorage.setItem('draft_board_view', 'roster');
+        localStorage.setItem('draft_board_focus', 'true');
+        localStorage.setItem('session_team_v1', 'KC');
+        const file = JSON.parse(await backupFile());
+        expect(file.settings).toEqual({ session_team_v1: 'KC' });
+
+        localStorage.setItem('draft_board_view', 'fa');
+        await importSession(JSON.stringify({ ...file, settings: { ...file.settings, draft_board_view: 'udfa', draft_board_focus: 'false' } }));
+        expect(localStorage.getItem('draft_board_view')).toBe('fa');
+        expect(localStorage.getItem('draft_board_focus')).toBe('true');
+    });
+});

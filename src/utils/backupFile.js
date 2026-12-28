@@ -55,7 +55,7 @@ export async function backupFile({ here = false } = {}) {
     const drafts = await ownDrafts({ read: !here });
     if (!ownDraftRead()) missing.push('your own drafts');
     device.records('mine').forEach(({ key: [, path, id], doc }) => { (own[path] ??= {})[id] = doc; });
-    const settings = Object.fromEntries(ownedKeys().map(k => [k, localStorage.getItem(k)]));
+    const settings = Object.fromEntries(ownedKeys().filter(isSettingKey).map(k => [k, localStorage.getItem(k)]));
     return JSON.stringify({
         format: 'draftboard-session',
         version: FILE_VERSION,

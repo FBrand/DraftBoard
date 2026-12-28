@@ -32,8 +32,11 @@ const EXACT = [
  */
 const DATA = ['db_', 'own_draft_', 'pending_writes_v1'];
 
-/** A setting, as opposed to data. */
-export const isSettingKey = key => EXACT.includes(key);
+// How the screen was left: of no use in another browser, so in no backup file.
+const SCREEN = ['draft_board_view', 'draft_board_focus'];
+
+/** A setting a backup file carries, as opposed to data. */
+export const isSettingKey = key => EXACT.includes(key) && !SCREEN.includes(key);
 
 /** Whether the app owns this name, and may therefore take it from a file. */
 export function isOwnedKey(key) {
