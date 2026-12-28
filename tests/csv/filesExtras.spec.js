@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { BUILDS, exported, imported, visitor } from '../support/files';
-import { SAID, addSpot, card, openHim, remark, spots } from '../support/fileExtras';
+import { SAID, addSpot, card, openRemarks, remark, spots } from '../support/fileExtras';
 import { addPlayers, newBoard, place, rollOver, row, seasonRows, settled, tab, view } from '../support/viewer';
 
 test('visitor: remark, free agency and a season of their own come back in an empty browser', async ({ browser }) => {
@@ -32,7 +32,7 @@ test('visitor: remark, free agency and a season of their own come back in an emp
 
     await view(other, year - 1);
     await tab(other, 'scouting');
-    await openHim(other);
+    await openRemarks(other);
     await expect(card(other).getByText(SAID)).toBeVisible();
     await tab(other, 'fa');
     await expect(spots(other)).toHaveCount(wanted);

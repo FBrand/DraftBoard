@@ -14,13 +14,18 @@ export async function openHim(page) {
     await expect(card(page)).toContainText(NAME);
 }
 
-export async function remark(page, text) {
+/** Opens him with the remarks showing: on a board or season one only reads, that takes the pencil. */
+export async function openRemarks(page) {
     await openHim(page);
     const field = card(page).getByPlaceholder(/Add strength/i);
-    // On a board that is not theirs an expert presses the pencil first.
     const pencil = card(page).getByRole('button', { name: /^Edit (name|this take)/ }).first();
     await expect(field.or(pencil).first()).toBeVisible();
     if (!await field.count()) await pencil.click();
+    return field;
+}
+
+export async function remark(page, text) {
+    const field = await openRemarks(page);
     await field.fill(text);
     await field.press('Enter');
     await expect(card(page).getByText(text)).toBeVisible();
