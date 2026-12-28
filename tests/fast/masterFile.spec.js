@@ -2,16 +2,16 @@ import { test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { expect, openCold, gotoTab } from './helpers';
 import { answerReview, review } from '../support/review';
+import { importBackup, pickPersonal } from '../support/header';
 
 /** A file exported by the app on master: a tag, a board, a roster move and two picks. It names players the app cannot match for certain. */
 const choose = async (page, onOpen = () => {}) => {
     await openCold(page, 'roster');
     await expect(page.locator('.rv-slot.filled').first()).toBeVisible({ timeout: 30_000 });
     await onOpen();
-    const chooser = page.waitForEvent('filechooser');
-    await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-    await page.getByRole('menuitem', { name: 'Import Full Session…' }).click();
-    await (await chooser).setFiles({ name: 'master.json', mimeType: 'application/json', buffer: readFileSync('tests/fixtures/sessions/master.json') });
+    await importBackup(page, { name: 'master.json', mimeType: 'application/json', buffer: readFileSync('tests/fixtures/sessions/master.json') });
+    // The window is gone before anything of the import opens over it.
+    await expect(page.locator('.backup-dialog')).toHaveCount(0);
 };
 
 const kept = page => page.evaluate(async () => {
@@ -46,14 +46,17 @@ test('a file of the old app brings its work to this one', async ({ page }) => {
     await page.getByRole('button', { name: 'Replace everything' }).click();
     await page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
 
+    // Said where their tag went: not on the board they will look at first.
+    await expect(page.getByText('Your changes to Consensus are in a copy: Consensus (mine).')).toBeVisible({ timeout: 30_000 });
+
     await gotoTab(page, 'roster');
     await expect(page.locator('.roster-ir'), 'their chart').toContainText('Tyquan Thornton', { timeout: 30_000 });
 
     await gotoTab(page, 'draft');
     await expect(page.locator('.pick-section'), 'their draft').toContainText('#3', { timeout: 30_000 });
     await gotoTab(page, 'scouting');
+    // What they changed on the show's board is their copy of it, beside their own board.
+    await pickPersonal(page, 'Consensus (mine)');
     await expect(page.locator('.sg-row', { hasText: 'Fernando Mendoza' }).getByTitle('Avoid')).toHaveCount(1, { timeout: 30_000 });
-    // With four boards the personal ones are in a menu.
-    await page.locator('.top-panel').getByRole('button', { name: /^Experts ▾$/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Mine', exact: true })).toBeVisible();
+    await pickPersonal(page, 'Mine');
 });

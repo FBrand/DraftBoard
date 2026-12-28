@@ -280,12 +280,14 @@ service cloud.firestore {
     function workingSeasonId() {
       return scrapped(chosenSeasonId()) ? showSeasonId() : chosenSeasonId();
     }
+    // The shared record of a season is written in the show's season or a later one.
+    function notPast(s) {
+      return showSeasonId() == null || showSeasonId() == s || seasonYear(s) > seasonYear(showSeasonId());
+    }
     function boardOpen(boardId) {
       return boardNow(boardId).a != null
           ? (workingSeasonId() == null || workingSeasonId() == boardNow(boardId).get('s', null))
-          : (showSeasonId() == null
-             || showSeasonId() == boardNow(boardId).get('s', null)
-             || seasonYear(boardNow(boardId).get('s', '-')) > seasonYear(showSeasonId()));
+          : notPast(boardNow(boardId).get('s', '-'));
     }
 
     function boardVisible(boardId) {
@@ -417,14 +419,15 @@ service cloud.firestore {
       return show == null
           || showPick(before, seasonYear(show)) == showPick(after, seasonYear(show))
           || leadOf(show) == request.auth.uid
-          || (showPick(after, seasonYear(show)) == null && leadOf(show) == null);
+          || (showPick(after, seasonYear(show)) == null && leadOf(show) == null && scrapped(show));
     }
 
     match /players/{playerId} {
       allow read: if true;
       allow create: if isExpert() && pickAllowed({}, request.resource.data);
       allow update: if isExpert() && pickAllowed(resource.data, request.resource.data);
-      allow delete: if isExpert() && pickAllowed(resource.data, {});
+      // A record is never deleted; merging keeps it.
+      allow delete: if false;
     }
 
     // An author IS a person: the document key is his Firebase Auth uid, so
@@ -435,7 +438,7 @@ service cloud.firestore {
     // `deactivated` is informational. Nothing in this file reads it to decide
     // anything; it is here so the interface can show that somebody's access
     // was revoked rather than having them silently vanish from the list.
-    // Another expert may set it — and ONLY it — which is why the
+    // An admin may set it — and ONLY it — which is why the
     // not-me branch is a hasOnly(['x']) diff rather than a general write:
     // revoking somebody must not also be a licence to rename them.
     //
@@ -530,13 +533,24 @@ service cloud.firestore {
       // An author is permanent. Deleting one would strand every evaluation
       // written in that voice and every board that names him.
       allow delete: if false;
+
+      // A draft somebody works on alone is theirs to read as well as to write.
+      match /drafts/{seasonId} {
+        allow read, write: if isExpert() && authorId == request.auth.uid;
+      }
     }
 
     // App-wide settings: position tables, positional value, the matrix link.
     match /settings/{docId} {
       allow read: if true;
-      // Which season the show is in is an admin's to say.
-      allow write: if isExpert() && (docId != 'show' || isAdmin());
+      // Which season the show is in is an admin's to say, and so is the show's team.
+      function team(data) { return data.get('session_team_v1', null); }
+      allow create: if isExpert() && (isAdmin()
+                    || (docId != 'show' && (docId != 'app' || team(request.resource.data) == null)));
+      allow update: if isExpert() && (isAdmin()
+                    || (docId != 'show' && (docId != 'app' || team(request.resource.data) == team(resource.data))));
+      allow delete: if isExpert() && (isAdmin()
+                    || (docId != 'show' && (docId != 'app' || team(resource.data) == null)));
     }
 
     match /seasons/{seasonId} {
@@ -638,9 +652,7 @@ service cloud.firestore {
       // A chart belongs to one person, or to the show. His own is his alone —
       // not writable by another expert, which is what the old wildcard allowed
       // and what made two analysts sharing one roster inevitable. The OFFICIAL
-      // one is any expert's to publish, deliberately: the app asks for a
-      // confirmation and records who set it, and neither of those is something
-      // this file can check.
+      // one is its maintainer's to publish.
       match /charts/{stage}/scopes/{scopeId}/{document=**} {
         // Official is what the show says, so anybody reads it. A person's chart
         // is its owner's and whoever they chose: experts unless said otherwise.
@@ -653,13 +665,17 @@ service cloud.firestore {
                     || (request.auth != null && scopeId == request.auth.uid)
                     || shownTo() == 'public'
                     || (isExpert() && (shownTo() == 'expert' || ownerRevoked(scopeId)));
-        // Official is its maintainer's to write. Rolling a season back removes
-        // it, which any expert may while nobody holds it.
+        // Official is its maintainer's to write, in the show's season or a later one
+        // (SPEC 5); an admin restores older ones. It is removed with a scrapped season,
+        // by the maintainer or, while nobody holds the role, by any expert.
         allow write: if isExpert()
                      && (scopeId == request.auth.uid
                          || (scopeId == 'official'
-                             && (holdsRole(seasonId, stage)
-                                 || (request.resource == null && maintainerOf(seasonId, stage) == null))));
+                             && ((holdsRole(seasonId, stage)
+                                  && (notPast(seasonId) || isAdmin()
+                                      || (request.resource == null && scrapped(seasonId))))
+                                 || (request.resource == null && scrapped(seasonId)
+                                     && maintainerOf(seasonId, stage) == null))));
       }
 
     }
@@ -764,10 +780,9 @@ service cloud.firestore {
                             && request.resource.data.o == request.auth.uid
                             && resource.data.o != null
                             && !exists(/databases/$(database)/documents/authors/$(resource.data.o))));
-      // Nobody may delete an orphaned board (ownsBoardData does not cover
-      // it), which matches "written by nobody" — only claiming is exempted,
-      // and deleting is not claiming.
-      allow delete: if mayWriteBoard(resource.data);
+      // No board is deleted: its entries would be left readable by everybody,
+      // since what hides them is the board's own record. The app never does.
+      allow delete: if false;
 
       // The placements — one line about one board, where a flat collection
       // with a boardId field would need a predicate holding for every document
@@ -786,6 +801,14 @@ service cloud.firestore {
         allow write: if boardExists(boardId) && ownsBoard(boardId) && boardOpen(boardId)
                      && (boardNow(boardId).a != null
                          || holdsRole(boardNow(boardId).get('s', ''), 'consensus'));
+        // With the board itself, in one write: a new board comes filled or not at all.
+        // Also for another expert, which leaves it held by nobody.
+        allow create: if isExpert() && !boardExists(boardId) && existsAfter(newBoard()) && comesWith(getAfter(newBoard()).data);
+        function newBoard() { return /databases/$(database)/documents/boards/$(boardId); }
+        function comesWith(b) {
+          return b.a != null && (b.o == null || b.o == request.auth.uid)
+              && (workingSeasonId() == null || workingSeasonId() == b.get('s', null));
+        }
       }
     }
 
@@ -841,10 +864,10 @@ service cloud.firestore {
     //
     // NOTE, because it is a real limit rather than an oversight: a PICK is a
     // fact on a player, and players are writable by any expert. So this file
-    // makes the draft DOCUMENT the lead's alone and does not make the pick
-    // facts his — that would mean a get() on this document for every player
-    // write. An expert who is not the lead is kept off the shared draft by the
-    // app, which keeps his picks in his local overlay (docs/SPEC.md §6).
+    // makes the draft DOCUMENT the lead's alone; the pick facts are guarded at
+    // /players, and an expert who is not the lead keeps his picks in his own
+    // overlay (docs/SPEC.md §6).
+
     // Who publishes the consensus board and each official chart, by
     // "{season}_{what}". Only the holder writes them; unheld, nothing is published.
     match /maintainers/{role} {
@@ -869,13 +892,12 @@ service cloud.firestore {
       allow update: if isExpert()
                     && mayHandOver(resource.data.get('o', null), request.resource.data.get('o', null));
 
-      // Scrapping a draft is the holder's, anybody's while it is unheld, and
-      // anybody's once the holder has been revoked — the same three cases the
-      // update rule admits, for the same reason.
+      // The holder's, anybody's once the holder has been revoked, and while nobody
+      // leads only with a scrapped season: releasing keeps the picks (SPEC 6).
       allow delete: if isExpert()
-                    && (resource.data.get('o', null) == null
-                        || resource.data.get('o', null) == request.auth.uid
-                        || ownerRevoked(resource.data.get('o', null)));
+                    && (resource.data.get('o', null) == request.auth.uid
+                        || (resource.data.get('o', null) == null && scrapped(seasonId))
+                        || (resource.data.get('o', null) != null && ownerRevoked(resource.data.get('o', null))));
     }
 
     // --- everything else --------------------------------------------------

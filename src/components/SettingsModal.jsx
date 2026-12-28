@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     getCompatible, setCompatible, formatPairs, DEFAULT_COMPATIBLE,
     getLineup, setLineup, defaultLineup, DEFAULT_GROUPS,
@@ -7,10 +7,11 @@ import LineupMatrix from './LineupMatrix';
 import useEscapeKey from '../hooks/useEscapeKey';
 import {
     DEFAULT_POSITION_VALUE, getPositionValue, setPositionValue, setAthleticMatrixUrl,
-    getSessionTeam, setSessionTeam, getRoundSizes, setRoundSizes,
+    getSessionTeam, setSessionTeam, getGlobalTeam, setGlobalTeam, getRoundSizes, setRoundSizes,
     DEFAULT_COLUMN_ORDER, getColumnOrder, setColumnOrder,
 } from '../utils/appSettings';
 import { getAthleticMatrixUrl } from '../utils/appLinks';
+import { amAdmin } from '../utils/people';
 
 /**
  * Settings that belong to the tool rather than to a board.
@@ -27,6 +28,10 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
     const [lineup, setTable] = useState(() => getLineup());
     const [matrixUrl, setMatrixUrl] = useState(() => getAthleticMatrixUrl());
     const [team, setTeam] = useState(() => getSessionTeam());
+    const [shownTeam] = useState(team);
+    const [appTeam, setAppTeam] = useState(() => getGlobalTeam());
+    const [admin, setAdmin] = useState(false);
+    useEffect(() => { amAdmin().then(setAdmin).catch(() => {}); }, []);
     const [rounds, setRounds] = useState(() => getRoundSizes().join(', '));
     const [columns, setColumns] = useState(() => getColumnOrder().join(', '));
     const [error, setError] = useState('');
@@ -43,7 +48,9 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
         setColumnOrder(columns);
         setCompatible(compat);
         setLineup(lineup);
-        setSessionTeam(team);
+        // Untouched, it stays the show's for somebody who never chose one.
+        if (team !== shownTeam) setSessionTeam(team);
+        if (admin && appTeam !== getGlobalTeam()) setGlobalTeam(appTeam);
         setRoundSizes(rounds);
         setError('');
         onChanged?.();
@@ -79,6 +86,21 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
                             onChange={e => setTeam(e.target.value)}
                         />
                     </label>
+
+                    {admin && (
+                        <label className="settings-field">
+                            <span className="settings-label">App team</span>
+                            <span className="settings-hint">
+                                The team experts start with.
+                            </span>
+                            <input
+                                type="text"
+                                className="text-input app-team"
+                                value={appTeam}
+                                onChange={e => setAppTeam(e.target.value)}
+                            />
+                        </label>
+                    )}
 
                     <label className="settings-field">
                         <span className="settings-label">Picks per round</span>

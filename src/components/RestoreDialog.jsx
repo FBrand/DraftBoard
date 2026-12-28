@@ -52,7 +52,7 @@ export default function RestoreDialog({ file, onDone, onClose }) {
                             {p.details && <TickedList lines={p.details} />}
                         </div>
                     ))}
-                    {!!places?.length && <p>What is missing is ticked. What differs has most likely changed since the file was made, so it is not: tick it to put the file's version back. Nothing the database holds beyond the file is deleted. A board nobody holds can only be deleted after it is claimed.</p>}
+                    {!!places?.length && <p>What is missing is ticked. What differs has most likely changed since the file was made, so it is not: tick it to put the file's version back. Nothing the database holds beyond the file is deleted.</p>}
                     <p>Never restored: other people's private boards and charts (a file does not hold them), who holds a publishing role, and the draft lead.</p>
                     {!!places?.some(p => p.key.startsWith('seasons:') && p.kind === 'missing') && <p>Seasons are missing: restore, then import the file again for what needs them.</p>}
                 </div>

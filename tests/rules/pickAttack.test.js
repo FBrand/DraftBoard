@@ -62,6 +62,9 @@ describe('what must go on working', () => {
     it('any expert clears a whole scrapped draft while nobody leads', async () => {
         await assertSucceeds(many('lead', 260, i => ({ k: i + 1 })));
         await assertSucceeds(updateDoc(doc(as('lead'), 'draft_state/s_26'), { o: null }));
+        // Released, the picks stay (SPEC 6): they go with a scrapped season only.
+        await assertFails(many('other', 260, () => ({ k: null, d: null, t: null, u: null })));
+        await assertSucceeds(updateDoc(doc(as('lead'), 'seasons/s_26'), { t: 'scrapped' }));
         await assertSucceeds(many('other', 260, () => ({ k: null, d: null, t: null, u: null })));
     });
     it('any expert gives a prospect his class year, and corrects an old pick', async () => {

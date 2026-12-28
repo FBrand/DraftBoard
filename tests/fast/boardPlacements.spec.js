@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openWarm, dragTo } from './helpers';
 import { draftAlone } from '../support/ownDraft';
 import { inStore } from '../support/kept';
+import { openMore, ownBoard, pickBoard } from '../support/header';
 
 const firstRow = page => page.locator('.board-row').first();
 
@@ -20,8 +21,10 @@ test('the Draft shows the selected board, and switching leaves none behind', asy
 });
 
 test('a card moved on the Draft board stays on that board, and only there', async ({ page }) => {
-    await openWarm(page, 'draft');
-    await page.goto('/?view=draft&board=dan');
+    await openWarm(page, 'scouting');
+    await pickBoard(page, 'Dan');
+    await ownBoard(page);
+    await page.goto('/?view=draft&board=mine');
     await page.waitForSelector('.board-row', { timeout: 30_000 });
     await draftAlone(page);
 
@@ -32,11 +35,11 @@ test('a card moved on the Draft board stays on that board, and only there', asyn
             const board = Object.entries(read('db_boards')).find(([, b]) => b.g === slug)[0];
             return read(`db_boards/${board}/entries`)[id];
         };
-        return { record: record.p, dan: onBoard('dan'), consensus: onBoard('consensus') };
+        return { record: record.p, mine: onBoard('mine'), dan: onBoard('dan') };
     });
     const before = await stored();
 
-    await page.locator('.top-panel .app-menu-trigger').click();
+    await openMore(page);
     await page.getByRole('menuitem', { name: /Edit Board/ }).click();
     await page.getByRole('button', { name: /Full Board/ }).click();
     const row = page.locator('.board-row').nth(2);
@@ -46,18 +49,18 @@ test('a card moved on the Draft board stays on that board, and only there', asyn
     const target = page.locator('.board-row').nth(4).locator('.slot-cell').first();
     await dragTo(page, card, target);
 
-    await expect.poll(async () => JSON.stringify((await stored()).dan), { timeout: 20_000 })
-        .not.toBe(JSON.stringify(before.dan));
+    await expect.poll(async () => JSON.stringify((await stored()).mine), { timeout: 20_000 })
+        .not.toBe(JSON.stringify(before.mine));
     const after = await stored();
     expect(after.record).toBe(before.record);
-    expect(after.consensus).toEqual(before.consensus);
-    expect(after.dan.p).not.toBe(before.dan.p);
+    expect(after.dan).toEqual(before.dan);
+    expect(after.mine.p).not.toBe(before.mine.p);
 
     await page.evaluate(() => localStorage.setItem('draft_board_focus', 'true'));
     await page.reload();
     await expect(page.locator('.board-row .player-card', { hasText: 'Love' }).first())
         .toBeVisible({ timeout: 30_000 });
-    expect((await stored()).dan).toEqual(after.dan);
+    expect((await stored()).mine).toEqual(after.mine);
     await expect(row).not.toContainText('Love');
 });
 
@@ -95,19 +98,22 @@ test('a veteran\'s position edited on his roster card is his own, and makes him 
 
 test('a card on the Draft opens on the board being looked at and edits only that one', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('draft_board_focus', 'true'));
-    await openWarm(page, 'draft');
-    await page.goto('/?view=draft&board=dan');
+    await openWarm(page, 'scouting');
+    await pickBoard(page, 'Dan');
+    await ownBoard(page);
+    await page.goto('/?view=draft&board=mine');
     const love = page.locator('.board-row .player-card', { hasText: 'Love' }).first();
     await expect(love).toBeVisible({ timeout: 30_000 });
     const before = await read(page, 'Jeremiyah Love');
 
     await love.click({ button: 'right' });
     const card = page.locator('.scouting-modal-box');
-    await expect(card.locator('.scouting-board-pager span')).toHaveText(/Dan's Evaluation/i);
+    await expect(card.locator('.scouting-board-pager span')).toHaveText(/Mine.*Evaluation/i);
     await editPosition(card, 'WR');
 
-    await expect.poll(async () => (await read(page, 'Jeremiyah Love')).dan, { timeout: 20_000 }).toBe('WR');
+    await expect.poll(async () => (await read(page, 'Jeremiyah Love')).mine, { timeout: 20_000 }).toBe('WR');
     const after = await read(page, 'Jeremiyah Love');
     expect(after.record).toBe(before.record);
     expect(after.consensus).toBe(before.consensus);
+    expect(after.dan).toBe(before.dan);
 });

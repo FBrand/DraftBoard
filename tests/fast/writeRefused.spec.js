@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openWarm } from './helpers.js';
+import { ownBoard } from '../support/header';
 
 /**
  * What a person sees when the store refuses to save.
@@ -17,6 +18,7 @@ import { openWarm } from './helpers.js';
  */
 test('a change the browser cannot keep is said, and stays on screen', async ({ page }) => {
     await openWarm(page, 'scouting');
+    await ownBoard(page);
     await page.locator('.sg-row').first().click();
     await expect(page.locator('.side-panel.right-panel')).toBeVisible();
 

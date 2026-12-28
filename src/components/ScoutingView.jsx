@@ -8,6 +8,7 @@ import ScoutingLeftPanel from './ScoutingLeftPanel';
 import BoardSwitcher from './BoardSwitcher';
 import { rowsFromBoardFile } from '../utils/boardImport';
 import CreateBoardModal from './CreateBoardModal';
+import ResetDialog from './ResetDialog';
 import * as scoutingState from '../utils/scoutingState';
 import useScoutingLayout from '../hooks/useScoutingLayout';
 import Menu from './Menu';
@@ -20,19 +21,19 @@ import useUrlParam from '../hooks/useUrlParam';
 import { PLAYER_TAGS } from '../utils/playerTags';
 import AddProspectsModal from './AddProspectsModal';
 import SettingsModal from './SettingsModal';
-import { TextPromptDialog } from './Dialogs';
+import { TextPromptDialog, ConfirmDialog } from './Dialogs';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { addProspect, deletePlayer, restorePlayers, hiddenPlayers, toPoolPlayer } from '../utils/prospects';
 import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, mayViewBoard, boardBySlug, boardById, renameBoard, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy } from '../utils/boardRegistry';
-import { listSeasons, currentSeason } from '../utils/seasons';
-import { followAdmins, followInvites, isAdminEmail } from '../utils/people';
+import { createBoard, mayViewBoard, boardBySlug, boardById, renameBoard, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, deleteBoard, isOwnBoard } from '../utils/boardRegistry';
+import { listSeasons, currentSeason, viewedSeason } from '../utils/seasons';
+import { followAdmins, followInvites, isAdminEmail, openPeople, signedInExperts } from '../utils/people';
 import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
-import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations, remarkPaths, remarksRead } from '../utils/evaluations';
+import { myVoice, remarksFor, addRemark, addRemarks, saidAbout, removeRemark, openEvaluations, remarkPaths, remarksRead } from '../utils/evaluations';
 import { downloadText } from '../utils/download';
 import { readCsvFile } from '../utils/csvFile';
 import useStoreChanges from '../hooks/useStoreChanges';
@@ -94,11 +95,35 @@ export default function ScoutingView({ players }) {
     const [tagFilter, setTagFilter] = useState('all');
     const [addOpen, setAddOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const [newBoardOpen, setNewBoardOpen] = useState(false);
+    // The board asked about before it is deleted.
+    const [doomed, setDoomed] = useState(null);
+    const [resetting, setResetting] = useState(false);
+
+    const handleDeleteBoard = async () => {
+        const { id } = doomed;
+        setDoomed(null);
+        try {
+            await deleteBoard(id);
+        } catch (err) {
+            setToast({ message: err.message, tone: 'error' });
+            return;
+        }
+        // Forgotten by the list and the pools, as a new one is; another board is shown.
+        invalidateBoards();
+        rereadBoards();
+        setBoardSlug('');
+    };
+
+    // Open while set: what to start from, and the experts to choose an author from.
+    const [newBoard, setNewBoard] = useState(null);
     // Rows an import named that no board knows. They are PROPOSED, never
     // written: they go to Add Players, which is the one path that checks a new
     // name against everybody already known before minting a record.
     const [pendingImport, setPendingImport] = useState(null);
+    // A board waiting for the review of the file it starts from.
+    const [pendingBoard, setPendingBoard] = useState(null);
+    // What the open review has made so far: what it asked for -> the new player's id.
+    const created = useRef(new Map());
     const [renaming, setRenaming] = useState(null);
     const [toast, setToast] = useState(null);
     const dismissToast = useCallback(() => setToast(null), []);
@@ -115,6 +140,7 @@ export default function ScoutingView({ players }) {
     useStoreChanges([MAINTAINERS]);
     const readOnly = !canEdit({
         kind: 'placement', ownerId: boardById(activeBoard)?.ownerId, shared: !boardById(activeBoard)?.authorId,
+        madeHere: boardById(activeBoard)?.madeHere,
     });
     // How the middle column is grouped. A view preference, not board data —
     // it changes how the same players are read, never where they sit.
@@ -277,13 +303,22 @@ export default function ScoutingView({ players }) {
     // Ranks are applied last, as moves against the ordering the earlier rows
     // produced, so a batch that ranks several players lands as one undo step
     // rather than one per player.
-    const handleAddProspects = (rows) => {
+    const handleAddProspects = async (rows) => {
         // Each row says who it is: a known player joins this season, anybody else is new.
         const known = rows.filter(r => r.playerId);
+        // Asked before anything is written: stored remarks must not be replaced by these.
+        const unread = 'Your remarks could not be read, so the ones here were not stored. Try again when online.';
+        if (!await openEvaluations(saidAbout(known.map(r => ({ ...r, id: r.playerId }))))) throw new Error(unread);
         restorePlayers(known.map(r => r.playerId));
         setHidden(hiddenPlayers());
         playerRegistry.fillBlanksMany(known.map(r => ({ id: r.playerId, position: r.position, school: r.school })));
-        const ids = rows.map(r => r.playerId ?? addProspect({ name: r.name, position: r.position, school: r.school }));
+        // A review sent again after a failure must not make its new players again.
+        const ids = rows.map((r) => {
+            if (r.playerId) return r.playerId;
+            const asked = `${r.key}|${r.name}|${r.position}|${r.school}`;
+            if (!created.current.has(asked)) created.current.set(asked, addProspect({ name: r.name, position: r.position, school: r.school }));
+            return created.current.get(asked);
+        });
 
         // The measurements are his, not the board's: one write for all of them.
         playerRegistry.setFactsMany(rows.map((r, i) => ({
@@ -297,15 +332,22 @@ export default function ScoutingView({ players }) {
         // The new players have to be in the pool before they can be ranked
         // within it, so the merged pool is rebuilt here rather than waiting
         // for the hook's own reload.
-        const pool = [...boardPlayers, ...rows
+        // A board being made from a file has nobody placed yet.
+        const held = pendingBoard ? boardPlayers.map(p => ({ ...p, round: null, tier: null })) : boardPlayers;
+        const pool = [...held, ...rows
             .map((r, i) => ({ row: r, id: ids[i] }))
-            .filter(({ id }) => !boardPlayers.some(p => p.id === id))
+            .filter(({ id }) => !held.some(p => p.id === id))
             .map(({ row, id }) => ({ ...toPoolPlayer(row), id }))];
-        const entries = addPlayers(boards[activeBoard].entries, rows.map((r, i) => ({ ...r, id: ids[i] })), pool);
+        const entries = addPlayers(pendingBoard ? [] : boards[activeBoard].entries, rows.map((r, i) => ({ ...r, id: ids[i] })), pool);
 
-        commitBoard(entries);
         invalidatePools();
-        setAddOpen(false);
+        if (pendingBoard) await makeBoard({ ...pendingBoard, entries });
+        // On a board that may not be changed the players only join the season.
+        else if (!readOnly) commitBoard(entries);
+        // Remarks are about the player, so they count wherever the rows went.
+        if (!await addRemarks(myVoice(), rows.map((r, i) => ({ ...r, id: ids[i] })), currentSeason()?.id ?? null)) {
+            setToast({ message: unread, tone: 'error' });
+        }
     };
 
     // Correcting a player's base data. Name, position and school together are
@@ -360,69 +402,12 @@ export default function ScoutingView({ players }) {
         setActiveBoard(ids[(idx + dir + ids.length) % ids.length]);
     };
 
-    /**
-     * Creates a board and, if a file was given, imports it onto it. An empty
-     * board is a real option: every player shows unranked until somebody places
-     * him.
-     */
-    const handleCreateBoard = async ({ label, authorName, visibility, file }) => {
-        // Whoever makes a PERSONAL board owns it from the start — the gap
-        // this used to leave (every new board shipped orphaned, writable by
-        // any expert) is exactly what let an unrelated expert overwrite a
-        // just-created one. A blank author name means a shared board on
-        // purpose (see CreateBoardModal's own placeholder), and a shared
-        // board has no owner to set — passing one here would quietly turn it
-        // into a fourth, undefined state (no author, but owned). Same reason
-        // visibility is only passed through for a personal board — createBoard
-        // itself defaults a shared board to 'public' regardless of what's
-        // asked for, but there's no reason to even offer the choice here.
-        const isPersonal = String(authorName ?? '').trim();
-        const ownerId = isPersonal ? (getCurrentUser()?.id ?? null) : null;
-
-        // Make sure the author record exists BEFORE creating a board that
-        // will be owned by that uid.
-        //
-        // An expert with an invite but no author document can still create
-        // boards — isExpert() asks about the invite and nothing else, which
-        // is the ordering that breaks the bootstrap — and the resulting
-        // board is unrecoverable: ownerRevoked() finds no author, fails
-        // closed, and reports him not revoked, so nobody may claim it;
-        // nobody but him may write it; if it is private nobody may read it;
-        // and the missing author record cannot be written by anyone else,
-        // because creating one demands the id be your OWN uid. The Firebase
-        // console is the only way back. ensureAuthorRecord's own failure
-        // path is deliberately non-fatal and silent, so the app can produce
-        // that state by itself — this is where it gets stopped.
-        //
-        // Only for a PERSONAL board: a shared one has no owner, so there is
-        // no uid to strand it against. Only on a live backend, and imported
-        // dynamically, so a local build never pulls the Firebase SDK in for
-        // a check that has nothing to check.
-        if (isPersonal && isExpert()) {
-            const { ensureAuthorRecordNow } = await import('../utils/auth');
-            if (!await ensureAuthorRecordNow()) {
-                // Thrown rather than returned: CreateBoardModal keeps itself
-                // open and shows this, so the click does not simply appear
-                // to do nothing.
-                throw new Error(
-                    'Could not set up your author record just now, so the board was not created. '
-                    + 'A board created without one cannot be claimed, released or recovered afterwards. '
-                    + 'Check your connection and try again.',
-                );
-            }
-        }
-
-        // Read first, so a file with nobody in it makes no board.
-        const rows = file ? rowsFromBoardFile(await readCsvFile(file)) : [];
-        if (file && !rows.length) throw new Error('No players found in that file. It needs a name column.');
-
-        const board = await createBoard({ label, authorName, ownerId, visibility: isPersonal ? visibility : undefined });
-        // Thrown rather than returned, same as the author-record check above:
-        // a bare return here made the button do nothing at all, with no
-        // console error either, which is how a database missing its season
-        // presented itself. createBoard returns null for two reasons and the
-        // modal already blocks the other one (an empty label), so naming the
-        // season is accurate rather than a guess.
+    /** Makes the board and shows it. */
+    const makeBoard = async (fields) => {
+        const board = await createBoard(fields);
+        // Thrown rather than returned: the window keeps itself open and says why.
+        // createBoard answers null for an empty name, which the window blocks, and
+        // for a database without a season.
         if (!board) {
             throw new Error(
                 'The board was not created, because this season could not be found. '
@@ -430,20 +415,51 @@ export default function ScoutingView({ players }) {
                 + 'boards can be made.',
             );
         }
-
-        // Every row of the file is reviewed before anybody is created or placed.
-        if (rows.length) {
-            await ensureAllPlayers();
-            setPendingImport(rows);
-            setAddOpen(true);
-        }
-
         // The pools are keyed by board AND the board list itself is read once,
         // so a new board needs both forgotten before it can be shown as itself
         // rather than as whatever the default pool holds.
         invalidateBoards();
         rereadBoards();
         setActiveBoard(board.id);
+    };
+
+    /** A file's rows are reviewed first; the board is made when they are submitted. */
+    const handleCreateBoard = async ({ file, ...fields }) => {
+        // An expert with an invite but no author record can still create boards,
+        // and one held by a uid without a record can never be claimed back:
+        // ownerRevoked() finds no author and fails closed. So the record first.
+        // Imported here, so that a local build never pulls the Firebase SDK in.
+        if (isExpert() && fields.authorId === getCurrentUser()?.id) {
+            const { ensureAuthorRecordNow } = await import('../utils/auth');
+            if (!await ensureAuthorRecordNow()) {
+                throw new Error(
+                    'Could not set up your author record just now, so the board was not created. '
+                    + 'A board created without one cannot be claimed, released or recovered afterwards. '
+                    + 'Check your connection and try again.',
+                );
+            }
+        }
+        if (!file) return makeBoard(fields);
+
+        const rows = rowsFromBoardFile(await readCsvFile(file));
+        if (!rows.length) throw new Error('No players found in that file. It needs a name column.');
+        await ensureAllPlayers();
+        setPendingBoard(fields);
+        setPendingImport(rows);
+        setAddOpen(true);
+        return undefined;
+    };
+
+    // Experts choose the author among those who have signed in, themselves first in mind.
+    const openNewBoard = (from) => {
+        setNewBoard({ from, experts: null });
+        if (!isExpert()) return;
+        const me = getCurrentUser()?.id;
+        openPeople().catch(() => {}).then(() => {
+            const known = signedInExperts();
+            const experts = known.some(a => a.id === me) ? known : [{ id: me, name: 'Me' }, ...known];
+            setNewBoard(open => (open ? { ...open, experts } : open));
+        });
     };
 
     /**
@@ -576,7 +592,14 @@ export default function ScoutingView({ players }) {
                         !readOnly && (isExpert() || boardById(activeBoard)?.madeHere) && boardById(activeBoard)
                             && { label: 'Rename Board…', onClick: () => setRenaming(activeBoard) },
                         { label: 'Export Board CSV…', onClick: handleExportSpreadsheet, title: 'The whole board, editable in Sheets and importable again' },
-                        { label: 'New Board…', onClick: () => setNewBoardOpen(true), title: 'A board for another analyst — optionally seeded from a CSV' },
+                        // Into the season worked in only: an older board's places are that year's.
+                        ...(viewedSeason()?.id === currentSeason()?.id ? [
+                            { label: 'New Board…', onClick: () => openNewBoard(''), title: 'Empty, from a CSV file or from another board' },
+                            boardById(activeBoard) && { label: 'Copy this board…', onClick: () => openNewBoard(activeBoard), title: 'A board of your own that starts as this one' },
+                            isOwnBoard(boardById(activeBoard)) && { label: 'Delete this board…', tone: 'danger', onClick: () => setDoomed(boardById(activeBoard)) },
+                        ] : []),
+                        viewedSeason()?.id === currentSeason()?.id && boardList.some(isOwnBoard)
+                            && { label: 'Reset Scouting…', tone: 'danger', onClick: () => setResetting(true) },
                         { label: 'Settings…', onClick: () => setSettingsOpen(true), title: 'Positional value and the Athletic Matrix link — shared by every board' },
                         ...(hidden.length ? [{
                             label: `Restore ${hidden.length} Removed Player${hidden.length === 1 ? '' : 's'}`,
@@ -640,6 +663,7 @@ export default function ScoutingView({ players }) {
                         remarks={selectedRemarks}
                         seasons={seasons}
                         onAddRemark={handleAddRemark}
+                        remarksOpen={!isExpert()}
                         onRemoveRemark={handleRemoveRemark}
                         onPlayerSave={handlePlayerSave}
                         onPlayerDelete={handlePlayerDelete}
@@ -661,12 +685,32 @@ export default function ScoutingView({ players }) {
                 />
             )}
 
-            <CreateBoardModal
-                key={`new-board-${newBoardOpen}`}
-                isOpen={newBoardOpen}
-                onClose={() => setNewBoardOpen(false)}
-                onCreate={handleCreateBoard}
-            />
+            {doomed && (
+                <ConfirmDialog
+                    title={`Delete "${doomed.label}"?`}
+                    message="Its ranking and tags will be removed."
+                    confirmLabel="Delete"
+                    onConfirm={handleDeleteBoard}
+                    onCancel={() => setDoomed(null)}
+                />
+            )}
+
+            {resetting && (
+                <ResetDialog title="Reset scouting?" message="Your boards of this season are replaced by one empty board."
+                    seasonId={viewedSeason()?.id} stage="scouting" onClose={() => setResetting(false)} />
+            )}
+
+            {newBoard && (!isExpert() || newBoard.experts) && (
+                <CreateBoardModal
+                    isOpen
+                    onClose={() => setNewBoard(null)}
+                    onCreate={handleCreateBoard}
+                    boards={boardList}
+                    experts={newBoard.experts}
+                    me={getCurrentUser()?.id ?? null}
+                    from={newBoard.from}
+                />
+            )}
 
             {settingsOpen && (
                 <SettingsModal
@@ -682,10 +726,10 @@ export default function ScoutingView({ players }) {
             {addOpen && (
                 <AddProspectsModal
                     isOpen
-                    onClose={() => { setAddOpen(false); setPendingImport(null); }}
+                    onClose={() => { setAddOpen(false); setPendingImport(null); setPendingBoard(null); created.current.clear(); }}
                     onSubmit={handleAddProspects}
                     initialRows={pendingImport}
-                    boardLocked={readOnly}
+                    boardLocked={!pendingBoard && readOnly}
                 />
             )}
 
@@ -704,6 +748,7 @@ export default function ScoutingView({ players }) {
                     remarks={selectedRemarks}
                     seasons={seasons}
                     onAddRemark={handleAddRemark}
+                    remarksOpen={!isExpert()}
                     onRemoveRemark={handleRemoveRemark}
                     onPlayerSave={handlePlayerSave}
                     onPlayerDelete={handlePlayerDelete}

@@ -117,9 +117,7 @@ export const draft = (page, name) => page.locator('.left-panel .player-card:not(
 
 export async function submitBoard(page, label) {
     await more(page, 'New Board…');
-    const fields = page.locator('.modal-overlay input.text-input');
-    await fields.first().fill(label);
-    await fields.nth(1).fill('A Visitor');
+    await page.getByLabel('Board Name').fill(label);
     await page.getByRole('button', { name: 'Create Board', exact: true }).click();
 }
 

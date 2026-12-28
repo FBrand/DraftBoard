@@ -1,6 +1,13 @@
 import React from 'react';
 import { onAuthChange, signInExpert, signOutExpert, recheckAccess } from '../utils/auth';
 import { canSignIn } from '../utils/session';
+import { syncState } from '../utils/sync';
+import { ConfirmDialog } from './Dialogs';
+
+const unsaved = () => { const s = syncState(); return (s.pending ?? 0) + (s.refused ?? 0); };
+
+/** What was on screen held this person's unsent changes: the page starts again without them. */
+const leave = async () => { await signOutExpert(); window.location.reload(); };
 
 /**
  * Who you are signed in as, and the way to change it.
@@ -23,6 +30,7 @@ export default function SessionUser() {
     const [user, setUser] = React.useState(null);
     const [busy, setBusy] = React.useState(false);
     const [problem, setProblem] = React.useState(null);
+    const [leaving, setLeaving] = React.useState(0);
 
     // Subscribed even on a local build — the hook is free and calling hooks
     // conditionally is not allowed. The render below is what goes quiet.
@@ -72,9 +80,18 @@ export default function SessionUser() {
                     type="button"
                     className="view-tab"
                     disabled={busy}
-                    onClick={() => attempt(signOutExpert)}
+                    onClick={() => (unsaved() ? setLeaving(unsaved()) : attempt(leave))}
                     title="Stop writing to the shared boards and go back to watching"
                 >Sign out</button>
+                {leaving > 0 && (
+                    <ConfirmDialog
+                        title="Sign out with unsaved changes?"
+                        message={`${leaving} change${leaving === 1 ? ' has' : 's have'} not reached the database. ${leaving === 1 ? 'It stays' : 'They stay'} in this browser for when you sign in here again. If somebody else changes the same thing here first, yours is dropped.`}
+                        confirmLabel="Sign out"
+                        onConfirm={() => { setLeaving(0); attempt(leave); }}
+                        onCancel={() => setLeaving(0)}
+                    />
+                )}
             </span>
         );
     }

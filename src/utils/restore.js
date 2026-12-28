@@ -19,7 +19,7 @@ import { boardFields, playerFields, seasonFields } from '../data/fieldNames';
 import { entriesPath, putEntries } from '../data/boardEntries';
 import { accessPath, askAccess, putChart, setChartVisibility, visibilitySaid } from '../data/depthChartStore';
 import { landed } from '../data/landed';
-import { createStoredBoard, holdBoard, invitePerson, makeAdmin, putSeasons, putSettings } from './records';
+import { createStoredBoard, holdBoard, invitePerson, makeAdmin, putSeasons, putSettings, unremoveBoard } from './records';
 import { putPlayers } from './playerRegistry';
 import { addToSeasons } from './seasonPlayers';
 import { correctPlayers, inWords } from './oldBackup';
@@ -30,10 +30,9 @@ import { writeStage } from '../data/stageStore';
 import { putRemarks } from './evaluations';
 import { amAdmin } from './people';
 import { workingSeason } from './seasons';
-import { device } from '../data/device';
 import { collections } from './backupFile';
 import { isSettingKey, writeSettings } from './appStorage';
-import { writeOwnDraft } from '../data/ownDraft';
+import { ownDrafts, ownDraftRead, restoreOwnDraft } from '../data/ownDraft';
 
 // Boards an admin created for somebody and has not yet let go.
 const HELD = 'restore_held_v1';
@@ -237,6 +236,17 @@ export async function restorePlan(parsed) {
         const hold = holder => landed(['boards'], () => holdBoard(id, holder));
         const rank = docs => step(path, docs, all => putEntries(id, all));
 
+        // Deleted since the file was written: brought back whole, by whoever held it.
+        if (now?.removed) {
+            if (now.ownerId === me) {
+                place(path, `${label} (deleted)`, 'missing', missing + 1, async () => {
+                    await landed(['boards'], () => unremoveBoard(id));
+                    await rank({ ...change.missing, ...change.different });
+                }, why);
+            }
+            continue;
+        }
+
         if (!board.authorId) {
             // What they changed on the show's board in the old app is theirs, not the show's: never by itself.
             if (parsed.oldLocal) {
@@ -354,12 +364,12 @@ export async function restorePlan(parsed) {
     const settings = Object.entries(parsed.settings ?? {}).filter(([k]) => isSettingKey(k));
     if (parsed.owner?.id === me) {
         // Each by itself: any browser that has opened the app has view settings.
-        drafts.filter(([season, doc]) => !equal(device.get('draft', season, ''), doc)).forEach(([season, doc]) => {
-            place(`draft:${season}`, `Your own draft of ${year(season)} in this browser`, device.get('draft', season, '') ? 'different' : 'missing', 1,
-                async () => {
-                    await writeOwnDraft(season, doc);
-                    if (device.problem()) throw new Error('could not be stored (is the browser full?)');
-                });
+        const held = await ownDrafts();
+        const where = repository.isExpert() ? '' : ' in this browser';
+        const blocked = ownDraftRead() ? undefined : 'could not be read from the database';
+        drafts.filter(([season, doc]) => !equal(held[season], doc)).forEach(([season, doc]) => {
+            place(`draft:${season}`, `Your own draft of ${year(season)}${where}`, held[season] ? 'different' : 'missing', 1,
+                () => restoreOwnDraft(season, doc), blocked);
         });
         const other = settings.filter(([k, v]) => typeof v === 'string' && localStorage.getItem(k) !== v);
         place('browser', 'View settings of this browser', other.some(([k]) => localStorage.getItem(k) !== null) ? 'different' : 'missing', other.length,

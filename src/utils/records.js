@@ -1,5 +1,5 @@
 /** Reading and writing the season, board and author records. */
-import { authorFields, boardFields, only, seasonFields } from '../data/fieldNames';
+import { authorFields, boardFields, isRemovedBoard, only, seasonFields } from '../data/fieldNames';
 import { isSettingKey } from './appStorage';
 import { prefixedId } from './ids';
 import { repository } from '../data/repository';
@@ -12,7 +12,8 @@ import { repository } from '../data/repository';
  */
 const READ = {
     season: (id, doc) => (doc ? { ...seasonFields.fat(doc), id } : null),
-    board: (id, doc) => (doc ? { ...boardFields.fat(doc), id } : null),
+    // A deleted board is nobody's to read: every list in the app comes through here.
+    board: (id, doc) => (doc && !isRemovedBoard(doc) ? { ...boardFields.fat(doc), id } : null),
     author: (id, doc) => (doc ? { ...authorFields.fat(doc), id } : null),
 };
 
@@ -84,6 +85,20 @@ const now = items => repository.commitNow(items).catch((err) => {
     else if (err.code === 'unavailable') why = 'The database could not be reached. Nothing was changed.';
     throw Object.assign(new Error(why), { code: err.code, unanswered: err.unanswered });
 });
+
+/** A board and its entries: together, or nothing is written. A visitor's stays in their browser. */
+export const together = items => (repository.isExpert() ? now(items) : repository.commitMany(items));
+
+/**
+ * Throws where the database cannot be reached: asked before something is cleared, so
+ * that nothing destructive is left waiting to be sent. It writes nothing.
+ */
+export const serverThere = () => (repository.isExpert()
+    ? now([{ collection: AUTHORS, id: repository.identity(), doc: {}, ifAbsent: true }])
+    : Promise.resolve());
+
+/** Takes a deleted board back into the lists. */
+export const unremoveBoard = id => patch(BOARDS_COLLECTION, boardFields, id, { removed: false });
 
 /** The label on an author whose access was taken or given back. Nothing decides by it. */
 const label = (authorId, deactivated) => (authorId ? [item(AUTHORS, authorFields, authorId, { deactivated })] : []);

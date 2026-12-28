@@ -127,6 +127,11 @@ export async function amAdmin() {
 /** Reads who is there and who is still invited, which only an expert may. */
 export const openPeople = () => Promise.all([repository.reread(AUTHORS), repository.ready(EMAIL2AUTHOR)]);
 
+/** Experts who have signed in, by name: a new board may be made for one of them. */
+export const signedInExperts = () => allOf(AUTHORS, 'author')
+    .filter(a => a.email && !a.email.endsWith('.local') && !a.deactivated)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
 export const revokedOwnerIds = () => allOf(AUTHORS, 'author').map(a => a.id).filter(ownerRevokedLocally);
 
 /** An owner with no author record, who can never be seen to be revoked. */

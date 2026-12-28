@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { listExperts, inviteExpert, revokeExpert, reinstateExpert, setAdmin, currentUser } from '../utils/auth';
+import { followAdmins, followInvites } from '../utils/people';
 
 /**
  * Who may act as an expert, and the two buttons that change it.
@@ -56,6 +57,14 @@ export default function ManageExpertsModal({ isOpen, onClose }) {
             setNotice(null);
             load();
         }
+    }, [isOpen, load]);
+
+    // Read again when the invites or admins change: a read right after one's own change
+    // can be answered by a listener that does not have it yet.
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const stops = [followInvites(load), followAdmins(load)];
+        return () => stops.forEach(stop => stop());
     }, [isOpen, load]);
 
     useEscapeKey(onClose, isOpen);

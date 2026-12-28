@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { errorsOf, example, loaded, manage, open, serve } from './helpers';
-import { board, pickBoard, more, switcher } from '../support/header';
+import { board, pickBoard, more, ownBoard, switcher } from '../support/header';
 import { inStore } from '../support/kept';
 
 /** The CSV version as somebody sees it: docs/PLAN-CSV-2026-12-25.md. */
@@ -169,6 +169,11 @@ test('an export dropped into the folder shows the same', async ({ page }) => {
 
 test('a visitor\x27s tag stays in this browser', async ({ page }) => {
     await open(page, 'scouting');
+    // The files' boards are not theirs to tag: a copy is.
+    await page.locator('.sg-row', { hasText: 'Fernando Mendoza' }).first().click();
+    await expect(page.locator('.side-panel.right-panel .scouting-tag-btn')).toHaveCount(0);
+    await page.locator('.sg-row', { hasText: 'Fernando Mendoza' }).first().click();
+    await ownBoard(page);
     const row = () => page.locator('.sg-row', { hasText: 'Fernando Mendoza' }).first();
     const avoid = () => page.locator('.side-panel.right-panel .scouting-tag-btn', { hasText: 'Avoid' });
     await row().click();

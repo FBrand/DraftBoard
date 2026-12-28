@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { setCurrentUser, isSignedIn, isExpert, canEdit, editRefusal } from '../../src/utils/permissions';
+import { asExpert } from '../support/asExpert';
 
 /**
  * A viewer is signed in, and owns nothing.
@@ -28,9 +29,10 @@ describe('an anonymous viewer', () => {
         expect(isExpert()).toBe(false);
     });
 
-    it('may still edit a board somebody else owns, because his copy is his own', () => {
+    it('changes what they made, a copy included, and no board of an expert\x27s', () => {
         setCurrentUser(viewer);
-        expect(canEdit({ ownerId: 'dan-uid', kind: 'placement' })).toBe(true);
+        expect(canEdit({ ownerId: 'dan-uid', kind: 'placement' })).toBe(false);
+        expect(canEdit({ ownerId: viewer.id, kind: 'placement', madeHere: true })).toBe(true);
     });
 
     it('may still write an evaluation', () => {
@@ -40,6 +42,8 @@ describe('an anonymous viewer', () => {
 });
 
 describe('an expert', () => {
+    asExpert();
+
     it('is an expert', () => {
         setCurrentUser(dan);
         expect(isExpert()).toBe(true);
@@ -58,10 +62,11 @@ describe('an expert', () => {
 });
 
 describe('nobody signed in', () => {
-    it('edits freely, which is the local-only app', () => {
+    it('is a visitor like any other', () => {
         setCurrentUser(null);
         expect(isSignedIn()).toBe(false);
         expect(isExpert()).toBe(false);
-        expect(canEdit({ ownerId: 'dan-uid', kind: 'placement' })).toBe(true);
+        expect(canEdit({ ownerId: 'dan-uid', kind: 'placement' })).toBe(false);
+        expect(canEdit({ kind: 'placement', madeHere: true })).toBe(true);
     });
 });

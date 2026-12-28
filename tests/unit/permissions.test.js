@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
 import { canEdit, editRefusal, setCurrentUser, isSignedIn } from '../../src/utils/permissions';
+import { asExpert } from '../support/asExpert';
 import { currentSeason, setViewedSeason } from '../../src/utils/seasons';
 import { startSeason } from '../../src/utils/seasonChange';
 import { allBoards } from '../../src/utils/boardRegistry';
@@ -27,7 +28,7 @@ beforeEach(async () => {
 
 describe('the current season', () => {
     it('allows everything', () => {
-        expect(canEdit({ kind: 'placement' })).toBe(true);
+        expect(canEdit({ kind: 'placement', madeHere: true })).toBe(true);
         expect(canEdit({ kind: 'stage' })).toBe(true);
         expect(editRefusal()).toBeNull();
     });
@@ -88,14 +89,16 @@ describe('whose board it is', () => {
 });
 
 describe('what the stores actually ask', () => {
-    it('gives a board with no owner to whoever is looking', () => {
-        // Consensus has no author and no owner — it is derived, not written.
+    it('refuses a visitor a published board, and says to copy it', () => {
         const consensus = allBoards().find(b => !b.authorId);
-        expect(canEdit({ kind: 'placement', ownerId: consensus.ownerId })).toBe(true);
+        expect(editRefusal({ kind: 'placement', ownerId: consensus.ownerId }))
+            .toMatchObject({ reason: 'published', message: expect.stringMatching(/copy it/i) });
     });
 });
 
 describe('an expert', () => {
+    asExpert();
+
     it('cannot write a board nobody holds until claiming it', () => {
         setCurrentUser({ id: 'me', isAllowed: true });
         expect(editRefusal({ kind: 'placement', ownerId: null, shared: false }).reason).toBe('unclaimed');
@@ -109,7 +112,8 @@ describe('an expert', () => {
 });
 
 describe('somebody without an account', () => {
-    it('keeps editing a board nobody holds, as their own copy', () => {
-        expect(canEdit({ kind: 'placement', ownerId: null, shared: false })).toBe(true);
+    it('edits what they made in this browser, and no other board', () => {
+        expect(canEdit({ kind: 'placement', ownerId: 'me', shared: false, madeHere: true })).toBe(true);
+        expect(canEdit({ kind: 'placement', ownerId: null, shared: false })).toBe(false);
     });
 });

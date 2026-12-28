@@ -1,25 +1,25 @@
 import { describe, it, expect } from 'vitest';
-import { gridLayout, UNRANKED_ROUND } from '../../src/utils/grouping';
+import { gridLayout } from '../../src/utils/grouping';
 
 const player = (name, position, round, tier, drafted = false) => ({ name, position, round, tier, drafted });
 const layout = (players, options) => gridLayout(players, { columnOrder: ['QB', 'CB'], isTaken: p => p.drafted, ...options });
 
 const board = [
     player('Late', 'CB', 2, 1),
-    player('Nobody', 'EDGE', null, null),
+    player('Third', 'EDGE', 3, 1),
     player('Gone', 'QB', 1, 1, true),
     player('Next', 'CB.2', 1, 2),
 ];
 
 describe('the board grid', () => {
-    it('orders columns as asked, extras last, and rows by tier with unranked at the end', () => {
+    it('orders columns as asked, extras last, and rows by tier', () => {
         const { positions, rows, rounds } = layout(board);
         expect(positions).toEqual(['QB', 'CB', 'EDGE']);
-        expect(rows.map(r => r.round)).toEqual([1, 2, null]);
+        expect(rows.map(r => r.round)).toEqual([1, 2, 3]);
         expect(rounds).toEqual([
             { round: 1, start: 2, span: 1 },
             { round: 2, start: 3, span: 1 },
-            { round: UNRANKED_ROUND, start: 4, span: 1 },
+            { round: 3, start: 4, span: 1 },
         ]);
     });
 

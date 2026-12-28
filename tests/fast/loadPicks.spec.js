@@ -30,7 +30,8 @@ test('draft: a saved file with signings in it loads back at the right pick', asy
     const next = 251;
 
     await more(page, /Reset Draft/);
-    await page.getByRole('button', { name: 'Reset draft', exact: true }).click();
+    await page.getByLabel('Back up first').uncheck();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await expect(headlineOf(page)).toContainText('#1');
     await load(page, shorter);
     await confirm(page);

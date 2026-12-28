@@ -221,8 +221,8 @@ async function wipe(project, token, { host, preview = false }) {
     };
 
     // Nothing is filed below these, so their documents are not asked.
-    const LEAVES = new Set(['players', 'authors', 'author_names', 'email2author', 'admins', 'settings', 'draft_state',
-        'maintainers', 'entries', 'rows', 'bands', 'remarks', 'stages', 'setup', 'prospects', 'prospect_edits',
+    const LEAVES = new Set(['players', 'author_names', 'email2author', 'admins', 'settings', 'draft_state',
+        'maintainers', 'drafts', 'entries', 'rows', 'bands', 'remarks', 'stages', 'setup', 'prospects', 'prospect_edits',
         'prospect_hidden', 'chart_access']);
     const found = [];
     const walk = async (parent) => {
@@ -246,9 +246,10 @@ async function wipe(project, token, { host, preview = false }) {
         .filter(d => d.path.startsWith('authors/') && d.fields.e?.stringValue?.endsWith('.local'))
         .map(d => d.path.split('/')[1]));
     const kept = ({ path }) => {
-        const [collection, id] = path.split('/');
+        // A kept profile does not keep what is filed under it.
+        const [collection, id, under] = path.split('/');
         return collection === 'email2author' || collection === 'admins'
-            || ((collection === 'authors' || collection === 'author_names') && !placeholders.has(id));
+            || ((collection === 'authors' || collection === 'author_names') && !under && !placeholders.has(id));
     };
     const doomed = found.filter(d => !kept(d));
     const targets = doomed.map(d => d.name);

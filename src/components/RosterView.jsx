@@ -4,7 +4,7 @@ import { mayPublish } from '../utils/roles';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
-import { applyRosterRows, reviewRosterRows, rosterNote, rowsFromChart } from '../utils/rosterImport';
+import { applyRosterRows, recordSigning, reviewRosterRows, rosterNote, rowsFromChart } from '../utils/rosterImport';
 import ImportModal from './ImportModal';
 import {
     loadState, saveState, defaultState, followState, followPath,
@@ -16,6 +16,7 @@ import {
 import * as faState from '../utils/faState';
 import { movePlayer, moveRow, setSpots, addRow, placeSigning, signedNotice, tidy } from '../utils/chartEdits';
 import UnrankedModal from './UnrankedModal';
+import ResetDialog from './ResetDialog';
 import DepthChartGrid from './DepthChartGrid';
 import ChartSelector from './ChartSelector';
 import ViewedChart from './ViewedChart';
@@ -26,7 +27,6 @@ import OfficialBar from './OfficialBar';
 import { openMyCharts } from '../utils/openCharts';
 import { viewedSeason } from '../utils/seasons';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
-import { recordArrival } from '../utils/playerRegistry';
 import { getSessionTeam } from '../utils/appSettings';
 import { authorById } from '../utils/people';
 import { canEdit } from '../utils/permissions';
@@ -183,7 +183,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             // the old one without keeping it lost where he came from: Diego
             // Pounds arrived from Baltimore and his card then showed no
             // previous team at all. An explicitly typed one still wins.
-            recordArrival(id, { team, previousTeam, draftYear, draftRound });
+            recordSigning(id, { team, previousTeam, draftYear, draftRound });
         }
 
         // Computed outside setState: an updater is deferred to the render
@@ -241,7 +241,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     };
 
     const applyImport = (reviewed) => {
-        history.reset(applyRosterRows(reviewed, pendingImport.layout, getSessionTeam()));
+        history.reset(applyRosterRows(reviewed, pendingImport.layout));
         setPendingImport(null);
     };
 
@@ -315,7 +315,10 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     };
 
     const handleSyncFromStages = () => {
-        const result = syncFromStages({ state, fa: faState.loadState(), draftedPlayers });
+        // Ours on this chart, which the live draft's team need not be.
+        const team = getSessionTeam();
+        const picks = draftedPlayers.map(p => (p.team ? { ...p, draftedByUs: p.team === team } : p));
+        const result = syncFromStages({ state, fa: faState.loadState(), draftedPlayers: picks });
         if (result.changed) setState(result.next);
         setToast(describeSync(result));
     };
@@ -447,7 +450,8 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                         { label: 'Import Roster CSV…', file: { accept: '.csv', onFile: handleBootstrap } },
                         { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
                         { label: 'Export Roster CSV…', onClick: handleExport },
-                        { label: 'Clear Roster…', onClick: () => setShowResetConfirm(true), tone: 'danger' },
+                        canEdit({ kind: 'stage' }) && isOwn()
+                            && { label: 'Reset Roster…', onClick: () => setShowResetConfirm(true), tone: 'danger' },
                     ]} />
                 </div>
             </div>
@@ -510,23 +514,9 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             {pasteDialog}
 
             {showResetConfirm && (
-                <ConfirmDialog
-                    title="Clear the roster?"
+                <ResetDialog title="Reset the roster?"
                     message="Empties every slot, the practice squad, injury reserve and the cut list, leaving the position rows in place to rebuild into."
-                    confirmLabel="Clear it"
-                    onConfirm={() => {
-                        // Keep the position rows: an empty depth chart with no
-                        // rows has nowhere for Sync — or you — to put anyone.
-                        history.reset({
-                            ...state,
-                            depthChart: Object.fromEntries(Object.keys(state.depthChart).map(id => [id, []])),
-                            reserve: [],
-                            cuts: [],
-                        });
-                        setShowResetConfirm(false);
-                    }}
-                    onCancel={() => setShowResetConfirm(false)}
-                />
+                    seasonId={viewedSeason()?.id} stage="roster" onClose={() => setShowResetConfirm(false)} />
             )}
 
             <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />

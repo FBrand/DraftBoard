@@ -453,13 +453,13 @@ export function readStamp(stage, seasonId) {
  * outlives the season; it is unreachable rather than wrong, and enumerating
  * scopes would mean a collection listing on every rollback.
  */
-export function removeChart(stage, seasonId, scopeId = myScope()) {
+export function removeChart(stage, seasonId, scopeId = myScope(), { keepVisibility = false } = {}) {
     if (scopeId == null) return Promise.resolve([]);
     const targets = scopeId === ALL_SCOPES
         ? [ownPaths(stage, seasonId, myScope()), ownPaths(stage, seasonId, OFFICIAL)]
         : [ownPaths(stage, seasonId, scopeId)];
     const me = myScope();
-    const unlisted = repository.isExpert() && me != null && (scopeId === ALL_SCOPES || scopeId === me)
+    const unlisted = !keepVisibility && repository.isExpert() && me != null && (scopeId === ALL_SCOPES || scopeId === me)
         ? [repository.remove(accessPath(seasonId), accessId(stage, me))] : [];
 
     return Promise.all(unlisted.concat(targets.flatMap(({ rows, bands }) => [

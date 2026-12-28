@@ -13,7 +13,8 @@ test('with another team set, its picks are its own, after a reload too', async (
     await expect(headline).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
     await draftAlone(page);
     await more(page, /Reset Draft/);
-    await page.getByRole('button', { name: 'Reset draft', exact: true }).click();
+    await page.getByLabel('Back up first').uncheck();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await expect(headline).toContainText('#1');
     await more(page, /Update Our Picks/);
     await page.locator('.modal-content textarea').fill('1');

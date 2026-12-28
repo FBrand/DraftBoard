@@ -36,7 +36,7 @@ const WORK = {
 const A_SESSION = {
     db_own_memory_v1: own(WORK),
     own_draft_s_2026: '{"on":true}',
-    draft_board_view: 'scouting',
+    athletic_matrix_url: 'https://example.com/matrix',
     session_team_v1: 'KC',
 };
 
@@ -69,6 +69,12 @@ describe('importing a session', () => {
 
         await put(trimmed);
         expect(held()).toEqual(parsed(trimmed));
+    });
+
+    it('takes an older file without which tab was open', async () => {
+        await put({ ...A_SESSION, draft_board_view: 'udfa' });
+        expect(localStorage.getItem('draft_board_view')).toBeNull();
+        stillThere();
     });
 
     it('ignores keys it does not own rather than writing whatever it is handed', async () => {

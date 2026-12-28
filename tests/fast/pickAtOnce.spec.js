@@ -12,7 +12,8 @@ test('a pick made the moment the board appears is saved', async ({ page }) => {
     await openWarm(page, 'draft');
     await draftAlone(page);
     await more(page, /Reset Draft/);
-    await page.getByRole('button', { name: 'Reset draft', exact: true }).click();
+    await page.getByLabel('Back up first').uncheck();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
     const headline = page.locator('.pick-info:visible').first();
     await expect(headline).toContainText('#1');
 

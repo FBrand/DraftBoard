@@ -56,7 +56,7 @@ export function resolveBoardPlayers(players, boardSlug, {
 
 export function mayPlace(boardId) {
     const board = boardById(boardId);
-    return !!board && canEdit({ kind: 'placement', ownerId: board.ownerId, shared: !board.authorId });
+    return !!board && canEdit({ kind: 'placement', ownerId: board.ownerId, shared: !board.authorId, madeHere: board.madeHere });
 }
 
 /** Records that this board reads him at another position than his own. */

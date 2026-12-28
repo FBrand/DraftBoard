@@ -3,10 +3,9 @@
  * was changed there, laid over the published documents it belongs to, in the
  * shape of a backup, so that it goes through the same list of places.
  */
-import { fromOldLocal, playersOf } from './oldLocal';
+import { fromOldLocal, playersOf, withParts } from './oldLocal';
 import { readLive } from '../data/everything';
 import { boardFields, seasonFields } from '../data/fieldNames';
-import { viewerLayer } from '../data/viewerLayer';
 import { repository } from '../data/repository';
 import { isPlayer } from './reviewRow';
 import { byId, rename, setFacts } from './playerRegistry';
@@ -105,7 +104,7 @@ export async function oldAsBackup(parsed, choices) {
             data.boards = { [board]: published.boards[board], ...data.boards };
             data[path] = Object.fromEntries(Object.entries(docs).map(([id, doc]) => {
                 const there = published[path]?.[id];
-                return [id, there ? viewerLayer.read(path, there, doc) : doc];
+                return [id, there ? withParts(there, doc) : doc];
             }));
         } else if (REMARKS.test(path)) {
             data[path] = Object.fromEntries(Object.entries(docs).map(([voice, doc]) => [voice, together(published[path]?.[voice], doc)]));

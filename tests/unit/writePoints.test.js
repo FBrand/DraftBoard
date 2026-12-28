@@ -22,7 +22,7 @@ const naming = kind => new RegExp(`repository\\.${WRITE}\\(\\s*(${kind})\\b|coll
 const OWNERS = [
     'src/utils/records.js', 'src/utils/playerRegistry.js', 'src/data/setupStore.js', 'src/utils/evaluations.js',
     'src/data/boardEntries.js', 'src/data/depthChartStore.js', 'src/data/docSet.js', 'src/data/holding.js',
-    'src/data/stageStore.js', 'src/data/prospectStore.js',
+    'src/data/stageStore.js', 'src/data/prospectStore.js', 'src/data/ownDraft.js',
 ];
 
 describe('one writing point per record', () => {

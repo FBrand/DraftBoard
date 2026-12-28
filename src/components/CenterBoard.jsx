@@ -3,7 +3,7 @@ import useIsMobile from '../hooks/useIsMobile';
 import BoardZoom from './BoardZoom';
 import PlayerCard from './PlayerCard';
 import { tierKey } from '../utils/boardRanking';
-import { gridLayout, roundOf, UNRANKED_ROUND } from '../utils/grouping';
+import { gridLayout } from '../utils/grouping';
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { DraggableCard, DroppableCell } from './BoardDnd';
 import { playerKey } from '../utils/playerKey';
@@ -95,14 +95,14 @@ const CenterBoard = ({ players, onAction, columnOrder = [], isFocusMode = false,
                             zIndex: 80
                         }}
                     >
-                        {rc.round === UNRANKED_ROUND ? 'UR' : rc.round < 8 ? rc.round : ''}
+                        {rc.round < 8 ? rc.round : ''}
                     </div>
                 ))}
 
                 {/* Group Rows */}
                 {rows.map((group, groupIdx) => {
                     const isLastInRound = groupIdx === rows.length - 1 ||
-                        roundOf(rows[groupIdx + 1]) !== roundOf(group);
+                        rows[groupIdx + 1].round !== group.round;
 
                     return (
                         <div key={group.key} className={`board-row ${isLastInRound ? 'round-row-end' : 'subgroup-row-end'}`}>

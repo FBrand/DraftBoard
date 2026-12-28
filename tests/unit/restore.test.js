@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 import { repository } from '../../src/data/repository';
 import { device } from '../../src/data/device';
 import { restorePlan } from '../../src/utils/restore';
+import { readOwnDraft, writeOwnDraft } from '../../src/data/ownDraft';
 
 // Node has no IndexedDB; the saved copy of earlier exports is a second one.
 const saved = vi.hoisted(() => ({ copy: null }));
@@ -69,14 +70,14 @@ describe('what a restore offers', () => {
 
         await device.put('draft', 's_2', '', { on: true });
         await offered['draft:s_1:missing'].apply();
-        expect(device.get('draft', 's_1', '')).toMatchObject({ on: true });
+        expect(readOwnDraft('s_1')).toMatchObject({ on: true });
         expect(device.get('draft', 's_2', ''), 'another season\x27s draft is left alone').toEqual({ on: true });
         expect(localStorage.getItem('session_team_v1')).toBe('LV');
         await offered['browser:different'].apply();
         expect(localStorage.getItem('session_team_v1')).toBe('KC');
-        expect(device.get('draft', 's_1', '')).toMatchObject({ on: true });
+        expect(readOwnDraft('s_1')).toMatchObject({ on: true });
 
-        await device.put('draft', 's_1', '', { on: false });
+        await writeOwnDraft('s_1', { on: false });
         expect((await places(parsed))['draft:s_1:different']).toMatchObject({ on: false });
         expect(await places({ ...parsed, owner: { id: 'somebody' } })).toEqual({});
     });

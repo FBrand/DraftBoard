@@ -21,8 +21,11 @@ export function bindSettings(next) {
     settingsChanged();
 }
 
+/** The store's own value, never this browser's copy. */
+export const readShared = key => source?.get(key);
+
 export function readSetting(key) {
-    const shared = source?.get(key);
+    const shared = readShared(key);
     if (shared !== undefined && shared !== null) return shared;
     try { return localStorage.getItem(key); } catch { return null; }
 }

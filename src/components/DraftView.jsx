@@ -9,7 +9,8 @@ import RightPanel from './RightPanel';
 import BottomPanel from './BottomPanel';
 import PicksModal from './PicksModal';
 import UnrankedModal from './UnrankedModal';
-import { ConfirmDialog } from './Dialogs';
+import ResetDialog from './ResetDialog';
+import { draftQuestion } from '../utils/reset';
 import ImportModal from './ImportModal';
 import { picksFrom, reviewPickRows } from '../utils/picksImport';
 import { draftYear } from '../utils/appSettings';
@@ -27,10 +28,10 @@ import { readCsvFile } from '../utils/csvFile';
 export default function DraftView({
     players, ourPicksLeft, draftedPlayers, yourPicks, currentPick,
     draftPlayer, updateOurPicks,
-    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs,
+    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs, boardId,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const tagFor = usePlayerTags();
+    const tagFor = usePlayerTags(boardId);
     const [isUnrankedModalOpen, setIsUnrankedModalOpen] = useState(false);
     // The board is editable during a draft for the same reason Scouting's is:
     // a player rises on Friday night and the board has to say so before you
@@ -202,13 +203,8 @@ export default function DraftView({
             <Toast message={hint} onDismiss={dismissHint} />
 
             {confirmReset && (
-                <ConfirmDialog
-                    title="Reset the draft?"
-                    message={`This clears the pick from ${draftedPlayers.length} ${draftedPlayers.length === 1 ? 'player' : 'players'}. It cannot be undone.`}
-                    confirmLabel="Reset draft"
-                    onConfirm={() => { resetDraft(); setConfirmReset(false); }}
-                    onCancel={() => setConfirmReset(false)}
-                />
+                <ResetDialog title="Reset the draft?" message={draftQuestion(draftedPlayers)}
+                    onReset={resetDraft} onClose={() => setConfirmReset(false)} />
             )}
 
             {/* Prefilled with the clicked player, post-draft only. */}

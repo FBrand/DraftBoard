@@ -61,6 +61,11 @@ describe('the maintainer', () => {
         });
         await assertFails(setDoc(entry('dan'), { r: 1 }));
         await assertFails(setDoc(official('dan'), { l: 'QB' }));
+        // Removing it goes with a scrapped season, not with an unheld role.
+        await assertFails(deleteDoc(official('ryan')));
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'seasons/s_1'), { y: 2026, t: 'scrapped' });
+        });
         await assertSucceeds(deleteDoc(official('ryan')));
     });
 

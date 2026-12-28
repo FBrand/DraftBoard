@@ -89,7 +89,7 @@ export function saveState(boardId, state) {
     // on each control, because one forgotten button is all it takes and this is
     // the single door every change goes through.
     const held = boardById(boardId);
-    if (!canEdit({ kind: 'placement', ownerId: held?.ownerId, shared: !held?.authorId })) return;
+    if (!canEdit({ kind: 'placement', ownerId: held?.ownerId, shared: !held?.authorId, madeHere: held?.madeHere })) return;
 
     // One document per player, and only the ones that moved — see
     // data/boardEntries.js. The board-level "seeded" flag is a fact about the

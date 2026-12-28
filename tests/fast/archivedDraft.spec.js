@@ -44,7 +44,7 @@ test('last season\'s draft cannot be undone, added to or reset from the next one
     const reset = page.locator('[role="menuitem"], .app-menu-item').filter({ hasText: /Reset Draft/ });
     if (await reset.count() && await reset.first().isEnabled()) {
         await reset.first().click();
-        const confirm = page.getByRole('button', { name: 'Reset draft', exact: true });
+        const confirm = page.getByRole('button', { name: 'Reset', exact: true });
         if (await confirm.count()) await confirm.click();
     }
     await page.waitForTimeout(1200);

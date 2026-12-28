@@ -28,12 +28,14 @@
  * written by a person, and inventing somebody called Consensus to own it would
  * make "who said this" a lie.
  */
-import { AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR, SEASONS, SETTINGS, allOf, newId, oneOf, write } from './records';
+import { AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR, SEASONS, SETTINGS, allOf, item, newId, oneOf, together, write } from './records';
 import { MAINTAINERS } from '../data/holding';
-import { authorFields, boardFields } from '../data/fieldNames';
+import { boardFields } from '../data/fieldNames';
 import { currentSeason, listSeasons, showSeason, viewedSeason, workingSeason } from './seasons';
 import { openPeople, ownerRevokedLocally, revokedOwnerIds, unknownOwner } from './people';
 import { repository } from '../data/repository';
+import { asStored, entriesPath, entryItems, openBoardEntries, saidOn } from '../data/boardEntries';
+import { markSeason } from './seasonPlayers';
 
 /**
  * The queries that together answer "which boards may I see": the rules let
@@ -195,39 +197,40 @@ export function setBoardVisibility(id, visibility) {
     return true;
 }
 
-export async function createBoard({ label, authorName = '', ownerId = null, visibility } = {}) {
+// A transaction takes 500 writes, and the board is one of them.
+const MOST_ENTRIES = 499;
+
+/**
+ * A new board, filled from another (`copyOf`), from reviewed rows (`entries`) or
+ * not at all. An expert's is for the author named, held by them where that is the
+ * expert, else by nobody; without one it is the shared board. A visitor's is
+ * their own.
+ */
+export async function createBoard({ label, authorId = null, visibility, copyOf = null, entries = [] } = {}) {
     const name = String(label ?? '').trim();
     if (!name) return null;
 
     const season = currentSeason();
     if (!season) return null;
 
-    let authorId = null;
-    const author = String(authorName ?? '').trim();
-    if (author) {
-        const existing = allOf(AUTHORS, 'author').find(
-            a => a.name.toLowerCase() === author.toLowerCase(),
-        );
-        if (existing) authorId = existing.id;
-        else {
-            // The ADAPTER decides an author's id, because only the backend
-            // knows what one is. On Firebase an author IS the signed-in
-            // person, so this is his uid and the record he already has —
-            // which is why the write below only fills one in if it is
-            // genuinely absent, rather than renaming him to whatever was
-            // typed into this form. Locally there is no auth and an author
-            // is a display label, so it is a fresh opaque id and several can
-            // coexist.
-            authorId = repository.newAuthorId(
-                new Set(repository.all(AUTHORS).map(a => a.id)),
-            ) ?? newId('a');
-            if (!oneOf(AUTHORS, 'author', authorId)) {
-                await write(AUTHORS, authorFields, { id: authorId, name: author });
-            }
-        }
+    const expert = repository.isExpert();
+    const me = repository.identity();
+    if (!expert && !me) throw new Error('The app is not ready yet. Try again in a moment.');
+    const author = expert ? authorId : me;
+
+    let filled = asStored(entries);
+    if (copyOf) {
+        await openBoardEntries([copyOf]);
+        if (repository.loadFailed(entriesPath(copyOf))) throw new Error('That board could not be read. Nothing was changed.');
+        filled = saidOn(copyOf);
+    }
+    const count = Object.keys(filled).length;
+    if (expert && count > MOST_ENTRIES) {
+        throw new Error(`A new board can take ${MOST_ENTRIES} players with a place or a tag, and this has ${count}. Nothing was changed.`);
     }
 
-    const taken = new Set(allOf(BOARDS_COLLECTION, 'board').map(b => b.slug));
+    // Deleted ones keep theirs: a restore brings one back.
+    const taken = new Set(Object.values(repository.docs(BOARDS_COLLECTION) ?? {}).map(doc => boardFields.fat(doc).slug));
     const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'board';
     let slug = base;
     for (let n = 2; taken.has(slug); n += 1) slug = `${base}-${n}`;
@@ -236,8 +239,8 @@ export async function createBoard({ label, authorName = '', ownerId = null, visi
         id: newId('b'),
         slug,
         label: name,
-        authorId,
-        ownerId: ownerId ?? null,
+        authorId: author,
+        ownerId: author && author === me ? me : null,
         // A personal board defaults to expert-only: scouting runs
         // August-March, and a board is work in progress for most of that —
         // public is the deliberate, later exception, not the default. A
@@ -246,16 +249,43 @@ export async function createBoard({ label, authorName = '', ownerId = null, visi
         // server-side (boardVisible()'s `a == null` short-circuit), this is
         // just so the stored value reads truthfully rather than relying on
         // a reader to know the override exists.
-        visibility: visibility ?? (authorId ? 'expert' : 'public'),
+        visibility: visibility ?? (author ? 'expert' : 'public'),
         seasonId: season.id,
-        ...(repository.isExpert() ? {} : { madeHere: true }),
-        // Boards made in the app have no file behind them — they are seeded
-        // from whatever is imported into them, or start empty.
+        ...(expert ? {} : { madeHere: true }),
+        ...(count ? { entriesStampedAt: Date.now() } : {}),
         order: listBoards(season.id, { all: true }).length,
         createdAt: new Date().toISOString(),
     };
-    await write(BOARDS_COLLECTION, boardFields, board);
+    const { id, ...fields } = board;
+    await together([item(BOARDS_COLLECTION, boardFields, id, fields), ...entryItems(id, filled)]);
+    // Whoever a board holds is in its season's pool.
+    markSeason(Object.keys(filled), season.id, { cast: true });
     return board;
+}
+
+/** Whether a board is this person's own to delete: theirs by authorship, and held by them. */
+export const isOwnBoard = board => !!board?.authorId
+    && board.authorId === repository.identity() && board.ownerId === repository.identity();
+
+/**
+ * Deletes a board of one's own: its entries go and its record is marked, so that no
+ * list shows it. Done with the database answering, or not at all.
+ *
+ * @returns {Promise<boolean>} false where it is not theirs to delete
+ */
+export async function deleteBoard(id) {
+    const board = boardById(id);
+    if (!isOwnBoard(board)) return false;
+    const path = entriesPath(id);
+    // What is there now, not what this page last saw.
+    await repository.reread(path);
+    if (repository.loadFailed(path)) throw new Error('The board could not be read. Nothing was changed.');
+    const gone = entryItems(id, Object.fromEntries(Object.keys(repository.docs(path) ?? {}).map(player => [player, null])));
+    const mark = item(BOARDS_COLLECTION, boardFields, id, { removed: true, entriesStampedAt: Date.now() });
+    // The mark goes first: should a later part fail, the board is already out of the lists.
+    await together([mark, ...gone.slice(0, MOST_ENTRIES)]);
+    for (let i = MOST_ENTRIES; i < gone.length; i += MOST_ENTRIES) await together(gone.slice(i, i + MOST_ENTRIES));
+    return true;
 }
 
 /**
@@ -263,8 +293,7 @@ export async function createBoard({ label, authorName = '', ownerId = null, visi
  * guard for a "new consensus"-style action, so it offers/succeeds at most
  * once per season. Not specific to the literal consensus slug: ANY board
  * with no author is this kind, on purpose (see the file header) — this just
- * stops a second one being made by the guarded action, not by hand via
- * CreateBoardModal's own blank-author field, which stays general on purpose.
+ * stops a second one being made by the guarded action.
  */
 export function hasSharedBoard(seasonId = currentSeason()?.id) {
     return listBoards(seasonId, { all: true }).some(b => !b.authorId);

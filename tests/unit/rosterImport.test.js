@@ -24,22 +24,23 @@ describe('importing a roster list', () => {
     });
 
     it('creates the new ones on confirmation and places everybody', () => {
-        const state = applyRosterRows(reviewRosterRows(rows(), 'KC'), layout, 'KC');
+        const state = applyRosterRows(reviewRosterRows(rows(), 'KC'), layout);
         const [known, made] = state.depthChart['O-QB-0'];
         expect(known).toMatchObject({ name: 'Known Man', playerId: 'p_known', arrival: '24/1', zone: '53' });
-        expect(byId(made.playerId)).toMatchObject({ name: 'New Man', team: 'KC', previousTeam: 'DEN' });
+        expect(byId(made.playerId)).toMatchObject({ name: 'New Man', previousTeam: 'DEN' });
+        expect(byId(made.playerId).team ?? null).toBeNull();
         expect(loadRegistry()).toHaveLength(2);
     });
 
     it('takes the draft year from the arrival where the file gives none', () => {
-        const state = applyRosterRows(reviewRosterRows(parseRosterList('name,spot,arrival\nRookie,QB,UDFA'), 'KC'), layout, 'KC');
+        const state = applyRosterRows(reviewRosterRows(parseRosterList('name,spot,arrival\nRookie,QB,UDFA'), 'KC'), layout);
         expect(byId(state.depthChart['O-QB-0'][0].playerId)).toMatchObject({ isUdfa: true, draftYear: expect.any(Number) });
     });
 
     it('stores a position and school the record leaves blank, and overwrites neither', () => {
         repository.set(PLAYERS, 'p_blank', playerFields.lean({ name: 'Blank Man', position: '', aliases: [], hidden: false }));
         const file = 'id,name,position,school,spot\np_blank,Blank Man,IOL,Tennessee,QB\np_known,Known Man,WR,Iowa,QB';
-        applyRosterRows(reviewRosterRows(parseRosterList(file), 'KC'), layout, 'KC');
+        applyRosterRows(reviewRosterRows(parseRosterList(file), 'KC'), layout);
 
         expect(byId('p_blank')).toMatchObject({ position: 'IOL', school: 'Tennessee' });
         expect(byId('p_known').position).toBe('QB');
@@ -47,18 +48,18 @@ describe('importing a roster list', () => {
 
     it('brings a chart back the way it went out: rows, spot counts, who stands where', () => {
         const two = { offense: [{ id: 'O-QB-0', label: 'QB', slots53: 2 }], defense: [{ id: 'D-CB-0', label: 'CB.L', slots53: 3 }] };
-        const out = applyRosterRows(reviewRosterRows(rows(), null), two, null);
+        const out = applyRosterRows(reviewRosterRows(rows(), null), two);
         const file = formatRosterList(out);
-        const back = applyRosterRows(reviewRosterRows(parseRosterList(file), null), two, null);
+        const back = applyRosterRows(reviewRosterRows(parseRosterList(file), null), two);
         const seen = state => [state.positionConfig, Object.fromEntries(Object.entries(state.depthChart)
             .map(([row, slots]) => [row, slots.map(s => (s ? [s.name, s.zone, s.playerId] : null))]))];
         expect(seen(back)).toEqual(seen(out));
         expect(back.depthChart['O-QB-0'].filter(Boolean)).toHaveLength(2);
     });
 
-    it('does not say a candidate came from the club he is at', () => {
+    it('changes no club, and does not say he came from the one he is at', () => {
         repository.set(PLAYERS, 'p_known', playerFields.lean({ name: 'Known Man', position: 'QB', team: 'LV', aliases: [], hidden: false }));
-        applyRosterRows(reviewRosterRows(parseRosterList('id,name,spot\np_known,Known Man,QB'), 'KC'), layout, null);
+        applyRosterRows(reviewRosterRows(parseRosterList('id,name,spot\np_known,Known Man,QB'), 'KC'), layout);
 
         expect(byId('p_known')).toMatchObject({ team: 'LV' });
         expect(byId('p_known').previousTeam ?? null).toBeNull();
@@ -79,9 +80,9 @@ describe('importing a roster list', () => {
         ]);
     });
 
-    it('does not give a candidate a club', () => {
+    it('gives a new player no club', () => {
         const reviewed = reviewRosterRows(rows(), 'KC');
-        const state = applyRosterRows(reviewed.map(r => ({ ...r, review: choose(r.review, NEW) })), layout, null);
+        const state = applyRosterRows(reviewed.map(r => ({ ...r, review: choose(r.review, NEW) })), layout);
         expect(byId(state.depthChart['O-QB-0'][1].playerId).team ?? null).toBeNull();
     });
 });

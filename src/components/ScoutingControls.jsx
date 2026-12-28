@@ -26,7 +26,7 @@ import { NUMBER_FIELDS, LIST_FIELDS } from './card/fields';
 // changes — the caller renders this with `key={player.name}` so React
 // remounts it on selection change rather than syncing state via an effect
 // (see https://react.dev/learn/you-might-not-need-an-effect).
-export default function ScoutingControls({ player, entry, onChange, onClose, boardLabel, onPrevBoard, onNextBoard, variant = 'panel', readOnly = false, allVoiceNotes, onPlayerSave, onPlayerDelete, onEntryChange, onBoardPosition, remarks = [], seasons = [], onAddRemark, onRemoveRemark }) {
+export default function ScoutingControls({ player, entry, onChange, onClose, boardLabel, onPrevBoard, onNextBoard, variant = 'panel', readOnly = false, allVoiceNotes, onPlayerSave, onPlayerDelete, onEntryChange, onBoardPosition, remarks = [], seasons = [], onAddRemark, onRemoveRemark, remarksOpen = false }) {
     const playerId = player?.id ?? null;
     // Total Rank, Position Rank and Round.Group are the board's own
     // parameters, so they show the player's current values rather than blank
@@ -182,7 +182,8 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // clicking the obvious one unlocked the facts and left the evaluations
     // stubbornly read-only. Whichever is showing now unlocks the whole card.
     const cardEditing = editingBase || editingOpinions;
-    const canWriteRemarks = !!onAddRemark && (!readOnly || cardEditing);
+    // Remarks are the person's and not the board's: `remarksOpen` keeps them writable on a locked one.
+    const canWriteRemarks = !!onAddRemark && (remarksOpen || !readOnly || cardEditing);
     // Only when there is no base pencil to do the job — two identical ✎
     // glyphs governing different halves of one card is how this went wrong
     // the first time.
@@ -194,7 +195,9 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // them and they say nothing about whether anyone has looked at this player.
     // Read-only cards pull remarks from every board, so "nothing here yet"
     // has to account for all of them, not just the one being paged to.
-    const anyVoiceHasNotes = (allVoiceNotes ?? []).some(b => b.remarks?.length);
+    // A screen that passes no voices still has your own to show on a card one only reads.
+    const voices = allVoiceNotes ?? [{ voiceId: myVoice(), label: 'You', remarks }];
+    const anyVoiceHasNotes = voices.some(b => b.remarks?.length);
 
     const hasAnyContent = !!(
         anyVoiceHasNotes || (entry && (
@@ -248,7 +251,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
                     editable whenever there is a handler, whatever the opinion
                     lock is doing. Without a handler they stay a read-only
                     summary of what every board has said. */}
-                {!canWriteRemarks ? <VoiceNotes voices={allVoiceNotes} seasons={seasons} /> : LIST_FIELDS.map(f => (
+                {!canWriteRemarks ? <VoiceNotes voices={voices} seasons={seasons} /> : LIST_FIELDS.map(f => (
                     <RemarkList
                         key={f.kind}
                         kind={f.kind}
@@ -281,7 +284,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
                     said about him, is not something a card you opened to read
                     should offer. */}
                 {canEditBase && (!readOnly || cardEditing) && (
-                    <Admin player={player} remarks={remarks} commit={commit} canClear={!!(onEntryChange || onChange)}
+                    <Admin player={player} remarks={remarks} commit={commit} canClear={!!(readOnly ? onEntryChange : onChange)}
                         onRemoveRemark={onRemoveRemark} onPlayerDelete={onPlayerDelete} />
                 )}
 

@@ -15,6 +15,7 @@ import { test } from '@playwright/test';
 import {
     expect, TABS, openWarm, openCold, gotoTab, slotNames, dragTo, trackErrors, closeCardModal,
 } from './helpers';
+import { openMore, ownBoard, pickPersonal } from '../support/header';
 // The store's own rename, so an assertion about a stored document cannot
 // drift from how the document is actually written.
 import { playerFields } from '../../src/data/fieldNames.js';
@@ -128,15 +129,16 @@ test.describe('routing', () => {
  */
 test('scouting: menus, settings, adding a player and exporting the board', async ({ page }) => {
     await openWarm(page, 'scouting');
+    await ownBoard(page);
     await test.step('Escape closes an overlay, and menus escape their clipping parents', async () => {
         // The menu lives in a portal because .scouting-layout clips it.
-        await page.locator('.top-panel .app-menu-trigger').click();
+        await openMore(page);
         const menu = page.locator('.app-menu-list');
         await expect(menu).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(menu).toBeHidden();
 
-        await page.locator('.top-panel .app-menu-trigger').click();
+        await openMore(page);
         await expect(menu).toBeVisible();
         // Clicking away closes it too.
         await page.locator('body').click({ position: { x: 5, y: 400 } });
@@ -144,7 +146,7 @@ test('scouting: menus, settings, adding a player and exporting the board', async
     });
 
     await test.step('a non-http matrix link is refused', async () => {
-        await page.locator('.top-panel .app-menu-trigger').click();
+        await openMore(page);
         await page.getByRole('menuitem', { name: /Settings/i }).click();
 
         const modal = page.locator('.app-settings');
@@ -230,7 +232,7 @@ test('scouting: menus, settings, adding a player and exporting the board', async
         await closeCardModal(page);
 
         const download = page.waitForEvent('download');
-        await page.locator('.top-panel .app-menu-trigger').click();
+        await openMore(page);
         await page.getByRole('menuitem', { name: /Export Board CSV/i }).click();
         const file = await download;
         const text = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
@@ -387,6 +389,7 @@ test.describe('drag and drop', () => {
         // The ranking column is what reorders; the grouped list beside it is a
         // reading surface and deliberately does not drag. The whole ROW is the
         // drag handle — there used to be a ⠿ grip, which nobody aimed at.
+        await ownBoard(page);
         await page.waitForSelector('.scouting-rank-row', { timeout: 45_000 });
 
         const names = () => page.$$eval('.left-panel .scouting-rank-card',
@@ -408,7 +411,7 @@ test.describe('drag and drop', () => {
 test.describe('undo', () => {
     test('each stage undoes its own work, not the stage you were on before', async ({ page }) => {
         await openWarm(page, 'scouting');
-        await page.waitForSelector('.sg-row', { timeout: 30_000 });
+        await ownBoard(page);
 
         // The scouting half of this reorders the ranking column, which
         // useScoutingLayout drops at narrow widths — see the reorder spec.
@@ -416,25 +419,26 @@ test.describe('undo', () => {
             'the ranking column is not rendered at this width');
 
         const order = () => page.locator('.scouting-rank-row .rank-name, .scouting-rank-row').allInnerTexts();
-        const consensusBefore = await order();
+        const before = await order();
 
-        // Move somebody on Consensus.
+        // Move somebody on the board of one's own.
         const rows = page.locator('.scouting-rank-row');
         await dragTo(page, rows.nth(0), rows.nth(3));
-        await expect.poll(order).not.toEqual(consensusBefore);
+        await expect.poll(order).not.toEqual(before);
 
         // Switch analyst. His board is untouched, so there is nothing for HIM
         // to undo — and the button says so. A shared history would offer to
         // undo a move made on somebody else's board.
-        await pickBoard(page, 'Dan');
+        await pickBoard(page, 'Consensus');
         await expect(page.getByRole('button', { name: /Undo/i }).first()).toBeDisabled();
 
-        // And Consensus still holds the move, waiting for its own undo.
-        await pickBoard(page, 'Consensus');
+        // And the own board still holds the move, waiting for its own undo.
+        // With four boards the personal ones are in a menu.
+        await pickPersonal(page, 'Mine');
         await expect(page.getByRole('button', { name: /Undo/i }).first()).toBeEnabled();
-        await expect.poll(order).not.toEqual(consensusBefore);
+        await expect.poll(order).not.toEqual(before);
         await page.getByRole('button', { name: /Undo/i }).first().click();
-        await expect.poll(order).toEqual(consensusBefore);
+        await expect.poll(order).toEqual(before);
     });
 
     test('free agency undoes an added candidate', async ({ page }) => {

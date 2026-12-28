@@ -32,7 +32,7 @@ const entriesPerBoard = (page) => inStore(page, () => {
     return out;
 });
 
-test('scouting: a new empty board carries every player, unranked, without a reload', async ({ page }) => {
+test('a new empty board carries every player unranked, in Scouting only, without a reload', async ({ page }) => {
     await openWarm(page, 'scouting', { full: true });
     await page.waitForSelector('.sg-row', { timeout: 45_000 });
 
@@ -72,4 +72,17 @@ test('scouting: a new empty board carries every player, unranked, without a relo
         .toBeGreaterThan(100);
     const reloaded = await rows(page);
     expect(reloaded.unranked).toBe(reloaded.total);
+
+    // Nobody unranked is on a draft board or in its list.
+    for (const [tab, screen] of [['Draft Board', '.left-panel'], ['UDFA', '.udfa-signed-panel']]) {
+        await page.locator('.view-tabbar').getByRole('button', { name: new RegExp(tab) }).click();
+        // Attached: a phone keeps the panel folded away.
+        await expect(page.locator(screen)).toBeAttached();
+        await expect(page.locator('.board-grid')).toBeVisible();
+        await expect(page.locator('.board-grid .player-card, .left-panel .player-card')).toHaveCount(0);
+    }
+    // While a ranked board has its players there.
+    await page.goto('/?view=draft&board=consensus');
+    await expect.poll(() => page.locator('.board-grid .player-card').count(), { timeout: 45_000 }).toBeGreaterThan(100);
+    await expect(page.locator('.board-grid')).not.toContainText('UR');
 });

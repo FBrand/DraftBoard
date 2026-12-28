@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    NEW_DRAFT, isTaken, makePick, swapPick, sign, undoLatest, reset, importPicks,
+    NEW_DRAFT, isTaken, makePick, swapPick, sign, undoLatest, resetPicks, resetSignings, importPicks,
 } from '../../src/utils/draftMoves';
 
 const al = { id: 'p_al', name: 'Al Ray', position: 'QB', school: 'X' };
@@ -38,9 +38,12 @@ describe('a pick', () => {
         expect(undoLatest(back)).toBe(back);
     });
 
-    it('goes with a reset, which returns every pick we used', () => {
-        const made = makePick(at({ ourPicksLeft: [1, 40] }), al, 'p_al', 'KC').state;
-        expect(reset(made)).toMatchObject({ drafted: [], ourPicksLeft: [1, 40], currentPick: 1 });
+    it('goes with a reset, which returns every pick we used and keeps the signings', () => {
+        const made = sign(makePick(at({ ourPicksLeft: [1, 40] }), al, 'p_al', 'KC').state, [{ ...bo, playerId: 'p_bo' }], 'KC').state;
+        expect(resetPicks(made)).toMatchObject({ ourPicksLeft: [1, 40], currentPick: 1 });
+        expect(resetPicks(made).drafted.map(p => p.playerId)).toEqual(['p_bo']);
+        expect(resetSignings(made).drafted.map(p => p.playerId)).toEqual(['p_al']);
+        expect(resetSignings(made).currentPick).toBe(2);
     });
 });
 

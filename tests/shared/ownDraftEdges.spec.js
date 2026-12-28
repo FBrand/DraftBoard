@@ -1,5 +1,5 @@
 import { collection, doc, patch, put, putAll } from './emulator.mjs';
-import { test, expect, open, loaded, pick } from './harness';
+import { test, expect, open, loaded, pick, signIn } from './harness';
 import { more } from '../support/header';
 
 /** Following and drafting alone, where the two could get mixed up. */
@@ -50,4 +50,62 @@ test('whoever holds the lead leads after a reload, whatever they did alone befor
     await expect(page.locator('.lead-control')).toContainText('You are leading');
     await pick(page);
     await expect.poll(async () => (await doc(`draft_state/${season}`)).value.currentPick).toBe(2);
+});
+
+// X (L): stays until there is a backend with a sign-in and no database.
+test('an expert\'s own draft is there in a second browser, and two open pages keep both picks', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const email = 'two@example.com';
+    const { page: laptop, uid } = await open(browser, { email });
+    await alone(laptop);
+    await pick(laptop);
+    await expect(onTheClock(laptop)).toContainText('#2');
+    const stored = async () => (await doc(`authors/${uid}/drafts/${season}`))?.draftedPlayers?.map(p => p.pickNumber);
+    await expect.poll(stored).toEqual([1]);
+
+    const { page: tablet } = await open(browser, { email });
+    await expect(onTheClock(tablet)).toContainText('#2');
+    await pick(tablet);
+    await expect(onTheClock(laptop)).toContainText('#3', { timeout: 30_000 });
+    await pick(laptop);
+    await expect(onTheClock(tablet)).toContainText('#4', { timeout: 30_000 });
+    await expect.poll(stored).toEqual([1, 2, 3]);
+});
+
+// X (L): stays until there is a backend with a sign-in and no database.
+test('an old copy of the own draft in the browser cannot be picked on before the session is back', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const email = 'late@example.com';
+    const { page } = await open(browser);
+    await alone(page);
+    await pick(page);
+    await expect(onTheClock(page)).toContainText('#2');
+    const uid = await signIn(page, email);
+    const stored = `authors/${uid}/drafts/${season}`;
+    await expect.poll(async () => (await doc(stored))?.currentPick).toBe(2);
+    // Drafted on elsewhere since: the browser's copy is the old one now.
+    await patch(stored, { currentPick: 5 });
+
+    // The sign-inx27s own write is held back before it starts: until it answers, the check has not ended.
+    let held = 0, release;
+    const released = new Promise(done => { release = done; });
+    await page.route(/documents:batchGet/, async (route) => {
+        held += 1;
+        if (held === 1) await released;
+        await route.continue();
+    });
+    await page.reload();
+    await loaded(page);
+    await expect.poll(() => held).toBeGreaterThan(0);
+    await page.waitForTimeout(1000);
+    const shown = await onTheClock(page).innerText();
+    await pick(page);
+    await page.waitForTimeout(1000);
+    expect(await onTheClock(page).innerText()).toBe(shown);
+    expect((await doc(stored)).currentPick).toBe(5);
+    release();
+
+    await loaded(page, email);
+    await expect(onTheClock(page)).toContainText('#5');
+    expect((await doc(stored)).currentPick).toBe(5);
 });

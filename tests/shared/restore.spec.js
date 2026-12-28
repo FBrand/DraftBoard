@@ -7,29 +7,18 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { collection, doc, put } from './emulator.mjs';
 import { test, expect, open, loaded } from './harness';
 import { answerReview } from '../support/review';
-import { more, pickBoard } from '../support/header';
+import { downloadBackup, importBackup, more, pickBoard } from '../support/header';
 
 const DAN = 'b_2026_dan';
 const SHARED = 'b_consensus_s_2026';
 
-const manage = async (page, item) => {
-    await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-    await page.getByRole('menuitem', { name: item }).click();
-};
-
 const exported = async (page) => {
-    const download = page.waitForEvent('download', { timeout: 90_000 });
-    await manage(page, 'Export Full Session…');
-    const file = test.info().outputPath('backup.json');
-    await (await download).saveAs(file);
-    return file;
+    return downloadBackup(page, test.info().outputPath('backup.json'));
 };
 
 /** Reads the file in and returns the list of places. `asked`: what comes before it. */
 const offered = async (page, file, asked = async () => {}) => {
-    const chooser = page.waitForEvent('filechooser');
-    await manage(page, 'Import Full Session…');
-    await (await chooser).setFiles(file);
+    await importBackup(page, file);
     await asked(page);
     const dialog = page.locator('.restore-dialog');
     await expect(dialog.getByRole('button', { name: 'Restore ticked' })).toBeVisible();

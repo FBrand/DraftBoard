@@ -11,8 +11,8 @@ test('scouting: creating a board from a CSV reviews every row before writing', a
     await page.waitForSelector('.sg-row', { timeout: 45_000 });
 
     const csv = [
-        'group,name,position',
-        '1.1,Fernando Mendoza,QB',
+        'group,name,position,evaluation',
+        '1.1,Fernando Mendoza,QB,• Said in the file',
         // His record says EDGE; this board has him inside.
         '1.2,Arvell Reese,DL',
         '2.1,Completely Unknown Person,WR',
@@ -22,6 +22,7 @@ test('scouting: creating a board from a CSV reviews every row before writing', a
     await page.locator('button').filter({ hasText: /^More/ }).first().click();
     await page.locator('[role="menuitem"], .app-menu-item').filter({ hasText: /New Board/i }).first().click();
     await page.locator('.modal-overlay input.text-input, [role="dialog"] input').first().fill('Summary Test');
+    await page.getByLabel('Start From').selectOption('csv');
     await page.locator('.modal-overlay input[type="file"], [role="dialog"] input[type="file"]')
         .first().setInputFiles({ name: 'board.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await page.locator('button').filter({ hasText: /^Create Board$/ }).first().click();
@@ -46,4 +47,10 @@ test('scouting: creating a board from a CSV reviews every row before writing', a
         return Object.keys(JSON.parse(localStorage.getItem(`db_boards/${board}/entries`))).length;
     });
     expect(placed).toBe(3);
+
+    // What the file says about a player is on him once the board is there.
+    const remarks = () => inStore(page, () => Object.keys(localStorage)
+        .filter(k => /^db_evaluations\/.+\/remarks$/.test(k))
+        .map(k => localStorage.getItem(k)).join(''));
+    await expect.poll(remarks).toContain('Said in the file');
 });

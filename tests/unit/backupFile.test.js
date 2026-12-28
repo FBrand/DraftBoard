@@ -5,6 +5,7 @@ import { backupFile } from '../../src/utils/backupFile';
 import { backupCopy } from '../../src/data/backupCopy';
 import { backToLive, keepFileData, restorable } from '../../src/data/restored';
 import { importSession, leftOut } from '../../src/utils/appSession';
+import { readOwnDraft } from '../../src/data/ownDraft';
 
 let who = 'me', expert = false, real;
 beforeAll(() => {
@@ -47,6 +48,20 @@ describe('the backup file', () => {
         expect(file.settings.session_team_v1).toBe('KC');
         expect(file.missing).toEqual([]);
         expect(JSON.stringify(file)).not.toMatch(/mine:|db_own/);
+    });
+
+    it('takes an expert\x27s drafts from the database, and one only this browser has', async () => {
+        expert = true;
+        await repository.ready('authors/me/drafts');
+        await repository.set('authors/me/drafts', 's_1', { on: true, currentPick: 9 });
+        await device.put('draft', 's_1', '', { on: true, currentPick: 2 });
+        await device.put('draft', 's_2', '', { on: false });
+        // Considered for the database already, and since removed there.
+        await device.put('draft', 's_3', '', { on: false });
+        await device.put('draftTaken', 's_3', 'me', true);
+
+        expect(JSON.parse(await backupFile()).drafts)
+            .toEqual({ s_1: { on: true, currentPick: 9 }, s_2: { on: false } });
     });
 
     it('neither reads nor writes the saved copy while a file\x27s data is shown, and keeps its date', async () => {
@@ -104,7 +119,9 @@ describe('the backup file', () => {
         await importSession(file);
         expect(holds('mine')).toEqual({});
         expect(holds('restored')).toEqual({});
-        expect(holds('draft')).toEqual({ s_1: { on: true } });
+        // The expert's draft is the database's now; the browser's copy stays.
+        expect(readOwnDraft('s_1')).toMatchObject({ on: true });
+        expect(holds('draft')).toEqual({ s_1: { on: false } });
         expect(localStorage.getItem('session_team_v1')).toBe('KC');
     });
 
@@ -114,5 +131,20 @@ describe('the backup file', () => {
             await expect(importSession(JSON.stringify({ ...file, own }))).rejects.toThrow(/damaged/);
         }
         expect(holds('mine')).toEqual({});
+    });
+});
+
+describe('what only says how the screen was left', () => {
+    it('is in no backup file, and a file that has it is taken without it', async () => {
+        localStorage.setItem('draft_board_view', 'roster');
+        localStorage.setItem('draft_board_focus', 'true');
+        localStorage.setItem('session_team_v1', 'KC');
+        const file = JSON.parse(await backupFile());
+        expect(file.settings).toEqual({ session_team_v1: 'KC' });
+
+        localStorage.setItem('draft_board_view', 'fa');
+        await importSession(JSON.stringify({ ...file, settings: { ...file.settings, draft_board_view: 'udfa', draft_board_focus: 'false' } }));
+        expect(localStorage.getItem('draft_board_view')).toBe('fa');
+        expect(localStorage.getItem('draft_board_focus')).toBe('true');
     });
 });

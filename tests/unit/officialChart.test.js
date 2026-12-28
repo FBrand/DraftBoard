@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { seedApp } from './seedForTests';
 import { asExpert } from '../support/asExpert';
 import { repository } from '../../src/data/repository';
@@ -8,6 +8,9 @@ import {
     saveState, loadState, loadOfficial, publishOfficial, adoptOfficial,
     fillFromOfficial, officialStamp, isOwn, makeSlot, countDisplaced,
 } from '../../src/utils/rosterState';
+import { openRegistry } from '../../src/utils/playerRegistry';
+import { playerFields } from '../../src/data/fieldNames';
+import { setSessionTeam } from '../../src/utils/appSettings';
 import { adoptQuestion } from '../../src/utils/officialVersion';
 
 /**
@@ -217,5 +220,58 @@ describe('the question before taking the official chart', () => {
         expect(adoptQuestion('roster', 2)).toBe('Your roster is replaced by the official one. 2 players you have who the official roster does not carry move to the cut panel — nobody is deleted.');
         expect(adoptQuestion('roster', 1)).toContain('1 player you have');
         expect(adoptQuestion('free agency', 0)).toBe('Your free agency is replaced by the official one. Nobody you have is lost.');
+    });
+});
+
+describe('the club of who is on the official roster', () => {
+    const club = id => { const p = playerFields.fat(repository.get('players', id)); return [p.team ?? null, p.previousTeam ?? null]; };
+    const slot = (id, zone = '53') => makeSlot(id, zone, null, id);
+    const chart = () => ({
+        ...chartOf(['x']),
+        depthChart: { QB: [slot('p_moves')], RB: [slot('p_stays'), slot('p_squad', 'ps')] },
+        reserve: [slot('p_hurt', 'ir')],
+        cuts: [slot('p_cut', 'cut')],
+    });
+
+    beforeEach(async () => {
+        await openRegistry();
+        for (const [id, team] of [['p_moves', 'LV'], ['p_stays', 'BUF'], ['p_squad', null], ['p_hurt', 'NYJ'], ['p_cut', 'NYJ']]) {
+            await repository.set('players', id, playerFields.lean({ name: id, position: 'QB', team }));
+        }
+        setSessionTeam('BUF');
+    });
+
+    it('is not written by working on one\x27s own chart', () => {
+        saveState(chart());
+        expect(club('p_moves')).toEqual(['LV', null]);
+    });
+
+    it('is the maintainer\x27s team once they publish, and the club they had is the previous one', () => {
+        saveState(chart());
+        expect(publishOfficial()).toBe(true);
+
+        expect(club('p_moves')).toEqual(['BUF', 'LV']);
+        expect(club('p_hurt')).toEqual(['BUF', 'NYJ']);
+        expect(club('p_squad')).toEqual(['BUF', null]);
+        expect(club('p_stays')).toEqual(['BUF', null]);
+        expect(club('p_cut')).toEqual(['NYJ', null]);
+    });
+
+    it('is written in one go, and publishing again writes no player', () => {
+        saveState(chart());
+        const writes = vi.spyOn(repository, 'commit');
+        const players = () => writes.mock.calls.filter(([path]) => path === 'players');
+        publishOfficial();
+        publishOfficial();
+        expect(players()).toHaveLength(1);
+        writes.mockRestore();
+    });
+
+    it('is nobody\x27s to write without the role', async () => {
+        await repository.remove('maintainers', `${currentSeason().id}_rosterState`);
+        saveState(chart());
+
+        expect(publishOfficial()).toBe(false);
+        expect(club('p_moves')).toEqual(['LV', null]);
     });
 });

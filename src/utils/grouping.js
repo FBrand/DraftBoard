@@ -91,10 +91,6 @@ export function missingFor(player) {
 /** The player's placement as the board writes it — "1.2", or nothing. */
 export const placementLabel = (player) => tierLabel(player?.round, player?.tier);
 
-/** The row a player without a round sits in: after every round, never in round 1. */
-export const UNRANKED_ROUND = 99;
-export const roundOf = group => group?.round ?? UNRANKED_ROUND;
-
 const columnOf = p => p.position.split('.', 1)[0];
 
 /**
@@ -126,8 +122,8 @@ export function gridLayout(players, { columnOrder, isTaken, showTaken = true, is
 
     const rounds = [];
     let start = 2; // row 1 is the header
-    [1, 2, 3, 4, 5, 6, 7, 8, UNRANKED_ROUND].forEach(round => {
-        const span = rows.filter(g => roundOf(g) === round).length;
+    [1, 2, 3, 4, 5, 6, 7, 8].forEach(round => {
+        const span = rows.filter(g => g.round === round).length;
         if (!span) return;
         rounds.push({ round, start, span });
         start += span;

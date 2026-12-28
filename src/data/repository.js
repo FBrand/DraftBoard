@@ -193,18 +193,78 @@ export function createRepository(adapter, { device = browser } = {}) {
         return untouched.length ? { ...write, doc: Object.fromEntries(untouched), merge: true } : null;
     }
 
+    // Somebody else's queued writes, kept for when they are back: never shown, counted
+    // or sent. `pending` and `refused` hold only this person's.
+    const elsewhere = new Map();
+    const others = w => !!w.by && w.by !== identity();
+    const storedKey = (w, isRefused) => keyOf(w.collection, queueRecordId({ id: w.id, refused: isRefused }));
+    const asRefused = w => ({
+        collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, attempts: 0, refused: true, by: w.by,
+    });
+
+    /** Files every queued write under whose it is. Returns the collections it touched. */
+    function sortByWho() {
+        const touched = new Set();
+        pending.forEach((w, key) => {
+            if (!others(w)) return;
+            elsewhere.set(key, w);
+            pending.delete(key);
+            touched.add(w.collection);
+        });
+        refused.forEach((w, key) => {
+            if (!others(w)) return;
+            elsewhere.set(storedKey(w, true), asRefused(w));
+            refused.delete(key);
+            touched.add(w.collection);
+        });
+        elsewhere.forEach((w, at) => {
+            if (others(w)) return;
+            elsewhere.delete(at);
+            const { refused: wasRefused, ...own } = w;
+            const queue = wasRefused ? refused : pending;
+            const key = keyOf(w.collection, w.id);
+            // A newer write of mine to the same document stays.
+            if (!queue.has(key)) queue.set(key, wasRefused ? own : { ...own, attempts: 0 });
+            touched.add(w.collection);
+        });
+        return touched;
+    }
+
+    /** After a sign-in or a sign-out: the screen and the save bar are whoever is here now's. */
+    function whoChanged() {
+        const touched = sortByWho();
+        if (!touched.size) return;
+        gaveUp = false;
+        lastError = null;
+        lastAdvice = null;
+        touched.forEach((collection) => {
+            if (!cache.has(collection)) return;
+            cache.set(collection, withPending(collection, fromStore.get(collection) ?? cache.get(collection)));
+            notify(collection);
+        });
+        scheduleRetry();
+        announce();
+    }
+
     function startSending(collection, id, doc, op, merge) {
         if (id == null) return Object.assign(() => {}, { seq: 0 });
+        sortByWho();
+        const by = identity();
         const key = keyOf(collection, id);
+        // Somebody else's waiting write of this document gives way: merged, it would
+        // go out with this person's rights.
+        elsewhere.delete(key);
+        elsewhere.delete(storedKey({ collection, id }, true));
         const seq = supersede(collection, id, doc, merge);
-        let write = { collection, id, doc, op, merge, seq };
+        let write = { collection, id, doc, op, merge, seq, by };
         // A patch adds to one still unanswered, or the saved queue would hold
         // only the newer one's fields.
         const held = sending.get(key);
-        if (merge && doc && held?.doc) write = { ...write, doc: { ...held.doc, ...doc }, merge: held.merge };
+        if (merge && doc && held?.doc && held.by === by) write = { ...write, doc: { ...held.doc, ...doc }, merge: held.merge };
         sending.set(key, write);
         const done = () => { if (sending.get(key) === write) sending.delete(key); };
         done.seq = seq;
+        done.by = by;
         return done;
     }
 
@@ -553,9 +613,8 @@ export function createRepository(adapter, { device = browser } = {}) {
     }
 
     /**
-     * Who is acting, what a new author's id should be, and whether this
-     * person's writes will be accepted — all three forwarded from the
-     * adapter, because all three are things only the backend knows.
+     * Who is acting and whether this person's writes will be accepted — both
+     * forwarded from the adapter, because both are things only the backend knows.
      *
      * They live here so that a store can ask without importing auth.js. On a
      * local build there is no auth.js to import at all, and on a Firebase one
@@ -566,10 +625,6 @@ export function createRepository(adapter, { device = browser } = {}) {
      */
     function identity() {
         return adapter.identity?.() ?? null;
-    }
-
-    function newAuthorId(taken) {
-        return adapter.newAuthorId?.(taken) ?? null;
     }
 
     function isExpert() {
@@ -653,9 +708,8 @@ export function createRepository(adapter, { device = browser } = {}) {
         // silent revert that dropping it from reads would have been.
         // Each under its own record: a newer write of the same document may still be
         // unanswered, and neither must take the other's place.
-        refused.forEach(w => byKey.set(keyOf(w.collection, queueRecordId({ id: w.id, refused: true })), {
-            collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, attempts: 0, refused: true,
-        }));
+        refused.forEach(w => byKey.set(storedKey(w, true), asRefused(w)));
+        elsewhere.forEach((w, at) => { if (!byKey.has(at)) byKey.set(at, w); });
         return [...byKey.values()];
     }
 
@@ -665,7 +719,7 @@ export function createRepository(adapter, { device = browser } = {}) {
     const noted = new Map();
 
     function persistQueue() {
-        if (!pending.size && !sending.size && !refused.size && !noted.size) return;
+        if (!pending.size && !sending.size && !refused.size && !elsewhere.size && !noted.size) return;
         const wanted = new Map(unlanded().map(w => [keyOf(w.collection, queueRecordId(w)), w]));
         const changes = [];
         wanted.forEach((w, key) => {
@@ -707,7 +761,9 @@ export function createRepository(adapter, { device = browser } = {}) {
             if (!w.collection || !w.id) return;
             const key = keyOf(w.collection, w.id);
             noted.set(keyOf(w.collection, id), { json: JSON.stringify(doc), collection: w.collection, id, v: device.version(QUEUE, w.collection, id) });
-            if (w.refused) refused.set(key, { ...w });
+            // Nobody is known yet at a page's start: whoChanged files these again.
+            if (others(w)) elsewhere.set(keyOf(w.collection, id), w);
+            else if (w.refused) refused.set(key, { ...w });
             else pending.set(key, { ...w, attempts: 0 });
         });
 
@@ -810,11 +866,12 @@ export function createRepository(adapter, { device = browser } = {}) {
      * history nobody asked for. The attempt count follows the DOCUMENT, so a
      * document that keeps failing still runs out of patience.
      */
-    function enqueue({ collection, id, doc, op, merge, seq = 0 }) {
+    function enqueue({ collection, id, doc, op, merge, by, seq = 0 }) {
         const key = keyOf(collection, id);
         const held = pending.get(key);
         const attempts = held?.attempts ?? 0;
-        let next = { collection, id, doc, op, merge, seq, attempts };
+        // In the order startSending writes them: what is saved is compared as text, and must not differ by that alone.
+        let next = { collection, id, doc, op, merge, seq, by, attempts };
         if (held && (held.seq ?? 0) > seq) {
             // The one arriving is older: it goes underneath.
             next = held.merge && held.doc && doc
@@ -940,6 +997,7 @@ export function createRepository(adapter, { device = browser } = {}) {
 
     /** Tries everything parked. Called on a timer, and by hand from the UI. */
     async function flush() {
+        sortByWho();
         if (!pending.size) return;
         if (!mayPublish()) {
             if (!retryTimer) retryTimer = setTimeout(() => { retryTimer = null; flush(); }, SESSION_WAIT_MS);
@@ -1033,6 +1091,7 @@ export function createRepository(adapter, { device = browser } = {}) {
 
     /** Try again now, from a button. */
     function retryNow() {
+        sortByWho();
         device.retry();
         persistQueue();
         gaveUp = false;
@@ -1066,7 +1125,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         return Promise.resolve(run())
             .then(() => { lastError = null; landed(collection, id, doc, merge); })
             .catch(err => {
-                const verdict = failed({ collection, id, doc, op, merge, seq: settled.seq }, err);
+                const verdict = failed({ collection, id, doc, op, merge, seq: settled.seq, by: settled.by }, err);
                 // Reverted in the finally: until then the write is still in
                 // `sending` and would be laid straight back on.
                 rejected = verdict.permanent && !verdict.overtaken;
@@ -1168,7 +1227,7 @@ export function createRepository(adapter, { device = browser } = {}) {
                 items.forEach((c, i) => {
                     verdict = failed({
                         collection: c.collection, id: c.id, doc: c.doc, merge: c.merge,
-                        op: c.doc === null ? 'remove' : 'set', seq: settled[i].seq,
+                        op: c.doc === null ? 'remove' : 'set', seq: settled[i].seq, by: settled[i].by,
                     }, err);
                     if (verdict.permanent && !verdict.overtaken) rejected.add(c.collection);
                 });
@@ -1272,7 +1331,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, commitNow, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
-        identity, newAuthorId, isExpert, isQueued, isLanded, isSending, hasUnread,
+        identity, isExpert, isQueued, isLanded, isSending, hasUnread, whoChanged,
     };
 }
 

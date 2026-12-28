@@ -14,6 +14,7 @@ import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import ManageExpertsModal from './components/ManageExpertsModal';
 import { followSignedInSeason } from './utils/playerRegistry';
+import { takeUpTeam } from './utils/team';
 import { currentSeason, joinSeasonList, viewedSeason, setViewedSeason } from './utils/seasons';
 import { createBoard, hasSharedBoard } from './utils/boardRegistry';
 import { invalidateBoards } from './hooks/useBoardRankings';
@@ -33,6 +34,7 @@ import TickedList from './components/TickedList';
 import { isOldLocal } from './utils/oldLocal';
 import { NO_BACKUP, canBackUp, noteBackup } from './utils/backup';
 import { BackupDialog, BackupReminder, FileData } from './components/Backup';
+import ResetDialog from './components/ResetDialog';
 import { unidentified, withIds, withOwnIds } from './utils/sessionIds';
 import { createRow } from './utils/reviewRow';
 import ImportModal from './components/ImportModal';
@@ -109,6 +111,7 @@ function App() {
     swapPick,
     updateOurPicks,
     resetDraft,
+    resetSignings,
     undoAction,
     undoDraft,
     signUndrafted,
@@ -149,12 +152,15 @@ function App() {
   const setView = (id) => setViewParam(id);
 
   // Draft and UDFA show the selected board's placements (SPEC §3).
-  const [boardPlayers, placePlayer, readAs] = useBoardPlayers(players, view, draftedPlayers);
+  const [boardPlayers, placePlayer, readAs, shownBoard] = useBoardPlayers(players, view, draftedPlayers);
+  // Unranked players show in Scouting only, not on the draft boards or their lists.
+  const rankedPlayers = React.useMemo(() => boardPlayers.filter(p => p.round != null), [boardPlayers]);
 
   React.useEffect(() => {
     if (loading || !authUser) return;
     followSignedInSeason().then(() => {
       joinSeasonList().catch(() => {});
+      takeUpTeam().catch(() => {});
       // Signed in on an open page and found to work in another season than the
       // one it loaded: stages would disagree about which season this is.
       const mine = viewedSeason()?.id;
@@ -185,6 +191,7 @@ function App() {
   // Loading the current state throws away current work, so it confirms first.
   const [pendingInit, setPendingInit] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [seasonReset, setSeasonReset] = useState(false);
 
   React.useEffect(() => {
     rememberPref('draft_board_view', view);
@@ -206,7 +213,7 @@ function App() {
       const since = oldest && Date.now() - Date.parse(oldest) > 86_400_000 ? ` Some of it was read on ${new Date(oldest).toLocaleDateString()}.` : '';
       setToast(missing.length
         ? { message: `Exported, but not complete: ${missing.slice(0, 3).join(', ')}.`, tone: 'error' }
-        : { message: `Full session exported.${since}`, tone: 'success' });
+        : { message: `Backup downloaded.${since}`, tone: 'success' });
     } catch (err) {
       setToast({ message: `Could not write the file: ${err.message}`, tone: 'error' });
     }
@@ -253,13 +260,11 @@ function App() {
    * The guarded "new consensus" action — a shared (author-less) board, made
    * through the same createBoard() every other board uses, but only offered
    * (see isExpertNow && !hasSharedBoard() on the menu item below) and only
-   * attempted while none already exists for the season. CreateBoardModal's
-   * own blank-author field stays available for other legitimately shared
-   * boards; this is specifically the guarded, single-purpose version.
+   * attempted while none already exists for the season. This is the only way to make one.
    */
   const handleCreateConsensus = async () => {
     if (hasSharedBoard()) return;
-    const board = await createBoard({ label: 'Consensus', authorName: '' });
+    const board = await createBoard({ label: 'Consensus' }).catch(err => setToast({ message: err.message, tone: 'error' }));
     if (!board) return;
     invalidateBoards();
     setSeasonEpoch(n => n + 1);
@@ -388,9 +393,10 @@ function App() {
                 : null,
               hasProblems ? { label: 'Data problems…', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
               { label: 'Seasons…', onClick: () => setSeasonOpen(true), title: 'Switch season, roll over to a new one, or roll back' },
-              { label: 'Backup…', onClick: () => setBackupOpen(true), title: 'Whether the browser keeps your data, and a copy of it' },
-              { label: 'Export Full Session…', onClick: handleSessionExport, title: 'Every stage — draft, roster, FA, scouting — in one JSON file' },
-              { label: 'Import Full Session…', file: { accept: '.json', onFile: handleSessionFile }, title: 'Replaces all current state' },
+              { label: 'Backup…', onClick: () => setBackupOpen(true), title: 'Save or import a backup file' },
+              // Of the season worked in only: an older one is a record.
+              viewedSeason()?.id === currentSeason()?.id && viewedSeason()
+                  && { label: 'Reset Season…', tone: 'danger', onClick: () => setSeasonReset(true), title: 'Your own work of this season, stage by stage' },
               { label: 'Discard my changes…', onClick: () => setPendingInit(true), title: 'Everything this browser keeps of its own; what is published stays' },
             ]}
           />
@@ -413,7 +419,7 @@ function App() {
 
       {!loading && view === 'draft' && (
             <DraftView
-              players={boardPlayers}
+              players={rankedPlayers}
               ourPicksLeft={ourPicksLeft}
               draftedPlayers={draftedPlayers}
               yourPicks={yourPicks}
@@ -432,16 +438,19 @@ function App() {
               signUndrafted={signUndrafted}
               placePlayer={placePlayer}
               readAs={readAs}
+              boardId={shownBoard}
               onInfoOpen={setInfoPlayer}
             />
       )}
 
       {!loading && view === 'udfa' && (
             <UdfaView
-              players={boardPlayers}
+              boardId={shownBoard}
+              players={rankedPlayers}
               draftedPlayers={draftedPlayers}
               columnOrder={columnOrder}
               signUndrafted={signUndrafted}
+              resetSignings={resetSignings}
               undoAction={undoAction}
               draftEditable={draftEditable}
               following={following}
@@ -476,11 +485,13 @@ function App() {
         />
       )}
 
-      {backupOpen && <BackupDialog onDownload={handleSessionExport} onClose={() => setBackupOpen(false)} />}
+      {seasonReset && <ResetDialog title="Reset Season" seasonId={viewedSeason()?.id} onClose={() => setSeasonReset(false)} />}
+
+      {backupOpen && <BackupDialog onDownload={handleSessionExport} onImport={handleSessionFile} onClose={() => setBackupOpen(false)} />}
 
       {pendingImport?.old && (
         <ImportModal
-          title="Import full session?"
+          title="Import backup?"
           rows={pendingImport.old.rows}
           review={rows => rows.map(r => ({
             ...r,
@@ -502,7 +513,7 @@ function App() {
 
       {pendingImport && !pendingImport.old && (
         <ConfirmDialog
-          title="Import full session?"
+          title="Import backup?"
           message={`Restoring "${pendingImport.name}" replaces your current draft, roster, free agency, and scouting data. This cannot be undone. ${leftOut(pendingImport.text) ?? ''}`}
           confirmLabel="Replace everything"
           onConfirm={() => applySessionImport()}

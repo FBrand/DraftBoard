@@ -18,7 +18,6 @@
  * It is also useful on its own: a test can have a repository that starts empty
  * and leaves nothing behind.
  */
-import { prefixedId } from '../utils/ids';
 
 // Every adapter built, so a test can empty all of them without having to
 // reach the one the repository happens to be holding.
@@ -87,15 +86,9 @@ export function createMemoryAdapter({ latency = 0, failWrites = false } = {}) {
             return [...store.keys()];
         },
 
-        // Same answers localAdapter gives, and for the same reason: no auth,
-        // nobody else here. See its note for why the adapter is what decides
-        // an author's id at all.
+        // No auth, nobody else here.
         identity() {
             return 'local';
-        },
-
-        newAuthorId(taken) {
-            return prefixedId('a', taken);
         },
 
         async load(collection) {

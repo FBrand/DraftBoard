@@ -9,8 +9,8 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 28 Dec: `firebase0.2-upstream` is the working branch, `firebase0.2` the preview, `night-2026-12-27`
 frozen until nothing useful is left in it, then deleted. Items below that say "(night branch)" are on
-`firebase0.2-upstream`, except A15. Before upstream goes to `firebase0.2`, database rules step 1
-(`git show 55c2eb1:firestore.rules`) has to be deployed.
+`firebase0.2-upstream`, except A15. Merged and deployed 28 Dec (`ec13f6f`, PR 11); rules step 1 (`55c2eb1`) is live. Step 3 is not: no plain
+rules deploy from this branch until the experts have opened the new app.
 
 Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are also on `firebase0.2` are live: A6, A12, A13, A14, A21 to A24, A26, A27, A28.
 
@@ -22,6 +22,22 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 | N6 | A new season gets its official free agency (from the last official roster) and roster (empty): live 26 Dec (`9fa3a86`). Existing seasons get nothing afterwards. |
 | N1 | (done 25 Dec) `firebase0.2` pushed up to `de1c075` and deployed. |
 | N2 | (explained 26 Dec, no fault) "Can only select my own roster while maintaining official": the 2027 official roster has never been published, and "Official" is offered only once something is. The show's 2026 season has both official charts. To get it: claim the 2027 official roster and press `Make official`. |
+
+### Open after the expert store (28 Dec, `PLAN-EXPERT-STORE-2026-12-28.md`, built, on upstream)
+
+| # | What |
+|---|---|
+| X1 | Your go: deploy `firestore.rules` as of `1cb3ec5`, in one go, before the new app: step 3, R1-R6, experts' own drafts, the show's team admin-only, a new board arriving filled. |
+| X2 | Your go: merge into `firebase0.2`. The expert store is `bdebb9c`; the board copies and the remarks fix are after it (`b345017`). Say if they go along. |
+| X3 | Your permission, SPEC §6: "Nobody else's draft or undrafted signings are shared. An expert's are kept in the database, where only that expert reads them; a viewer's stay in the browser." With it "yours is shown to nobody else" and "From then on your picks stay on your machine". |
+| X4 | Your permission, SPEC players: "Unranked players are listed in Scouting only." |
+| X5 | Unanswered: who sets the show's team. Built as: an admin. |
+| X6 | `CLAUDE.md` still says `CenterBoard` gives unranked players a `UR` row; yours to edit. |
+| X7 | (built 28 Dec) Board copies, viewers change only their own boards, and the dropped Add Players remarks: `PLAN-BOARD-COPY-2026-12-28.md`. |
+| X8 | Unranked players are hidden on the UDFA tab too, not only the Draft. Say if UDFA should list them. |
+| X9 | Your permission, SPEC §6: "A viewer changes only boards made in their browser; to change another, they copy it." SPEC §11: strike the line about an expert changing a board a viewer has altered. |
+| X10 | A board record is put together in four places (`boardRegistry`, `seasonChange`, twice in `oldLocal`). One function there would do. No change for the user; not ordered. |
+| X12 | (built 28 Dec) Delete this board, Reset Season and a reset on each stage: `PLAN-RESET-2026-12-28.md`. "Discard my changes…" kept, as you said. |
 
 ## A. Ready on your go, nothing to decide
 
@@ -55,9 +71,9 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 | A26 | (night branch) New storage: if a start fails to store an earlier page's note, "Try again" then works and the person deletes one of those records, the next start brings it back | Rare. Drop those notes once a later send succeeds. Found by the Reviewer in `b24deb9`. |
 | A27 | (night branch) The player card pages through every season's boards, without the year: after rolling over, six where the season has three | The user, 26 Dec. Choice asked: this season only, or also older boards that ranked him, labelled with the year. |
 | A28 | (fixed, live 27 Dec, `b9d73a3`) A made-up session file could write to the database with the importer's rights | A file never brings unsent writes now. The display part is A32, still open. Possible later: take only writes on the importer's own chart, boards and remarks, so an expert keeps the rescue. |
-| A29 | CSV exports do not guard against spreadsheet formulas | A name starting with `=` is a formula in Excel. Audit of 27 Dec. |
+| A29 | ~~CSV exports do not guard against spreadsheet formulas~~ | Fixed 28 Dec on upstream. |
 | A30 | Rules: any expert may remove any season but the show's; "the last one out" is only checked by the app | Also a stale comment (who may revoke) and `author_names`' `delete: false`, which restricts nothing. Audit of 27 Dec. Rules changes need your go. User asked about counting experts (27 Dec). Possible: a map of uids on the season record, each expert changes only their own key, hiding only if no other key. Conditions (Reviewer): every season write merges (startSeason, scrapSeason, restore); key and authors.w in one write; no map means only an admin hides; create holds only the creator; an admin removes deactivated experts; a season just hidden is handled on joining. Not built. |
-| A31 | Small faults from the audit of 27 Dec | One Escape closes the clean-slate question and the Backup dialog behind it; a clean slate that fails says nothing; a paused folder copy hides the "Not backed up" line; after sign-out an expert's unsent writes keep the marker on "retrying"; the tab icon is a 404 on `/firebase2/`. |
+| A31 | ~~Small faults from the audit of 27 Dec~~ | Closed 28 Dec: the sign-out marker is fixed with A40, the tab icon already answered, the rest went with the clean slate and the folder backup. |
 | A32 | A made-up `owner` in a session file | **Open, live.** Closed for version 2 files only. A version 1 file (what the live version writes) is believed about its owner: its own work is laid over an expert's screen, and "Make official" or their next edit publishes it. Proposed: an expert takes no own work from a version 1 file, and is told so. User, 27 Dec: not at the moment. |
 | A33 | (night branch) No local backend; the session file is a backup with the database data | Plan `PLAN-BACKUP-2026-12-27.md`. Visitor restore, `master` files, expert and admin restore. Not pushed. |
 | A34 | Any expert can create a board nobody holds under another expert's name | Not a fault (user, 27 Dec: "Experts may create boards for others."). |
@@ -124,6 +140,7 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 - The older issue lists you pasted on 21 December are mapped item by item in the
   plan's "Where every open item goes"; I did not re-test each one.
 | A39 | ~~A click while following locked the card for 1.2 s~~ | Fixed 28 Dec on the night branch: held only when a pick was made. |
-| A40 | Unsent and refused changes belong to no person | Found by the Reviewer's probe on `564d69e`, seen in the save bar, "Try again" not pressed: after signing out, the next expert on that browser sees the first one's refused changes and could send them with their own rights. Needs its own small plan. |
-| A41 | Browser-only build: one frame between boards on the first switch | Found 27 Dec moving the test: the old board's placement shows for a frame without its ★, before the new board appears. The Firebase build goes straight. Needs a small fix; its test stays in `tests/shared` until then. |
+| A40 | ~~Unsent and refused changes belong to no person~~ | Fixed 28 Dec: only their author sees or sends them; signing out with some asks first. |
+| A41 | ~~One frame between boards on the first switch~~ | Fixed 28 Dec: the tags followed the address before the cards did. |
 | A42 | ~~A Back right after the page appeared was lost~~ | Fixed 28 Dec: the address was read at drawing and listened to only afterwards. Showed as `core.spec.js` "the stage is in the URL" going red on phone. |
+| A43 | ~~Your own remarks hidden on a card you can only read~~ | Fixed 28 Dec. |

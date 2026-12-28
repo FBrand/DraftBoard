@@ -8,7 +8,8 @@ import { readStage, removeStage, openStages } from '../data/stageStore';
 import { openDepthCharts } from '../data/depthChartStore';
 import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE } from '../data/draftStore';
 import { repository } from '../data/repository';
-import { readOwnDraft, writeOwnDraft } from '../data/ownDraft';
+import { readOwnDraft, writeOwnDraft, openOwnDraft, followOwnDraft, ownDraftRead } from '../data/ownDraft';
+import { onAuthChange, whenSignInChecked } from '../utils/auth';
 import { canEdit } from '../utils/permissions';
 import { PLAYERS } from '../utils/playerRegistry';
 import { reconcileDraft } from '../utils/draftReconcile';
@@ -47,8 +48,6 @@ export const useDraftState = () => {
     const [pool, setPool] = useState([]);
     const [draft, setDraft] = useState(moves.NEW_DRAFT);
     const { ourPicksLeft, currentPick } = draft;
-    const { players, draftedPlayers } = useMemo(() => reconcileDraft(pool, draft.drafted), [pool, draft.drafted]);
-    const yourPicks = useMemo(() => draftedPlayers.filter(p => p.draftedByUs), [draftedPlayers]);
     const [history, setHistory] = useState(null);
     // Why the last pick was refused, for whoever shows messages.
     const [refusal, setRefusal] = useState(null);
@@ -102,6 +101,11 @@ export const useDraftState = () => {
     const seasonId = useCallback(() => loadedSeason.current?.id ?? null, []);
     const seasonYear = () => loadedSeason.current?.year ?? draftYear();
 
+    // Asked on each render: the team is known only once the person is.
+    const team = sessionTeam();
+    const { players, draftedPlayers } = useMemo(() => reconcileDraft(pool, draft.drafted, team), [pool, draft.drafted, team]);
+    const yourPicks = useMemo(() => draftedPlayers.filter(p => p.draftedByUs), [draftedPlayers]);
+
     // Set by this person's own actions, and only then is the draft written. A
     // page that saved what it had loaded or been sent kept a private copy that
     // hid everything the lead did afterwards.
@@ -116,6 +120,22 @@ export const useDraftState = () => {
     // Working on your own draft rather than following the lead's (SPEC §6).
     const [alone, setAlone] = useState(false);
 
+    // Who is there: undefined until the sign-in check has ended, then an expert's uid
+    // or null. Nobody's own draft may be changed before, and an expert's not before
+    // the database's is on screen: the browser may hold an old one.
+    const [person, setPerson] = useState(() => (repository.canSignIn() ? undefined : null));
+    const [readFor, setReadFor] = useState(null);
+    const ownReady = person !== undefined && (!person || readFor === person);
+    useEffect(() => {
+        if (!repository.canSignIn()) return undefined;
+        let stop = () => {};
+        let left = false;
+        whenSignInChecked().then(() => {
+            if (!left) stop = onAuthChange(user => setPerson(user?.isAllowed ? user.id : null));
+        });
+        return () => { left = true; stop(); };
+    }, []);
+
     // What could not be read must not be written over: saving an empty draft
     // clears the picks of everybody it does not list.
     const unreadable = useRef(false);
@@ -129,7 +149,7 @@ export const useDraftState = () => {
     // so it also closes when the season viewers see has moved past it. Somebody
     // following has nothing of his own to change.
     const editable = useCallback(() => !unreadable.current && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
-        && (iAmLead(seasonId()) || alone), [seasonId, alone]);
+        && (iAmLead(seasonId()) || (alone && ownReady)), [seasonId, alone, ownReady]);
 
     /** Makes a move of this person's own: only those are written. */
     const act = useCallback((next) => {
@@ -159,6 +179,7 @@ export const useDraftState = () => {
                 // Picks as documents — see data/draftStore.js. The blob is the
                 // older shape: read once, written out as picks, and dropped.
                 const sid = seasonId();
+                await openOwnDraft(sid);
                 const own = !iAmLead(sid) ? readOwnDraft(sid) : null;
                 // Nobody leads a season only this person has, and picks stored for
                 // its year are another season's.
@@ -216,6 +237,37 @@ export const useDraftState = () => {
         const stopDraft = repository.follow(DRAFT_STATE, adopt);
         return () => { stopPlayers(); stopDraft(); };
     }, [loading, seasonId, alone]);
+
+    // An expert's own draft is the database's: read it once they are known.
+    useEffect(() => {
+        if (loading || !person) return undefined;
+        const sid = seasonId();
+        let left = false;
+        openOwnDraft(sid).then(() => {
+            if (left || !ownDraftRead()) return;
+            // In one update with what is shown, so no click can fall between.
+            setReadFor(person);
+            if (iAmLead(sid)) return;
+            const own = readOwnDraft(sid);
+            const mine = !!(loadedSeason.current?.madeHere || own?.on);
+            const shown = mine ? own : (hasDraft(sid) ? readDraft(sid) : null);
+            setAlone(mine);
+            setHistory(null);
+            setDraft(shown ? fromSaved(shown) : moves.NEW_DRAFT);
+        }).catch(unread);
+        return () => { left = true; };
+    }, [loading, person, seasonId, unread]);
+
+    // The same expert's other pages draft on the same draft.
+    useEffect(() => {
+        if (loading || !alone || !person) return undefined;
+        const sid = seasonId();
+        return followOwnDraft(() => {
+            const own = readOwnDraft(sid);
+            // What was just done here is not written yet, and must not be taken back.
+            if (own && acted.current === null) setDraft(held => fromSaved(own, held));
+        });
+    }, [loading, alone, person, seasonId]);
 
     // Persist State
     useEffect(() => {
@@ -345,15 +397,27 @@ export const useDraftState = () => {
         if (!editable()) return;
         setHistory(null);
         if (!alone) removeStage(DRAFT_STORAGE_KEY, seasonId());
-        act(moves.reset(draft));
+        act(moves.resetPicks(draft));
     }, [draft, act, seasonId, editable, alone]);
+
+    const resetSignings = useCallback(() => {
+        if (!editable()) return;
+        setHistory(null);
+        act(moves.resetSignings(draft));
+    }, [draft, act, editable]);
 
     /**
      * Switches between your own draft and the lead's. Yours is kept as you left
      * it; `fresh` replaces it with what is on screen, as a first one starts.
      */
-    const setIndependent = useCallback((on, { fresh = false } = {}) => {
+    const setIndependent = useCallback(async (on, { fresh = false } = {}) => {
         const sid = seasonId();
+        if (repository.canSignIn()) await whenSignInChecked();
+        await openOwnDraft(sid);
+        if (!ownDraftRead()) {
+            setRefusal({ message: 'Your own draft could not be read. Reload to try again.' });
+            return;
+        }
         const own = (fresh ? null : readOwnDraft(sid)) ?? { draftedPlayers, ourPicksLeft, currentPick };
         // Kept first: a reload has to find the draft left here.
         writeOwnDraft(sid, { ...own, on });
@@ -402,6 +466,7 @@ export const useDraftState = () => {
         undoDraft,
         updateOurPicks,
         resetDraft,
+        resetSignings,
         importDraftState
     };
 };

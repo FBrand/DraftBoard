@@ -86,10 +86,19 @@ export function undoLatest(state) {
     };
 }
 
-export function reset(state) {
+/** Takes back every pick; undrafted signings stay. */
+export function resetPicks(state) {
     const ours = state.drafted.filter(p => p.draftedByUs && isDraftPick(p)).map(pickNumberOf);
-    return { ...state, drafted: [], ourPicksLeft: inOrder([...state.ourPicksLeft, ...ours]), currentPick: 1 };
+    return {
+        ...state,
+        drafted: state.drafted.filter(p => !isDraftPick(p)),
+        ourPicksLeft: inOrder([...state.ourPicksLeft, ...ours]),
+        currentPick: 1,
+    };
 }
+
+/** Takes back every undrafted signing; the picks and the clock stay. */
+export const resetSignings = state => ({ ...state, drafted: state.drafted.filter(p => !isUndraftedSigning(p)) });
 
 /**
  * Replaces the picks with those of a file.

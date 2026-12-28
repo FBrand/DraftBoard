@@ -37,6 +37,9 @@ const CAST = [
     { id: 'p_love', name: 'Jeremiyah Love', position: 'RB', school: 'Notre Dame' },
 ];
 
+// An expert: boards not made here are theirs to change, and their save stamps the board.
+asExpert();
+
 beforeEach(async () => {
     globalThis.resetStorage();
     repository.invalidate();
@@ -106,9 +109,6 @@ describe('what a board is stored as', () => {
 });
 
 describe('saving a board writes only what moved', () => {
-    // Only an expert's save stamps the board.
-    asExpert();
-
     // writeEntries goes through commitMany, not commit: the entries and the
     // board's own "entries changed at" stamp have to land together or the
     // stamp is not trustworthy — see the note in data/boardEntries.js. So the

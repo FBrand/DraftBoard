@@ -28,8 +28,9 @@ test('reset says how many players it clears, and leaves the page where it is', a
 
     await page.locator('button').filter({ hasText: /^More/ }).first().click();
     await page.locator('[role="menuitem"], .app-menu-item').filter({ hasText: /Reset Draft/ }).first().click();
-    await expect(page.getByText(/clears the pick from \d{3} players/)).toBeVisible();
-    await page.getByRole('button', { name: 'Reset draft', exact: true }).click();
+    await expect(page.getByText(/clears \d{3} picks/)).toBeVisible();
+    await page.getByLabel('Back up first').uncheck();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
 
     await expect(headline).toContainText('#1');
     expect(await page.evaluate(() => window.stayed)).toBe(true);
