@@ -34,12 +34,22 @@ Everything below lives in the **Manage** menu, at the top right. It used to be
 called Session; it holds the season stack too now, and a season outlasts any
 session.
 
+**Manage → Reset Season** puts your own work of the season back, stage by stage:
+free agency to the official one, the roster and the draft and the signings empty,
+your scouting boards replaced by one empty board. Tick what you want; a backup is
+offered first. Official work, shared boards, the live draft and other people's
+work are never touched. Each screen's More menu has the same for its own stage.
+**More → Delete this board** removes one of your boards, ranking and tags, after
+asking.
+
 **Manage → Discard my changes** throws away everything this browser keeps of its
 own, after asking. What is published stays, and is what you see again.
 
-**Manage → Export Full Session** writes a backup file: all the data you can see,
-your own changes over it, your drafts and your settings. It is the same kind of
-file on every version, and **Import Full Session** reads it on any of them. The
+**Manage → Backup** holds both ways: **Download backup** and **Import backup**.
+A backup file has all the data you can see,
+your own changes over it, your drafts and your settings, though not which tab is
+open or focus mode. It is the same kind of
+file on every version, and **Import backup** reads it on any of them. The
 per-tab CSV exports are separate and narrower.
 
 - What an earlier export already read is not read again; after exporting, the
@@ -120,8 +130,8 @@ an admin can roll back in a way that removes the show's season.
 
 ## Is my work saved?
 
-Nothing is uploaded anywhere (see *Where your work is kept*), but the app still
-writes to storage, and storage can refuse — a full disk is the usual reason.
+Whether your work goes to a database or stays in this browser (see *Where your
+work is kept*), the app writes it to storage, and storage can refuse — a full disk is the usual reason.
 
 Most of the time there is nothing to see. When there is, a small marker appears
 next to the Manage menu:
@@ -204,20 +214,27 @@ Ownership** are in the same menu.
 An expert is offered it for a board they may change; a viewer only for a board
 they made in their own browser. Links to it keep working.
 
-### Making a new board
+### Making or copying a board
 
-**More → New Board…** takes a name, an author, and optionally a CSV to start
-from. The CSV is optional on purpose: an empty board is a perfectly good
-start — every player shows as unranked until you place him.
+**More → New Board…** takes a name and what to start from: empty, a CSV file or
+one of the season's boards. **More → Copy this board…** is the same window,
+already set to the board on screen. A copy takes the places, the order within a
+tier, the tags and your reading of positions; remarks belong to the person who
+wrote them and stay where they are. Both are offered only while the season on
+screen is the one you work in.
 
-An author is who is writing it; leave it blank for a board nobody owns, which
-is what Consensus is. Reusing a name reuses that person, so one analyst keeps
-one identity across boards and seasons.
+**A viewer changes only boards they made.** The experts' boards can be read,
+exported and copied; to move or tag a player, copy the board first. Remarks are
+your own and can be written on any player.
+
+On the shared version an expert also chooses the **author**, among the experts
+who have signed in, and who can see the board. A board made for another expert
+is held by nobody until they claim it. A viewer's board is their own and stays
+in their browser.
 
 A file is not written straight onto the board: its players are listed as in Add
 Players, each under *Who is this?*, with the tier, tag, remarks and scores the
-file gave. Nobody is added until you confirm; cancelling leaves the new board
-empty.
+file gave. The board is made when you confirm; cancelling leaves no board.
 
 ### Importing a roster or a candidate list
 
@@ -235,9 +252,11 @@ does not have goes to **Cuts**, and the import tells you how many will.
 ### Unranked players
 
 A player someone else has ranked and you haven't is **unranked** on your board,
-not missing from it — he shows as `???` and sits in the `UR` row at the bottom.
-That is deliberate: he has to be on your board for you to disagree about him.
+not missing from it — he shows as `???`. That is deliberate: he has to be on your
+board for you to disagree about him.
 
+Unranked players show in **Scouting** only. The Draft and UDFA boards and their
+lists leave them out until you place them.
 
 **Unranked** is one of the filters in the top bar, alongside the tags.
 
@@ -304,6 +323,12 @@ differs, or one of them has no draft year.
 
 ### Settings
 
+**Team** is whose offseason you are working on. Until you choose one it is the
+app's team, which an admin sets; an expert's starts from it and is then theirs on
+all their devices. Adding players to your roster or free agency never changes
+their club. The draft and undrafted signings record your team, and **Make
+official** on the roster gives everybody on it the maintainer's team.
+
 **Scouting → Settings** holds the **positional value** order and the
 **athletic matrix** weights. Both are global rather than per board: if analysts
 disagree about what a position is worth, that belongs in where they place
@@ -341,7 +366,9 @@ instead.
 - **⛶ Full Board** shows everyone, dimming the players already gone.
 - You **follow** the published draft, on the shared version the lead's picks as
   they are made. **Draft on your own** starts your own version from where it had
-  got to; it stays on your machine. **Follow the live draft** switches back, and
+  got to; nobody else sees it. Signed in as an expert, it is kept in the database
+  and is there on your other devices; otherwise it stays in this browser.
+  **Follow the live draft** switches back, and
   yours is kept. All of these, and claiming or releasing the lead where you can
   sign in, are in the Draft Board's **More** menu. To begin yours again instead,
   use **Start yours again from here** while following. In a season only you have,
@@ -349,7 +376,10 @@ instead.
 - **Undo** takes back the latest pick, as often as you press it.
 - **⇄** on a pick in the list swaps the player taken there, keeping the number.
 - **Reset Draft** (under More) clears every pick, after telling you how many.
-- **+ Draft Unranked Player** takes somebody who isn't on the board at all.
+  Undrafted signings stay; **Reset UDFA Signings** on the UDFA tab clears them.
+  Like every reset it offers to save a backup first.
+- **+ Draft Unranked Player** takes somebody who isn't on the board, unranked
+  players included.
 - Your own picks run along the bottom — scroll them with the wheel. UDFA
   signings are not among them; those belong to the UDFA tab.
 - **More → Save Picks / Load Picks** writes this draft's picks to a CSV and
@@ -593,8 +623,7 @@ second and gives you a point to come back to.
 
 In the local version, everything lives in your **browser's storage** on the
 machine you are using, and nothing is uploaded or synced. In the shared version
-that is true of what you have not published: a viewer's changes, and a draft you
-make on your own. It survives closing the tab, quitting the browser and
+that is true of a viewer's changes and a viewer's own draft. It survives closing the tab, quitting the browser and
 restarting the computer.
 
 Two things will lose it, and they are worth knowing before a show:
@@ -603,16 +632,18 @@ Two things will lose it, and they are worth knowing before a show:
 incognito window throws it away when you close the window. Don't build a board
 in one.
 
-**A browser can delete it on its own.** **Manage → Backup** says whether yours
-has agreed not to, and lets you ask where it has not (Firefox asks you). Safari
-may delete it after 7 days of use without a visit, whatever it answered.
+**A browser can delete it on its own.** This is about work kept in the browser.
+Signed in as an expert, your work, your own drafts and your settings are in the
+database; only changes not sent yet, which tab is open and focus mode are in the
+browser. Where your data is only in the browser, **Manage → Backup** lets you
+allow permanent storage (Firefox asks you). Safari may delete it after 7 days of
+use without a visit, whatever it answered.
 
 An app **added to the home screen** is spared Safari's 7 days. On an iPhone or
 iPad it keeps its own storage, apart from Safari's, so it opens empty: download
-a backup first, add the app, then **Import Full Session** inside it.
+a backup first, add the app, then **Import backup** inside it.
 
-So keep a copy: **Download backup** in that dialog, or **Export Full Session**,
-which writes the same file. When there is work only this browser holds and no
+So keep a copy: **Download backup** in that window. When there is work only this browser holds and no
 download for a day, a line beside the Manage menu says so; **Not now** puts it
 away for a week. The app cannot see whether the file was saved, so check that it
 is there. Keep the one from the night before a draft.
