@@ -14,6 +14,8 @@ test('a pick on one of the lead\'s numbers gets the lead\'s team', async ({ brow
     await put(`draft_state/${season}`, { value: { currentPick: 1, ourPicksLeft: [1], remotePicks: [] } });
     const email = 'lead@example.com';
     const { page, uid } = await open(browser, { email });
+    // The first load copies the app's team into the record: only then is it theirs to change.
+    await expect.poll(async () => (await doc(`authors/${uid}`)).t).toBe('KC');
     await patch(`authors/${uid}`, { t: 'LV' });
     await page.reload();
     await loaded(page, email);
