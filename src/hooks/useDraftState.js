@@ -276,6 +276,7 @@ export const useDraftState = () => {
 
         act(state);
         triggerChime();
+        return true;
     }, [draft, act, triggerChime, privatePick, alreadyTaken, editable, tooLate, idOf, alone]);
 
     /** The same pick, a different player. The number, club and whose pick it was stay. */

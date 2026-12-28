@@ -53,14 +53,16 @@ test('a visitor drafts on their own from where the file stands', async ({ page }
     const [head, ...lines] = files['2026/picks.csv'].split('\n').filter(l => l && !l.startsWith('#'));
     files['2026/picks.csv'] = ['# OurPicksLeft: 9,29', head, ...lines.slice(0, 2)].join('\n');
     await serve(page, files);
+    await page.clock.install();
     await open(page, 'draft');
     const headline = page.locator('.pick-section');
     await expect(headline).toContainText('#3');
+    // Timers stand still from here: a card held for a moment stays held.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
 
-    // Following: nothing is drafted by clicking.
+    // Following: nothing is drafted by clicking, and the card takes the next click.
     const someone = () => page.locator('.left-panel .player-card:not(.drafted)').nth(1);
     await someone().click();
-    await page.waitForTimeout(500);
     await expect(headline).toContainText('#3');
 
     await more(page, 'Draft on your own');

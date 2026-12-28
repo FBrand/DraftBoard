@@ -118,6 +118,7 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 - Old session files keep asking about every name (your answer: no change).
 - The older issue lists you pasted on 21 December are mapped item by item in the
   plan's "Where every open item goes"; I did not re-test each one.
-| A39 | A click on a card while following the live draft takes nobody but still locks the card for 1.2 s | `LeftPanel.draftAndHold` holds before it knows whether a pick happened. Also in the live version. Makes `tests/csv/visitor.spec.js` "drafts on their own" fail on a fast run. Found 27 Dec. Two lines to fix; not asked for, not done. |
+| A39 | ~~A click while following locked the card for 1.2 s~~ | Fixed 28 Dec on the night branch: held only when a pick was made. |
 | A40 | Unsent and refused changes belong to no person | Found by the Reviewer's probe on `564d69e`, seen in the save bar, "Try again" not pressed: after signing out, the next expert on that browser sees the first one's refused changes and could send them with their own rights. Needs its own small plan. |
 | A41 | Browser-only build: one frame between boards on the first switch | Found 27 Dec moving the test: the old board's placement shows for a frame without its ★, before the new board appears. The Firebase build goes straight. Needs a small fix; its test stays in `tests/shared` until then. |
+| A42 | `tests/fast/core.spec.js` "the stage is in the URL" went red once on phone (28 Dec) | After Back the tab stayed on Scouting. 8 of 8 green on repeat, and green in the phone run before. Cause not established. |
