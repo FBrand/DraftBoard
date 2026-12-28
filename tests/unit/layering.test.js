@@ -17,6 +17,10 @@ describe('layering', () => {
         expect(offending('src/components', /\b(resolveAll|readEntries|byId)\(/)).toEqual([]);
     });
 
+    it('asks no backend for its name', () => {
+        expect(offending('src', /\b(adapter|remote)\.name\b/)).toEqual([]);
+    });
+
     it('keeps the sign-in code out of the data layer', () => {
         // A static import is what would close the cycle; loading it later does not.
         expect(offending('src/data', /from ['"](\.\.\/)+utils\/auth['"]/)).toEqual([]);
@@ -67,7 +71,7 @@ describe('layering', () => {
 // The user: "backends supply a bool signin possible value, app does not know,
 // what backend it uses". Only the store layer may ask what a store does.
 describe('the app does not know which backend it uses', () => {
-    const MAY_ASK = /^src\/data\/(backend|repository|layeredAdapter|localAdapter|memoryAdapter|firebaseAdapter|firebaseApp)\.js$|^src\/data\/csv\//;
+    const MAY_ASK = /^src\/data\/(backend|repository|layeredAdapter|memoryAdapter|firebaseAdapter|firebaseApp|restored)\.js$|^src\/data\/csv\//;
 
     it('asks no backend name and no "is it shared" outside the store layer', () => {
         const asked = sources('src')

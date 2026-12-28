@@ -8,8 +8,8 @@ live without breaking your train of thought.
 Everything is saved as you go — close the tab, come back, and your work is where
 you left it. On the **shared** version experts sign in and publish; everybody
 else is a **viewer**, and whatever a viewer changes stays in their own browser.
-Where nobody can sign in, as in the version that keeps everything in your browser
-and the one that reads its data from files, everybody is a viewer.
+Where nobody can sign in, as in the version that reads its data from files,
+everybody is a viewer.
 
 ---
 
@@ -34,20 +34,49 @@ Everything below lives in the **Manage** menu, at the top right. It used to be
 called Session; it holds the season stack too now, and a season outlasts any
 session.
 
-**Manage → Load Current State** loads the 2026 offseason as it actually
-happened: free agency done, the draft completed, UDFAs signed, and the roster
-as it stood going into cutdowns. Use this when you want to talk about the real
-offseason, or to demo the app with real data in it.
+**Manage → Discard my changes** throws away everything this browser keeps of its
+own, after asking. What is published stays, and is what you see again.
 
-**Manage → Export Full Session** writes every stage to a single JSON file, and
-**Import Full Session** reads one back. Use it to move your work to another
-machine, to hand a board to someone else, or to keep a snapshot before you try
-something drastic. The per-tab CSV exports are separate and narrower; the
-session file is the whole thing.
+**Manage → Export Full Session** writes a backup file: all the data you can see,
+your own changes over it, your drafts and your settings. It is the same kind of
+file on every version, and **Import Full Session** reads it on any of them. The
+per-tab CSV exports are separate and narrower.
 
-If you are not signed in, the file's work becomes yours wherever you import it,
-also in a browser that lost everything. Signed in as an expert, you are given
-only what is your own.
+- What an earlier export already read is not read again; after exporting, the
+  app says how old the oldest part is when it is more than a day old.
+- If something could not be read, the file and the app say so.
+- An expert's file holds the invited experts' e-mail addresses. It does not hold
+  other experts' private boards: each backs up their own.
+
+**Importing when you are not signed in:** the file's own changes become yours,
+also in a browser that lost everything. Its copy of the published data is left
+aside while the current data can be read. If it cannot, or you tick the box, the
+app shows the file's data instead and says so at the top, with **Back to live**.
+Nothing you do then is published.
+
+**Importing as an expert** puts published work back into the database. The app
+lists each place that differs and you tick what to restore:
+
+- What is **missing** is ticked. What is **different** is not: it has most likely
+  been changed since the file was made.
+- You restore your own boards, charts, remarks and draft. A board belongs to
+  whoever holds it now, whatever the file says.
+- An **admin** also restores seasons, players, settings, the shared board, the
+  official charts and other experts' missing boards. Those come back held by
+  nobody, under their author's name, to be claimed.
+- Only the season you work in can be written; open an older one first. A season
+  the database lacks is an admin's to restore before anybody's work in it.
+- Nothing that the database holds beyond the file is deleted.
+
+**Files from the old app** that ran entirely in your browser can be imported too.
+What you had changed there becomes your own work. Signed out, the app says what
+it took; signed in as an expert, you get the list of places. Your changes to the
+shared board stay unticked, and only an admin can write them. The app asks about
+every player it cannot match for certain. Corrections you made to players there,
+and players you had removed, are listed and unticked.
+
+An old app's file needs the published players to compare against. With an empty
+database, an admin first restores a newer backup file or runs the setup script.
 
 A session file from an older version may name players without saying which
 player is meant. Importing one first lists those names and asks who each is;
@@ -541,9 +570,8 @@ line.
 
 ## Things worth knowing
 
-**A file only ever starts a board off.** Once a rankings CSV has been read,
-the board lives in your browser and the file is never consulted again. Editing
-the file later changes nothing until you explicitly import it.
+**What you change lies over what is published.** Where you have not changed
+something, you see it as it is published now, including later corrections.
 
 **Boards freeze, evaluations don't.** A board freezes when its owner moves on to
 the next season, where they get a fresh, empty one — a new draft class is

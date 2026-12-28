@@ -3,6 +3,7 @@ import { test, expect, open, loaded, pick } from './harness';
 import { more } from '../support/header';
 
 /** The lead has the board open twice, a laptop and a tablet. No pick may be lost or taken back by the other page. */
+// X (R): stays until unit tests can draw components; its fault sits in the drawing.
 test('picks made on one page of the lead stand while a second, slower one is open', async ({ browser }) => {
     test.setTimeout(240_000);
     const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);

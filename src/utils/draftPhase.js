@@ -91,6 +91,19 @@ export function enteredElsewhen(record, year) {
     return record.draftPick != null || record.draftRound != null || record.isUdfa === true;
 }
 
+/** A file's picks without those naming somebody already in the league, and who those are. */
+export function leaveOutEntered(rows, year, recordOf) {
+    const out = [];
+    const kept = rows.filter((row) => {
+        const him = recordOf(row.playerId);
+        if (!enteredElsewhen(him, year)) return true;
+        out.push(`${him.name} (${him.draftYear})`);
+        return false;
+    });
+    const more = out.length > 5 ? ` and ${out.length - 5} more` : '';
+    return { kept, said: out.length ? `Left out, already in the league: ${out.slice(0, 5).join(', ')}${more}.` : null };
+}
+
 /** The selection with the highest number, which is the one undo takes back. */
 export function latestDraftPick(players) {
     return (players ?? []).filter(isDraftPick)

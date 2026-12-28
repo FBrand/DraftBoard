@@ -2,7 +2,7 @@ import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
 import {
     initializeTestEnvironment, assertSucceeds, assertFails,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { startFrom, oneEach } from './start.js';
 
@@ -85,6 +85,62 @@ const START = {
 };
 
 beforeEach(() => startFrom(PROJECT, START));
+
+describe('who is in a season', () => {
+    const list = db => doc(db, 'seasons/s_1/members/all');
+    const listed = docs => startFrom(PROJECT, { ...START, 'seasons/s_1/members/all': docs });
+
+    it('is each expert\x27s to say for themselves, and nobody else\x27s', async () => {
+        await assertSucceeds(setDoc(list(expert('ryan-uid')), { 'ryan-uid': true }, { merge: true }));
+        await assertSucceeds(setDoc(list(expert('ryan-uid')), { 'ryan-uid': false }, { merge: true }));
+        await assertFails(setDoc(list(expert('ryan-uid')), { 'dan-uid': false }, { merge: true }));
+    });
+
+    it('cannot be rewritten whole by somebody who is no admin', async () => {
+        await listed({ 'dan-uid': true });
+        await assertFails(setDoc(list(expert('ryan-uid')), { 'ryan-uid': true }));
+        await assertSucceeds(setDoc(list(expert('ryan-uid')), { 'ryan-uid': true }, { merge: true }));
+    });
+
+    it('takes an admin\x27s word for another, as long as every value is yes or no', async () => {
+        await listed({ 'ryan-uid': true });
+        await assertSucceeds(setDoc(list(expert('dan-uid')), { 'ryan-uid': false }, { merge: true }));
+        await assertFails(setDoc(list(expert('dan-uid')), { 'ryan-uid': 'maybe' }, { merge: true }));
+        await assertFails(setDoc(list(expert('ryan-uid')), { 'ryan-uid': 1 }, { merge: true }));
+    });
+
+    it('is nothing to a viewer, and has no second document', async () => {
+        await assertFails(getDoc(list(viewer())));
+        await assertFails(setDoc(list(viewer()), { anon: true }));
+        await assertFails(setDoc(doc(expert('ryan-uid'), 'seasons/s_1/members/other'), { 'ryan-uid': true }));
+    });
+
+    describe('hiding it, for somebody who is no admin', () => {
+        const season = { y: 2027, t: 'open' };
+        const hide = () => updateDoc(doc(expert('ryan-uid'), 'seasons/s_1'), { t: 'scrapped' });
+        const started = members => startFrom(PROJECT, {
+            ...START, 'seasons/s_1': season, ...(members ? { 'seasons/s_1/members/all': members } : {}),
+        });
+
+        it.each([
+            ['another is still listed in it', { 'ryan-uid': false, 'dan-uid': true }],
+            ['it has no list', null],
+            ['its last expert emptied the list', {}],
+        ])('is refused while %s', async (_, members) => {
+            await started(members);
+            await assertFails(hide());
+        });
+
+        it('is allowed to the last one out, in the write that takes them off', async () => {
+            await started({ 'ryan-uid': true, 'dan-uid': false });
+            const db = expert('ryan-uid');
+            const batch = writeBatch(db);
+            batch.set(doc(db, 'seasons/s_1/members/all'), { 'ryan-uid': false }, { merge: true });
+            batch.update(doc(db, 'seasons/s_1'), { t: 'scrapped' });
+            await assertSucceeds(batch.commit());
+        });
+    });
+});
 
 describe('a viewer', () => {
     it('reads the shared record — that is the whole point of following along', async () => {
@@ -378,6 +434,12 @@ describe('email2author — the invite, which IS the permission', () => {
 });
 
 describe('board/author ownership: claim and orphan', () => {
+    it('a viewer cannot claim an orphaned board', async () => {
+        await assertFails(setDoc(doc(viewer(), 'boards/b_orphan'), {
+            l: 'Orphan', a: 'a_orphan', o: 'somebody', s: 's_1', v: 'public',
+        }));
+    });
+
     it('any expert can claim an orphaned board, for himself', async () => {
         await assertSucceeds(setDoc(doc(expert('ryan-uid'), 'boards/b_orphan'), {
             l: 'Orphan', a: 'a_orphan', o: 'ryan-uid', s: 's_1',

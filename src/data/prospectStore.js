@@ -15,8 +15,8 @@ export function openProspects(seasonId) {
 
 export const readHidden = (seasonId) => Object.keys(repository.view(hiddenPath(seasonId)));
 
-export const writeHidden = (seasonId, playerId) =>
-    repository.commitMany([{ collection: hiddenPath(seasonId), id: playerId, doc: { at: Date.now() } }]);
+export const writeHidden = (seasonId, playerId, doc = { at: Date.now() }) =>
+    repository.commitMany([{ collection: hiddenPath(seasonId), id: playerId, doc }]);
 
 export const removeHidden = (seasonId, playerId) =>
     repository.commitMany([{ collection: hiddenPath(seasonId), id: playerId, doc: null }]);

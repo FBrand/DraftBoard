@@ -1,11 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { localAdapter } from '../../src/data/localAdapter';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
 
 /** A merge changes the fields it names, on every path through every adapter. */
 beforeEach(() => localStorage.clear());
 
-const adapters = { local: () => localAdapter, memory: () => createMemoryAdapter() };
+const adapters = { memory: () => createMemoryAdapter() };
 
 describe.each(Object.keys(adapters))('the %s adapter', (name) => {
     it('keeps the rest of a document through commit and commitMany', async () => {

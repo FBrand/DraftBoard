@@ -1,5 +1,5 @@
 /** The people: author records, published names, invites and admins. */
-import { AUTHORS, AUTHOR_NAMES, EMAIL2AUTHOR, allOf, oneOf, write } from './records';
+import { ADMINS, AUTHORS, AUTHOR_NAMES, EMAIL2AUTHOR, allOf, oneOf, write } from './records';
 import { authorFields } from '../data/fieldNames';
 import { repository } from '../data/repository';
 
@@ -67,7 +67,6 @@ export function openInvites() {
     return repository.ready(EMAIL2AUTHOR);
 }
 
-const ADMINS = 'admins';
 
 /** Hears of every admin made or unmade while it listens. */
 export function followAdmins(fn) {
@@ -132,20 +131,3 @@ export const revokedOwnerIds = () => allOf(AUTHORS, 'author').map(a => a.id).fil
 
 /** An owner with no author record, who can never be seen to be revoked. */
 export const unknownOwner = ownerId => !oneOf(AUTHORS, 'author', ownerId);
-
-/**
- * Marks an author as revoked, or puts the mark back.
- *
- * INFORMATIONAL ONLY. Nothing anywhere decides access from this — the rules
- * never read it, and `isExpert()` asks about the email2author invite and
- * nothing else. It exists so the interface can say somebody was revoked
- * instead of having him silently vanish from the list, and so a record that
- * outlives its access still says what happened to it. Deleting the invite is
- * what revokes; this is the label on the result.
- */
-export async function markAuthorDeactivated(authorId, deactivated = true) {
-    const author = oneOf(AUTHORS, 'author', authorId);
-    if (!author) return { ok: false, reason: 'not-found' };
-    await write(AUTHORS, authorFields, { ...author, deactivated: deactivated || null });
-    return { ok: true };
-}

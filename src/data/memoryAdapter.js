@@ -68,7 +68,6 @@ export function createMemoryAdapter({ latency = 0, failWrites = false } = {}) {
     };
 
     return {
-        name: 'memory',
 
         // No loadSync. See the note above — its absence is the feature.
 
@@ -121,6 +120,12 @@ export function createMemoryAdapter({ latency = 0, failWrites = false } = {}) {
             const paths = [...new Set(items.map(i => i.path))];
             await Promise.all(paths.map(path => write(path,
                 docs => items.filter(i => i.path === path).forEach(c => apply(docs, c)))));
+        },
+
+        async commitNow(items) {
+            const written = items.filter(i => !(i.ifAbsent && read(i.path)[i.id]));
+            await this.commitMany(written);
+            return written;
         },
 
         async clear(collection) {

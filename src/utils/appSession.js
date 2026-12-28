@@ -1,87 +1,26 @@
 /**
- * Whole-app session bundle — every stage's state in one JSON file.
- *
- * The per-view CSV exports (draft session, roster, FA candidates, scouting
- * overlay, board rankings) each stay as they are: they're the interchange
- * format, human-editable in a spreadsheet, and each is useful on its own.
- * This is the complementary thing they can't do — a single "save my whole
- * offseason and restore it on another machine" file that can't get out of
- * sync across five separate exports.
- *
- * Deliberately JSON, not CSV: this is a backup/restore artifact spanning
- * heterogeneous shapes, not a table anyone should hand-edit.
+ * Reading a backup file back. utils/backupFile.js writes it; a file of the
+ * first layout, which held this browser's own records as text, is read here.
  */
 
 // Which keys the app owns now lives in appStorage.js. It used to be a literal
 // list here, which quietly stopped naming the scouting boards the moment a
 // board's key became its id — so a session file was being written with no
 // boards in it at all.
-import { ownedKeys, isOwnedKey } from './appStorage';
+import { ownedKeys, isOwnedKey, writeSettings } from './appStorage';
+import { FILE_VERSION, renamed, takeBackup } from './backupFile';
+import { readLive } from '../data/everything';
+import { fromOldLocal, isOldLocal } from './oldLocal';
+import { addToSeasons } from './seasonPlayers';
+import { removeFromSeasons } from './prospects';
+import { correctPlayers } from './oldBackup';
 import { device } from '../data/device';
-import { queueRecordId, repository } from '../data/repository';
+import { repository } from '../data/repository';
+import { DRAFT, OWN, QUEUE, isData, recordsOf } from '../data/sessionRecords';
 import { noteImported } from './backup';
 import { editRefusal, getCurrentUser } from './permissions';
 
-export const SESSION_VERSION = 1;
-
-/*
- * A file names what it holds as it was named when everything was kept in
- * localStorage, so that files made then import as they are:
- *
- *     db_<collection>      the local build's data
- *     db_own_<name>_v1     this person's own work over a backend
- *     own_draft_<season>   a draft of one's own
- *     pending_writes_v1    writes that have not reached the store
- */
-const OWN = /^db_own_(.+)_v1$/;
-const DRAFT = /^own_draft_(.+)$/;
-const QUEUE = 'pending_writes_v1';
-const kept = () => device.records().filter(({ key: [area] }) => /^(local$|draft$|mine:|queue:)/.test(area));
-
-/** What this browser holds, under a file's names, each value as text. */
-function held() {
-    const out = {};
-    kept().forEach(({ key: [area, collection, id], doc }) => {
-        if (area === 'local') (out[`db_${collection}`] ??= {})[id] = doc;
-        else if (area === 'draft') out[`own_draft_${collection}`] = doc;
-        else if (area.startsWith('queue:')) (out[QUEUE] ??= []).push(doc);
-        else {
-            const file = out[`db_own_${area.slice('mine:'.length)}_v1`] ??= { mine: {}, v: 4 };
-            (file.mine[collection] ??= {})[id] = doc;
-        }
-    });
-    return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v)]));
-}
-
-/** The records a file's entry stands for. */
-function recordsOf(name, value) {
-    const own = OWN.exec(name), draft = DRAFT.exec(name);
-    if (name === QUEUE) {
-        return value.filter(w => w?.collection && w?.id)
-            .map(w => ({ key: [`queue:${repository.adapter.name}`, w.collection, queueRecordId(w)], doc: w }));
-    }
-    if (draft) return [{ key: ['draft', draft[1], ''], doc: value }];
-    if (own) {
-        return Object.entries(value.mine ?? {}).flatMap(([collection, docs]) => Object.entries(docs)
-            .map(([id, doc]) => ({ key: [`mine:${own[1]}`, collection, id], doc })));
-    }
-    return Object.entries(value).map(([id, doc]) => ({ key: ['local', name.slice('db_'.length), id], doc }));
-}
-
-export function exportSession() {
-    const data = held();
-    ownedKeys().forEach(k => {
-        const raw = localStorage.getItem(k);
-        if (raw !== null) data[k] = raw;
-    });
-    return JSON.stringify({
-        format: 'draftboard-session',
-        version: SESSION_VERSION,
-        exportedAt: new Date().toISOString(),
-        owner: { id: repository.identity(), expert: repository.isExpert() },
-        data,
-    }, null, 2);
-}
+export const SESSION_VERSION = FILE_VERSION;
 
 /** Every identity a file's chart paths, and its unsent writes' paths, name. */
 function identitiesIn(data) {
@@ -125,22 +64,19 @@ function unready() {
     return repository.identity() == null ? 'The app is not ready yet. Try again in a moment.' : null;
 }
 
-/** A file whose data this build never reads would replace what is held with nothing. */
-function fromAnotherBuild(data) {
-    const backend = /^layered\((.*)\)$/.exec(repository.adapter.name)?.[1];
-    const names = Object.keys(data);
-    const local = names.some(k => k.startsWith('db_') && !OWN.test(k));
-    const own = names.map(k => OWN.exec(k)?.[1]).filter(Boolean);
-    return backend
-        ? !own.includes(backend) && (local || own.length > 0)
-        : !local && own.length > 0;
-}
-
 /** What a file holds that will be left out, in words; null when everything is taken. */
 export function leftOut(text) {
     let parsed;
     try { parsed = JSON.parse(text); } catch { return null; }
     if (!parsed?.data) return null;
+    if (parsed.version === FILE_VERSION) {
+        return [
+            repository.isExpert() && (parsed.owner?.id === repository.identity()
+                ? 'As an expert, only your drafts and settings are taken from it for now.'
+                : 'As an expert, nothing is taken from somebody else\'s file for now.'),
+            parsed.missing?.length && `The file says it could not read: ${parsed.missing.slice(0, 3).join(', ')}.`,
+        ].filter(Boolean).join(' ') || null;
+    }
     const has = test => Object.keys(parsed.data).some(test);
     const said = [
         !takenFrom(parsed).own && has(k => OWN.test(k)) && 'The file does not say it is from this account, so its own changes are not taken; what you have stays.',
@@ -149,28 +85,18 @@ export function leftOut(text) {
     return said.join(' ') || null;
 }
 
-/** `value` with the identity `from` turned into `to`, wherever it stands. */
-function renamed(value, from, to) {
-    if (typeof value === 'string') {
-        if (value === from) return to;
-        if (value.includes('/')) return value.split('/').map(part => (part === from ? to : part)).join('/');
-        return value.endsWith(`_${from}`) ? `${value.slice(0, -from.length)}${to}` : value;
-    }
-    if (Array.isArray(value)) return value.map(v => renamed(v, from, to));
-    if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, renamed(v, from, to)]));
-    return value;
-}
-
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** A collection, or a draft of one's own: JSON, and every record in it a record. */
+/** Own work, or a draft of one's own: JSON, and every record in it a record. */
 function damaged(key, value) {
-    const collection = key.startsWith('db_');
-    if (!collection && !DRAFT.test(key) && key !== QUEUE) return false;
+    if (!OWN.test(key) && !DRAFT.test(key) && key !== QUEUE) return false;
     try {
         const parsed = JSON.parse(value);
         if (key === QUEUE) return !Array.isArray(parsed);
-        return !isObject(parsed) || (collection && !OWN.test(key) && !Object.values(parsed).every(isObject));
+        if (!isObject(parsed)) return true;
+        // A null record is one they took away.
+        return OWN.test(key) && !Object.values(parsed.mine ?? {})
+            .every(docs => isObject(docs) && Object.values(docs).every(d => d === null || isObject(d)));
     } catch {
         return true;
     }
@@ -181,6 +107,28 @@ export function sessionFilename() {
     return `draftboard_session_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
 }
 
+/** A file of the old local app: what differs from the published data becomes own work. */
+async function takeOldLocal(parsed, choices, { correct, drop }) {
+    if (unready()) throw new Error(`${unready()} Nothing was changed.`);
+    if (repository.isExpert()) throw new Error('A file of the old local app is not restored for an expert yet. Nothing was changed.');
+    const me = repository.identity();
+    let turned;
+    try {
+        turned = fromOldLocal(parsed.data, (await readLive()).data, me, choices);
+    } catch {
+        throw new Error('The session file is damaged. Nothing was changed.');
+    }
+    const { taken, questions, added, removed, corrections, ...work } = turned;
+    if (questions.length) throw new Error('The published players have changed meanwhile. Import the file again. Nothing was changed.');
+    await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...work });
+    await addToSeasons(added);
+    if (drop) await removeFromSeasons(removed);
+    const alike = correct ? await correctPlayers(corrections) : [];
+    noteImported();
+    const said = alike.length ? `${taken} Not corrected, as two players would be alike: ${alike.join(', ')}.` : taken;
+    return { restored: Object.keys(work.own), said };
+}
+
 /**
  * Validates and applies a session bundle. Throws with a readable message
  * rather than partially applying — a half-restored session across five
@@ -188,7 +136,7 @@ export function sessionFilename() {
  *
  * Returns a summary of what was restored so the caller can report it.
  */
-export async function importSession(text) {
+export async function importSession(text, { useData = false, choices, correct = false, drop = false } = {}) {
     let parsed;
     try {
         parsed = JSON.parse(text);
@@ -204,6 +152,14 @@ export async function importSession(text) {
     if (!parsed.data || typeof parsed.data !== 'object') {
         throw new Error('Session file has no data.');
     }
+    if (parsed.version === FILE_VERSION) {
+        if (unready()) throw new Error(`${unready()} Nothing was changed.`);
+        const taken = await takeBackup(parsed, { useData });
+        noteImported();
+        return taken;
+    }
+
+    if (isOldLocal(parsed.data)) return takeOldLocal(parsed, choices, { correct, drop });
 
     // Everything is checked before anything is touched, so a damaged file
     // cannot leave the app half-restored.
@@ -214,18 +170,15 @@ export async function importSession(text) {
         toWrite.push([k, v]);
     });
     if (!toWrite.length) throw new Error('Session file contained no recognizable DraftBoard data.');
-    if (fromAnotherBuild(parsed.data)) {
-        throw new Error('This file is from another version of DraftBoard and holds nothing this one reads. Nothing was changed.');
-    }
     if (unready()) throw new Error(`${unready()} Nothing was changed.`);
 
     // The file replaces what is held, so that a stage it does not mention does
     // not linger — for the parts it is taken for: what it may not bring leaves
     // what is here alone. All of it in one write: the database takes all or none.
     const { rename, own } = takenFrom(parsed);
-    const taken = ([area]) => (area.startsWith('mine:') ? own : !area.startsWith('queue:'));
-    const before = kept().filter(r => taken(r.key));
-    const puts = new Map(toWrite.filter(([k]) => k.startsWith('db_') || DRAFT.test(k) || k === QUEUE)
+    const taken = ([area]) => (area === 'mine' ? own : area !== 'queue');
+    const before = device.records().filter(isData).filter(r => taken(r.key));
+    const puts = new Map(toWrite.filter(([k]) => OWN.test(k) || DRAFT.test(k) || k === QUEUE)
         .flatMap(([k, v]) => recordsOf(k, JSON.parse(v)))
         .filter(r => taken(r.key))
         .map(r => (rename ? { key: r.key.map(part => renamed(part, ...rename)), doc: renamed(r.doc, ...rename) } : r))
@@ -234,17 +187,14 @@ export async function importSession(text) {
         ...held.filter(r => !next.has(JSON.stringify(r.key))).map(r => ({ key: r.key, gone: true })),
         ...next.values(),
     ];
-    await device.write(replace(before, puts));
-    if (device.problem()) {
-        await device.write(replace(kept().filter(r => taken(r.key)), new Map(before.map(r => [JSON.stringify(r.key), r]))));
+    if (!await repository.replaceOwn(replace(before, puts))) {
+        await repository.replaceOwn(replace(device.records().filter(isData).filter(r => taken(r.key)), new Map(before.map(r => [JSON.stringify(r.key), r]))));
         throw new Error('The session could not be stored (is the browser full?). Nothing was changed.');
     }
 
-    const settings = toWrite.filter(([k]) => !k.startsWith('db_') && !DRAFT.test(k) && k !== QUEUE);
+    const settings = toWrite.filter(([k]) => !OWN.test(k) && !DRAFT.test(k) && k !== QUEUE);
     ownedKeys().forEach(k => localStorage.removeItem(k));
-    try {
-        settings.forEach(([k, v]) => localStorage.setItem(k, v));
-    } catch { /* a setting that cannot be kept is a setting at its default */ }
+    writeSettings(settings);
 
     noteImported();
     return { restored: toWrite.map(([k]) => k) };

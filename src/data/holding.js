@@ -8,6 +8,11 @@ import { repository } from './repository';
 export const MAINTAINERS = 'maintainers';
 export const roleId = (seasonId, key) => `${seasonId}_${key}`;
 
+// The only writes of a role record and of the draft state: the fields named.
+export const saveHeld = (collection, id, doc, opts) =>
+    repository.commitMany([{ collection, id, doc, merge: true }], opts);
+export const removeHeld = (collection, id, opts) => repository.remove(collection, id, opts);
+
 export const holderOf = (collection, id) => repository.get(collection, id)?.o ?? null;
 
 export function iHold(collection, id) {
@@ -38,7 +43,7 @@ function hand(collection, id, holder, asked, onSettled) {
     waiting.set(key, asked);
     const done = () => { waiting.delete(key); onSettled?.(); };
     // `o` and nothing else: a stale copy of the rest must not be carried back.
-    repository.commitMany([{ collection, id, doc: { o: holder }, merge: true }])
+    saveHeld(collection, id, { o: holder })
         .finally(() => {
             if (!repository.isQueued(collection, id)) { done(); return; }
             // Not reached yet, so still only asked for until the retry lands.

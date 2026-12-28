@@ -15,5 +15,7 @@ export default defineConfig({
         testTimeout: 40_000,
         hookTimeout: 120_000,
         // Each file has a project of its own, so they cannot see each other's data.
+        // They share one emulator: with more files at once its large writes time out.
+        maxWorkers: 4,
     },
 });

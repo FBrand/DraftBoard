@@ -13,7 +13,7 @@ export default defineConfig({
     reporter: [['list']],
     timeout: 75_000,
     expect: { timeout: 15_000 },
-    use: { baseURL: `http://localhost:${port}`, launchOptions: offline },
+    use: { baseURL: `http://localhost:${port}`, launchOptions: offline, actionTimeout: 20_000 },
     projects: [{ name: 'csv', use: { ...devices['Desktop Chrome'], viewport: { width: 1600, height: 1000 } } }],
     webServer: process.env.NO_WEBSERVER ? undefined : {
         command: `sh scripts/build-csv.sh dist-full-csv && node tests/support/serve.mjs dist-full-csv ${port}`,

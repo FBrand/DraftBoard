@@ -42,6 +42,9 @@
  */
 import { setCurrentUser } from './permissions';
 import { answerWho } from '../data/who';
+import { visitorId } from '../data/csv/visitor';
+import { adoptWork } from '../data/adoptWork';
+import { invitePerson, makeAdmin, revokePerson, signInAuthor } from './records';
 
 let auth = null;
 let current = null;
@@ -91,6 +94,9 @@ export function isExpert() {
 
 answerWho({ currentUserId, isExpert });
 
+/** Without a login a person is this browser, so that a file can still be restored. */
+const nobody = () => ({ id: visitorId(), name: 'Signed in', email: null, provider: 'anonymous', isAnonymous: true, isAllowed: false, unconfirmed: false });
+
 function shape(user, isAllowed = false, unconfirmed = false) {
     if (!user) return null;
     const provider = user.isAnonymous
@@ -114,7 +120,7 @@ function shape(user, isAllowed = false, unconfirmed = false) {
 
 const lower = (email) => String(email ?? '').trim().toLowerCase();
 
-/** The Firestore handle and the few SDK functions this module writes with. */
+/** The Firestore handle and the few SDK functions this module reads with. Writing is records.js's. */
 async function store() {
     const { connect } = await import('../data/firebaseApp');
     const [{ firestore }, fs] = await Promise.all([
@@ -163,35 +169,23 @@ export async function isEmailInvited(email) {
  * reset from whatever Google currently reports.
  */
 async function ensureAuthorRecord(user) {
-    const { db, doc, getDoc, setDoc } = await store();
+    const { db, doc, getDoc } = await store();
     const name = user.displayName || user.email || 'Expert';
-
-    // The NAME, where anybody can read it. The author record itself is not
-    // world-readable and must not be — it carries this person's real email —
-    // but a player card groups remarks by author and is viewer-facing, so
-    // without this every remark reads "Unattributed" to the whole audience.
-    // Written every time rather than once: a display name changes, and this is
-    // the only occasion the app has to notice.
-    //
-    // Deliberately not conditional on the author record being new. It was, and
-    // an expert whose record predates this line would never publish a name.
+    const there = (await getDoc(doc(db, 'authors', user.uid))).exists();
+    // A new expert starts in the season the show is in.
+    const show = there ? undefined : (await getDoc(doc(db, 'settings', 'show'))).data()?.s;
     try {
-        await setDoc(doc(db, 'author_names', user.uid), { n: name });
+        // The NAME goes where anybody can read it: the author record carries this
+        // person's email and must not, but a player card says who remarked. Every
+        // time, because a display name changes and this is where the app notices.
+        await signInAuthor(user.uid, {
+            name, email: lower(user.email), createdAt: new Date().toISOString(),
+            ...(show ? { season: show } : {}),
+        });
     } catch (err) {
+        if (!there) throw err;
         console.warn('Could not publish the author name.', err?.code ?? err);
     }
-
-    const ref = doc(db, 'authors', user.uid);
-    const snap = await getDoc(ref);
-    if (snap.exists()) return;
-    // A new expert starts in the season the show is in.
-    const show = (await getDoc(doc(db, 'settings', 'show'))).data()?.s;
-    await setDoc(ref, {
-        n: name,
-        e: lower(user.email),
-        c: new Date().toISOString(),
-        ...(show ? { w: show } : {}),
-    });
 }
 
 /**
@@ -314,37 +308,31 @@ export async function inviteExpert(email) {
     if (!email || !email.includes('@')) {
         throw new Error('Please provide a valid email address.');
     }
-    const normalized = lower(email);
-    const { db, doc, getDoc } = await store();
-    // Writing over an invite is refused, and there is nothing to change.
-    const held = await getDoc(doc(db, 'email2author', normalized));
-    if (held.exists()) return { email: normalized, ...held.data() };
     // Writes the invite, and reactivates somebody who was removed earlier.
-    await reinstateExpert(normalized);
-    return { email: normalized };
+    await reinstateExpert(email);
+    return { email: lower(email) };
 }
 
 export async function setAdmin(email, admin) {
-    const normalized = lower(email);
-    const { db, doc, setDoc, deleteDoc } = await store();
-    const ref = doc(db, 'admins', normalized);
-    if (!admin) return deleteDoc(ref);
-    return setDoc(ref, { addedBy: lower(current?.email), addedAt: new Date().toISOString() });
+    await makeAdmin(lower(email), admin, lower(current?.email));
+}
+
+/** The author who signed in under this address, or null. */
+async function authorIdOf(email) {
+    const { db, getDocs, collection } = await store();
+    let id = null;
+    (await getDocs(collection(db, 'authors'))).forEach(d => { if (lower(d.data()?.e) === email) id = d.id; });
+    return id;
 }
 
 /**
- * Revokes an expert: deletes his invite, marks his author record, and
- * releases the boards he was holding.
+ * Revokes an expert: deletes the invite and the admin entry, and marks the
+ * author record, in one.
  *
- * **The delete comes first, and the order is the point.** It is the only
- * part that actually revokes anything — the moment it lands, every write he
- * attempts is refused, on the next request, everywhere. The other two are
- * bookkeeping: a flag so the interface can say he was revoked rather than
- * having him vanish, and orphaning so the boards he held go back to the team
- * instead of being frozen under a name that can no longer write them. If
- * either of those fails, he is still revoked and the tidy-up can be retried;
- * the reverse ordering would leave a window where his boards were already
- * gone and he could still write.
+ * The invite's deletion is what revokes: every write of theirs is refused from
+ * then on. Their boards are deliberately NOT touched. The rules ask whether a
+ * board's owner is still invited, so they are claimable at once, and keeping
+ * the owner means a reinstated expert has them back, private settings and all.
  */
 export async function revokeExpert(email) {
     const normalized = lower(email);
@@ -352,45 +340,9 @@ export async function revokeExpert(email) {
     if (current?.email && normalized === lower(current.email)) {
         throw new Error('You cannot revoke your own access.');
     }
-
-    const { db, doc, writeBatch, getDocs, collection } = await store();
-    // His admin entry goes with the invite, so a later invite does not restore it.
-    const batch = writeBatch(db);
-    batch.delete(doc(db, 'email2author', normalized));
-    batch.delete(doc(db, 'admins', normalized));
-    await batch.commit();
-
-    // Find his author by the email stored on it. Nothing else links the two:
-    // the invite is keyed by address and the author by uid, which is exactly
-    // why the author carries a copy of the address.
-    const authors = await getDocs(collection(db, 'authors'));
-    let authorId = null;
-    authors.forEach(d => { if (lower(d.data()?.e) === normalized) authorId = d.id; });
-    if (!authorId) return { email: normalized, authorId: null };
-
-    // His boards are deliberately NOT touched.
-    //
-    // Deleting the invite above already made them claimable: the rules ask
-    // `ownerRevoked(board.o)` — is this owner still invited — against live
-    // data, so a board whose owner has gone answers yes without anybody
-    // having rewritten it. Stripping `o` as well would be maintained state
-    // saying the same thing the derived check already says, and it would be
-    // worse than redundant:
-    //
-    //   - It loses WHOSE board it was, so reinstating him needs a second
-    //     pass to guess it back from authorship.
-    //   - It can half-apply. The invite delete is one write and the board
-    //     rewrite is another; a failure between them used to leave a man
-    //     locked out with his boards still held, and nothing ever went back
-    //     to finish it.
-    //   - It discards a private board's own visibility argument: with `o`
-    //     intact, reinstating him restores his privacy automatically,
-    //     because it was never taken away.
-    //
-    // Only the flag is written, and only because the interface wants to say
-    // "revoked" rather than infer it.
-    const { markAuthorDeactivated } = await import('./people');
-    await markAuthorDeactivated(authorId, true);
+    // The invite is keyed by address and the author by uid: the author's copy of the address links them.
+    const authorId = await authorIdOf(normalized);
+    await revokePerson(normalized, authorId);
     return { email: normalized, authorId };
 }
 
@@ -408,21 +360,8 @@ export async function reinstateExpert(email, authorId = null) {
     const normalized = lower(email);
     if (!normalized) throw new Error('Missing email.');
 
-    const { db, doc, setDoc, getDocs, collection } = await store();
-    await setDoc(doc(db, 'email2author', normalized), {
-        invitedBy: lower(current?.email) || 'an expert',
-        invitedAt: new Date().toISOString(),
-    });
-
-    let id = authorId;
-    if (!id) {
-        const authors = await getDocs(collection(db, 'authors'));
-        authors.forEach(d => { if (lower(d.data()?.e) === normalized) id = d.id; });
-    }
-    if (!id) return { email: normalized, authorId: null };
-
-    const { markAuthorDeactivated } = await import('./people');
-    await markAuthorDeactivated(id, false);
+    const id = authorId ?? await authorIdOf(normalized);
+    await invitePerson(normalized, lower(current?.email) || 'an expert', id);
     return { email: normalized, authorId: id };
 }
 
@@ -500,6 +439,8 @@ export async function startAuth() {
             }
         } else {
             current = shape(user, false);
+            // Work filed while no login could be had moves under its name, once.
+            if (user?.isAnonymous && await adoptWork(visitorId(), user.uid)) window.location.reload();
         }
         announce();
     });
@@ -532,6 +473,8 @@ export async function startAuth() {
             // fatal — the app still reads, which is most of what a viewer
             // does — so it is reported and not thrown.
             console.warn('Anonymous sign-in refused; continuing as a reader.', err?.code ?? err);
+            current = nobody();
+            announce();
         }
     }
     return current;

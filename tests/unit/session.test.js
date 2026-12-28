@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { exportSession, importSession, sessionFilename, SESSION_VERSION } from '../../src/utils/appSession';
+import { importSession, sessionFilename, SESSION_VERSION } from '../../src/utils/appSession';
+import { oldFile } from '../support/oldFile';
 import { isOwnedKey, ownedKeys } from '../../src/utils/appStorage';
 import { device } from '../../src/data/device';
 import { disk } from '../support/memoryBacking';
@@ -18,55 +19,30 @@ import { disk } from '../support/memoryBacking';
  */
 const file = data => JSON.stringify({ format: 'draftboard-session', version: 1, data });
 const put = pairs => importSession(file(pairs));
-const held = () => JSON.parse(exportSession()).data;
-const stillThere = () => expect(held()).toEqual(A_SESSION);
+const held = () => Object.fromEntries(Object.entries(JSON.parse(oldFile()).data)
+    .map(([k, v]) => [k, /^(db_|own_)/.test(k) ? JSON.parse(v) : v]));
+const stillThere = () => expect(held()).toEqual(parsed(A_SESSION));
+const parsed = data => Object.fromEntries(Object.entries(data).map(([k, v]) => [k, /^(db_|own_)/.test(k) ? JSON.parse(v) : v]));
+const own = mine => JSON.stringify({ mine, v: 4 });
 
-// One key from each stage, plus a board (whose key contains its id, so no
-// literal list can name it) and a repository collection.
-// Every collection is a path under db_, and the handful of settings that are
-// not documents are named exactly. There are no other families: the legacy
-// per-stage and per-board key prefixes are gone with the code that read them.
+// Own work over a backend, a draft of one's own, and the settings named exactly.
+const WORK = {
+    players: { p1: { n: 'Fernando Mendoza' } },
+    'boards/b1/entries': { p1: { r: 1, w: 1 } },
+    // 'local' is who the in-memory store says is here: a visitor takes a file's work as their own.
+    'seasons/s1/charts/rosterState/scopes/local/rows': { qb: { l: 'QB', s: [] } },
+    draft_state: { s1: { value: { currentPick: 1 } } },
+};
 const A_SESSION = {
-    db_players: '{"p1":{"n":"Fernando Mendoza"}}',
-    'db_boards/b1/entries': '{"p1":{"r":1,"w":1}}',
-    'db_seasons/s1/charts/rosterState/rows': '{"qb":{"l":"QB","s":[]}}',
-    db_draft_state: '{"s1":{"value":{"currentPick":1}}}',
+    db_own_memory_v1: own(WORK),
+    own_draft_s_2026: '{"on":true}',
     draft_board_view: 'scouting',
     session_team_v1: 'KC',
 };
 
 beforeEach(() => { globalThis.resetStorage(); });
 
-describe('exporting a session', () => {
-    it('carries every stage, including the boards no fixed list can name', async () => {
-        await put(A_SESSION);
-        const bundle = JSON.parse(exportSession());
-
-        expect(bundle.format).toBe('draftboard-session');
-        expect(bundle.version).toBe(SESSION_VERSION);
-        expect(bundle.data).toEqual(A_SESSION);
-    });
-
-    it('leaves keys the app does not own out of the bundle', async () => {
-        await put(A_SESSION);
-        localStorage.setItem('some_other_app', 'not ours');
-        expect(held().some_other_app).toBeUndefined();
-    });
-
-    it('names each part as files always have', async () => {
-        const all = {
-            ...A_SESSION,
-            db_own_firebase_v1: '{"mine":{"players":{"p1":{"n":"Mine"}}},"v":4}',
-            own_draft_s_2026: '{"on":true}',
-            pending_writes_v1: '[{"collection":"boards","id":"b1","doc":{"l":"x"}}]',
-        };
-        // Unsent writes are in a file, and are never taken from one.
-        await importSession(JSON.stringify({ format: 'draftboard-session', version: 1, owner: { id: 'local' }, data: all }));
-        const { pending_writes_v1: _sent, ...taken } = all;
-        expect(Object.keys(held()).sort()).toEqual(Object.keys(taken).sort());
-        expect(JSON.parse(held().db_own_firebase_v1)).toEqual(JSON.parse(all.db_own_firebase_v1));
-    });
-
+describe('a session file', () => {
     it('names the file by the day it was written', () => {
         expect(sessionFilename()).toMatch(/^draftboard_session_\d{4}-\d{2}-\d{2}\.json$/);
     });
@@ -75,7 +51,7 @@ describe('exporting a session', () => {
 describe('importing a session', () => {
     it('round-trips: export, wipe, import, and every stage is back', async () => {
         await put(A_SESSION);
-        const bundle = exportSession();
+        const bundle = oldFile();
 
         globalThis.resetStorage();
         expect(held()).toEqual({});
@@ -89,10 +65,10 @@ describe('importing a session', () => {
         // Otherwise importing a session recorded before free agency existed
         // would silently keep whatever free-agency state was in the browser.
         await put(A_SESSION);
-        const { db_draft_state: _left, ...trimmed } = A_SESSION;
+        const { own_draft_s_2026: _left, ...trimmed } = A_SESSION;
 
         await put(trimmed);
-        expect(held()).toEqual(trimmed);
+        expect(held()).toEqual(parsed(trimmed));
     });
 
     it('ignores keys it does not own rather than writing whatever it is handed', async () => {
@@ -154,12 +130,12 @@ describe('which keys the app owns', () => {
 describe('an import that cannot be finished', () => {
     const rejected = async (value) => {
         await put(A_SESSION);
-        await expect(put({ ...A_SESSION, db_players: value })).rejects.toThrow(/damaged at "db_players"/);
+        await expect(put({ ...A_SESSION, db_own_memory_v1: value })).rejects.toThrow(/damaged at "db_own_memory_v1"/);
         stillThere();
     };
 
     it('touches nothing when any record in the file is damaged', async () => {
-        await rejected('{"p1":"not a record"}');
+        await rejected(own({ players: { p1: 'not a record' } }));
     });
 
     it.each([['nothing at all', null], ['an object instead of text', { p1: { n: 'Him' } }]])('touches nothing when a collection holds %s', async (_, value) => {
@@ -170,7 +146,7 @@ describe('an import that cannot be finished', () => {
         await put(A_SESSION);
         disk.fails = true;
 
-        await expect(put({ ...A_SESSION, db_players: '{"p9":{"n":"Somebody Else"}}' })).rejects.toThrow(/Nothing was changed/);
+        await expect(put({ ...A_SESSION, db_own_memory_v1: own({ players: { p9: { n: 'Somebody Else' } } }) })).rejects.toThrow(/Nothing was changed/);
         disk.fails = false;
         await device.retry();
         stillThere();

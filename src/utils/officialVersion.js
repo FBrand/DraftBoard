@@ -253,3 +253,8 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
         fillFromOfficial, countDisplaced,
     };
 }
+
+/** What taking the official chart will do, said before it is done. */
+export const adoptQuestion = (stageLabel, displaced) => `Your ${stageLabel} is replaced by the official one. ${displaced
+    ? `${displaced} player${displaced === 1 ? '' : 's'} you have who the official ${stageLabel} does not carry move to the cut panel — nobody is deleted.`
+    : 'Nobody you have is lost.'}`;

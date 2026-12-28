@@ -17,7 +17,7 @@ import { viewedSeason } from '../utils/seasons';
 import { getColumnOrder } from '../utils/appSettings';
 
 import { openBoards, boardBySlug } from '../utils/boardRegistry';
-import { latestDraftPick, roundForPick, enteredElsewhen } from '../utils/draftPhase';
+import { latestDraftPick, roundForPick, enteredElsewhen, leaveOutEntered } from '../utils/draftPhase';
 import * as moves from '../utils/draftMoves';
 import { setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
@@ -276,6 +276,7 @@ export const useDraftState = () => {
 
         act(state);
         triggerChime();
+        return true;
     }, [draft, act, triggerChime, privatePick, alreadyTaken, editable, tooLate, idOf, alone]);
 
     /** The same pick, a different player. The number, club and whose pick it was stay. */
@@ -371,17 +372,10 @@ export const useDraftState = () => {
         saveHistory();
         const year = loadedSeason.current?.year ?? draftYear();
         // Rows naming somebody already in the league are left out, and said so.
-        const out = [];
-        const allowed = imported.draftedPlayers.filter(p => {
-            const him = byId(p.playerId);
-            if (!enteredElsewhen(him, year)) return true;
-            out.push(`${him.name} (${him.draftYear})`);
-            return false;
-        });
-        const more = out.length > 5 ? ` and ${out.length - 5} more` : '';
-        if (out.length) setRefusal({ message: `Left out, already in the league: ${out.slice(0, 5).join(', ')}${more}.` });
+        const { kept, said } = leaveOutEntered(imported.draftedPlayers, year, byId);
+        if (said) setRefusal({ message: said });
 
-        act(held => moves.importPicks(held, { ...imported, draftedPlayers: allowed }, pool, sessionTeam()));
+        act(held => moves.importPicks(held, { ...imported, draftedPlayers: kept }, pool, sessionTeam()));
     }, [act, saveHistory, pool, editable]);
 
     return {

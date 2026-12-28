@@ -5,8 +5,7 @@
  * site with no server to ask. `VITE_BACKEND` picks the adapter and everything
  * above it — the repository, the stores, every view — is unchanged.
  *
- *   local   the browser's own localStorage. The default, and what the app
- *           has always been.
+ *   csv     the default, and the local one: see below.
  *   memory  nothing is persisted. Useful for a demo, and the adapter that
  *           proves the seam is real — see memoryAdapter.js.
  *   firebase  Firestore underneath, with this browser overlaid on top — see
@@ -23,27 +22,27 @@
  * stubbed: a case that throws is honest, and an import of a library that is
  * not installed is not.
  *
- * Unknown values fall back to local with a warning rather than failing to
+ * Unknown values fall back to csv with a warning rather than failing to
  * start. A typo in an environment variable should not produce a white page.
  */
-import { localAdapter } from './localAdapter';
 import { createMemoryAdapter } from './memoryAdapter';
 import { createFirebaseAdapter } from './firebaseAdapter';
 import { createLayeredAdapter } from './layeredAdapter';
 import { createCsvAdapter } from './csv/adapter';
 import { visitorId } from './csv/visitor';
+import { restorable, showingFile } from './restored';
 import { isExpert, currentUserId } from './who';
 import { viewerLayer } from './viewerLayer';
 
-export const BACKENDS = ['local', 'memory', 'firebase', 'csv'];
+export const BACKENDS = ['memory', 'firebase', 'csv'];
 
 export function backendName() {
-    const asked = String(import.meta.env?.VITE_BACKEND ?? 'local').trim().toLowerCase();
+    const asked = String(import.meta.env?.VITE_BACKEND || 'csv').trim().toLowerCase();
     if (BACKENDS.includes(asked)) return asked;
     if (asked) {
-        console.warn(`VITE_BACKEND="${asked}" is not one of ${BACKENDS.join(', ')} — using local.`);
+        console.warn(`VITE_BACKEND="${asked}" is not one of ${BACKENDS.join(', ')} — using csv.`);
     }
-    return 'local';
+    return 'csv';
 }
 
 export function createAdapter(name = backendName()) {
@@ -51,7 +50,7 @@ export function createAdapter(name = backendName()) {
         case 'firebase': return createLayeredAdapter(
             // The stores ask the repository who is acting, the repository asks
             // the adapter, and the adapter is handed the question here.
-            createFirebaseAdapter({ identity: currentUserId, isExpert }),
+            restorable(createFirebaseAdapter({ identity: currentUserId, isExpert })),
             {
                 // Asked on every write rather than captured once: signing in
                 // happens while the app is running, and a captured answer kept
@@ -62,19 +61,21 @@ export function createAdapter(name = backendName()) {
                 // what the overlay adapter was for, and the layer does it with
                 // the precedence written down instead of implied by a merge of
                 // two anonymous halves.
-                canWrite: isExpert,
+                canWrite: () => !showingFile() && isExpert(),
                 layer: viewerLayer,
                 onRemoteError: (path, err) => {
                     console.warn(`Could not read ${path} from the shared store.`, err?.code ?? err);
                 },
             },
         );
-        case 'csv': return createLayeredAdapter(
-            createCsvAdapter({
+        case 'memory': return createMemoryAdapter();
+        case 'csv':
+        default: return createLayeredAdapter(
+            restorable(createCsvAdapter({
                 address: import.meta.env.VITE_DATA_URL || 'data/',
                 listing: import.meta.env.VITE_DATA_LIST === 'github' ? 'github' : 'index',
                 identity: visitorId,
-            }),
+            })),
             {
                 // Nobody writes the files; every change is this visitor's own.
                 canWrite: () => false,
@@ -82,8 +83,5 @@ export function createAdapter(name = backendName()) {
                 onRemoteError: (path, err) => console.warn(`Could not read ${path} from the data files.`, err?.message ?? err),
             },
         );
-        case 'memory': return createMemoryAdapter();
-        case 'local':
-        default: return localAdapter;
     }
 }

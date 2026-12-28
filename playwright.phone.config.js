@@ -16,6 +16,10 @@ export default defineConfig({
     // 390px is heavier than at 1600px.
     workers: Number(process.env.WORKERS ?? 2),
     projects: [
-        { name: 'phone', use: { ...devices['Pixel 5'], viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
+        {
+            name: 'phone', use: { ...devices['Pixel 5'], viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+            // These set their own phone size: the desktop run is the same run.
+            testIgnore: ['**/layout.spec.js', '**/boardZoom.spec.js', '**/touchDrag.spec.js'],
+        },
     ],
 });

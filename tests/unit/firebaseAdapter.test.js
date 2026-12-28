@@ -21,6 +21,7 @@ import { firebaseConfig, isConfigured } from '../../src/data/firebaseApp';
  */
 const store = new Map();
 const batches = [];
+const line = vi.hoisted(() => ({ lost: null }));
 
 vi.mock('firebase/firestore', () => {
     const key = (path, id) => `${path} ${id}`;
@@ -34,6 +35,19 @@ vi.mock('firebase/firestore', () => {
             return { forEach: (fn) => rows.forEach(fn) };
         },
         setDoc: async ({ path, id }, data) => { store.set(key(path, id), data); },
+        // A commit that reaches the server, and whose answer can be lost on the way back.
+        runTransaction: async (_db, update) => {
+            const ops = [];
+            const snap = (path, id) => ({ exists: () => store.has(key(path, id)), data: () => store.get(key(path, id)) });
+            await update({
+                get: async ({ path, id }) => snap(path, id),
+                set: ({ path, id }, data) => ops.push(() => store.set(key(path, id), data)),
+                delete: ({ path, id }) => ops.push(() => store.delete(key(path, id))),
+            });
+            if (line.lost !== 'before') ops.forEach(op => op());
+            if (line.lost) throw Object.assign(new Error('unavailable'), { code: 'unavailable' });
+        },
+        getDocFromServer: async ({ path, id }) => ({ exists: () => store.has(key(path, id)), data: () => store.get(key(path, id)) }),
         deleteDoc: async ({ path, id }) => { store.delete(key(path, id)); },
         writeBatch: () => {
             const ops = [];
@@ -61,6 +75,7 @@ let adapter;
 beforeEach(() => {
     store.clear();
     batches.length = 0;
+    line.lost = null;
     adapter = createFirebaseAdapter();
 });
 
@@ -116,6 +131,20 @@ describe('reading and writing one document', () => {
         await adapter.set('players', 'p1', { name: 'One' });
         await adapter.remove('players', 'p1');
         expect(await adapter.load('players')).toEqual({});
+    });
+});
+
+describe('a write done now or not at all, whose answer is lost', () => {
+    const invite = [{ path: 'email2author', id: 'a@x', doc: { invitedBy: 'boss' }, ifAbsent: true }];
+
+    it('is done where the database holds it', async () => {
+        line.lost = 'after';
+        await expect(adapter.commitNow(invite)).resolves.toHaveLength(1);
+    });
+
+    it('is not where the database does not', async () => {
+        line.lost = 'before';
+        await expect(adapter.commitNow(invite)).rejects.toMatchObject({ code: 'unavailable' });
     });
 });
 

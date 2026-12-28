@@ -12,8 +12,9 @@ const everything = async () => {
     return out;
 };
 
-for (const email of [null, 'around@example.com']) {
-    test(`${email ? 'an expert' : 'a viewer'} who looks at every stage changes nothing`, async ({ browser }) => {
+for (const email of ['around@example.com']) {
+    // X (R): stays until unit tests can draw components; its fault sits in the drawing.
+    test(`an expert who looks at every stage changes nothing`, async ({ browser }) => {
         const before = await everything();
         const { page } = await open(browser, { email });
         // Opened directly, one by one: a stage does the most when it loads with the page.

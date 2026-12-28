@@ -5,13 +5,14 @@
  * learns. "Backed up" means started.
  */
 import { device } from '../data/device';
+import { repository } from '../data/repository';
 
 const KEY = 'backup_v1';
 const DAY = 86_400_000;
 const QUIET = 7 * DAY;
 
 /** Areas of the device store that exist nowhere else. Unsent writes are not counted: a file does not bring them back. */
-const onlyHere = area => area === 'local' || area === 'draft' || area.startsWith('mine:');
+const onlyHere = area => area === 'draft' || area === 'mine';
 
 const read = () => {
     try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }
@@ -40,6 +41,9 @@ export function watchBackups() {
 
 /** Whether a file written now would hold this person's work: not from a database never read. */
 export const canBackUp = () => device.readable();
+
+/** Whether this person's work is published: then a file holds less than the database does. */
+export const inDatabase = () => repository.isExpert() && repository.canSignIn();
 export const NO_BACKUP = 'This browser\'s storage could not be read, so a file would not hold your saved work. Reload the page first.';
 
 /** A file holding everything was downloaded. */

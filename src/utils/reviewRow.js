@@ -113,6 +113,53 @@ export function edit(row, key, value) {
     return isPlayer(row) ? next : refresh(next);
 }
 
+// Only a move between clubs has somewhere the player came from.
+const MOVED_CLUBS = new Set(['FA', 'TR']);
+
+/**
+ * What a submitted player form says about the player, without his id: the
+ * caller finds or creates him. `rows`: the labels of the chart's rows, where
+ * there is one. `team`: the session's club.
+ */
+export function submittedPlayer(row, { mode, suffix = '', clubOverride, rows = [], team }) {
+    const f = row.fields;
+    const text = key => String(f[key] ?? '').trim();
+    // Either field alone is enough and fills the other.
+    const playsAs = (text('position') || text('spot')).toUpperCase();
+    // Where neither the dropdown nor the text names a row, the chart decides.
+    const standsAt = text('spot') || (rows.some(l => l.toUpperCase() === playsAs) ? playsAs : '');
+    const club = String(clubOverride ?? f.team ?? team).trim().toUpperCase();
+    const school = text('school');
+    const previousTeam = text('previousTeam').toUpperCase();
+    const draftYear = parseInt(f.draftYear, 10);
+    const draftRound = parseInt(f.draftRound, 10);
+    // A free agency target has not moved: his club stays what it is.
+    const target = mode === 'candidate';
+    const moved = MOVED_CLUBS.has(suffix) && previousTeam
+        && !(target && previousTeam === recordOf(row, row.choice)?.team);
+    return {
+        name: text('name'),
+        // What he plays, which is his — it goes on his record.
+        position: playsAs,
+        // Where he stands, which belongs to this depth chart.
+        ...(standsAt ? { rosterRow: standsAt.toUpperCase() } : {}),
+        ...(school ? { school } : {}),
+        // How he arrived is passed alongside the name, not inside it.
+        arrival: suffix || null,
+        // Blank is meaningful in the UDFA stage: signed, but not yet assigned to
+        // a club. Passing '' says that; omitting the key would let the caller
+        // fall back to the session team.
+        ...(target ? {} : club ? { team: club } : (mode === 'postdraft' ? { team: '' } : {})),
+        ...(moved ? { previousTeam } : {}),
+        ...(row.preset === 'roster' && draftYear ? { draftYear } : {}),
+        ...(draftRound ? { draftRound } : {}),
+        overallRank: 999,
+        round: null,
+        tier: null,
+        isUnranked: true,
+    };
+}
+
 /** 'perfect', 'chosen', 'new', or 'open' while a choice is still owed. */
 export function statusOf(row) {
     if (row.locked) return 'perfect';

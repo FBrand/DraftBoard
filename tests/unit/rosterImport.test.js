@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { applyRosterRows, reviewRosterRows, rosterNote, rowsFromChart } from '../../src/utils/rosterImport';
 import { choose, NEW, statusOf } from '../../src/utils/reviewRow';
-import { parseRosterList } from '../../src/utils/rosterList';
+import { formatRosterList, parseRosterList } from '../../src/utils/rosterList';
 import { repository } from '../../src/data/repository';
 import { playerFields } from '../../src/data/fieldNames';
 import { PLAYERS, byId, loadRegistry } from '../../src/utils/playerRegistry';
@@ -43,6 +43,17 @@ describe('importing a roster list', () => {
 
         expect(byId('p_blank')).toMatchObject({ position: 'IOL', school: 'Tennessee' });
         expect(byId('p_known').position).toBe('QB');
+    });
+
+    it('brings a chart back the way it went out: rows, spot counts, who stands where', () => {
+        const two = { offense: [{ id: 'O-QB-0', label: 'QB', slots53: 2 }], defense: [{ id: 'D-CB-0', label: 'CB.L', slots53: 3 }] };
+        const out = applyRosterRows(reviewRosterRows(rows(), null), two, null);
+        const file = formatRosterList(out);
+        const back = applyRosterRows(reviewRosterRows(parseRosterList(file), null), two, null);
+        const seen = state => [state.positionConfig, Object.fromEntries(Object.entries(state.depthChart)
+            .map(([row, slots]) => [row, slots.map(s => (s ? [s.name, s.zone, s.playerId] : null))]))];
+        expect(seen(back)).toEqual(seen(out));
+        expect(back.depthChart['O-QB-0'].filter(Boolean)).toHaveLength(2);
     });
 
     it('does not say a candidate came from the club he is at', () => {

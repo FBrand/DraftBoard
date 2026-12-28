@@ -1,10 +1,21 @@
 /**
- * Keeps the app's small settings usable where the browser blocks storage, and the shared-backend and CSV builds' browser storage apart from the others.
+ * Keeps the app's small settings usable where the browser blocks storage, and
+ * apart from those of other apps on the same address.
  *
- * Every deployment lives on one origin, so they share one localStorage: a reset
- * or a session import in one deleted the others' data. Imported first in
- * main.jsx, before anything reads storage.
+ * Deployments in folders of one origin share one localStorage: a reset or a
+ * session import in one deleted the others' data. Each names its storage after
+ * its folder. Imported first in main.jsx, before anything reads storage.
  */
+
+/** The folder an address is served from, however the link to it was written. */
+export function folderName(pathname) {
+    let path = pathname;
+    try { path = decodeURIComponent(pathname); } catch { /* as typed */ }
+    return path.replace(/[^/]*$/, '').split('/').filter(Boolean).join('/');
+}
+
+export const storageName = folderName(globalThis.location?.pathname ?? '/');
+
 export function prefixed(real, prefix) {
     const own = () => {
         const keys = [];
@@ -48,8 +59,8 @@ export function usableStorage(window) {
     }
 }
 
-// Set per deployment (vite.config.js insists); empty keeps the plain names.
-const own = import.meta.env.VITE_STORAGE_PREFIX || undefined;
+// At the top of an address the plain names are kept.
+const own = storageName ? `${storageName}:` : undefined;
 if (typeof window !== 'undefined') {
     const real = usableStorage(window);
     let blocked = false;

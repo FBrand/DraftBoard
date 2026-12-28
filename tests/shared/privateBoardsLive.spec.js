@@ -6,6 +6,7 @@ import { boardOption, pickBoard, showing } from '../support/header';
 const boardId = async slug => Object.entries(await collection('boards')).find(([, b]) => b.g === slug)[0];
 const button = boardOption;
 
+// X (L), a viewer's live view: stays until there is a backend with live data and no database.
 test('a board made private leaves open pages at once, and comes back when it is public again', async ({ browser }) => {
     const ryan = await boardId('ryan');
     await inviteExpert('holder@example.com');
@@ -26,6 +27,7 @@ test('a board made private leaves open pages at once, and comes back when it is 
     for (const page of [viewer, expert]) await expect(button(page, 'Ryan')).toHaveCount(1, { timeout: 20_000 });
 });
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('a removed expert\'s private board is there for the others, and hidden again once they are back', async ({ browser }) => {
     const ryan = await boardId('ryan');
     await inviteExpert('leaving@example.com');
@@ -43,6 +45,7 @@ test('a removed expert\'s private board is there for the others, and hidden agai
     await expect(button(page, 'Dan')).toHaveCount(1);
 });
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('signing in on an open page brings one\'s private board, and signing out takes it away', async ({ browser }) => {
     const ryan = await boardId('ryan');
     const first = await open(browser, { view: 'scouting', email: 'mine@example.com' });
@@ -59,6 +62,7 @@ test('signing in on an open page brings one\'s private board, and signing out ta
     await expect(button(page, 'Dan')).toHaveCount(1);
 });
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('the draft opens on one\'s own private board from its link', async ({ browser }) => {
     const ryan = await boardId('ryan');
     const { page, uid } = await open(browser, { email: 'link@example.com' });

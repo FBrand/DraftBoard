@@ -152,6 +152,7 @@ Two things keep the browser suite fast:
 ## Running everything
 
 ```bash
+npm run test:smoke          # five browser tests, under a minute with the builds: after every change to the app
 npm run test:quick          # the related unit tests and a build
 npm run test:full            # unit, rules, and both browser suites; before a push
 npm run test:full -- loadPicks udfaImport   # only these browser tests; while working

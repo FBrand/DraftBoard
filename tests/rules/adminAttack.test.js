@@ -107,6 +107,7 @@ describe('which season the show is in', () => {
     it('leaves experts their seasons: making one, changing it, scrapping one the show is not in', async () => {
         await assertSucceeds(setDoc(at('plain', 'seasons/s_3'), { y: 2028, t: 'open' }));
         await assertSucceeds(updateDoc(at('plain', 'seasons/s_1'), { m: true }));
+        await assertSucceeds(setDoc(at('plain', 'seasons/s_2/members/all'), { plain: false }));
         await assertSucceeds(updateDoc(at('plain', 'seasons/s_2'), { t: 'scrapped' }));
         await assertSucceeds(updateDoc(at('plain', 'seasons/s_2'), { t: 'open' }));
     });

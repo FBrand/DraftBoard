@@ -23,6 +23,7 @@
  * arriving with nowhere obvious to go. Two functions that can disagree about
  * whether an edit is allowed is a bug waiting for a Tuesday.
  */
+import { showingFile } from '../data/restored';
 import { viewedSeason, workingSeason, showSeason } from './seasons';
 import { maintains } from '../data/holding';
 
@@ -81,6 +82,10 @@ export function isExpert() {
  * @returns {{reason: string, message: string}|null}
  */
 export function editRefusal(subject = {}) {
+    // The data on screen is a file's: an edit would be made on old data.
+    if (currentUser?.isAllowed && showingFile()) {
+        return { reason: 'file-data', message: 'The data from your file is shown. Press "Back to live" to edit.' };
+    }
     // Signed in, but access not yet checked: a change now would be kept in this
     // browser only, looking for all the world as though it had been published.
     if (currentUser?.unconfirmed) {

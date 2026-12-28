@@ -155,6 +155,21 @@ export function placeSigning(state, { name, position, rosterRow, arrival = null,
     return { state: put(state, rowId, index, makeSlot(name, zone, arrival, playerId)), at: zone, rowId };
 }
 
+/** Why he is in the cut panel rather than in the chart; null where he is in it. */
+export const cutNotice = (placed, name, position) => (placed.at !== 'cuts' ? null
+    : `${name} is in the cut panel: ${placed.holder
+        ? `${placed.holder.name ?? placed.holder} has the ${placed.spot} spot`
+        : `no depth-chart row takes ${position}`}.`);
+
+/** What to say about a signing: where he landed, or why he is in the cut panel. */
+export function signedNotice(placed, name, position, positionConfig) {
+    if (placed.at === 'spot') return { message: `Signed ${name} — ${placed.spot}.`, tone: 'success' };
+    if (placed.at === 'cuts') return { message: cutNotice(placed, name, position), tone: 'info' };
+    const chip = [...positionConfig.offense, ...positionConfig.defense].find(p => p.id === placed.rowId);
+    const where = { 53: '53-man', ps: 'practice squad', r: 'reserve' }[placed.at];
+    return { message: `Signed ${name} — ${chip?.label ?? position}, ${where}.`, tone: 'success' };
+}
+
 /** A candidate: a free spot of the row he would stand in, which past the 53 is its reserve. */
 export function placeCandidate(state, { name, position, rosterRow, playerId = null }) {
     const wanted = rosterRow || position;

@@ -91,7 +91,7 @@ async function openConnection() {
     if (!ok) {
         throw new Error(
             `Firebase is not configured: missing ${missing.map(m => `VITE_FIREBASE_${m.replace(/([A-Z])/g, '_$1').toUpperCase()}`).join(', ')}. `
-            + 'Set them in the build environment, or use VITE_BACKEND=local.',
+            + 'Set them in the build environment, or build without VITE_BACKEND for the CSV version.',
         );
     }
 

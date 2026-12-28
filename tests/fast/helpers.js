@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
-import { SNAPSHOT_PATH, SMALL_PATH } from './globalSetup';
+import { serveSmall } from '../support/smallFolder.js';
 
 export const TABS = {
     fa: '💰 Free Agency',
@@ -10,29 +9,13 @@ export const TABS = {
     roster: '🏈 Roster',
 };
 
-const read = {};
-const state = path => (read[path] ??= JSON.parse(readFileSync(path, 'utf8')));
-
 /**
- * Opens the app with the warm snapshot already in storage.
- *
- * The guard is load-bearing. addInitScript runs before EVERY navigation, not
- * once, so without it a page.reload() puts the snapshot back and undoes what
- * the test just did. Marked rather than read off an empty store: a test that
- * had set one preference first silently got a cold start.
- *
- * A small class by default, because a page load costs what the board on it
- * costs. `full` is for a test about size: scrolling, layout, a whole draft.
+ * Opens the app as somebody's first visit does: the data is in its files. A
+ * small class by default; `full` is for a test about size.
  */
 export async function openWarm(page, tab, { full = false } = {}) {
-    await page.addInitScript((data) => {
-        if (sessionStorage.getItem('test_seeded')) return;
-        sessionStorage.setItem('test_seeded', '1');
-        for (const [k, v] of Object.entries(data)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
-    }, state(full ? SNAPSHOT_PATH : SMALL_PATH));
-    await page.goto('/');
-    await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
-    if (tab) await gotoTab(page, tab);
+    if (!full) await serveSmall(page);
+    await openCold(page, tab);
 }
 
 /** Opens the app with nothing in storage — the cold path. */

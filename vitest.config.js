@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 // values — ranking, identity, draft phase, storage — belongs here, where it
 // runs in milliseconds instead of a 20-second app boot.
 const ALONE = [
-    'auth', 'firebaseAdapter', 'ids', 'seasonModel', 'sharedWritePath', 'draftPhase', 'layeredAdapter', 'layeredReads',
+    'firebaseAuth', 'firebaseAdapter', 'ids', 'seasonModel', 'restore', 'draftPhase', 'layeredAdapter', 'layeredReads',
     // It reads the saved queue, which a timer left by another file writes too.
     'unacknowledgedWrite',
     'visitorOnShared',
@@ -17,7 +17,7 @@ export default defineConfig({
         setupFiles: ['tests/unit/setup.js'],
         environment: 'node',
         pool: 'threads',
-        poolOptions: { threads: { isolate: false } },
+        isolate: false,
 
         // Two groups. Loading the app's modules again for every file was most
         // of what this suite cost, so the files share them, and setupShared.js
@@ -25,7 +25,7 @@ export default defineConfig({
         // one, needs its own: list it in ALONE.
         projects: [
             { extends: true, test: { name: 'unit', setupFiles: ['tests/unit/setupShared.js'], include: ['tests/unit/**/*.test.js'], exclude: ALONE } },
-            { extends: true, test: { name: 'alone', include: ALONE, testTimeout: 30_000, poolOptions: { threads: { isolate: true } } } },
+            { extends: true, test: { name: 'alone', include: ALONE, testTimeout: 30_000, isolate: true } },
         ],
 
         // The suite talks to NOTHING. Vite loads .env.local for tests the same

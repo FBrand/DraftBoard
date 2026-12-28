@@ -2,6 +2,7 @@ import { collection, patch } from './emulator.mjs';
 import { test, expect, open } from './harness';
 import { moreItem, openMore, pickBoard } from '../support/header';
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('a board another expert gives up while the page is open can be claimed', async ({ browser }) => {
     const other = (await open(browser, { view: 'scouting', email: 'dan@example.com' })).uid;
     const [dan] = Object.entries(await collection('boards')).find(([, b]) => b.l === 'Dan');

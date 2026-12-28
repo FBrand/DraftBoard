@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { playerOf, createPlayer, fillBlanks } from '../utils/playerRegistry';
 import { draftYear as classYear, getSessionTeam } from '../utils/appSettings';
-import { createRow, refresh, edit, isPlayer, statusOf } from '../utils/reviewRow';
+import { createRow, refresh, edit, isPlayer, statusOf, submittedPlayer } from '../utils/reviewRow';
 import PlayerReview from './PlayerReview';
 
 // mode: 'draft' | 'swap' | 'roster' | 'postdraft' | 'candidate'
@@ -22,9 +22,6 @@ import PlayerReview from './PlayerReview';
 //               differs from 'roster': FA records who you are considering, it
 //               does not sign anybody.
 const PRESET = { draft: 'draft', swap: 'draft', postdraft: 'udfa', roster: 'roster', candidate: 'roster' };
-
-// Only a move between clubs has somewhere the player came from.
-const MOVED_CLUBS = new Set(['FA', 'TR']);
 
 function openRow(mode, player) {
     const preset = PRESET[mode];
@@ -61,10 +58,7 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
 
     // The dropdown exists where a depth chart does. The draft and UDFA forms
     // are about entering the league, not about standing somewhere.
-    // Where neither the dropdown nor the text names a row, the chart decides:
-    // by position, or into the cut panel.
     const rowLabels = rosterRows.map(r => r.label);
-    const matchesARow = (p) => rowLabels.some(l => l.toUpperCase() === String(p).trim().toUpperCase());
 
     const f = row.fields;
     const text = key => String(f[key] ?? '').trim();
@@ -78,40 +72,14 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
     const submit = (suffix = '', clubOverride) => {
         if (disabled) return;
 
-        const standsAt = text('spot') || (matchesARow(playsAs) ? playsAs : '');
-        const club = String(clubOverride ?? f.team ?? getSessionTeam()).trim().toUpperCase();
         const school = text('school');
-        const previousTeam = text('previousTeam').toUpperCase();
-        const draftYear = parseInt(f.draftYear, 10);
-        const draftRound = parseInt(f.draftRound, 10);
         if (isPlayer(row)) fillBlanks(row.choice, { position: text('position'), school });
-        // A free agency target has not moved: his club stays what it is.
-        const target = mode === 'candidate';
-        const moved = MOVED_CLUBS.has(suffix) && previousTeam
-            && !(target && previousTeam === playerOf(row.choice)?.team);
         // The record this is about: the one picked, or a new one.
-        const id = isPlayer(row) ? row.choice : createPlayer({ name, position: playsAs, school, draftYear });
+        const id = isPlayer(row) ? row.choice
+            : createPlayer({ name, position: playsAs, school, draftYear: parseInt(f.draftYear, 10) });
         onDraft({
             id,
-            name,
-            // What he plays, which is his — it goes on his record.
-            position: playsAs,
-            // Where he stands, which belongs to this depth chart.
-            ...(standsAt ? { rosterRow: standsAt.toUpperCase() } : {}),
-            ...(school ? { school } : {}),
-            // How he arrived is passed alongside the name, not inside it.
-            arrival: suffix || null,
-            // Blank is meaningful in the UDFA stage: signed, but not yet
-            // assigned to a club. Passing '' says that; omitting the key
-            // would let the caller fall back to the session team.
-            ...(target ? {} : club ? { team: club } : (mode === 'postdraft' ? { team: '' } : {})),
-            ...(moved ? { previousTeam } : {}),
-            ...(row.preset === 'roster' && draftYear ? { draftYear } : {}),
-            ...(draftRound ? { draftRound } : {}),
-            overallRank: 999,
-            round: null,
-            tier: null,
-            isUnranked: true,
+            ...submittedPlayer(row, { mode, suffix, clubOverride, rows: rowLabels, team: getSessionTeam() }),
         });
         const readAs = text('positionOverride').toUpperCase();
         if (readAs) onReadAs?.({ id, name }, readAs);

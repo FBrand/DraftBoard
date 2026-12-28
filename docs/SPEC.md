@@ -259,8 +259,17 @@ access; the person is kept but marked as deactivated for the record.
 
 ### Admins
 
-The first expert is an admin. Admins can make other experts admins, or remove
-that from others, but not from themselves.
+The first expert is an admin. Only an admin can:
+
+- invite an expert, and withdraw another's invitation;
+- make experts admins, or remove that from others, but not from themselves;
+- release the draft lead or a publishing role somebody else holds;
+- take over a board whose holder has no record;
+- say which season the show is in;
+- change a season's year, or remove the season the show is in;
+- restore other experts' boards from a backup file. Each missing one comes back
+  as a new board nobody holds, under its author's name, to be claimed. No
+  existing board is overwritten.
 
 ### Boards and ownership
 

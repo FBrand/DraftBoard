@@ -21,7 +21,9 @@ import { createDocSet } from './docSet';
 import { repository } from './repository';
 import { canonicalId } from '../utils/playerRegistry';
 import { markSeason } from '../utils/seasonPlayers';
-import { rowFields, slotFields } from './fieldNames';
+import { revokedOwnerIds } from '../utils/people';
+import { isExpert } from '../utils/permissions';
+import { only, rowFields, slotFields } from './fieldNames';
 
 /**
  * A slot list, short names in the store and long ones in the app.
@@ -102,18 +104,49 @@ export const bandsPath = (stage, seasonId, scopeId = myScope()) => `${chartAt(st
  * Who may see a person's chart, chosen like a board (SPEC §6): 'expert' unless
  * said otherwise, 'private' or 'public'. firestore.rules enforces it, on the
  * chart and on this list of them: a hidden chart is not listed either. So the
- * list is read by queries (utils/sharedCharts), never whole.
+ * list is read by queries (askAccess), never whole.
  */
 export const accessPath = (seasonId) => `seasons/${seasonId ?? '_'}/chart_access`;
 const accessId = (stage, scopeId) => `${stage}_${scopeId}`;
+
+/** One query per thing the rules let this person list. Whoever reads the list asks this first. */
+export function askAccess(seasonId) {
+    repository.adapter.queries?.(accessPath(seasonId), () => {
+        const me = repository.identity();
+        const list = [['v', 'public']];
+        if (me) list.push(['o', me]);
+        if (isExpert()) {
+            list.push(['v', 'expert']);
+            // A removed expert's private charts are every expert's to see, as boards are.
+            revokedOwnerIds().forEach(id => list.push(['o', id]));
+        }
+        return list;
+    });
+}
 
 export const chartVisibility = (stage, seasonId, scopeId = myScope()) =>
     repository.get(accessPath(seasonId), accessId(stage, scopeId))?.v ?? 'expert';
 
 export function setChartVisibility(stage, seasonId, visibility) {
     const me = myScope();
-    if (me == null || !seasonId) return;
-    repository.set(accessPath(seasonId), accessId(stage, me), { v: visibility, o: me });
+    if (me == null || !seasonId) return undefined;
+    return repository.set(accessPath(seasonId), accessId(stage, me), { v: visibility, o: me });
+}
+
+/** Whether anybody has said who may see this person's chart. */
+export const visibilitySaid = (stage, seasonId) => !!repository.get(accessPath(seasonId), accessId(stage, myScope()));
+
+const ROW_KEYS = new Set([...Object.values(rowFields.map), 'order']);
+const SLOT_KEYS = new Set(Object.values(slotFields.map));
+const BAND_KEYS = { meta: new Set(['v']), stamp: new Set(['by', 'at']) };
+
+/** Rows or bands as stored, from a file. */
+export function putChart(path, docs) {
+    return repository.commit(path, Object.entries(docs).map(([id, doc]) => {
+        const out = only(doc, path.endsWith('/rows') ? ROW_KEYS : BAND_KEYS[id] ?? new Set(['s']));
+        if (Array.isArray(out.s)) out.s = out.s.map(slot => slot && only(slot, SLOT_KEYS));
+        return { id, doc: out };
+    }));
 }
 
 /** Lists a chart of this person's own, so that others can be offered it. */

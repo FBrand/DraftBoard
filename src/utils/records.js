@@ -1,5 +1,6 @@
 /** Reading and writing the season, board and author records. */
-import { authorFields, boardFields, seasonFields } from '../data/fieldNames';
+import { authorFields, boardFields, only, seasonFields } from '../data/fieldNames';
+import { isSettingKey } from './appStorage';
 import { prefixedId } from './ids';
 import { repository } from '../data/repository';
 
@@ -26,6 +27,14 @@ export const write = (collection, fields, record) => {
     const { id, ...rest } = record;
     return repository.set(collection, id, fields.lean(rest));
 };
+
+/** The fields named, nothing else. */
+export const patch = (collection, fields, id, changes) =>
+    repository.commit(collection, [{ id, doc: fields.lean(changes), merge: true }]);
+
+/** The same, for a batch that must land with something else. */
+export const item = (collection, fields, id, changes) =>
+    ({ collection, id, doc: fields.lean(changes), merge: true });
 
 export const SEASONS = 'seasons';
 
@@ -64,8 +73,109 @@ export const newId = (prefix) => prefixedId(
 
 export const SETTINGS = 'settings';
 
-/** `{collection, id, doc}` for commitMany — the lean-with-short-keys shape write() uses for one document. */
-export const leaned = (collection, fields, record) => {
-    const { id, ...rest } = record;
-    return { collection, id, doc: fields.lean(rest) };
-};
+/** Who may invite and remove experts, keyed by email like the invites. */
+export const ADMINS = 'admins';
+
+/** Admin acts and a new author's record: done now or not at all, never left to be sent later. */
+const now = items => repository.commitNow(items).catch((err) => {
+    let why = err.message;
+    if (err.unanswered) why = 'No answer from the database. It may have been done: close this and look again.';
+    else if (err.code === 'permission-denied') why = 'The database did not allow it. Nothing was changed.';
+    else if (err.code === 'unavailable') why = 'The database could not be reached. Nothing was changed.';
+    throw Object.assign(new Error(why), { code: err.code, unanswered: err.unanswered });
+});
+
+/** The label on an author whose access was taken or given back. Nothing decides by it. */
+const label = (authorId, deactivated) => (authorId ? [item(AUTHORS, authorFields, authorId, { deactivated })] : []);
+
+/** Who is in a season, uid -> true or false in one document: rules cannot list a collection. */
+export const membersPath = seasonId => `seasons/${seasonId}/members`;
+const MEMBERS = 'all';
+
+const member = (seasonId, uid, isIn) =>
+    ({ collection: membersPath(seasonId), id: MEMBERS, doc: { [uid]: isIn }, merge: true });
+
+/** The list as stored now, or null where it could not be read. */
+export async function readMembers(seasonId) {
+    const path = membersPath(seasonId);
+    await (repository.hasRead(path)
+        ? repository.reread(path, { quiet: true })
+        : repository.ready(path, { quiet: true })).catch(() => {});
+    return repository.loadFailed(path) ? null : repository.get(path, MEMBERS) ?? {};
+}
+
+export const joinMembers = (seasonId, uid) =>
+    repository.commit(membersPath(seasonId), [{ id: MEMBERS, doc: { [uid]: true }, merge: true }]);
+
+/** An expert's working season and both lists, which change together. */
+const move = (uid, from, to) => [
+    ...(oneOf(AUTHORS, 'author', uid) ? [item(AUTHORS, authorFields, uid, { season: to })] : []),
+    ...(from && from !== to ? [member(from, uid, false)] : []),
+    member(to, uid, true),
+];
+
+export const moveToSeason = (uid, from, to) => repository.commitMany(move(uid, from, to));
+
+/** Back to an earlier season, done now or not at all; `hide` takes the one left with it. */
+export const leaveSeason = (uid, from, to, { hide }) => now([
+    ...move(uid, from, to),
+    ...(hide ? [item(SEASONS, seasonFields, from, { status: 'scrapped' })] : []),
+]);
+
+/** False wherever they are listed, so that somebody removed holds no season. */
+async function unlisted(uid) {
+    if (!uid) return [];
+    const lists = await Promise.all(allOf(SEASONS, 'season').map(async s => [s.id, await readMembers(s.id)]));
+    // A list that cannot be read does not keep their access in place.
+    return lists.filter(([, list]) => list?.[uid] === true).map(([id]) => member(id, uid, false));
+}
+
+/** An invite, for whoever has none; `authorId`: theirs, where they signed in before. */
+export const invitePerson = (email, by, authorId) => now([
+    { collection: EMAIL2AUTHOR, id: email, doc: { invitedBy: by, invitedAt: new Date().toISOString() }, ifAbsent: true },
+    ...label(authorId, null),
+]);
+
+/** Takes the invite, and the admin entry with it so a later invite does not restore that. */
+export const revokePerson = async (email, authorId) => now([
+    { collection: EMAIL2AUTHOR, id: email, doc: null },
+    { collection: ADMINS, id: email, doc: null },
+    ...label(authorId, true),
+    ...await unlisted(authorId),
+]);
+
+export const makeAdmin = (email, admin, by) => now([admin
+    ? { collection: ADMINS, id: email, doc: { addedBy: by, addedAt: new Date().toISOString() }, ifAbsent: true }
+    : { collection: ADMINS, id: email, doc: null }]);
+
+/** At sign-in: the name anybody may read, and the author record where there is none yet. */
+export const signInAuthor = (id, record) => now([
+    { collection: AUTHOR_NAMES, id, doc: { n: record.name } },
+    { collection: AUTHORS, id, doc: authorFields.lean(record), ifAbsent: true },
+]);
+
+// `f`: the file a seeded board was filled from.
+const BOARD_KEYS = new Set([...Object.values(boardFields.map), 'f']);
+const SEASON_KEYS = new Set(Object.values(seasonFields.map));
+const SHOW_KEYS = new Set(['s', 'f', 'by', 'at']);
+
+/** Seasons as stored, from a file. */
+export const putSeasons = docs => repository.commit(SEASONS,
+    Object.entries(docs).map(([id, doc]) => ({ id, doc: only(doc, SEASON_KEYS) })));
+
+/** A board the database lacks, as stored, held by `holder`. */
+export const createStoredBoard = (id, stored, holder) => repository.commit(BOARDS_COLLECTION,
+    [{ id, doc: { ...only(stored, BOARD_KEYS), [boardFields.map.ownerId]: holder } }]);
+
+export const holdBoard = (id, holder) => patch(BOARDS_COLLECTION, boardFields, id, { ownerId: holder });
+
+export const setSetting = (id, doc, { merge } = {}) => repository.commit(SETTINGS, [{ id, doc, merge }]);
+
+/** Settings as stored, from a file. */
+export const putSettings = docs => repository.commit(SETTINGS, Object.entries(docs)
+    .filter(([id]) => id === 'app' || id === 'show')
+    .map(([id, doc]) => ({
+        id,
+        doc: id === 'show' ? only(doc, SHOW_KEYS)
+            : Object.fromEntries(Object.entries(doc).filter(([k]) => isSettingKey(k))),
+    })));

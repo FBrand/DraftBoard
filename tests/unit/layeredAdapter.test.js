@@ -3,6 +3,7 @@ import { createLayeredAdapter } from '../../src/data/layeredAdapter';
 import { createRepository } from '../../src/data/repository';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
 import { device } from '../../src/data/device';
+import { createDeviceStore } from '../../src/data/deviceStore';
 import { disk, leaveQueued, memoryBacking } from '../support/memoryBacking';
 
 /** What storeAdapter.test.js does not cover: following, private writes, the saved file. */
@@ -228,15 +229,54 @@ const shared = over => ({
     watch: () => () => {},
     ...over,
 });
+describe('the chain the app builds, over a store it may write', () => {
+    const chain = () => {
+        const store = createMemoryAdapter();
+        return { store, repository: createRepository(createLayeredAdapter(store, { canWrite: () => true })) };
+    };
+
+    it('ignores a file from before 22 December, unsent writes and all', async () => {
+        localStorage.setItem('db_own_firebase_v1', JSON.stringify({
+            mine: { players: { p1: { n: 'Old' } } },
+            unsent: [{ collection: 'players', id: 'p1', doc: { n: 'Old' } }],
+        }));
+        const { store, repository } = chain();
+        await repository.start();
+        await repository.ready('players');
+        expect(repository.get('players', 'p1')).toBeFalsy();
+        expect(repository.syncState().state).toBe('saved');
+        expect(store.dump().players ?? {}).toEqual({});
+    });
+
+    it('keeps both halves of two patches to one record', async () => {
+        const { store, repository } = chain();
+        await repository.set('players', 'p1', { n: 'Both' });
+        await Promise.all([
+            repository.commit('players', [{ id: 'p1', doc: { s: 'Miami' }, merge: true }]),
+            repository.commit('players', [{ id: 'p1', doc: { p: 'OT' }, merge: true }]),
+        ]);
+        expect(store.dump().players.p1).toEqual({ n: 'Both', s: 'Miami', p: 'OT' });
+        expect(repository.get('players', 'p1')).toMatchObject({ s: 'Miami', p: 'OT' });
+    });
+});
+
 describe('a browser that gives no storage', () => {
     it('lets the app start where the browser gives no storage at all', async () => {
-        const { localAdapter } = await import('../../src/data/localAdapter');
         const blocked = vi.spyOn(globalThis.localStorage, 'getItem').mockImplementation(() => {
             throw Object.assign(new Error('blocked'), { name: 'SecurityError' });
         });
 
-        await expect(createRepository(localAdapter).start()).resolves.not.toThrow();
+        await expect(createRepository(createLayeredAdapter(createMemoryAdapter())).start()).resolves.not.toThrow();
         blocked.mockRestore();
+    });
+
+    it('starts and says so where the browser database cannot be read', async () => {
+        const blocked = () => { throw Object.assign(new Error('blocked'), { name: 'SecurityError' }); };
+        const device = createDeviceStore({ readAll: blocked, read: blocked, write: blocked }, { notes: blocked });
+        const repo = createRepository(createLayeredAdapter(createMemoryAdapter(), { device }), { device });
+        await repo.start();
+        expect(repo.syncState()).toMatchObject({ state: 'failed', unread: true });
+        expect(repo.syncState().advice).toMatch(/could not be read/);
     });
 
 });
@@ -280,7 +320,7 @@ describe('a followed collection whose listener dies before it has answered', () 
 describe('a saved queue', () => {
     it('comes back with what was waiting and what was refused', async () => {
         const entry = (id, more) => ({ collection: 'boards', id, doc: { l: id }, op: 'set', attempts: 0, ...more });
-        leaveQueued('layered(pushy)', [entry('waiting'), entry('refused', { refused: true })]);
+        leaveQueued([entry('waiting'), entry('refused', { refused: true })]);
         const sent = [];
         const remote = shared({ commit: async (path, changes) => { sent.push(...changes.map(c => c.id)); } });
 

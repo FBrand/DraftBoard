@@ -3,6 +3,7 @@ import { test, expect, open, loaded } from './harness';
 import { switcher } from '../support/header';
 
 /** Roster and free agency: yours, official, and whoever else lets you look (SPEC §6). */
+// X (L): stays until there is a backend with a sign-in and no database.
 test('an expert looks at another\'s roster, read-only, until that one is made private', async ({ browser }) => {
     const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);
     const whose = page => switcher(page, 'Whose roster');

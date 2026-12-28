@@ -85,7 +85,7 @@ const card = page => page.locator('.side-panel.right-panel');
 const roundField = page => card(page).getByRole('spinbutton', { name: 'Round', exact: true });
 
 /** A second click on the open row would close its card. */
-async function openCard(page, name) {
+export async function openCard(page, name) {
     const line = row(page, name);
     if (!/\bselected\b/.test(await line.getAttribute('class') ?? '') || !await roundField(page).count()) await line.click();
     if (!await roundField(page).count()) await line.click();

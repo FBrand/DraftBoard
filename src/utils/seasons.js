@@ -3,7 +3,7 @@
  * Starting and leaving one is seasonChange.js, so that everybody who only asks
  * does not load what changing needs.
  */
-import { AUTHORS, SEASONS, SETTINGS, allOf } from './records';
+import { AUTHORS, SEASONS, SETTINGS, allOf, joinMembers, patch, readMembers, setSetting } from './records';
 import { authorFields, seasonFields } from '../data/fieldNames';
 import { repository } from '../data/repository';
 import { setSeasonSource } from './appSettings';
@@ -37,9 +37,7 @@ export function showSeason() {
 export function moveShow(seasonId) {
     if (!seasonId) return Promise.resolve();
     const first = repository.get(SETTINGS, 'show')?.f ?? showSeason()?.id ?? seasonId;
-    return repository.commit(SETTINGS, [{
-        id: 'show', doc: { s: seasonId, f: first, by: repository.identity(), at: new Date().toISOString() },
-    }]);
+    return setSetting('show', { s: seasonId, f: first, by: repository.identity(), at: new Date().toISOString() });
 }
 
 /** The show's season once the pointer has been read; only then can it be seen to move. */
@@ -64,6 +62,16 @@ export function workingSeason() {
     return listSeasons().find(s => s.id === own) ?? showSeason();
 }
 
+/** An expert working in a season without being on its list is put on it. */
+export async function joinSeasonList() {
+    const me = repository.identity();
+    if (!repository.isExpert() || !repository.get(AUTHORS, me)) return;
+    const season = workingSeason();
+    if (!season) return;
+    const list = await readMembers(season.id);
+    if (list && list[me] !== true) await joinMembers(season.id, me);
+}
+
 const OWN_KEY = 'own_season_v1';
 const ownSeason = () => {
     try { return localStorage.getItem(OWN_KEY); } catch { return null; }
@@ -83,9 +91,7 @@ const VIEWED_KEY = 'viewed_season_v1';
 
 setSeasonSource({
     get: () => viewedSeason(),
-    setRoundSizes: (sizes) => repository.commit(SEASONS, [{
-        id: viewedSeason().id, doc: seasonFields.lean({ roundSizes: sizes }), merge: true,
-    }]),
+    setRoundSizes: sizes => patch(SEASONS, seasonFields, viewedSeason().id, { roundSizes: sizes }),
 });
 
 /**

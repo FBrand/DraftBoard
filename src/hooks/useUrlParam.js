@@ -39,6 +39,7 @@ export default function useUrlParam(key, defaultValue, allowed = null) {
     useEffect(() => {
         const onPop = () => setValue(read());
         window.addEventListener('popstate', onPop);
+        onPop();   // a Back between the first drawing and this line was heard by nobody
         return () => window.removeEventListener('popstate', onPop);
     }, [read]);
 

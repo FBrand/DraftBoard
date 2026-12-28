@@ -3,6 +3,7 @@ import { test, expect, open } from './harness';
 import { more, openMore, moreItem } from '../support/header';
 
 /** A removed lead cannot release the draft, so another expert takes it. */
+// X (L): stays until there is a backend with a sign-in and no database.
 test('a lead who has lost his access can be replaced', async ({ browser }) => {
     const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);
     await put('settings/show', { s: season });
@@ -19,6 +20,7 @@ test('a lead who has lost his access can be replaced', async ({ browser }) => {
 });
 
 /** The list of invites was read before this one was written. */
+// X (L): stays until there is a backend with a sign-in and no database.
 test('a lead who was invited while the page was open is not called removed', async ({ browser }) => {
     const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);
     await put('settings/show', { s: season });

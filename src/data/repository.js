@@ -27,7 +27,6 @@
 // them, however the bundler splits the chunks.
 import './storagePrefix';
 import { device as browser } from './device';
-import { localAdapter } from './localAdapter';
 import { createAdapter } from './backend';
 import { classifyWriteError } from './writeErrors';
 
@@ -37,7 +36,7 @@ export const queueRecordId = w => (w.refused ? `${w.id}\u0001refused` : w.id);
 /**
  * @param {import('./types').Adapter} adapter
  */
-export function createRepository(adapter = localAdapter, { device = browser } = {}) {
+export function createRepository(adapter, { device = browser } = {}) {
     const cache = new Map();       // collection -> { [id]: doc }
     const loading = new Map();     // collection -> Promise
     const listeners = new Map();   // collection -> Set<fn>
@@ -112,6 +111,8 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
      * that guard made general.
      */
     const loaded = new Set();
+    // When what is held was last heard from the store.
+    const heard = new Map();
     // Collections being loaded BY their watcher (see readyVia). The snapshot
     // guard below has to let their first snapshot through: it is the load,
     // not a late arrival after an invalidate.
@@ -241,7 +242,7 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
             // A read the store could not answer must not count as loaded, or a
             // transient failure would be cached for the life of the page and
             // never retried.
-            if (!adapter.readFailed?.(collection)) { loaded.add(collection); unread.delete(collection); }
+            if (!adapter.readFailed?.(collection)) { loaded.add(collection); unread.delete(collection); heard.set(collection, Date.now()); }
             else if (!quiet && reportReadFailure(collection)) unread.add(collection);
             else unread.delete(collection);   // refused: nothing is missing
             announce();
@@ -382,6 +383,7 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
                     if (!adapter.readFailed?.(collection)) loaded.add(collection);
                 }
                 fromStore.set(collection, docs);
+                heard.set(collection, Date.now());
                 cache.set(collection, withPending(collection, docs));
                 notify(collection);
             },
@@ -422,27 +424,9 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
         watchers.delete(collection);
     }
 
-    /**
-     * Fills a collection a synchronous read has reached before `ready()`
-     * finished — only possible against an adapter that can read synchronously,
-     * which is to say a local one. Returns null when it can't, and then a
-     * synchronous read honestly reports nothing.
-     */
+    /** What a synchronous read answers: nothing until the collection is there. */
     function ensureLoaded(collection) {
-        const hit = cache.get(collection);
-        if (hit) return hit;
-        if (!adapter.loadSync) return null;
-        // Same merge as `ready`, and for the same reason: a queued write is
-        // newer than anything the store can return. This is the door the app
-        // actually comes through — a synchronous read during render beats the
-        // asynchronous load every time — so leaving the merge out of it meant
-        // a reload with unsaved work showed the OLD value while the queue
-        // wrote the new one behind it.
-        const answered = adapter.loadSync(collection) ?? {};
-        fromStore.set(collection, answered);
-        const docsNow = withPending(collection, answered);
-        cache.set(collection, docsNow);
-        return docsNow;
+        return cache.get(collection) ?? null;
     }
 
     /**
@@ -493,8 +477,18 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
      */
     function view(collection) {
         if (loaded.has(collection)) return cache.get(collection) ?? {};
-        const known = adapter.peek?.(collection) ?? adapter.loadSync?.(collection) ?? {};
+        const known = adapter.peek?.(collection) ?? {};
         return withPending(collection, { ...known, ...(cache.get(collection) ?? {}) });
+    }
+
+    /** As `docs`, without what this person keeps over the store: what is published, their unsent edits included. */
+    function published(collection) {
+        return adapter.published ? withPending(collection, adapter.published(collection)) : cache.get(collection) ?? {};
+    }
+
+    /** When the store last said what is held: now while it is followed. */
+    function readAt(collection) {
+        return watchers.has(collection) ? Date.now() : heard.get(collection);
     }
 
     /**
@@ -511,23 +505,17 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
     }
 
     /**
-     * Whether this collection can be read synchronously yet.
-     *
-     * "Nothing here" and "not loaded yet" are the same empty array to every
-     * caller, and against a local adapter they always will be — loadSync fills
-     * the cache on the spot. Against a remote one they are different answers
-     * to different questions, and a caller that cannot tell them apart reports
-     * the wrong one: the add form would show "no matching players" while the
-     * registry was still arriving, and let somebody add a duplicate of a player
-     * it simply had not seen yet.
+     * Whether this collection can be read synchronously yet. "Nothing here" and
+     * "not loaded yet" are different answers, and the add form would let somebody
+     * add a duplicate of a player it simply had not seen yet.
      */
     function isLoaded(collection) {
-        return cache.has(collection) || !!adapter.loadSync;
+        return cache.has(collection);
     }
 
     /** Whether the store has answered. A write made before that fills the cache too. */
     function hasRead(collection) {
-        return loaded.has(collection) || !!adapter.loadSync;
+        return loaded.has(collection);
     }
 
     /** Whether anybody can sign in to this store. */
@@ -641,7 +629,7 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
     // This is the difference between "your change is being retried" and "your
     // change was being retried". Without it the promise of not losing work
     // lasts until the next refresh, which is not a promise.
-    const QUEUE = `queue:${adapter.name}`;
+    const QUEUE = 'queue';
 
     // Refused AND unacknowledged. A write the store never answered is not
     // safe just because nothing threw: offline, the Firestore SDK neither
@@ -781,6 +769,8 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
         return pending.has(keyOf(collection, id));
     }
 
+    const isSending = paths => [...sending.values()].some(w => paths.includes(w.collection));
+
     /** Whether nothing written to these collections is on its way, waiting or refused. */
     function isLanded(paths) {
         return [sending, pending, refused].every(queue => ![...queue.values()].some(w => paths.includes(w.collection)));
@@ -905,6 +895,17 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
             cache.set(collection, next);
         }
         notify(collection);
+    }
+
+    /**
+     * Own work and drafts written in bulk, from a file or under another name:
+     * `[{key, doc} | {key, gone}]`, all or none. False where it was not stored.
+     * Callers reload afterwards.
+     */
+    async function replaceOwn(changes) {
+        await device.write(changes);
+        adapter.recall?.();
+        return !device.problem();
     }
 
     /**
@@ -1120,6 +1121,21 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
             items.map(({ collection, id, doc, merge }) => ({ path: collection, id, doc, merge })), opts)));
     }
 
+    /**
+     * Written now or not at all: never queued, and shown only once the store
+     * has it. For what must not happen later, such as inviting somebody.
+     */
+    async function commitNow(items) {
+        const written = await adapter.commitNow(items.map(({ collection, ...item }) => ({ path: collection, ...item })));
+        written.forEach(({ path, id, doc, merge }) => {
+            supersede(path, id, doc, merge);
+            // A collection not held stays so: one document must not pass for all of it.
+            if (cache.has(path)) applyLocal(path, id, doc && merge ? { ...cache.get(path)[id], ...doc } : doc);
+        });
+        persistQueue();
+        announce();
+    }
+
     /** What both kinds of batch do around the adapter's own call, `send`. */
     function writeBatch(items, op, send) {
         const byCollection = new Map();
@@ -1252,11 +1268,11 @@ export function createRepository(adapter = localAdapter, { device = browser } = 
     }
 
     return {
-        ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, collections, loadFailed, isLive, canSignIn, follow, get, all,
+        ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, published, readAt, collections, loadFailed, isLive, canSignIn, follow, get, all,
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
-        set, update, remove, commit, commitMany, clear, subscribe, invalidate,
-        start, onWriteError, onSyncChange, syncState, retryNow, adapter,
-        identity, newAuthorId, isExpert, isQueued, isLanded, hasUnread,
+        set, update, remove, commit, commitMany, commitNow, clear, subscribe, invalidate,
+        start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
+        identity, newAuthorId, isExpert, isQueued, isLanded, isSending, hasUnread,
     };
 }
 

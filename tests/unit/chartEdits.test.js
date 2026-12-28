@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    movePlayer, moveRow, setSpots, addRow, addRowsOf, tidy, placeSigning, placeCandidate, IR, CUT,
+    movePlayer, moveRow, setSpots, addRow, addRowsOf, tidy, placeSigning, placeCandidate, IR, CUT, signedNotice, cutNotice,
 } from '../../src/utils/chartEdits';
 
 const slot = (name, zone = '53', arrival) => ({ name, zone, ...(arrival ? { arrival } : {}) });
@@ -58,6 +58,15 @@ describe('rows', () => {
     });
 });
 
+describe('fewer spots', () => {
+    it('hide nobody: whoever no longer fits the 53 stays in the row', () => {
+        const fewer = setSpots(chart({ cb: [slot('Aldo'), slot('Brice')] }, {
+            positionConfig: { offense: [], defense: [{ id: 'cb', label: 'CB.L', slots53: 2 }] },
+        }), 'cb', 1);
+        expect(tidy(fewer).depthChart.cb.filter(Boolean).map(s => s.name)).toEqual(['Aldo', 'Brice']);
+    });
+});
+
 describe('placing', () => {
     const al = { name: 'Al', position: 'CB', rosterRow: 'CB.L', playerId: 'p' };
 
@@ -85,5 +94,23 @@ describe('placing', () => {
         expect([first.at, first.spot, second.at, second.holder.name]).toEqual(['spot', 'K', 'cuts', 'K1']);
         expect(second.state.cuts.map(s => s.name)).toEqual(['K2']);
         expect(place(chart(), { name: 'Zed', position: 'ZZ' }).at).toBe('cuts');
+    });
+});
+
+describe('what is said about a signing', () => {
+    const rows = { offense: [{ id: 'lt', label: 'LT', slots53: 1 }], defense: [] };
+    const said = (placed, position = 'OT') => signedNotice(placed, 'Test Tackle', position, rows).message;
+
+    it('names the row and where in it he landed', () => {
+        expect(said({ at: '53', rowId: 'lt' })).toBe('Signed Test Tackle — LT, 53-man.');
+        expect(said({ at: 'ps', rowId: 'lt' })).toBe('Signed Test Tackle — LT, practice squad.');
+        expect(said({ at: 'spot', spot: 'Kicker' })).toBe('Signed Test Tackle — Kicker.');
+    });
+
+    it('says why somebody is in the cut panel: no row takes him, or the spot is held', () => {
+        expect(said({ at: 'cuts' }, 'GUNNER')).toBe('Test Tackle is in the cut panel: no depth-chart row takes GUNNER.');
+        expect(said({ at: 'cuts', spot: 'Kicker', holder: { name: 'Harrison Butker' } }, 'K'))
+            .toBe('Test Tackle is in the cut panel: Harrison Butker has the Kicker spot.');
+        expect(cutNotice({ at: '53' }, 'A', 'QB')).toBeNull();
     });
 });

@@ -13,7 +13,7 @@ import ImportModal from './ImportModal';
 import { getSessionTeam } from '../utils/appSettings';
 import { SPECIALIST_IDS } from '../utils/rosterState';
 import { formRows } from '../utils/rosterState';
-import { movePlayer, moveRow, setSpots, addRow, addRowsOf, placeCandidate } from '../utils/chartEdits';
+import { movePlayer, moveRow, setSpots, addRow, addRowsOf, placeCandidate, cutNotice } from '../utils/chartEdits';
 import DepthChartGrid from './DepthChartGrid';
 import Toast from './Toast';
 import ChartSelector from './ChartSelector';
@@ -155,16 +155,10 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         // The row the form asked for outright, rather than inferred from what
         // he plays — see UnrankedModal. No row for him: the cut panel.
         const candidate = { name, position, rosterRow, playerId: candidateId ?? null };
-        const { at, spot, holder } = placeCandidate(state, candidate);
+        const placed = placeCandidate(state, candidate);
         setState(prev => placeCandidate(prev, candidate).state);
-        if (at === 'cuts') {
-            setToast({
-                message: `${name} is in the cut panel: ${holder
-                    ? `${holder.name ?? holder} has the ${spot} spot`
-                    : `no depth-chart row takes ${position}`}.`,
-                tone: 'info',
-            });
-        }
+        const why = cutNotice(placed, name, position);
+        if (why) setToast({ message: why, tone: 'info' });
     };
 
     const handleExport = () => {

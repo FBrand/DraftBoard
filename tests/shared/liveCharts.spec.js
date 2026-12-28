@@ -5,6 +5,7 @@ import { test, expect, open, loaded } from './harness';
 const email = 'charts@example.com';
 
 for (const [view, stage] of [['roster', 'rosterState'], ['fa', 'fa_state_v1']]) {
+    // X (L): stays until there is a backend with a sign-in and no database.
     test(`${view}: a change from another browser arrives, and a quiet page asks for nothing`, async ({ browser }) => {
         const { page, uid, traces } = await open(browser, { email });
         const [season] = Object.keys(await collection('seasons'));

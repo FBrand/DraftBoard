@@ -3,6 +3,7 @@ import { test, expect, open, pick } from './harness';
 import { more } from '../support/header';
 
 /** Only the lead writes picks onto the players, so what each change of theirs does to them is checked here. */
+// X (R): stays until unit tests can draw components; its fault sits in the drawing.
 test('the lead\x27s pick, swap, undo, loaded file and reset reach the player records', async ({ browser }) => {
     test.setTimeout(180_000);
     const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);

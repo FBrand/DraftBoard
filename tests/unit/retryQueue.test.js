@@ -69,7 +69,7 @@ describe('the retry queue', () => {
 
     it('waits for the session rather than filing a retry as private', async () => {
         const { stored, state, adapter } = fake();
-        leaveQueued(adapter.name, [{ collection: 'boards', id: 'b1', doc: { n: 1 }, op: 'set' }]);
+        leaveQueued([{ collection: 'boards', id: 'b1', doc: { n: 1 }, op: 'set' }]);
         state.expert = false;
         const repo = createRepository(adapter);
         await repo.start();

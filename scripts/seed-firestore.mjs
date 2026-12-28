@@ -337,10 +337,10 @@ function readFolder(folder, decodeText) {
 async function build() {
     // The compiler's readers import the player registry, and with it the
     // repository: without VITE_BACKEND=memory that one is built from .env.local.
-    const { repository } = await import(`${ROOT}/src/data/repository.js`);
-    if (repository.adapter?.name !== 'memory') {
+    const { backendName } = await import(`${ROOT}/src/data/backend.js`);
+    if (backendName() !== 'memory') {
         throw new Error(
-            `Expected the memory backend, got "${repository.adapter?.name}". `
+            `Expected the memory backend, got "${backendName()}". `
             + 'Run this through "npm run seed:firestore", which sets VITE_BACKEND=memory.',
         );
     }

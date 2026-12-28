@@ -1,0 +1,14 @@
+{
+  "format": "draftboard-session",
+  "version": 1,
+  "exportedAt": "2026-12-28T01:06:39.649Z",
+  "owner": {
+    "id": "TblCMHF5moIS7srrbrSMxIaj8G66",
+    "expert": true
+  },
+  "data": {
+    "own_draft_s_2026": "{\"on\":true,\"draftedPlayers\":[{\"playerId\":\"p_hjrcs474\",\"name\":\"Fernando Mendoza\",\"position\":\"QB\",\"school\":\"Indiana\",\"pickNumber\":1,\"team\":\"-\",\"draftedByUs\":false,\"drafted\":true}],\"ourPicksLeft\":[6,29,40,109,161,176,249],\"currentPick\":2}",
+    "draft_board_view": "draft",
+    "draft_board_focus": "false"
+  }
+}

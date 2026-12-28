@@ -225,6 +225,9 @@ export async function openEvaluations(playerIds) {
     return read.every(Boolean);
 }
 
+/** Reads what an export of these players needs first. False: it could not. */
+export const remarksRead = async (ownerId, user, playerIds) => !readsStoredRemarks(ownerId, user) || openEvaluations(playerIds);
+
 /** One owner's remarks, including any written under a record since merged in. */
 function docFor(playerId, ownerId) {
     const docs = [playerId, ...mergedIds(playerId)]
@@ -313,6 +316,18 @@ function lineFor(doc, seasonId, kind) {
     const season = doc[sKey] ?? (doc[sKey] = {});
     const char = KIND_CHAR[kind];
     return season[char] ?? (season[char] = []);
+}
+
+/** Whether an export reads stored remarks: not for a viewer, signed in anonymously, whose own need no read. */
+export const readsStoredRemarks = (ownerId, user) => !!ownerId && !user?.isAnonymous;
+
+/** One person's remarks on a player as stored, from a file: `{season: {kind: [{n, t, a}]}}`. */
+export function putRemarks(path, voice, doc) {
+    const chars = new Set(Object.values(KIND_CHAR));
+    const seasons = Object.fromEntries(Object.entries(doc).map(([season, kinds]) => [season,
+        Object.fromEntries(Object.entries(kinds ?? {}).filter(([k, list]) => chars.has(k) && Array.isArray(list))
+            .map(([k, list]) => [k, list.map(({ n, t, a }) => ({ ...(n != null ? { n } : {}), t, a }))]))]));
+    return repository.commit(path, [{ id: voice, doc: seasons }]);
 }
 
 function write(playerId, ownerId, doc) {

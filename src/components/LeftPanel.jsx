@@ -35,13 +35,14 @@ const LeftPanel = ({ players, onDraft, onInfoOpen, tagFor }) => {
     useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
     const draftAndHold = (player) => {
+        // Held only for a pick: a click that took nobody leaves the card as it was.
+        if (onDraft(player) !== true) return;
         const key = playerKey(player);
         setHeld(prev => (prev.includes(key) ? prev : [...prev, key]));
         timers.current.push(setTimeout(
             () => setHeld(prev => prev.filter(k => k !== key)),
             HOLD_MS,
         ));
-        onDraft(player);
     };
 
     const isHeld = (p) => held.includes(playerKey(p));

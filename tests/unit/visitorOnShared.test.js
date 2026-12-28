@@ -16,7 +16,7 @@ vi.mock('../../src/data/backend', async () => {
         else fake.db[path][id] = merge ? { ...fake.db[path][id], ...doc } : doc;
     });
     const remote = {
-        name: 'firebase', signIn: true,
+        signIn: true,
         async load(p) { return structuredClone(fake.db[p] ?? {}); },
         set: (path, id, doc) => put([{ path, id, doc }]),
         remove: (path, id) => put([{ path, id, doc: null }]),
@@ -57,7 +57,7 @@ async function boot() {
 
 const layer = () => {
     const out = {};
-    disk.data.forEach(({ key: [area, collection, id], doc }) => { if (area === 'mine:firebase') (out[collection] ??= {})[id] = doc; });
+    disk.data.forEach(({ key: [area, collection, id], doc }) => { if (area === 'mine') (out[collection] ??= {})[id] = doc; });
     return out;
 };
 const experts2027 = () => {
@@ -87,6 +87,24 @@ describe('a visitor\x27s season, and the experts\x27', () => {
         await tick();
 
         expect(fake.db.seasons.s_2027).toMatchObject({ t: 'open', m: true });
+    });
+
+    it('counts no year the experts removed: theirs there stays, and there is one of it', async () => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'scrapped', m: true, c: 'x' };
+        let app = await boot();
+        await app.startSeason(2027);
+        await tick();
+        const of2027 = () => app.listSeasons().filter(s => s.year === 2027);
+        expect(of2027().map(s => !!s.madeHere)).toEqual([true]);
+
+        // The experts start it again, and remove it again.
+        experts2027();
+        app = await boot();
+        expect(of2027().map(s => !!s.madeHere)).toEqual([false]);
+        fake.db.seasons.s_2027 = { ...fake.db.seasons.s_2027, t: 'scrapped' };
+        fake.db.settings.show = { ...fake.db.settings.show, s: 's_2026' };
+        app = await boot();
+        expect(of2027().map(s => !!s.madeHere)).toEqual([true]);
     });
 
     it('moves with the show again after rolling back to it', async () => {
@@ -210,5 +228,25 @@ describe('what a visitor changes on the experts\x27 boards', () => {
         app = await boot();
 
         expect(app.listBoards().map(b => b.id)).not.toContain(dan.id);
+    });
+});
+
+describe('whatever a visitor does', () => {
+    it('sends nothing to the database: a season, players, folding one into another, a board', async () => {
+        const app = await boot();
+        const before = structuredClone(fake.db);
+        await app.startSeason(2027);
+        const [first, second] = app.createPlayers([
+            { name: 'Visitor One', position: 'QB', draftYear: 2027 }, { name: 'Visitor Two', position: 'QB', draftYear: 2027 },
+        ]);
+        const { merge } = await import('../../src/utils/playerRegistry');
+        expect(await merge(first, second)).toBe(true);
+        await app.createBoard({ label: 'Mine', authorName: 'A Visitor' });
+        await tick();
+
+        expect(fake.db).toEqual(before);
+        expect(Object.keys(layer().players ?? {})).toEqual(expect.arrayContaining([first, second]));
+        expect(layer().seasons?.s_2027).toBeDefined();
+        expect(Object.values(layer().boards ?? {}).map(b => b.l)).toContain('Mine');
     });
 });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ConfirmDialog } from './Dialogs';
+import { adoptQuestion } from '../utils/officialVersion';
 
 /**
  * Where a personal chart meets the official one.
@@ -101,12 +102,7 @@ export default function OfficialBar({
             {asking === 'adopt' ? (
                 <ConfirmDialog
                     title={`Take the official ${stageLabel}?`}
-                    message={
-                        `Your ${stageLabel} is replaced by the official one. `
-                        + (displacedCount
-                            ? `${displacedCount} player${displacedCount === 1 ? '' : 's'} you have who the official ${stageLabel} does not carry move to the cut panel — nobody is deleted.`
-                            : 'Nobody you have is lost.')
-                    }
+                    message={adoptQuestion(stageLabel, displacedCount)}
                     confirmLabel="Take official"
                     onConfirm={() => { setAsking(null); onAdopt(); }}
                     onCancel={() => setAsking(null)}

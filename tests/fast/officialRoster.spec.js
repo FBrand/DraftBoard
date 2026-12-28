@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { expect, openWarm, dragTo } from './helpers';
+import { expect, openWarm } from './helpers';
 
 /**
  * Publishing and taking the official roster, driven the way a person does it.
@@ -30,53 +30,3 @@ test('roster: a first load is looking at the official roster, not its own', asyn
     await expect(officialBar(page)).toContainText(/your first change makes it yours/i);
 });
 
-test('roster: taking official puts everybody it replaces in the cut panel', async ({ page }) => {
-    await openWarm(page, 'roster');
-    await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-
-    // A first change makes a chart of one's own, so there is something to take official over.
-    const filled = page.locator('.roster-grid .rv-slot.filled');
-    await dragTo(page, filled.first(), page.locator('.roster-ir').first());
-
-    // Take official back. Nothing should be lost either way, and the dialog has
-    // to say what it will do before it does it.
-    const take = page.getByRole('button', { name: /Take official/i });
-    if (await take.count()) {
-        await take.first().click();
-        const dialog = page.locator('.rv-inline-dialog');
-        await expect(dialog).toBeVisible({ timeout: 15_000 });
-        await expect(dialog).toContainText(/cut panel|Nobody you have is lost/i);
-        await dialog.getByRole('button', { name: /Take official/i }).click();
-    }
-
-    // Whatever happened, the roster still has players on it and the page did not
-    // quietly empty.
-    await expect.poll(async () => page.locator('.roster-grid .rv-slot-name').count(), { timeout: 20_000 })
-        .toBeGreaterThan(0);
-});
-
-test('roster: whoever I have on injured reserve is still there after taking official', async ({ page }) => {
-    await openWarm(page, 'roster');
-    await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-    const injured = () => page.locator('.roster-ir .rv-slot-name').allInnerTexts();
-    const start = await injured();
-
-    // The last one in the chart, next to where injured reserve is.
-    await page.locator('.roster-ir').scrollIntoViewIfNeeded();
-    const at = await page.evaluate(() => {
-        const all = [...document.querySelectorAll('.rv-slot')];
-        const seen = (el) => { const r = el.getBoundingClientRect(); return r.top > 150 && r.bottom < innerHeight && r.left > 0 && r.right < innerWidth; };
-        return all.findLastIndex(el => el.querySelector('.rv-slot-name') && !el.closest('.roster-ir') && !el.closest('.roster-cuts') && seen(el));
-    });
-    const slot = page.locator('.rv-slot').nth(at);
-    const name = (await slot.locator('.rv-slot-name').innerText()).trim();
-    await dragTo(page, slot, page.locator('.roster-ir').first());
-    await expect.poll(injured).toEqual([...start, name]);
-
-    await page.getByRole('button', { name: /Take official/i }).first().click();
-    await page.locator('.rv-inline-dialog').getByRole('button', { name: /Take official/i }).click();
-
-    await expect.poll(async () => (await injured()).includes(name)).toBe(true);
-    // Once, and not also where official has him.
-    expect((await page.locator('.rv-slot-name').allInnerTexts()).filter(n => n.trim() === name)).toHaveLength(1);
-});

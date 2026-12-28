@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createRepository } from '../../src/data/repository';
 import { createMemoryAdapter } from '../../src/data/memoryAdapter';
-import { localAdapter } from '../../src/data/localAdapter';
 
 /**
  * The second adapter.
@@ -26,8 +25,8 @@ const seeded = async (adapter) => {
 // each other's unsaved work.
 beforeEach(() => { globalThis.resetStorage(); });
 
-describe('both adapters satisfy the same interface', () => {
-    for (const [label, make] of [['local', () => localAdapter], ['memory', () => createMemoryAdapter()]]) {
+describe('an adapter satisfies the same interface', () => {
+    for (const [label, make] of [['memory', () => createMemoryAdapter()]]) {
         describe(label, () => {
             it('writes, reads back, and removes', async () => {
                 globalThis.resetStorage();
@@ -70,12 +69,6 @@ describe('what changes without loadSync', () => {
         await cold.ready('players');
         expect(cold.isLoaded('players')).toBe(true);
         expect(cold.all('players')).toHaveLength(1);
-    });
-
-    it('localStorage answers immediately, which is why the gap hides locally', () => {
-        globalThis.resetStorage();
-        const repo = createRepository(localAdapter);
-        expect(repo.isLoaded('players')).toBe(true);
     });
 });
 

@@ -2,6 +2,7 @@ import { collection, inviteExpert, patch, put } from './emulator.mjs';
 import { test, expect, open } from './harness';
 import { pickBoard, openMore, moreItem } from '../support/header';
 
+// X (L): stays until there is a backend with a sign-in and no database.
 test('a removed expert\'s board is up for claiming at once, without a reload', async ({ browser }) => {
     const [dan] = Object.entries(await collection('boards')).find(([, b]) => b.g === 'dan');
     await inviteExpert('leaving@example.com');

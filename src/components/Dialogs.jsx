@@ -40,7 +40,7 @@ export function TextPromptDialog({ title, placeholder, submitLabel = 'Add', init
     );
 }
 
-export function ConfirmDialog({ title, message, confirmLabel = 'Confirm', onConfirm, onCancel }) {
+export function ConfirmDialog({ title, message, confirmLabel = 'Confirm', onConfirm, onCancel, children }) {
     useEscapeKey(onCancel);
     return (
         <div className="modal-overlay rv-inline-dialog" onClick={onCancel}>
@@ -49,7 +49,7 @@ export function ConfirmDialog({ title, message, confirmLabel = 'Confirm', onConf
                     <h2>{title}</h2>
                     <button className="close-btn" onClick={onCancel}>&times;</button>
                 </div>
-                <div className="modal-body"><p>{message}</p></div>
+                <div className="modal-body"><p>{message}</p>{children}</div>
                 <div className="modal-footer">
                     <button className="cancel-pill" onClick={onCancel}>Cancel</button>
                     <button className="save-pill" onClick={onConfirm}>{confirmLabel}</button>

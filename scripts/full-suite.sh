@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every test there is: unit, the rules, the local build in a
+# Every test there is: unit, the rules, the default (CSV) build in a
 # browser, and the shared build against the emulator.
 #
 #   npm run test:full
@@ -20,7 +20,6 @@ IMAGE=mcr.microsoft.com/playwright:v1.55.1-noble
 MODULES="$(readlink -f node_modules)"; ROOT="$(dirname "$MODULES")"
 # A run by hand as root leaves files this one cannot replace.
 docker run --rm -v "$PWD":/w --entrypoint rm "$IMAGE" -rf /w/test-results
-START=$(date +%s)
 took() { echo "$1: $(($(date +%s) - $2))s"; }
 
 # Java and the emulator, kept in an image: fetching them took over a minute.
@@ -32,6 +31,7 @@ if ! docker image inspect "$EMULATOR_IMAGE" >/dev/null 2>&1; then
     && docker commit full-suite-emu-build "$EMULATOR_IMAGE" >/dev/null
   docker rm -f full-suite-emu-build >/dev/null 2>&1
 fi
+START=$(date +%s)
 # The database: a new one every run, because it slows down the longer it lives,
 # until tests time out. Started without firebase-tools, which logs every request.
 docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1
@@ -42,9 +42,11 @@ start_emulator() {
       nice -n 19 sh -c 'exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -jar /root/.cache/firebase/emulators/cloud-firestore-emulator-*.jar --host 127.0.0.1 --port 8081 --websocket_port 9151' >/dev/null
 }
 start_emulator
-trap 'docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1; kill $S1 $S2 $S3 2>/dev/null' EXIT
+trap 'docker rm -f full-suite-pw full-suite-emu >/dev/null 2>&1; kill $S1 $S2 $S3 $WATCH 2>/dev/null' EXIT
 # Cut off from outside, it still clears up after itself.
 trap 'exit 1' INT TERM HUP
+# A run may take 8 minutes. One that would take longer has failed, whatever it would have said.
+( sleep $((START + 480 - $(date +%s))) >/dev/null 2>&1 && echo "FAILED: stopped at the 8 minutes a run may take" && kill $$ ) 9>&- & WATCH=$!
 # Logins: left running. It takes two minutes to start and does not slow down.
 if ! docker ps --format '{{.Names}}' | grep -qx full-suite-auth; then
   docker run -d --rm --name full-suite-auth --network host -v "$PWD":/work -v "$ROOT":"$ROOT":ro -w /work "$EMULATOR_IMAGE" \
@@ -54,24 +56,27 @@ until curl -s -o /dev/null "http://$EMULATOR_HOST" && curl -s -o /dev/null "http
 # Always built anew: an old one lying about hid that the seeder no longer ran.
 npm run seed:snapshot >"$LOGS/seed.log" 2>&1 || { echo "seeder FAILED"; grep -v "^ *at " "$LOGS/seed.log" | tail -8; exit 1; }
 
-# None of these needs a browser, so they run side by side.
+# The builds and the unit tests run side by side.
 T=$(date +%s)
 # The builds take turns: Vite allows one at a time per folder.
-{ env VITE_BACKEND=local VITE_FIREBASE_EMULATOR= VITE_FIREBASE_PROJECT_ID= VITE_FIREBASE_API_KEY= \
+{ env VITE_BACKEND= VITE_DATA_URL= VITE_DATA_LIST= VITE_FIREBASE_EMULATOR= VITE_FIREBASE_PROJECT_ID= VITE_FIREBASE_API_KEY= \
   VITE_FIREBASE_AUTH_DOMAIN= VITE_FIREBASE_APP_ID= VITE_FIREBASE_STORAGE_BUCKET= \
   VITE_FIREBASE_MESSAGING_SENDER_ID= npx vite build --outDir dist-full >"$LOGS/build-local.log" 2>&1 || { echo "local build FAILED"; tail -20 "$LOGS/build-local.log"; exit 1; }
 sh scripts/build-firebase.sh dist-full-fb >"$LOGS/build-shared.log" 2>&1 || { echo "shared build FAILED"; tail -20 "$LOGS/build-shared.log"; exit 1; }
 sh scripts/build-csv.sh dist-full-csv >"$LOGS/build-csv.log" 2>&1 || { echo "CSV build FAILED"; tail -20 "$LOGS/build-csv.log"; exit 1; }; } 9>&- & A=$!
-C=; D=
+D=
 if [ $# -eq 0 ]; then
-  npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 9>&- & C=$!
   npx vitest run >"$LOGS/unit.log" 2>&1 9>&- & D=$!
 fi
 STATUS=0
 [ -z "$D" ] || wait $D || STATUS=1
 wait $A || exit 1
-[ -z "$C" ] || wait $C || STATUS=1
-# The rules finish first: beside the browser tests they time out on each other's locks.
+# The rules by themselves: beside the builds and the unit tests their large writes
+# time out, and beside the browser tests they time out on each other's locks.
+if [ $# -eq 0 ]; then
+    npx vitest run --config vitest.rules.config.js >"$LOGS/rules.log" 2>&1 9>&- & C=$!
+    wait $C || STATUS=1
+fi
 took "builds, unit and rules" "$T"
 
 # A new database for the browser tests: one that has served the rules tests is

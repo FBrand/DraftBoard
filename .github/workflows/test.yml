@@ -10,8 +10,13 @@ name: Tests
 # CI is where that dependency is cheap: every push to the branches below runs it.
 on:
   push:
-    branches: [ master, pastel-lantern, firebase, firebase0.2 ]
+    branches: [ master, pastel-lantern, firebase, firebase0.2, firebase0.2-upstream ]
   pull_request:
+
+# A newer push makes the run before it pointless.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   unit:
@@ -55,8 +60,8 @@ jobs:
       - run: npm run test:rules
 
   browser:
-    # On firebase0.2 the full browser suite is run by hand before a push.
-    if: github.ref != 'refs/heads/firebase0.2'
+    # firebase0.2 gets what upstream has tested, by the job below.
+    if: ${{ !startsWith(github.ref, 'refs/heads/firebase0.2') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,3 +74,45 @@ jobs:
       # The suite builds itself, hermetically — see playwright.fast.config.js.
       # It must never reach a live project, so no secrets are provided here.
       - run: npm run test:browser
+
+  # The browser suites as scripts/full-suite.sh runs them, in parts side by side.
+  full:
+    name: browser (${{ matrix.part }})
+    if: github.ref == 'refs/heads/firebase0.2-upstream'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: shared
+            args: --project=shared
+          - part: local
+            args: --project=local
+          - part: csv
+            args: --project=csv
+          - part: phone
+            args: --project=phone
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+      - run: npm ci
+      - run: docker pull -q mcr.microsoft.com/playwright:v1.55.1-noble
+      - run: npm run test:full -- ${{ matrix.args }}
+      # Logs need a login, notices do not: how many ran, and which failed.
+      - if: always()
+        run: |
+          grep -hE '^ +[0-9]+ (passed|failed|skipped|flaky)' dist-full-logs/browser.log | sed 's/^ */::notice::/'
+          grep -hE '✘' dist-full-logs/browser.log | sed 's/^ */::error::/' || true
+          sed 's/\x1b\[[0-9;]*m//g' dist-full-logs/browser.log | grep -E '^ +(([A-Za-z]*Error|Expected|Received)[: ]|> +[0-9]+ \||- waiting for )' | head -8 | sed 's/^ */::error::/' || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ strategy.job-index }}
+          path: |
+            dist-full-logs
+            test-results
+          retention-days: 7

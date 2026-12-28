@@ -10,7 +10,7 @@ export function readOwnDraft(seasonId) {
 
 export function writeOwnDraft(seasonId, { on, draftedPlayers = [], ourPicksLeft = [], currentPick = 1 }) {
     const picks = draftedPlayers.map(p => Object.fromEntries(KEPT.map(f => [f, p[f] ?? (f === 'playerId' ? p.id : null)])));
-    device.put(AREA, seasonId, '', { on, draftedPlayers: picks, ourPicksLeft, currentPick });
+    return device.put(AREA, seasonId, '', { on, draftedPlayers: picks, ourPicksLeft, currentPick });
 }
 
 export function removeOwnDraft(seasonId) {

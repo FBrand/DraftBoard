@@ -23,33 +23,33 @@ export function emptyDisk() {
     disk.hangs = false;
 }
 
-const inArea = prefix => [...disk.data.values()].filter(r => r.key[0].startsWith(prefix));
+const inArea = area => [...disk.data.values()].filter(r => r.key[0] === area);
 
 /** The writes a page has put down as unsent, once the store has them. */
 export async function queued(device) {
     await device.settled();
-    return inArea('queue:').map(r => r.doc);
+    return inArea('queue').map(r => r.doc);
 }
 
-/** What is kept of this person's own over the backend of that name. */
-export async function ownWork(device, name) {
+/** What is kept of this person's own. */
+export async function ownWork(device) {
     await device.settled();
     const out = {};
-    inArea(`mine:${name}`).forEach(({ key: [, collection, id], doc }) => { (out[collection] ??= {})[id] = doc; });
+    inArea('mine').forEach(({ key: [, collection, id], doc }) => { (out[collection] ??= {})[id] = doc; });
     return out;
 }
 
 /** As an earlier page left them. */
-export function leaveQueued(adapterName, writes) {
+export function leaveQueued(writes) {
     writes.forEach((doc) => {
-        const key = [`queue:${adapterName}`, doc.collection, doc.id];
+        const key = ['queue', doc.collection, doc.id];
         disk.data.set(at(key), { key, v: 1, doc });
     });
 }
 
-export function leaveOwn(adapterName, work) {
+export function leaveOwn(work) {
     Object.entries(work).forEach(([collection, docs]) => Object.entries(docs).forEach(([id, doc]) => {
-        const key = [`mine:${adapterName}`, collection, id];
+        const key = ['mine', collection, id];
         disk.data.set(at(key), { key, v: 1, doc });
     }));
 }

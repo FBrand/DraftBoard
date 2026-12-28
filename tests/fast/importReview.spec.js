@@ -43,4 +43,11 @@ test('free agency: importing candidates asks first, and writes nothing until it 
     await expect(dialog).toBeHidden();
     expect(await registrySize(page), 'cancelling still wrote').toBe(before);
     expect(await page.locator('.rv-slot-name').count()).toBe(slotsBefore);
+
+    await page.locator('.top-actions button').last().click();
+    await page.locator('input[type="file"][accept=".csv"]').first()
+        .setInputFiles({ name: 'fa.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.rv-slot-name', { hasText: 'Totally New Person' })).toHaveCount(1);
 });
