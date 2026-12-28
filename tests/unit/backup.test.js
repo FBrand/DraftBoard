@@ -27,6 +27,17 @@ describe('the backup reminder', () => {
         expect(due()).toBe(START + 30 * DAY);
     });
 
+    it('is not there for an expert, whatever their browser noted before', async () => {
+        await device.put('draft', 's_2026', '', { on: true });
+        at(2);
+        expect(due()).toBe(START);
+        const expert = vi.spyOn(repository, 'isExpert').mockReturnValue(true);
+        const signIn = vi.spyOn(repository, 'canSignIn').mockReturnValue(true);
+        expect(due()).toBeNull();
+        expert.mockRestore();
+        signIn.mockRestore();
+    });
+
     it('goes with a download and with an import', async () => {
         await device.put('draft', 's_2026', '', { on: true });
         at(2);

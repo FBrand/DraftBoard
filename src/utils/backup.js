@@ -63,5 +63,6 @@ export function backupState(now = Date.now()) {
     const { at = null, since, last = 0, quiet } = read();
     // "Not now" lasts a week, and after it only something new brings the line back.
     const hushed = quiet && (now - quiet < QUIET || last <= quiet);
-    return { at, due: now - since > DAY && !hushed ? since : null };
+    // Signed in, the work is in the database, whatever was noted here before.
+    return { at, due: !inDatabase() && now - since > DAY && !hushed ? since : null };
 }
