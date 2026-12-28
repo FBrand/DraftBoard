@@ -9,8 +9,8 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 28 Dec: `firebase0.2-upstream` is the working branch, `firebase0.2` the preview, `night-2026-12-27`
 frozen until nothing useful is left in it, then deleted. Items below that say "(night branch)" are on
-`firebase0.2-upstream`, except A15. Merged and deployed 28 Dec (`ec13f6f`, PR 11); rules step 1 (`55c2eb1`) is live. Step 3 is not: no plain
-rules deploy from this branch until the experts have opened the new app.
+`firebase0.2-upstream`, except A15. Merged and deployed 28 Dec: first `ec13f6f` (PR 11), then `d976127` (PR 12, `1f81e2c`). The live rules
+are `1cb3ec5` (step 3, the review's six gaps, experts' drafts, the app's team, filled new boards).
 
 Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are also on `firebase0.2` are live: A6, A12, A13, A14, A21 to A24, A26, A27, A28.
 
@@ -27,8 +27,8 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 
 | # | What |
 |---|---|
-| X1 | Your go: deploy `firestore.rules` as of `1cb3ec5`, in one go, before the new app: step 3, R1-R6, experts' own drafts, the show's team admin-only, a new board arriving filled. |
-| X2 | Your go: merge into `firebase0.2`. The expert store is `bdebb9c`; the board copies and the remarks fix are after it (`b345017`). Say if they go along. |
+| X1 | (done 28 Dec) Rules `1cb3ec5` deployed and read back. |
+| X2 | (done 28 Dec) `d976127` merged into `firebase0.2` (PR 12). |
 | X3 | Your permission, SPEC §6: "Nobody else's draft or undrafted signings are shared. An expert's are kept in the database, where only that expert reads them; a viewer's stay in the browser." With it "yours is shown to nobody else" and "From then on your picks stay on your machine". |
 | X4 | Your permission, SPEC players: "Unranked players are listed in Scouting only." |
 | X5 | Unanswered: who sets the show's team. Built as: an admin. |
