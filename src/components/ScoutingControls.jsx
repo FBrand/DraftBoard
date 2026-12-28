@@ -194,7 +194,9 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
     // them and they say nothing about whether anyone has looked at this player.
     // Read-only cards pull remarks from every board, so "nothing here yet"
     // has to account for all of them, not just the one being paged to.
-    const anyVoiceHasNotes = (allVoiceNotes ?? []).some(b => b.remarks?.length);
+    // A screen that passes no voices still has your own to show on a card one only reads.
+    const voices = allVoiceNotes ?? [{ voiceId: myVoice(), label: 'You', remarks }];
+    const anyVoiceHasNotes = voices.some(b => b.remarks?.length);
 
     const hasAnyContent = !!(
         anyVoiceHasNotes || (entry && (
@@ -248,7 +250,7 @@ export default function ScoutingControls({ player, entry, onChange, onClose, boa
                     editable whenever there is a handler, whatever the opinion
                     lock is doing. Without a handler they stay a read-only
                     summary of what every board has said. */}
-                {!canWriteRemarks ? <VoiceNotes voices={allVoiceNotes} seasons={seasons} /> : LIST_FIELDS.map(f => (
+                {!canWriteRemarks ? <VoiceNotes voices={voices} seasons={seasons} /> : LIST_FIELDS.map(f => (
                     <RemarkList
                         key={f.kind}
                         kind={f.kind}
