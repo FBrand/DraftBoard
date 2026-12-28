@@ -769,6 +769,8 @@ export function createRepository(adapter, { device = browser } = {}) {
         return pending.has(keyOf(collection, id));
     }
 
+    const isSending = paths => [...sending.values()].some(w => paths.includes(w.collection));
+
     /** Whether nothing written to these collections is on its way, waiting or refused. */
     function isLanded(paths) {
         return [sending, pending, refused].every(queue => ![...queue.values()].some(w => paths.includes(w.collection)));
@@ -1270,7 +1272,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, commitNow, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
-        identity, newAuthorId, isExpert, isQueued, isLanded, hasUnread,
+        identity, newAuthorId, isExpert, isQueued, isLanded, isSending, hasUnread,
     };
 }
 

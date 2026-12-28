@@ -155,6 +155,26 @@ describe('what only an admin restores, against the rules', () => {
     });
 });
 
+describe('what an old app\x27s file changes on players, against the rules', () => {
+    it.each([['corrections', 'corrections:different'], ['players added to a class', 'added:missing'], ['removals', 'removed:s_1:different']])(
+        'is reported done for %s', async (_, key) => {
+            await seed({ 'players/p_1': { n: 'Niles King', p: 'DE', s: 'x', y: 2026, i: key.startsWith('removed') ? ['s_1'] : [] } });
+            await as('boss');
+            const { restorePlan } = await import('../../src/utils/restore');
+            const offered = await restorePlan({
+                format: 'draftboard-session', version: 2, oldLocal: true, owner: { id: 'boss' }, data: {},
+                corrections: [{ id: 'p_1', name: 'Niles King', changes: { position: 'LB' }, was: { position: 'DE' } }],
+                added: { s_1: ['p_1'] },
+                removed: { s_1: [{ id: 'p_1', name: 'Niles King' }] },
+            });
+            await offered.find(p => p.key === key).apply();
+            const now = await stored('players', 'p_1');
+            if (key.startsWith('corrections')) expect(now.p).toBe('LB');
+            if (key.startsWith('added')) expect(now.i).toEqual(['s_1']);
+            if (key.startsWith('removed')) expect([now.i, await stored('seasons/s_1/prospect_hidden', 'p_1')]).toEqual([[], expect.anything()]);
+        });
+});
+
 describe('what a backup can read', () => {
     const chart = (stage, uid) => ['bands', 'rows'].map(part => `seasons/s_1/charts/${stage}/scopes/${uid}/${part}`);
     const charts = () => seed({

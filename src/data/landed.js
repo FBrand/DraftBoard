@@ -7,7 +7,8 @@ const PATIENCE = 20_000;
 export async function landed(paths, write) {
     let timer;
     await Promise.race([
-        write(),
+        // Not every writer hands back its write: waited for here until none is on its way.
+        (async () => { await write(); while (repository.isSending(paths)) await new Promise(r => setTimeout(r, 20)); })(),
         new Promise((_, reject) => {
             timer = setTimeout(() => reject(Object.assign(new Error('the database did not answer'), { unanswered: true })), PATIENCE);
         }),
