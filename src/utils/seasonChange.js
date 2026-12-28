@@ -9,7 +9,7 @@ import { draftLead, removeDraft } from '../data/draftStore';
 import { ensureAllPlayers } from './seasonPlayers';
 import { initialiseSeason, openSetup } from './seasonInit';
 import { createOfficialBoards } from './officialBoards';
-import { listBoards } from './boardRegistry';
+import { boardRecord, listBoards } from './boardRegistry';
 import { listSeasons, moveShow, setOwnSeason, setViewedSeason, showSeason, workingSeason } from './seasons';
 import { removeOwnDraft } from '../data/ownDraft';
 import { repository } from '../data/repository';
@@ -114,22 +114,21 @@ async function enterSeason(season, left) {
     const boards = listBoards(season.id, { all: true });
 
     // A fixed id each, so arriving twice or at once makes one board.
-    const board = (id, fields) => write(BOARDS_COLLECTION, boardFields, {
-        id, ownerId: null, seasonId: season.id,
-        createdAt: new Date().toISOString(), ...(repository.isExpert() ? {} : { madeHere: true }), ...fields,
-    });
+    const board = (id, fields) => write(BOARDS_COLLECTION, boardFields, boardRecord({
+        id, seasonId: season.id, maker: me, madeHere: !repository.isExpert(), ...fields,
+    }));
     if (!boards.some(b => !b.authorId)) {
         // A visitor's has an id of its own: under the experts' it would give way to theirs.
         const own = !repository.isExpert();
         await board(`b_consensus_${season.id}${own ? '_mine' : ''}`, {
             slug: own ? 'consensus-mine' : 'consensus', label: own ? String(season.year) : 'Consensus',
-            authorId: null, visibility: 'public', order: 0,
+            order: 0,
         });
     }
     if (repository.isExpert() && author && !boards.some(b => b.authorId === me)) {
         await board(`b_${me}_${season.id}`, {
             slug: author.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'board',
-            label: author.name, authorId: me, ownerId: me, visibility: 'expert', order: boards.length + 1,
+            label: author.name, authorId: me, order: boards.length + 1,
         });
     }
 

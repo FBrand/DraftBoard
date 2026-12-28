@@ -197,6 +197,27 @@ export function setBoardVisibility(id, visibility) {
     return true;
 }
 
+/**
+ * The record of a board, made or copied by `maker`. Its author holds it where
+ * that is the maker, else nobody does. `madeHere`: in a visitor's browser.
+ * `from`: the record it is a copy of, whose other fields stay as they are.
+ */
+export function boardRecord({ from, maker, madeHere, ...fields }) {
+    const authorId = fields.authorId ?? null;
+    return {
+        ...(from ?? {
+            // A personal board is work in progress for most of a season: showing it
+            // to everybody is the later choice. A shared one has nobody to hide from.
+            visibility: authorId ? 'expert' : 'public',
+            createdAt: new Date().toISOString(),
+        }),
+        ...fields,
+        authorId,
+        ownerId: authorId && authorId === maker ? maker : null,
+        ...(madeHere ? { madeHere: true } : {}),
+    };
+}
+
 // A transaction takes 500 writes, and the board is one of them.
 const MOST_ENTRIES = 499;
 
@@ -235,27 +256,18 @@ export async function createBoard({ label, authorId = null, visibility, copyOf =
     let slug = base;
     for (let n = 2; taken.has(slug); n += 1) slug = `${base}-${n}`;
 
-    const board = {
+    const board = boardRecord({
         id: newId('b'),
         slug,
         label: name,
         authorId: author,
-        ownerId: author && author === me ? me : null,
-        // A personal board defaults to expert-only: scouting runs
-        // August-March, and a board is work in progress for most of that —
-        // public is the deliberate, later exception, not the default. A
-        // shared (author-less) board has no owner to keep anything from, so
-        // it stays 'public' regardless — the rules also enforce this
-        // server-side (boardVisible()'s `a == null` short-circuit), this is
-        // just so the stored value reads truthfully rather than relying on
-        // a reader to know the override exists.
-        visibility: visibility ?? (author ? 'expert' : 'public'),
+        maker: me,
+        ...(visibility ? { visibility } : {}),
         seasonId: season.id,
-        ...(expert ? {} : { madeHere: true }),
+        madeHere: !expert,
         ...(count ? { entriesStampedAt: Date.now() } : {}),
         order: listBoards(season.id, { all: true }).length,
-        createdAt: new Date().toISOString(),
-    };
+    });
     const { id, ...fields } = board;
     await together([item(BOARDS_COLLECTION, boardFields, id, fields), ...entryItems(id, filled)]);
     // Whoever a board holds is in its season's pool.
