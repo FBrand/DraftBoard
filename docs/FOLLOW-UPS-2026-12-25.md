@@ -34,7 +34,7 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | X7 | (built 28 Dec) Board copies, viewers change only their own boards, and the dropped Add Players remarks: `PLAN-BOARD-COPY-2026-12-28.md`. |
 | X8 | Unranked players are hidden on the UDFA tab too, not only the Draft. Say if UDFA should list them. |
 | X9 | Your permission, SPEC §6: "A viewer changes only boards made in their browser; to change another, they copy it." SPEC §11: strike the line about an expert changing a board a viewer has altered. |
-| X10 | A board record is put together in four places (`boardRegistry`, `seasonChange`, twice in `oldLocal`). One function there would do. No change for the user; not ordered. |
+| X10 | (done 28 Dec) A board record was put together in four places | `boardRecord` in `boardRegistry` builds it now. The CSV compiler keeps its own, as it builds from the files under `data/csv`. |
 | X12 | (built 28 Dec) Delete this board, Reset Season and a reset on each stage: `PLAN-RESET-2026-12-28.md`. "Discard my changes…" kept, as you said. |
 
 ## A. Ready on your go, nothing to decide
@@ -78,7 +78,7 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | A35 | (done, live) A file from the old app imports for an expert or admin too | Through the restore list; their changes to the shared board unticked. Tested with a file a `master` build exported. |
 | A36 | (done, live) The second matcher in the `master` file import is deleted (user, 27 Dec) | The one matcher, a perfect match only. In the test file 111 players are not certain: what concerns them, both charts among it, is left out and named. Missing: the list to choose them, and whether a field the old file lacks counts against a match. |
 | A37 | Corrections made to players in the old app are not carried over | The old app rewrites player records itself, so they cannot be told apart. |
-| A38 | Load `@vitejs/plugin-react` only for the dev server, not for build or preview | Relayed 27 Dec from your other session: "hand over to implementer to build with the next package changes". With the next package change, on the usual plan and review. In `vite.config.js`: no static import; `plugins` gets `(await import('@vitejs/plugin-react')).default()` only where `command === 'serve' && !isPreview`; keep the storage-name check and the example-data plugin. Check all builds, the dev server's instant reload, and Vitest. |
+| A38 | (done 28 Dec) `@vitejs/plugin-react` is loaded for the dev server only | All three builds came out byte for byte the same; the dev server still swaps a changed component. |
 
 ## B. Going live
 
