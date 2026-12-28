@@ -87,13 +87,12 @@ jobs:
         include:
           - part: shared
             args: --project=shared
-          - part: local and csv
-            args: --project=local --project=csv
+          - part: local
+            args: --project=local
+          - part: csv
+            args: --project=csv
           - part: phone
             args: --project=phone
-          # All of it on one machine, unit and rules too: to compare the times.
-          - part: everything
-            args: ''
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -103,6 +102,11 @@ jobs:
       - run: npm ci
       - run: docker pull -q mcr.microsoft.com/playwright:v1.55.1-noble
       - run: npm run test:full -- ${{ matrix.args }}
+      # Logs need a login, notices do not: how many ran, and which failed.
+      - if: always()
+        run: |
+          grep -hE '^ +[0-9]+ (passed|failed|skipped|flaky)' dist-full-logs/browser.log | sed 's/^ */::notice::/'
+          grep -hE '✘' dist-full-logs/browser.log | sed 's/^ */::error::/' || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
