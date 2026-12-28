@@ -36,6 +36,7 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 | X7 | (built 28 Dec) Board copies, viewers change only their own boards, and the dropped Add Players remarks: `PLAN-BOARD-COPY-2026-12-28.md`. |
 | X8 | Unranked players are hidden on the UDFA tab too, not only the Draft. Say if UDFA should list them. |
 | X9 | Your permission, SPEC §6: "A viewer changes only boards made in their browser; to change another, they copy it." SPEC §11: strike the line about an expert changing a board a viewer has altered. |
+| X10 | A board record is put together in four places (`boardRegistry`, `seasonChange`, twice in `oldLocal`). One function there would do. No change for the user; not ordered. |
 
 ## A. Ready on your go, nothing to decide
 
