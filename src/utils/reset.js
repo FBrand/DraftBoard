@@ -72,17 +72,21 @@ const RESET = {
     },
     draft: seasonId => saveDraft(seasonId, resetPicks(ownDraft(seasonId))),
     udfa: seasonId => saveDraft(seasonId, resetSignings(ownDraft(seasonId))),
+    // The empty one first: should something fail, there is a board too many, not none.
     scouting: async (seasonId) => {
         const mine = ownBoards(seasonId);
-        for (const { id } of mine) await deleteBoard(id);
         const name = repository.isExpert() ? authorById(repository.identity())?.name : null;
         await createBoard({ label: name || 'My board', authorId: repository.identity(), visibility: mine[0].visibility });
+        for (const { id } of mine) await deleteBoard(id);
     },
 };
 
 /**
  * Resets the stages named, of the season worked in. With the database answering or
  * not at all; a stage that holds nothing of one's own is left alone.
+ *
+ * @returns {Promise<{done: string[], failed: {stage: string, why: string}[]}>} one
+ *   stage failing does not stop the others, and what was done is said
  */
 export async function resetStages(seasonId, stages) {
     await serverThere();
@@ -94,8 +98,37 @@ export async function resetStages(seasonId, stages) {
         throw new Error('Your work could not be read. Nothing was changed.');
     }
     const have = await resettable(seasonId);
-    for (const stage of stages) if (have[stage]) await RESET[stage](seasonId);
+    const done = [], failed = [];
+    for (const stage of stages.filter(s => have[s])) {
+        try {
+            await RESET[stage](seasonId);
+            done.push(stage);
+        } catch (err) {
+            // A single write's "nothing was changed" is not true of a stage of several.
+            failed.push({ stage, why: err.message.replace(/ ?Nothing was changed\.$/, '') });
+        }
+    }
+    return { done, failed };
 }
+
+/** A reset of what a screen holds itself: only with the database answering. */
+export async function resetShown(act) {
+    await serverThere();
+    act();
+}
+
+const counted = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const signings = drafted => drafted.filter(isUndraftedSigning).length;
+
+/** What resetting the draft takes, and what it leaves. */
+export function draftQuestion(drafted) {
+    const signed = signings(drafted);
+    const stay = signed
+        ? ` ${counted(signed, 'undrafted signing')} stay${signed === 1 ? 's' : ''}: "Reset UDFA Signings…" on the UDFA tab clears them.` : '';
+    return `This clears ${counted(drafted.filter(isDraftPick).length, 'pick')}.${stay}`;
+}
+
+export const signingsQuestion = drafted => `This clears ${counted(signings(drafted), 'undrafted signing')}.`;
 
 /** Downloads a backup; throws where it would not be whole, so that nothing is reset without one. */
 export async function backUpFirst() {

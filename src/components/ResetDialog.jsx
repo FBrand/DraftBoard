@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
-import { STAGES, resettable, resetStages, backUpFirst } from '../utils/reset';
+import { STAGES, resettable, resetStages, resetShown, backUpFirst } from '../utils/reset';
 
 /**
  * Asks before something of one's own is reset, and offers a backup first.
@@ -36,15 +36,18 @@ export default function ResetDialog({ title, message, seasonId, stage = null, on
         try {
             if (backup) await backUpFirst();
             if (onReset) {
-                onReset();
+                await resetShown(onReset);
                 onClose();
                 return;
             }
-            const stages = season ? chosen.map(s => s.id) : [stage];
-            await resetStages(seasonId, stages);
-            const what = STAGES.filter(s => stages.includes(s.id)).map(s => s.label).join(', ');
+            const { done: reset, failed } = await resetStages(seasonId, season ? chosen.map(s => s.id) : [stage]);
+            const label = id => STAGES.find(s => s.id === id).label;
             // Not reloaded by itself: that could cut the download off.
-            setDone(`${backup ? 'Backup downloaded. ' : ''}Reset: ${what}.`);
+            setDone([
+                backup && 'Backup downloaded.',
+                reset.length && `Reset: ${reset.map(label).join(', ')}.`,
+                ...failed.map(f => `Not reset: ${label(f.stage)}, because: ${f.why}`),
+            ].filter(Boolean).join(' '));
         } catch (err) {
             setError(err.message);
         }

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { seedApp } from './seedForTests';
 import { repository } from '../../src/data/repository';
-import { resettable, resetStages } from '../../src/utils/reset';
+import { resettable, resetStages, resetShown } from '../../src/utils/reset';
 import { createBoard, listBoards, boardById } from '../../src/utils/boardRegistry';
 import { viewedSeason } from '../../src/utils/seasons';
 import { openDepthCharts, setChartVisibility, readChart, writeChart, hasOwnChart, accessPath, OFFICIAL } from '../../src/data/depthChartStore';
@@ -106,5 +106,49 @@ describe('an expert\x27s reset', () => {
 
         await expect(resetStages(season, ['fa'])).rejects.toThrow(/Nothing was changed/);
         expect(qbs('fa_state_v1')).toEqual(['Mine']);
+    });
+});
+
+describe('a reset that breaks off', () => {
+    beforeEach(async () => {
+        await repository.ready('authors');
+        if (!repository.get('authors', repository.identity())) await repository.set('authors', repository.identity(), { n: 'Me' });
+        await writeChart('fa_state_v1', season, chart('Mine'));
+        await createBoard({ label: 'One', authorId: repository.identity() });
+    });
+
+    it('says which stages were done and which were not, and why', async () => {
+        const set = repository.commitMany.bind(repository);
+        vi.spyOn(repository, 'commitMany').mockImplementation((items, opts) => (items.some(i => i.collection === 'boards')
+            ? Promise.reject(new Error('The database did not allow it.')) : set(items, opts)));
+
+        expect(await resetStages(season, ['fa', 'scouting']))
+            .toEqual({ done: ['fa'], failed: [{ stage: 'scouting', why: 'The database did not allow it.' }] });
+        expect(hasOwnChart('fa_state_v1', season)).toBe(false);
+    });
+
+    it('keeps the boards where the empty one cannot be made', async () => {
+        const before = listBoards().map(b => b.id);
+        vi.spyOn(repository, 'commitMany').mockRejectedValue(new Error('No.'));
+        await resetStages(season, ['scouting']);
+
+        expect(listBoards().map(b => b.id)).toEqual(before);
+    });
+});
+
+describe('a draft reset on the screen', () => {
+    it('is not done where the database does not answer an expert', async () => {
+        expert();
+        vi.spyOn(repository, 'commitNow').mockRejectedValue(Object.assign(new Error('x'), { code: 'unavailable' }));
+        const act = vi.fn();
+
+        await expect(resetShown(act)).rejects.toThrow(/Nothing was changed/);
+        expect(act).not.toHaveBeenCalled();
+    });
+
+    it('is done for a visitor, whose draft is in the browser', async () => {
+        const act = vi.fn();
+        await resetShown(act);
+        expect(act).toHaveBeenCalledOnce();
     });
 });

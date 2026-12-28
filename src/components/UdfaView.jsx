@@ -5,6 +5,7 @@ import CenterBoard from './CenterBoard';
 import PlayerCard from './PlayerCard';
 import UnrankedModal from './UnrankedModal';
 import ResetDialog from './ResetDialog';
+import { signingsQuestion } from '../utils/reset';
 import Menu from './Menu';
 import usePlayerTags from '../hooks/usePlayerTags';
 import { isDraftComplete, isUndraftedSigning } from '../utils/draftPhase';
@@ -171,7 +172,7 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
 
             {resetting && (
                 <ResetDialog title="Reset UDFA signings?"
-                    message={`This clears ${draftedPlayers.filter(isUndraftedSigning).length} undrafted signing(s).`}
+                    message={signingsQuestion(draftedPlayers)}
                     onReset={resetSignings} onClose={() => setResetting(false)} />
             )}
 
