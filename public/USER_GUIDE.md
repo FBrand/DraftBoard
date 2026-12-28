@@ -236,9 +236,11 @@ does not have goes to **Cuts**, and the import tells you how many will.
 ### Unranked players
 
 A player someone else has ranked and you haven't is **unranked** on your board,
-not missing from it — he shows as `???` and sits in the `UR` row at the bottom.
-That is deliberate: he has to be on your board for you to disagree about him.
+not missing from it — he shows as `???`. That is deliberate: he has to be on your
+board for you to disagree about him.
 
+Unranked players show in **Scouting** only. The Draft and UDFA boards and their
+lists leave them out until you place them.
 
 **Unranked** is one of the filters in the top bar, alongside the tags.
 
@@ -358,7 +360,8 @@ instead.
 - **Undo** takes back the latest pick, as often as you press it.
 - **⇄** on a pick in the list swaps the player taken there, keeping the number.
 - **Reset Draft** (under More) clears every pick, after telling you how many.
-- **+ Draft Unranked Player** takes somebody who isn't on the board at all.
+- **+ Draft Unranked Player** takes somebody who isn't on the board, unranked
+  players included.
 - Your own picks run along the bottom — scroll them with the wheel. UDFA
   signings are not among them; those belong to the UDFA tab.
 - **More → Save Picks / Load Picks** writes this draft's picks to a CSV and

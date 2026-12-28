@@ -152,6 +152,8 @@ function App() {
 
   // Draft and UDFA show the selected board's placements (SPEC §3).
   const [boardPlayers, placePlayer, readAs, shownBoard] = useBoardPlayers(players, view, draftedPlayers);
+  // Unranked players show in Scouting only, not on the draft boards or their lists.
+  const rankedPlayers = React.useMemo(() => boardPlayers.filter(p => p.round != null), [boardPlayers]);
 
   React.useEffect(() => {
     if (loading || !authUser) return;
@@ -416,7 +418,7 @@ function App() {
 
       {!loading && view === 'draft' && (
             <DraftView
-              players={boardPlayers}
+              players={rankedPlayers}
               ourPicksLeft={ourPicksLeft}
               draftedPlayers={draftedPlayers}
               yourPicks={yourPicks}
@@ -444,7 +446,7 @@ function App() {
       {!loading && view === 'udfa' && (
             <UdfaView
               boardId={shownBoard}
-              players={boardPlayers}
+              players={rankedPlayers}
               draftedPlayers={draftedPlayers}
               columnOrder={columnOrder}
               signUndrafted={signUndrafted}
