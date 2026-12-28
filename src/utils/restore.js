@@ -19,12 +19,14 @@ import { boardFields, playerFields, seasonFields } from '../data/fieldNames';
 import { entriesPath, putEntries } from '../data/boardEntries';
 import { accessPath, askAccess, putChart, setChartVisibility, visibilitySaid } from '../data/depthChartStore';
 import { landed } from '../data/landed';
-import { createStoredBoard, holdBoard, putSeasons, putSettings } from './records';
+import { createStoredBoard, holdBoard, invitePerson, makeAdmin, putSeasons, putSettings } from './records';
 import { putPlayers } from './playerRegistry';
 import { addToSeasons } from './seasonPlayers';
 import { correctPlayers, inWords } from './oldBackup';
 import { removeFromSeasons } from './prospects';
-import { hiddenPath } from '../data/prospectStore';
+import { hiddenPath, writeHidden } from '../data/prospectStore';
+import { writeSetup } from '../data/setupStore';
+import { writeStage } from '../data/stageStore';
 import { putRemarks } from './evaluations';
 import { amAdmin } from './people';
 import { workingSeason } from './seasons';
@@ -43,6 +45,13 @@ const note = (id, on) => {
     localStorage.setItem(HELD, JSON.stringify([...all]));
 };
 
+// A season's own lists: what a restore calls them, and who writes them.
+const SEASON_LISTS = {
+    prospect_hidden: ['Removed players', (season, id, doc) => writeHidden(season, id, doc)],
+    setup: ['Season setup', (season, id, doc) => writeSetup(season, id, doc)],
+    stages: ['Stages', (season, id, doc) => writeStage(id, season, doc.value)],
+};
+const SEASON_LIST = /^seasons\/([^/]+)\/(prospect_hidden|setup|stages)$/;
 const CHART = /^seasons\/([^/]+)\/charts\/([^/]+)\/scopes\/([^/]+)\/(rows|bands)$/;
 const REMARKS = /^evaluations\/([^/]+)\/remarks$/;
 const STAGES = { rosterState: 'roster', fa_state_v1: 'free agency' };
@@ -158,6 +167,35 @@ export async function restorePlan(parsed) {
             const picked = Object.values(docs).some(p => p[playerFields.map.draftPick] != null && p[playerFields.map.draftYear] === year(show));
             return picked ? holding(DRAFT_STATE, show, 'leads the draft', write) : write();
         }, unreadable(['players']));
+    }
+
+    if (admin) {
+        for (const path of Object.keys(data)) {
+            const [, season, list] = SEASON_LIST.exec(path) ?? [];
+            if (!season) continue;
+            const [label, write] = SEASON_LISTS[list];
+            const change = diff(path);
+            // A removal undone since the file was written stays undone, unless the season is gone.
+            const unticked = list === 'prospect_hidden' && !!live.seasons?.[season];
+            for (const kind of ['missing', 'different']) {
+                const docs = change[kind];
+                place(path, `${label} ${year(season)}`, kind, Object.keys(docs).length, () => step(path, docs, async (all) => {
+                    for (const [id, doc] of Object.entries(all)) await write(season, id, doc);
+                }), unreadable([path]), unticked);
+            }
+        }
+        // Each address for itself and never ticked: somebody removed since would come back.
+        // The rules take an invite in the name of whoever sends it, so that is who it says.
+        const mine = live.authors?.[me]?.e;
+        const authorOf = email => Object.entries(live.authors ?? {}).find(([, a]) => a.e === email)?.[0] ?? null;
+        for (const [path, label, give] of [
+            ['email2author', 'Invite', email => invitePerson(email, mine, authorOf(email))],
+            ['admins', 'Admin rights of', (email, doc) => makeAdmin(email, true, doc.addedBy ?? mine)],
+        ]) {
+            Object.entries(diff(path).missing).forEach(([email, doc]) => {
+                place(`${path}/${email}`, `${label} ${email}`, 'missing', 1, () => give(email, doc), unreadable([path]), true);
+            });
+        }
     }
 
     // Players they added in the old app: any expert may create one, and their board names him.

@@ -202,6 +202,43 @@ describe('a restore by an expert', () => {
     });
 });
 
+describe('what only an admin restores', () => {
+    const emptied = () => file({
+        seasons: { s_1: { y: 2026 } },
+        'seasons/s_1/prospect_hidden': { p_1: { at: 1 } },
+        'seasons/s_1/setup': { cast: { used: ['p_1'], pool: [] } },
+        'seasons/s_1/stages': { prospects_v1: { value: { version: 1 } } },
+        email2author: { 'b@x': { invitedBy: 'a@x', invitedAt: 'then' } },
+        admins: { 'b@x': { addedBy: 'a@x', addedAt: 'then' } },
+    });
+    const KINDS = ['seasons/s_1/prospect_hidden', 'seasons/s_1/setup', 'seasons/s_1/stages', 'email2author/b@x', 'admins/b@x'];
+
+    it('gets everything back into a project that lost it, people only by their own tick', async () => {
+        const offered = await places(emptied());
+        expect(KINDS.map(k => [k, offered[`${k}:missing`]?.on])).toEqual([
+            [KINDS[0], true], [KINDS[1], true], [KINDS[2], true], [KINDS[3], false], [KINDS[4], false],
+        ]);
+        for (const key of ['seasons', ...KINDS]) await offered[`${key}:missing`].apply();
+        expect(repository.get('seasons/s_1/prospect_hidden', 'p_1')).toEqual({ at: 1 });
+        expect(repository.get('seasons/s_1/setup', 'cast')).toEqual({ used: ['p_1'], pool: [] });
+        expect(repository.get('seasons/s_1/stages', 'prospects_v1')).toEqual({ value: { version: 1 } });
+        expect(repository.get('email2author', 'b@x')).toBeTruthy();
+        expect(repository.get('admins', 'b@x')).toBeTruthy();
+        expect(Object.keys(await places(emptied())).filter(k => k.endsWith(':missing'))).toEqual([]);
+    });
+
+    it('does not tick a removal in a season that is still there', async () => {
+        await repository.set('seasons', 's_1', { y: 2026 });
+        expect((await places(emptied()))['seasons/s_1/prospect_hidden:missing'].on).toBe(false);
+    });
+
+    it('offers none of it to an expert who is no admin', async () => {
+        await repository.set('admins', 'a@x', null);
+        const offered = Object.keys(await places(emptied()));
+        expect(offered.filter(k => KINDS.some(kind => k.startsWith(kind)))).toEqual([]);
+    });
+});
+
 describe('a file of the old app, restored a second time', () => {
     it('offers what differs, on their board and on the shared one, unticked', async () => {
         await project();

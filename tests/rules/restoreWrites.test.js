@@ -129,6 +129,32 @@ describe('what a restore writes', () => {
     });
 });
 
+describe('what only an admin restores, against the rules', () => {
+    it('gets back removed players, setup, stages, an invite somebody else sent and admin rights', async () => {
+        const app = await as('boss');
+        const { restorePlan } = await import('../../src/utils/restore');
+        const person = 'new@example.com';
+        const data = {
+            seasons: { s_1: { y: 2026, t: 'open' } },
+            'seasons/s_1/prospect_hidden': { p_1: { at: 1 } },
+            'seasons/s_1/setup': { cast: { used: ['p_1'], pool: [] } },
+            'seasons/s_1/stages': { prospects_v1: { value: { version: 1 } } },
+            email2author: { [person]: { invitedBy: 'gone@example.com', invitedAt: 'then' } },
+            admins: { [person]: { addedBy: 'gone@example.com', addedAt: 'then' } },
+        };
+        const offered = (await restorePlan({ format: 'draftboard-session', version: 2, owner: { id: 'boss' }, data }))
+            .filter(p => /prospect_hidden|setup|stages|email2author|admins/.test(p.key));
+        expect(offered).toHaveLength(5);
+        for (const place of offered) await place.apply();
+        expect(await stored('seasons/s_1/prospect_hidden', 'p_1')).toEqual({ at: 1 });
+        expect((await stored('seasons/s_1/setup', 'cast')).used).toEqual(['p_1']);
+        expect((await stored('seasons/s_1/stages', 'prospects_v1')).value).toEqual({ version: 1 });
+        expect((await stored('email2author', person)).invitedBy).toBe('boss@example.com');
+        expect((await stored('admins', person)).addedBy).toBe('gone@example.com');
+        expect(app.repository.refusedWrites()).toEqual([]);
+    });
+});
+
 describe('what a backup can read', () => {
     const chart = (stage, uid) => ['bands', 'rows'].map(part => `seasons/s_1/charts/${stage}/scopes/${uid}/${part}`);
     const charts = () => seed({
