@@ -8,7 +8,7 @@ import { inStore } from '../support/kept';
  */
 const NAMES = ['Aldo Quimby', 'Brice Harrowgate', 'Cyrus Vantreight'];
 
-test('a new season lists what was added to it, placed and unplaced, in Scouting and the Draft', async ({ page }) => {
+test('a new season lists what was added to it: all in Scouting, the placed in the Draft', async ({ page }) => {
     await openWarm(page, 'scouting');
     await page.waitForSelector('.sg-row', { timeout: 30_000 });
     const settle = async () => {
@@ -59,10 +59,9 @@ test('a new season lists what was added to it, placed and unplaced, in Scouting 
     await expect(page.locator('.sg-row').filter({ hasText: '???' })).toHaveCount(1);
 
     await gotoTab(page, 'draft');
-    for (const name of NAMES) {
-        await expect(page.locator('.center-board-container .player-card', { hasText: name.split(' ')[1] }).first())
-            .toBeVisible({ timeout: 20_000 });
-    }
+    const card = name => page.locator('.center-board-container .player-card', { hasText: name.split(' ')[1] });
+    for (const name of NAMES.slice(0, 2)) await expect(card(name).first()).toBeVisible({ timeout: 20_000 });
+    await expect(card(NAMES[2])).toHaveCount(0);
     const counts = await inStore(page, () => {
         const players = Object.values(JSON.parse(localStorage.getItem('db_players')));
         return players.filter(p => ['Aldo Quimby', 'Brice Harrowgate', 'Cyrus Vantreight'].includes(p.n)).length;

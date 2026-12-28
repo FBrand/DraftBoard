@@ -37,13 +37,22 @@ test('drafting a player added on another board takes him once', async ({ page })
     await page.goto('/?view=draft&board=alpha');
     await settle();
     const picks = async () => (await ownPicks(page, 's_2027')).filter(p => p.name === 'Quill Ashgrove').map(p => p.pickNumber);
-    const card = page.locator('.center-board-container .player-card', { hasText: 'Ashgrove' }).first();
-    await card.click({ timeout: 30_000 });
+    // Unranked on Alpha, so not on its board: drafted by name.
+    await expect(page.locator('.board-grid')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.center-board-container .player-card', { hasText: 'Ashgrove' })).toHaveCount(0);
+    const draftByName = async () => {
+        await page.getByRole('button', { name: '+ Draft Unranked Player' }).click({ timeout: 30_000 });
+        const form = page.locator('.modal-content');
+        await form.locator('.ap-f-name').fill('Quill Ashgrove');
+        await form.locator('.ap-f-position').fill('QB');
+        // No school on either side, so the person says it is him.
+        await form.getByRole('option', { name: /Quill Ashgrove/ }).click({ timeout: 30_000 });
+        await form.getByRole('button', { name: 'Draft', exact: true }).click({ timeout: 30_000 });
+    };
+    await draftByName();
     await expect.poll(picks, { timeout: 20_000 }).toEqual([1]);
 
-    await page.waitForTimeout(500);
-    const again = page.locator('.center-board-container .player-card', { hasText: 'Ashgrove' });
-    if (await again.count()) await again.first().click({ force: true });
+    await draftByName();
     await page.waitForTimeout(500);
     expect(await picks()).toEqual([1]);
     await page.reload();
