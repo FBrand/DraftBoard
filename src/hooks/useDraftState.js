@@ -9,7 +9,7 @@ import { openDepthCharts } from '../data/depthChartStore';
 import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE } from '../data/draftStore';
 import { repository } from '../data/repository';
 import { readOwnDraft, writeOwnDraft, openOwnDraft, followOwnDraft, ownDraftRead } from '../data/ownDraft';
-import { onAuthChange } from '../utils/auth';
+import { onAuthChange, whenSignInChecked } from '../utils/auth';
 import { canEdit } from '../utils/permissions';
 import { PLAYERS } from '../utils/playerRegistry';
 import { reconcileDraft } from '../utils/draftReconcile';
@@ -117,9 +117,21 @@ export const useDraftState = () => {
     // Working on your own draft rather than following the lead's (SPEC §6).
     const [alone, setAlone] = useState(false);
 
-    // Who is signed in as an expert, which is known a moment after the page is up.
-    const [expert, setExpert] = useState(null);
-    useEffect(() => onAuthChange(user => setExpert(user?.isAllowed ? user.id : null)), []);
+    // Who is there: undefined until the sign-in check has ended, then an expert's uid
+    // or null. Nobody's own draft may be changed before, and an expert's not before
+    // the database's is on screen: the browser may hold an old one.
+    const [person, setPerson] = useState(() => (repository.canSignIn() ? undefined : null));
+    const [readFor, setReadFor] = useState(null);
+    const ownReady = person !== undefined && (!person || readFor === person);
+    useEffect(() => {
+        if (!repository.canSignIn()) return undefined;
+        let stop = () => {};
+        let left = false;
+        whenSignInChecked().then(() => {
+            if (!left) stop = onAuthChange(user => setPerson(user?.isAllowed ? user.id : null));
+        });
+        return () => { left = true; stop(); };
+    }, []);
 
     // What could not be read must not be written over: saving an empty draft
     // clears the picks of everybody it does not list.
@@ -134,7 +146,7 @@ export const useDraftState = () => {
     // so it also closes when the season viewers see has moved past it. Somebody
     // following has nothing of his own to change.
     const editable = useCallback(() => !unreadable.current && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
-        && (iAmLead(seasonId()) || (alone && ownDraftRead())), [seasonId, alone]);
+        && (iAmLead(seasonId()) || (alone && ownReady)), [seasonId, alone, ownReady]);
 
     /** Makes a move of this person's own: only those are written. */
     const act = useCallback((next) => {
@@ -225,11 +237,14 @@ export const useDraftState = () => {
 
     // An expert's own draft is the database's: read it once they are known.
     useEffect(() => {
-        if (loading || !expert) return undefined;
+        if (loading || !person) return undefined;
         const sid = seasonId();
         let left = false;
         openOwnDraft(sid).then(() => {
-            if (left || !ownDraftRead() || iAmLead(sid) || acted.current !== null) return;
+            if (left || !ownDraftRead()) return;
+            // In one update with what is shown, so no click can fall between.
+            setReadFor(person);
+            if (iAmLead(sid)) return;
             const own = readOwnDraft(sid);
             const mine = !!(loadedSeason.current?.madeHere || own?.on);
             const shown = mine ? own : (hasDraft(sid) ? readDraft(sid) : null);
@@ -238,18 +253,18 @@ export const useDraftState = () => {
             setDraft(shown ? fromSaved(shown) : moves.NEW_DRAFT);
         }).catch(unread);
         return () => { left = true; };
-    }, [loading, expert, seasonId, unread]);
+    }, [loading, person, seasonId, unread]);
 
     // The same expert's other pages draft on the same draft.
     useEffect(() => {
-        if (loading || !alone || !expert) return undefined;
+        if (loading || !alone || !person) return undefined;
         const sid = seasonId();
         return followOwnDraft(() => {
             const own = readOwnDraft(sid);
             // What was just done here is not written yet, and must not be taken back.
             if (own && acted.current === null) setDraft(held => fromSaved(own, held));
         });
-    }, [loading, alone, expert, seasonId]);
+    }, [loading, alone, person, seasonId]);
 
     // Persist State
     useEffect(() => {
@@ -388,6 +403,7 @@ export const useDraftState = () => {
      */
     const setIndependent = useCallback(async (on, { fresh = false } = {}) => {
         const sid = seasonId();
+        if (repository.canSignIn()) await whenSignInChecked();
         await openOwnDraft(sid);
         if (!ownDraftRead()) {
             setRefusal({ message: 'Your own draft could not be read. Reload to try again.' });

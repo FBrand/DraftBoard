@@ -51,7 +51,14 @@ let auth = null;
 let current = null;
 const listeners = new Set();
 
+let checked;
+const check = new Promise((resolve) => { checked = resolve; });
+
+/** Resolves once the sign-in check at start has ended, whoever it found. */
+export const whenSignInChecked = () => check;
+
 function announce() {
+    checked();
     // permissions.js is the app's own answer to "may this change". Auth feeds
     // it rather than being consulted separately, so there is one place that
     // decides and one place to look when it decides wrongly.

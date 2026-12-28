@@ -93,3 +93,8 @@ to the Reviewer on its own.
 
 - **Draft.** Its backup and restore went in with it (the restore would otherwise have looked at the
   browser). The setup script's `--wipe` now removes drafts under a kept profile.
+- **Draft, after review.** No own draft can be changed before the sign-in check has ended, nor an
+  expert's before the database's is on screen.
+- **Limit, not built against:** the draft is written whole. A device that was offline with an unsent
+  pick overwrites, once back, what another device did meanwhile.
+- **Release:** the rules go first. Without them an expert's own draft cannot be read or changed.
