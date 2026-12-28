@@ -17,13 +17,17 @@ export async function openHim(page) {
 export async function remark(page, text) {
     await openHim(page);
     const field = card(page).getByPlaceholder(/Add strength/i);
+    // On a board that is not theirs an expert presses the pencil first.
+    const pencil = card(page).getByRole('button', { name: /^Edit (name|this take)/ }).first();
+    await expect(field.or(pencil).first()).toBeVisible();
+    if (!await field.count()) await pencil.click();
     await field.fill(text);
     await field.press('Enter');
     await expect(card(page).getByText(text)).toBeVisible();
 }
 
 /** The top choices of the first free agency row; an older season shows them without the buttons. */
-export const spots = page => page.locator('.roster-grid .rv-row-cell').first().locator('.rv-slot');
+export const spots = page => page.locator('.roster-grid .rv-row-cell:not(.rv-pos-cell)').first().locator('.rv-slot');
 
 /** One spot more in that row. Returns how many there are now. */
 export async function addSpot(page) {
