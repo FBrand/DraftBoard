@@ -8,8 +8,9 @@ test('every tab and the main windows open on a phone, and close again', async ({
     for (const name of Object.keys(TABS)) {
         await gotoTab(page, name);
         await expect(page.locator('.view-tab.active')).toHaveText(TABS[name]);
-        const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-        expect(wide, `${name} is wider than the screen`).toBeLessThanOrEqual(1);
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+        // Not innerWidth: on a phone that grows with a page that is too wide.
+        expect(wide, `${name} is wider than the screen`).toBeLessThanOrEqual(page.viewportSize().width + 1);
     }
     for (const item of [/Seasons/, /Backup/]) {
         await page.locator('.view-tabbar-actions .app-menu-trigger').click();
