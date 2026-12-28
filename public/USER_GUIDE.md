@@ -34,6 +34,14 @@ Everything below lives in the **Manage** menu, at the top right. It used to be
 called Session; it holds the season stack too now, and a season outlasts any
 session.
 
+**Manage → Reset Season** puts your own work of the season back, stage by stage:
+free agency to the official one, the roster and the draft and the signings empty,
+your scouting boards replaced by one empty board. Tick what you want; a backup is
+offered first. Official work, shared boards, the live draft and other people's
+work are never touched. Each screen's More menu has the same for its own stage.
+**More → Delete this board** removes one of your boards, ranking and tags, after
+asking.
+
 **Manage → Discard my changes** throws away everything this browser keeps of its
 own, after asking. What is published stays, and is what you see again.
 

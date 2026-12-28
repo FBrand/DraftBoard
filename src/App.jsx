@@ -34,6 +34,7 @@ import TickedList from './components/TickedList';
 import { isOldLocal } from './utils/oldLocal';
 import { NO_BACKUP, canBackUp, noteBackup } from './utils/backup';
 import { BackupDialog, BackupReminder, FileData } from './components/Backup';
+import ResetDialog from './components/ResetDialog';
 import { unidentified, withIds, withOwnIds } from './utils/sessionIds';
 import { createRow } from './utils/reviewRow';
 import ImportModal from './components/ImportModal';
@@ -190,6 +191,7 @@ function App() {
   // Loading the current state throws away current work, so it confirms first.
   const [pendingInit, setPendingInit] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [seasonReset, setSeasonReset] = useState(false);
 
   React.useEffect(() => {
     rememberPref('draft_board_view', view);
@@ -392,6 +394,9 @@ function App() {
               hasProblems ? { label: 'Data problems…', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
               { label: 'Seasons…', onClick: () => setSeasonOpen(true), title: 'Switch season, roll over to a new one, or roll back' },
               { label: 'Backup…', onClick: () => setBackupOpen(true), title: 'Save or import a backup file' },
+              // Of the season worked in only: an older one is a record.
+              viewedSeason()?.id === currentSeason()?.id && viewedSeason()
+                  && { label: 'Reset Season…', tone: 'danger', onClick: () => setSeasonReset(true), title: 'Your own work of this season, stage by stage' },
               { label: 'Discard my changes…', onClick: () => setPendingInit(true), title: 'Everything this browser keeps of its own; what is published stays' },
             ]}
           />
@@ -479,6 +484,8 @@ function App() {
           onCancel={() => setPendingInit(false)}
         />
       )}
+
+      {seasonReset && <ResetDialog title="Reset Season" seasonId={viewedSeason()?.id} onClose={() => setSeasonReset(false)} />}
 
       {backupOpen && <BackupDialog onDownload={handleSessionExport} onImport={handleSessionFile} onClose={() => setBackupOpen(false)} />}
 

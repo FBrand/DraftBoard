@@ -51,3 +51,29 @@ for (const [tab, entry, label] of [['roster', 'Reset Roster…', 'Roster'], ['fa
         } else await expect.poll(() => slotNames(page), { timeout: 45_000 }).toEqual(official);
     });
 }
+
+test('the season window: what is ticked, what there is nothing of, and one reset', async ({ page }) => {
+    await openWarm(page, 'roster');
+    await page.waitForSelector('.rv-slot-name', { timeout: 45_000 });
+    await dragTo(page, page.locator('.rv-slot-name').nth(0), page.locator('.rv-slot-name').nth(2));
+    const open = async () => {
+        await page.locator('.view-tabbar-actions .app-menu-trigger').click();
+        await page.getByRole('menuitem', { name: 'Reset Season…' }).click();
+    };
+    await open();
+    const line = name => dialog(page).getByRole('checkbox', { name });
+    await expect(line('Back up first')).toBeChecked();
+    await expect(line(/^Roster/)).toBeChecked();
+    // Nothing of these is one's own yet: greyed and not ticked.
+    for (const name of [/^Free agency/, /^Draft/, /^UDFA signings/, /^Scouting/]) {
+        await expect(line(name)).toBeDisabled();
+        await expect(line(name)).not.toBeChecked();
+    }
+    await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+
+    await open();
+    await reset(page, 'Backup downloaded. Reset: Roster.');
+    await gotoTab(page, 'roster');
+    await expect(page.locator('.rv-slot').first()).toBeVisible({ timeout: 45_000 });
+    await expect(page.locator('.rv-slot-name')).toHaveCount(0);
+});
