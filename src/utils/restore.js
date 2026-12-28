@@ -324,7 +324,8 @@ export async function restorePlan(parsed) {
                 if (seen) await landed([accessPath(season)], () => setChartVisibility(stage, season, seen));
                 for (const [path, c] of parts) await step(path, c[which], docs => putChart(path, docs));
             };
-            if (scope === me) place(key, `Your ${kind}${seen ? `, ${SEEN[seen]}` : ''}`, which, count, all, why ?? hidden, silent);
+            // The old app had no private charts, so there is nothing to bring back into view.
+            if (scope === me) place(key, `Your ${kind}${seen ? `, ${SEEN[seen]}` : ''}`, which, count, all, why ?? hidden, silent && !parsed.oldLocal);
             else if (scope === 'official') {
                 if (admin) place(key, `Official ${kind}`, which, count, () => inRole(season, stage, all), why);
             } else place(key, `${name(scope)}'s ${kind}`, which, count, undefined, `only ${name(scope)} can restore it`);

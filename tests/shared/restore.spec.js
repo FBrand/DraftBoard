@@ -95,10 +95,7 @@ test('an expert imports a file of the old app: what was theirs there is theirs h
 
     const dialog = await offered(page, MASTER, answerReview);
     await expect(dialog.getByRole('checkbox', { name: /Mine's board 2026: \d+ missing/ })).toBeChecked();
-    // The old file says nothing about who may see the chart: theirs to tick.
-    const roster = dialog.getByRole('checkbox', { name: /Your roster 2026, visible to experts.*missing/ });
-    await expect(roster).not.toBeChecked();
-    await roster.check();
+    await expect(dialog.getByRole('checkbox', { name: /Your roster 2026, visible to experts.*missing/ })).toBeChecked();
     await expect(dialog.getByRole('checkbox', { name: /Player corrections from the old app/ })).not.toBeChecked();
     await expect(dialog.getByRole('listitem').filter({ hasText: 'Niles King: position DE to LB' })).toBeVisible();
     await expect(dialog.getByRole('checkbox', { name: /Players you added: \d+ missing/ })).toBeChecked();

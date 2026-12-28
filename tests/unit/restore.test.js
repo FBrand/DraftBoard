@@ -202,6 +202,15 @@ describe('a restore by an expert', () => {
     });
 });
 
+describe('a chart nobody has said who may see', () => {
+    it.each([['an old app\x27s file', { oldLocal: true }, true], ['any other file', {}, false]])('is ticked or not for %s', async (_, more, on) => {
+        await repository.set('seasons', 's_1', { y: 2026 });
+        const path = `seasons/s_1/charts/rosterState/scopes/${me()}/rows`;
+        const offered = await places(file({ seasons: { s_1: { y: 2026 } }, [path]: { 'O-QB-0': { l: 'QB' } } }, more));
+        expect(offered[`s_1/rosterState/${me()}:missing`]).toMatchObject({ on });
+    });
+});
+
 describe('what only an admin restores', () => {
     const emptied = () => file({
         seasons: { s_1: { y: 2026 } },
