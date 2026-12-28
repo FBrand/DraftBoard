@@ -32,9 +32,8 @@
 import { joinIndex, findJoin } from './pickJoin';
 import { getSessionTeam } from './appSettings';
 
-const isOurs = (team) => !!team && String(team).toUpperCase() === getSessionTeam();
-
-export function reconcileDraft(pool, savedDrafted) {
+export function reconcileDraft(pool, savedDrafted, ours = getSessionTeam()) {
+    const isOurs = team => !!team && String(team).toUpperCase() === ours;
     const savedDraftedIndex = joinIndex(savedDrafted);
     const reconciledPlayers = pool.map(p => {
         const matchIdx = findJoin(p, savedDraftedIndex);

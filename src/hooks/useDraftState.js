@@ -6,7 +6,7 @@ import { openBoardEntries } from '../data/boardEntries';
 import { castFromEntries as poolFromEntries } from '../data/boardPool';
 import { readStage, removeStage, openStages } from '../data/stageStore';
 import { openDepthCharts } from '../data/depthChartStore';
-import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE } from '../data/draftStore';
+import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, draftTeam, DRAFT_STATE } from '../data/draftStore';
 import { repository } from '../data/repository';
 import { readOwnDraft, writeOwnDraft, openOwnDraft, followOwnDraft, ownDraftRead } from '../data/ownDraft';
 import { onAuthChange, whenSignInChecked } from '../utils/auth';
@@ -21,7 +21,7 @@ import { openBoards, boardBySlug } from '../utils/boardRegistry';
 import { latestDraftPick, roundForPick, enteredElsewhen, leaveOutEntered } from '../utils/draftPhase';
 import * as moves from '../utils/draftMoves';
 import { setFacts, setFactsMany, byId } from '../utils/playerRegistry';
-import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
+import { draftYear } from '../utils/appSettings';
 import { ensureAllPlayers, ensureOwnPlayers } from '../utils/seasonPlayers';
 import { indexOfPlayer } from '../utils/nameMatcher';
 
@@ -48,8 +48,6 @@ export const useDraftState = () => {
     const [pool, setPool] = useState([]);
     const [draft, setDraft] = useState(moves.NEW_DRAFT);
     const { ourPicksLeft, currentPick } = draft;
-    const { players, draftedPlayers } = useMemo(() => reconcileDraft(pool, draft.drafted), [pool, draft.drafted]);
-    const yourPicks = useMemo(() => draftedPlayers.filter(p => p.draftedByUs), [draftedPlayers]);
     const [history, setHistory] = useState(null);
     // Why the last pick was refused, for whoever shows messages.
     const [refusal, setRefusal] = useState(null);
@@ -102,6 +100,11 @@ export const useDraftState = () => {
     const loadedSeason = useRef(null);
     const seasonId = useCallback(() => loadedSeason.current?.id ?? null, []);
     const seasonYear = () => loadedSeason.current?.year ?? draftYear();
+
+    // Whose offseason this draft is, asked on each render: the lead changes under the page.
+    const team = draftTeam(seasonId());
+    const { players, draftedPlayers } = useMemo(() => reconcileDraft(pool, draft.drafted, team), [pool, draft.drafted, team]);
+    const yourPicks = useMemo(() => draftedPlayers.filter(p => p.draftedByUs), [draftedPlayers]);
 
     // Set by this person's own actions, and only then is the draft written. A
     // page that saved what it had loaded or been sent kept a private copy that
@@ -301,7 +304,7 @@ export const useDraftState = () => {
         // A pick is undone by its number, so nothing older is left to restore.
         setHistory(null);
 
-        const { state, pick } = moves.makePick(draft, player, playerId, sessionTeam());
+        const { state, pick } = moves.makePick(draft, player, playerId, draftTeam(seasonId()));
 
         // A pick is a fact about the player, not an opinion, so it goes on his
         // record rather than only into this session's draft state. The round
@@ -326,7 +329,7 @@ export const useDraftState = () => {
         act(state);
         triggerChime();
         return true;
-    }, [draft, act, triggerChime, privatePick, alreadyTaken, editable, tooLate, idOf, alone]);
+    }, [draft, act, triggerChime, privatePick, alreadyTaken, editable, tooLate, idOf, alone, seasonId]);
 
     /** The same pick, a different player. The number, club and whose pick it was stay. */
     const swapPick = useCallback((pickNumber, player) => {
@@ -356,7 +359,7 @@ export const useDraftState = () => {
         if (!wanted.length) return;
 
         saveHistory();
-        const { state, signed } = moves.sign(draft, wanted, sessionTeam());
+        const { state, signed } = moves.sign(draft, wanted, draftTeam(seasonId()));
 
         // Going undrafted is just as much a league-entry fact as being picked,
         // and only the live draft's signings belong to everybody. Before the
@@ -368,7 +371,7 @@ export const useDraftState = () => {
             })), privatePick());
         }
         act(state);
-    }, [draft, act, saveHistory, privatePick, alreadyTaken, editable, tooLate, idOf, alone]);
+    }, [draft, act, saveHistory, privatePick, alreadyTaken, editable, tooLate, idOf, alone, seasonId]);
 
     const undoAction = useCallback(() => {
         if (!history || !editable()) return;
@@ -430,8 +433,8 @@ export const useDraftState = () => {
         const { kept, said } = leaveOutEntered(imported.draftedPlayers, year, byId);
         if (said) setRefusal({ message: said });
 
-        act(held => moves.importPicks(held, { ...imported, draftedPlayers: kept }, pool, sessionTeam()));
-    }, [act, saveHistory, pool, editable]);
+        act(held => moves.importPicks(held, { ...imported, draftedPlayers: kept }, pool, draftTeam(seasonId())));
+    }, [act, saveHistory, pool, editable, seasonId]);
 
     return {
         players: players || [],
@@ -445,6 +448,7 @@ export const useDraftState = () => {
         draftEditable: !loading && editable(),
         draftRefusal: refusal,
         independent: alone,
+        draftTeam: team,
         // Watching the lead's draft, with nothing of one's own to change.
         following: !loading && !alone && !iAmLead(seasonId())
             && canEdit({ kind: 'stage' }),

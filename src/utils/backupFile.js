@@ -10,6 +10,7 @@ import { isExpertNow } from '../data/sessionRecords';
 import { ownDrafts, ownDraftRead, restoreOwnDraft } from '../data/ownDraft';
 import { backupCopy } from '../data/backupCopy';
 import { ownedKeys, isSettingKey, writeSettings } from './appStorage';
+import { setSessionTeam } from './appSettings';
 
 export const FILE_VERSION = 2;
 
@@ -131,5 +132,8 @@ export async function takeBackup(parsed, { useData = false, remote = repository.
     }
 
     writeSettings(Object.entries(theirs ? {} : parsed.settings ?? {}).filter(([k, v]) => isSettingKey(k) && typeof v === 'string'));
+    // An expert's team is in their record, which the browser's copy does not reach.
+    const team = expert && !theirs && parsed.settings?.session_team_v1;
+    if (typeof team === 'string') setSessionTeam(team);
     return { fromFile };
 }

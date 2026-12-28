@@ -15,7 +15,7 @@
  */
 import { safeHttpUrl, ATHLETIC_MATRIX_URL_KEY } from './appLinks';
 import { TEAM_CONFIG, DEFAULT_ROUND_SIZES } from '../constants';
-import { readSetting, writeSetting, onSettingsChange } from './sharedSettings';
+import { readSetting, readShared, writeSetting, onSettingsChange } from './sharedSettings';
 
 const POSITION_VALUE_KEY = 'position_value_v1';
 const TEAM_KEY = 'session_team_v1';
@@ -159,30 +159,49 @@ export function getLastDraftPick() {
     return ends[ends.length - 1] ?? 0;
 }
 
+// An expert's own team is in their record; utils/team supplies it, which this cannot import.
+let expert = { record: () => null, save: () => {} };
+export function setTeamSource(source) { expert = source; }
+
+const asTeam = value => String(value ?? '').trim().toUpperCase();
+const inBrowser = () => {
+    try { return asTeam(localStorage.getItem(TEAM_KEY)); } catch { return ''; }
+};
+
+/** The show's team: what goes onto a shared player. An admin sets it. */
+export const getGlobalTeam = () => asTeam(readShared(TEAM_KEY)) || TEAM_CONFIG.abbreviation;
+
+export function setGlobalTeam(value) {
+    // Never removed: that would take the browser's copy of this person's own with it.
+    writeSetting(TEAM_KEY, asTeam(value) || TEAM_CONFIG.abbreviation);
+}
+
 /**
- * Whose offseason this session is. Everyone on the roster plays for them,
- * everyone drafted here is drafted by them, and a free-agent candidate is
- * somebody they might sign.
- *
- * It defaults to the team the app is branded for, and is a setting rather than
- * a constant because the tool is data-driven — the same build runs somebody
- * else's offseason with a different rankings file and a different roster.
+ * Whose offseason this is for the person here. Everyone on their roster plays for
+ * them, everyone they draft on their own is drafted by them, and a free-agent
+ * candidate is somebody they might sign. Theirs where chosen, else the show's.
  */
 export function getSessionTeam() {
-    try {
-        const stored = localStorage.getItem(TEAM_KEY);
-        if (stored && stored.trim()) return stored.trim().toUpperCase();
-    } catch { /* ignore */ }
-    return TEAM_CONFIG.abbreviation;
+    return asTeam(expert.record()?.team) || inBrowser() || getGlobalTeam();
 }
 
 export function setSessionTeam(value) {
-    const team = String(value ?? '').trim().toUpperCase();
+    const team = asTeam(value);
     try {
         if (!team) localStorage.removeItem(TEAM_KEY);
         else localStorage.setItem(TEAM_KEY, team);
     } catch { /* ignore */ }
+    if (expert.record()) expert.save(team || getGlobalTeam());
     return getSessionTeam();
+}
+
+/**
+ * The club a signing on one's own chart writes onto the player. An expert's write
+ * is everybody's, so only where their team is the show's.
+ */
+export function signingClub() {
+    const team = getSessionTeam();
+    return !expert.record() || team === getGlobalTeam() ? team : null;
 }
 
 /**

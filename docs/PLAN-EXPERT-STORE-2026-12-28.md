@@ -98,3 +98,6 @@ to the Reviewer on its own.
 - **Limit, not built against:** the draft is written whole. A device that was offline with an unsent
   pick overwrites, once back, what another device did meanwhile.
 - **Release:** the rules go first. Without them an expert's own draft cannot be read or changed.
+- **Team.** An admin sets the show's team in Settings. The live draft marks and writes it for its
+  lead; a follower still sees their own team marked. An expert's roster writes the club onto a
+  player only where their team is the show's; "Sync from FA/Draft/UDFA" takes their own team's picks.

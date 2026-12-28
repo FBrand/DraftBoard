@@ -15,14 +15,15 @@ export function formatUdfaList(signed) {
 
 export const parseUdfaList = text => parseNamedRows(text, UDFA_COLUMNS);
 
-export function reviewUdfaRows(rows) {
+/** `ours`: the team of the draft they are signed in. */
+export function reviewUdfaRows(rows, ours = getSessionTeam()) {
     const players = loadRegistry();
     return rows.map(row => ({
         ...row,
         review: createRow('udfa', {
             id: row.id || null, name: row.name, position: (row.position ?? '').toUpperCase(), school: row.school ?? '',
             // An empty team means no club yet; a file without the column means ours.
-            team: row.team ?? getSessionTeam(),
+            team: row.team ?? ours,
         }, { draftYear: classYear() }, players),
     }));
 }

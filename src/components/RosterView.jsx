@@ -27,7 +27,7 @@ import { openMyCharts } from '../utils/openCharts';
 import { viewedSeason } from '../utils/seasons';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
 import { recordArrival } from '../utils/playerRegistry';
-import { getSessionTeam } from '../utils/appSettings';
+import { getSessionTeam, signingClub } from '../utils/appSettings';
 import { authorById } from '../utils/people';
 import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
@@ -183,7 +183,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             // the old one without keeping it lost where he came from: Diego
             // Pounds arrived from Baltimore and his card then showed no
             // previous team at all. An explicitly typed one still wins.
-            recordArrival(id, { team, previousTeam, draftYear, draftRound });
+            recordArrival(id, { team: signingClub() ? team : undefined, previousTeam, draftYear, draftRound });
         }
 
         // Computed outside setState: an updater is deferred to the render
@@ -241,7 +241,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     };
 
     const applyImport = (reviewed) => {
-        history.reset(applyRosterRows(reviewed, pendingImport.layout, getSessionTeam()));
+        history.reset(applyRosterRows(reviewed, pendingImport.layout, signingClub()));
         setPendingImport(null);
     };
 
@@ -315,7 +315,10 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     };
 
     const handleSyncFromStages = () => {
-        const result = syncFromStages({ state, fa: faState.loadState(), draftedPlayers });
+        // Ours on this chart, which the live draft's team need not be.
+        const team = getSessionTeam();
+        const picks = draftedPlayers.map(p => (p.team ? { ...p, draftedByUs: p.team === team } : p));
+        const result = syncFromStages({ state, fa: faState.loadState(), draftedPlayers: picks });
         if (result.changed) setState(result.next);
         setToast(describeSync(result));
     };

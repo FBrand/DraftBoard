@@ -201,4 +201,6 @@ export const authorFields = renamer({
     season: 'w',
     // And the one they are looking at.
     viewed: 'v',
+    // And whose offseason theirs is.
+    team: 't',
 }, 'author');

@@ -543,8 +543,14 @@ service cloud.firestore {
     // App-wide settings: position tables, positional value, the matrix link.
     match /settings/{docId} {
       allow read: if true;
-      // Which season the show is in is an admin's to say.
-      allow write: if isExpert() && (docId != 'show' || isAdmin());
+      // Which season the show is in is an admin's to say, and so is the show's team.
+      function team(data) { return data.get('session_team_v1', null); }
+      allow create: if isExpert() && (isAdmin()
+                    || (docId != 'show' && (docId != 'app' || team(request.resource.data) == null)));
+      allow update: if isExpert() && (isAdmin()
+                    || (docId != 'show' && (docId != 'app' || team(request.resource.data) == team(resource.data))));
+      allow delete: if isExpert() && (isAdmin()
+                    || (docId != 'show' && (docId != 'app' || team(resource.data) == null)));
     }
 
     match /seasons/{seasonId} {

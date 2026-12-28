@@ -14,6 +14,7 @@ import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import ManageExpertsModal from './components/ManageExpertsModal';
 import { followSignedInSeason } from './utils/playerRegistry';
+import { takeUpTeam } from './utils/team';
 import { currentSeason, joinSeasonList, viewedSeason, setViewedSeason } from './utils/seasons';
 import { createBoard, hasSharedBoard } from './utils/boardRegistry';
 import { invalidateBoards } from './hooks/useBoardRankings';
@@ -103,6 +104,7 @@ function App() {
     draftEditable,
     draftRefusal,
     independent,
+    draftTeam,
     following,
     setIndependent,
     draftPlayer,
@@ -155,6 +157,7 @@ function App() {
     if (loading || !authUser) return;
     followSignedInSeason().then(() => {
       joinSeasonList().catch(() => {});
+      takeUpTeam().catch(() => {});
       // Signed in on an open page and found to work in another season than the
       // one it loaded: stages would disagree about which season this is.
       const mine = viewedSeason()?.id;
@@ -424,6 +427,7 @@ function App() {
               undoAction={undoDraft}
               swapPick={swapPick}
               independent={independent}
+              draftTeam={draftTeam}
               following={following}
               setIndependent={setIndependent}
               draftEditable={draftEditable}
@@ -444,6 +448,7 @@ function App() {
               draftedPlayers={draftedPlayers}
               columnOrder={columnOrder}
               signUndrafted={signUndrafted}
+              draftTeam={draftTeam}
               undoAction={undoAction}
               draftEditable={draftEditable}
               following={following}

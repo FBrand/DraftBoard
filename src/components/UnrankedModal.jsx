@@ -23,7 +23,7 @@ import PlayerReview from './PlayerReview';
 //               does not sign anybody.
 const PRESET = { draft: 'draft', swap: 'draft', postdraft: 'udfa', roster: 'roster', candidate: 'roster' };
 
-function openRow(mode, player) {
+function openRow(mode, player, ours) {
     const preset = PRESET[mode];
     const own = playerOf(player?.id);
     const entered = {
@@ -32,18 +32,18 @@ function openRow(mode, player) {
         position: player?.position || '',
         school: player?.school || own?.school || '',
     };
-    if (preset === 'udfa') entered.team = player?.team || getSessionTeam();
+    if (preset === 'udfa') entered.team = player?.team || ours;
     if (preset === 'roster') {
         entered.previousTeam = player?.previousTeam || '';
         entered.draftYear = player?.draftYear || '';
         entered.draftRound = player?.draftRound || '';
     }
-    const fixed = preset === 'roster' ? { team: getSessionTeam() } : { draftYear: classYear() };
+    const fixed = preset === 'roster' ? { team: ours } : { draftYear: classYear() };
     return createRow(preset, entered, fixed);
 }
 
-const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer = null, rosterRows = [], pick = null, takenIds = null, onReadAs = null }) => {
-    const [row, setRow] = useState(() => openRow(mode, initialPlayer));
+const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer = null, rosterRows = [], pick = null, takenIds = null, onReadAs = null, team = getSessionTeam() }) => {
+    const [row, setRow] = useState(() => openRow(mode, initialPlayer, team));
     // Somebody outside this season's pool must be found, not added twice.
     // Nothing is submitted until the search covers every player.
     const [everyone, setEveryone] = useState(false);
@@ -79,7 +79,7 @@ const UnrankedModal = ({ isOpen, onClose, onDraft, mode = 'draft', initialPlayer
             : createPlayer({ name, position: playsAs, school, draftYear: parseInt(f.draftYear, 10) });
         onDraft({
             id,
-            ...submittedPlayer(row, { mode, suffix, clubOverride, rows: rowLabels, team: getSessionTeam() }),
+            ...submittedPlayer(row, { mode, suffix, clubOverride, rows: rowLabels, team }),
         });
         const readAs = text('positionOverride').toUpperCase();
         if (readAs) onReadAs?.({ id, name }, readAs);
