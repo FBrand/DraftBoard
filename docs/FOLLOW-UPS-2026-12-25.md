@@ -23,6 +23,18 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 | N1 | (done 25 Dec) `firebase0.2` pushed up to `de1c075` and deployed. |
 | N2 | (explained 26 Dec, no fault) "Can only select my own roster while maintaining official": the 2027 official roster has never been published, and "Official" is offered only once something is. The show's 2026 season has both official charts. To get it: claim the 2027 official roster and press `Make official`. |
 
+### Open after the expert store (28 Dec, `PLAN-EXPERT-STORE-2026-12-28.md`, built, on upstream)
+
+| # | What |
+|---|---|
+| X1 | Your go: deploy the rules, in one go, before the new app: step 3, R1-R6, experts' own drafts, the show's team admin-only (and, once built, deleting an unfinished board). |
+| X2 | Your go: merge upstream into `firebase0.2`. |
+| X3 | Your permission, SPEC §6: "Nobody else's draft or undrafted signings are shared. An expert's are kept in the database, where only that expert reads them; a viewer's stay in the browser." With it "yours is shown to nobody else" and "From then on your picks stay on your machine". |
+| X4 | Your permission, SPEC players: "Unranked players are listed in Scouting only." |
+| X5 | Unanswered: who sets the show's team. Built as: an admin. |
+| X6 | `CLAUDE.md` still says `CenterBoard` gives unranked players a `UR` row; yours to edit. |
+| X7 | Board copies: plan `PLAN-BOARD-COPY-2026-12-28.md`, with the Reviewer. |
+
 ## A. Ready on your go, nothing to decide
 
 | # | What | Detail |
