@@ -397,8 +397,14 @@ export const useDraftState = () => {
         if (!editable()) return;
         setHistory(null);
         if (!alone) removeStage(DRAFT_STORAGE_KEY, seasonId());
-        act(moves.reset(draft));
+        act(moves.resetPicks(draft));
     }, [draft, act, seasonId, editable, alone]);
+
+    const resetSignings = useCallback(() => {
+        if (!editable()) return;
+        setHistory(null);
+        act(moves.resetSignings(draft));
+    }, [draft, act, editable]);
 
     /**
      * Switches between your own draft and the lead's. Yours is kept as you left
@@ -460,6 +466,7 @@ export const useDraftState = () => {
         undoDraft,
         updateOurPicks,
         resetDraft,
+        resetSignings,
         importDraftState
     };
 };

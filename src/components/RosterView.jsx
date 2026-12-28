@@ -16,6 +16,7 @@ import {
 import * as faState from '../utils/faState';
 import { movePlayer, moveRow, setSpots, addRow, placeSigning, signedNotice, tidy } from '../utils/chartEdits';
 import UnrankedModal from './UnrankedModal';
+import ResetDialog from './ResetDialog';
 import DepthChartGrid from './DepthChartGrid';
 import ChartSelector from './ChartSelector';
 import ViewedChart from './ViewedChart';
@@ -449,7 +450,8 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                         { label: 'Import Roster CSV…', file: { accept: '.csv', onFile: handleBootstrap } },
                         { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
                         { label: 'Export Roster CSV…', onClick: handleExport },
-                        { label: 'Clear Roster…', onClick: () => setShowResetConfirm(true), tone: 'danger' },
+                        canEdit({ kind: 'stage' }) && isOwn()
+                            && { label: 'Reset Roster…', onClick: () => setShowResetConfirm(true), tone: 'danger' },
                     ]} />
                 </div>
             </div>
@@ -512,23 +514,9 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             {pasteDialog}
 
             {showResetConfirm && (
-                <ConfirmDialog
-                    title="Clear the roster?"
+                <ResetDialog title="Reset the roster?"
                     message="Empties every slot, the practice squad, injury reserve and the cut list, leaving the position rows in place to rebuild into."
-                    confirmLabel="Clear it"
-                    onConfirm={() => {
-                        // Keep the position rows: an empty depth chart with no
-                        // rows has nowhere for Sync — or you — to put anyone.
-                        history.reset({
-                            ...state,
-                            depthChart: Object.fromEntries(Object.keys(state.depthChart).map(id => [id, []])),
-                            reserve: [],
-                            cuts: [],
-                        });
-                        setShowResetConfirm(false);
-                    }}
-                    onCancel={() => setShowResetConfirm(false)}
-                />
+                    seasonId={viewedSeason()?.id} stage="roster" onClose={() => setShowResetConfirm(false)} />
             )}
 
             <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />

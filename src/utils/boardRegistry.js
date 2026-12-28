@@ -229,7 +229,8 @@ export async function createBoard({ label, authorId = null, visibility, copyOf =
         throw new Error(`A new board can take ${MOST_ENTRIES} players with a place or a tag, and this has ${count}. Nothing was changed.`);
     }
 
-    const taken = new Set(allOf(BOARDS_COLLECTION, 'board').map(b => b.slug));
+    // Deleted ones keep theirs: a restore brings one back.
+    const taken = new Set(Object.values(repository.docs(BOARDS_COLLECTION) ?? {}).map(doc => boardFields.fat(doc).slug));
     const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'board';
     let slug = base;
     for (let n = 2; taken.has(slug); n += 1) slug = `${base}-${n}`;

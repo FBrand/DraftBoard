@@ -4,6 +4,7 @@ import BoardSwitcher from './BoardSwitcher';
 import CenterBoard from './CenterBoard';
 import PlayerCard from './PlayerCard';
 import UnrankedModal from './UnrankedModal';
+import ResetDialog from './ResetDialog';
 import Menu from './Menu';
 import usePlayerTags from '../hooks/usePlayerTags';
 import { isDraftComplete, isUndraftedSigning } from '../utils/draftPhase';
@@ -23,13 +24,14 @@ import { readCsvFile } from '../utils/csvFile';
 // looked like the same action, but draftPlayer stamps the current pick number
 // and advances the draft, so clicking a UDFA card mid-draft consumed a real
 // pick and recorded the signing in draft order.
-export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, undoAction, draftEditable, following, currentPick, onInfoOpen, boardId }) {
+export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, resetSignings, undoAction, draftEditable, following, currentPick, onInfoOpen, boardId }) {
     const [isUnrankedOpen, setIsUnrankedOpen] = useState(false);
     // Clicking a card used to sign him outright. A signing records a team and
     // a league-entry fact, and doing that on one click — during a broadcast,
     // on a board you are scrolling — is a keystroke away from a signing
     // nobody meant. It opens the same modal Draft uses, prefilled.
     const [signPlayer, setSignPlayer] = useState(null);
+    const [resetting, setResetting] = useState(false);
     const tagFor = usePlayerTags(boardId);
     const team = getSessionTeam();
 
@@ -125,6 +127,8 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                     <Menu items={[
                         { label: 'Export Signed UDFAs…', onClick: exportSigned, title: 'name, position, school, team' },
                         draftEditable && { label: 'Import Signed UDFAs…', file: { accept: '.csv', onFile: importSigned }, title: 'Signs everyone in the file, the same way the button does' },
+                        draftEditable && draftedPlayers.some(isUndraftedSigning)
+                            && { label: 'Reset UDFA Signings…', tone: 'danger', onClick: () => setResetting(true) },
                     ]} />
                 </div>
             </div>
@@ -164,6 +168,12 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                 </div>
             </div>
             </div>
+
+            {resetting && (
+                <ResetDialog title="Reset UDFA signings?"
+                    message={`This clears ${draftedPlayers.filter(isUndraftedSigning).length} undrafted signing(s).`}
+                    onReset={resetSignings} onClose={() => setResetting(false)} />
+            )}
 
             <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
 

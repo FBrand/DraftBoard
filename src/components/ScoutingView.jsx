@@ -8,6 +8,7 @@ import ScoutingLeftPanel from './ScoutingLeftPanel';
 import BoardSwitcher from './BoardSwitcher';
 import { rowsFromBoardFile } from '../utils/boardImport';
 import CreateBoardModal from './CreateBoardModal';
+import ResetDialog from './ResetDialog';
 import * as scoutingState from '../utils/scoutingState';
 import useScoutingLayout from '../hooks/useScoutingLayout';
 import Menu from './Menu';
@@ -96,6 +97,7 @@ export default function ScoutingView({ players }) {
     const [settingsOpen, setSettingsOpen] = useState(false);
     // The board asked about before it is deleted.
     const [doomed, setDoomed] = useState(null);
+    const [resetting, setResetting] = useState(false);
 
     const handleDeleteBoard = async () => {
         const { id } = doomed;
@@ -596,6 +598,8 @@ export default function ScoutingView({ players }) {
                             boardById(activeBoard) && { label: 'Copy this board…', onClick: () => openNewBoard(activeBoard), title: 'A board of your own that starts as this one' },
                             isOwnBoard(boardById(activeBoard)) && { label: 'Delete this board…', tone: 'danger', onClick: () => setDoomed(boardById(activeBoard)) },
                         ] : []),
+                        viewedSeason()?.id === currentSeason()?.id && boardList.some(isOwnBoard)
+                            && { label: 'Reset Scouting…', tone: 'danger', onClick: () => setResetting(true) },
                         { label: 'Settings…', onClick: () => setSettingsOpen(true), title: 'Positional value and the Athletic Matrix link — shared by every board' },
                         ...(hidden.length ? [{
                             label: `Restore ${hidden.length} Removed Player${hidden.length === 1 ? '' : 's'}`,
@@ -689,6 +693,11 @@ export default function ScoutingView({ players }) {
                     onConfirm={handleDeleteBoard}
                     onCancel={() => setDoomed(null)}
                 />
+            )}
+
+            {resetting && (
+                <ResetDialog title="Reset scouting?" message="Your boards of this season are replaced by one empty board."
+                    seasonId={viewedSeason()?.id} stage="scouting" onClose={() => setResetting(false)} />
             )}
 
             {newBoard && (!isExpert() || newBoard.experts) && (

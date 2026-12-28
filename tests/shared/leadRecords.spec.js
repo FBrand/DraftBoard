@@ -41,6 +41,7 @@ test('the lead\x27s pick, swap, undo, loaded file and reset reach the player rec
     await records(['1 Fernando Mendoza', '2 Swapped Inman']);
 
     await more(page, /Reset Draft/);
-    await page.getByRole('button', { name: 'Reset draft', exact: true }).click();
+    await page.getByLabel('Back up first').uncheck();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await records([]);
 });

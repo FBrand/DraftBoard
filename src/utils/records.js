@@ -89,6 +89,14 @@ const now = items => repository.commitNow(items).catch((err) => {
 /** A board and its entries: together, or nothing is written. A visitor's stays in their browser. */
 export const together = items => (repository.isExpert() ? now(items) : repository.commitMany(items));
 
+/**
+ * Throws where the database cannot be reached: asked before something is cleared, so
+ * that nothing destructive is left waiting to be sent. It writes nothing.
+ */
+export const serverThere = () => (repository.isExpert()
+    ? now([{ collection: AUTHORS, id: repository.identity(), doc: {}, ifAbsent: true }])
+    : Promise.resolve());
+
 /** Takes a deleted board back into the lists. */
 export const unremoveBoard = id => patch(BOARDS_COLLECTION, boardFields, id, { removed: false });
 

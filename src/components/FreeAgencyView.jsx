@@ -26,6 +26,7 @@ import { canEdit } from '../utils/permissions';
 import { canPublish } from '../utils/officialVersion';
 import useUndoableState from '../hooks/useUndoableState';
 import UnrankedModal from './UnrankedModal';
+import ResetDialog from './ResetDialog';
 import { downloadText } from '../utils/download';
 import { readCsvFile } from '../utils/csvFile';
 import useStoreChanges from '../hooks/useStoreChanges';
@@ -38,6 +39,7 @@ import { MAINTAINERS } from '../utils/roles';
 function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [pendingImport, setPendingImport] = useState(null);
+    const [resetting, setResetting] = useState(false);
     const [addPositionPhase, setAddPositionPhase] = useState(null);
     // Same control Roster has: this grid is desktop-wide by design, so on a
     // phone it needs shrinking to be navigable. FA renders the identical
@@ -248,9 +250,16 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                         { label: 'Export Candidates CSV…', onClick: handleExport },
                         { label: 'Import Candidates CSV…', file: { accept: '.csv', onFile: handleImport } },
                         { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
+                        canEdit({ kind: 'stage' }) && faState.isOwn()
+                            && { label: 'Reset Free Agency…', tone: 'danger', onClick: () => setResetting(true) },
                     ]} />
                 </div>
             </div>
+
+            {resetting && (
+                <ResetDialog title="Reset free agency?" message="Your free agency goes back to the official one."
+                    seasonId={viewedSeason()?.id} stage="fa" onClose={() => setResetting(false)} />
+            )}
 
             {pendingImport && (
                 <ImportModal

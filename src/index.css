@@ -4288,3 +4288,6 @@ body.export-mode .card-glow {
 .ap-player .review-candidate { gap: 4px; }
 .ap-player .review-candidates .up-match { width: auto; padding: 2px 8px; }
 .ap-player .review-percent { margin-left: 6px; }
+.reset-line { display: block; padding: 4px 0; }
+.reset-none { opacity: 0.45; }
+.reset-does { opacity: 0.65; font-size: 0.85rem; margin-left: 6px; }

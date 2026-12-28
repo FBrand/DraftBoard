@@ -9,12 +9,21 @@ import RightPanel from './RightPanel';
 import BottomPanel from './BottomPanel';
 import PicksModal from './PicksModal';
 import UnrankedModal from './UnrankedModal';
-import { ConfirmDialog } from './Dialogs';
+import ResetDialog from './ResetDialog';
 import ImportModal from './ImportModal';
 import { picksFrom, reviewPickRows } from '../utils/picksImport';
 import { draftYear } from '../utils/appSettings';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../utils/draftPhase';
+
+/** What resetting the draft takes, and what it leaves. */
+function draftResetQuestion(drafted) {
+    const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+    const signed = drafted.filter(isUndraftedSigning).length;
+    const stay = signed
+        ? ` ${count(signed, 'undrafted signing')} stay: "Reset UDFA Signings…" on the UDFA tab clears them.` : '';
+    return `This clears ${count(drafted.filter(isDraftPick).length, 'pick')}.${stay}`;
+}
 import usePlayerTags from '../hooks/usePlayerTags';
 import { rememberPref } from '../utils/prefs';
 import { downloadText } from '../utils/download';
@@ -202,13 +211,8 @@ export default function DraftView({
             <Toast message={hint} onDismiss={dismissHint} />
 
             {confirmReset && (
-                <ConfirmDialog
-                    title="Reset the draft?"
-                    message={`This clears the pick from ${draftedPlayers.length} ${draftedPlayers.length === 1 ? 'player' : 'players'}. It cannot be undone.`}
-                    confirmLabel="Reset draft"
-                    onConfirm={() => { resetDraft(); setConfirmReset(false); }}
-                    onCancel={() => setConfirmReset(false)}
-                />
+                <ResetDialog title="Reset the draft?" message={draftResetQuestion(draftedPlayers)}
+                    onReset={resetDraft} onClose={() => setConfirmReset(false)} />
             )}
 
             {/* Prefilled with the clicked player, post-draft only. */}

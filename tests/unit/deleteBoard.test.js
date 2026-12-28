@@ -39,6 +39,13 @@ describe.each([['a visitor', () => {}], ['an expert', expert]])('%s deleting a b
         expect(allBoards().map(b => b.id)).not.toContain(made.id);
     });
 
+    it('keeps its link taken, so that a restore cannot make two of one', async () => {
+        const made = await make('Mine');
+        await deleteBoard(made.id);
+
+        expect((await make('Mine')).slug).not.toBe(made.slug);
+    });
+
     it('leaves a board that is not theirs', async () => {
         for (const { id } of listBoards()) {
             expect(isOwnBoard(boardById(id))).toBe(false);

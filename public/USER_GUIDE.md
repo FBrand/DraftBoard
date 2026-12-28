@@ -368,6 +368,8 @@ instead.
 - **Undo** takes back the latest pick, as often as you press it.
 - **⇄** on a pick in the list swaps the player taken there, keeping the number.
 - **Reset Draft** (under More) clears every pick, after telling you how many.
+  Undrafted signings stay; **Reset UDFA Signings** on the UDFA tab clears them.
+  Like every reset it offers to save a backup first.
 - **+ Draft Unranked Player** takes somebody who isn't on the board, unranked
   players included.
 - Your own picks run along the bottom — scroll them with the wheel. UDFA

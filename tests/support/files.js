@@ -62,7 +62,8 @@ export async function work(page) {
     await pickBoard(page, 'Consensus');
     await more(page, 'Draft on your own');
     await more(page, /Reset Draft/);
-    await page.getByRole('button', { name: 'Reset draft', exact: true }).click();
+    await page.getByLabel('Back up first').uncheck();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await expect(page.locator('.pick-section')).toContainText('#1');
     await draft(page, PLAYER);
     await expect(page.locator('.pick-section')).toContainText('#2');

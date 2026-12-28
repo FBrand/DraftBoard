@@ -110,6 +110,7 @@ function App() {
     swapPick,
     updateOurPicks,
     resetDraft,
+    resetSignings,
     undoAction,
     undoDraft,
     signUndrafted,
@@ -444,6 +445,7 @@ function App() {
               draftedPlayers={draftedPlayers}
               columnOrder={columnOrder}
               signUndrafted={signUndrafted}
+              resetSignings={resetSignings}
               undoAction={undoAction}
               draftEditable={draftEditable}
               following={following}
