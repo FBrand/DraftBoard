@@ -42,6 +42,7 @@
  */
 import { setCurrentUser } from './permissions';
 import { answerWho } from '../data/who';
+import { repository } from '../data/repository';
 import { visitorId } from '../data/csv/visitor';
 import { adoptWork } from '../data/adoptWork';
 import { invitePerson, makeAdmin, revokePerson, signInAuthor } from './records';
@@ -55,6 +56,7 @@ function announce() {
     // it rather than being consulted separately, so there is one place that
     // decides and one place to look when it decides wrongly.
     setCurrentUser(current);
+    repository.whoChanged();
     listeners.forEach(fn => fn(current));
 }
 
