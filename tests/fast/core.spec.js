@@ -59,6 +59,21 @@ test.describe('rendering', () => {
 });
 
 test.describe('routing', () => {
+    test('a Back that arrives before the page listens for it is not lost', async ({ page }) => {
+        await openWarm(page);
+        // Right after the tabs are drawn, before anything drawn has had time to subscribe.
+        await page.addInitScript(() => {
+            new MutationObserver((_, watch) => {
+                if (!document.querySelector('.view-tabbar')) return;
+                watch.disconnect();
+                history.replaceState(null, '', '/?view=roster');
+                dispatchEvent(new PopStateEvent('popstate'));
+            }).observe(document, { childList: true, subtree: true });
+        });
+        await page.goto('/?view=scouting');
+        await expect(page.locator('.view-tab.active')).toHaveText(TABS.roster);
+    });
+
     test('the stage is in the URL, survives a reload, and back/forward move between stages', async ({ page }) => {
         await openWarm(page);
 
