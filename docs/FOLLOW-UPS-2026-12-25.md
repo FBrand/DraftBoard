@@ -27,13 +27,15 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 
 | # | What |
 |---|---|
-| X1 | Your go: deploy the rules, in one go, before the new app: step 3, R1-R6, experts' own drafts, the show's team admin-only (and, once built, deleting an unfinished board). |
-| X2 | Your go: merge upstream into `firebase0.2`. |
+| X1 | Your go: deploy `firestore.rules` as of `1cb3ec5`, in one go, before the new app: step 3, R1-R6, experts' own drafts, the show's team admin-only, a new board arriving filled. |
+| X2 | Your go: merge into `firebase0.2`. The expert store is `bdebb9c`; the board copies and the remarks fix are after it (`b345017`). Say if they go along. |
 | X3 | Your permission, SPEC §6: "Nobody else's draft or undrafted signings are shared. An expert's are kept in the database, where only that expert reads them; a viewer's stay in the browser." With it "yours is shown to nobody else" and "From then on your picks stay on your machine". |
 | X4 | Your permission, SPEC players: "Unranked players are listed in Scouting only." |
 | X5 | Unanswered: who sets the show's team. Built as: an admin. |
 | X6 | `CLAUDE.md` still says `CenterBoard` gives unranked players a `UR` row; yours to edit. |
-| X7 | Board copies: plan `PLAN-BOARD-COPY-2026-12-28.md`, with the Reviewer. |
+| X7 | (built 28 Dec) Board copies, viewers change only their own boards, and the dropped Add Players remarks: `PLAN-BOARD-COPY-2026-12-28.md`. |
+| X8 | Unranked players are hidden on the UDFA tab too, not only the Draft. Say if UDFA should list them. |
+| X9 | Your permission, SPEC §6: "A viewer changes only boards made in their browser; to change another, they copy it." SPEC §11: strike the line about an expert changing a board a viewer has altered. |
 
 ## A. Ready on your go, nothing to decide
 
