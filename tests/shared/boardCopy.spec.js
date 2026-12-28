@@ -93,3 +93,22 @@ test('a refused write keeps the file\'s review, and the second try makes nobody 
     expect(players).toHaveLength(1);
     expect(Object.keys(await collection(`boards/${board}/entries`))).toEqual([players[0][0]]);
 });
+
+// X (L): stays until there is a backend with a sign-in and no database.
+test('an expert deletes a board of their own: no rankings left, and nobody lists it', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const { page } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
+    await more(page, 'New Board…');
+    await page.getByLabel('Board Name').fill('Short lived');
+    await page.getByLabel('Start From').selectOption(DAN);
+    await page.getByRole('button', { name: 'Create Board', exact: true }).click();
+    await expect.poll(async () => !!await made('Short lived'), { timeout: 30_000 }).toBe(true);
+    const [id] = await made('Short lived');
+    expect(Object.keys(await collection(`boards/${id}/entries`)).length).toBeGreaterThan(50);
+
+    await more(page, 'Delete this board…');
+    await page.locator('.rv-inline-dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect.poll(async () => (await doc(`boards/${id}`)).x, { timeout: 30_000 }).toBe(true);
+    expect(await collection(`boards/${id}/entries`)).toEqual({});
+    await expect(page.getByRole('group', { name: 'Board' })).not.toContainText('Short lived');
+});

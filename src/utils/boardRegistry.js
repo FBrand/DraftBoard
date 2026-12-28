@@ -28,7 +28,7 @@
  * written by a person, and inventing somebody called Consensus to own it would
  * make "who said this" a lie.
  */
-import { AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR, SEASONS, SETTINGS, allOf, createFilled, item, newId, oneOf, write } from './records';
+import { AUTHORS, AUTHOR_NAMES, BOARDS_COLLECTION, EMAIL2AUTHOR, SEASONS, SETTINGS, allOf, item, newId, oneOf, together, write } from './records';
 import { MAINTAINERS } from '../data/holding';
 import { boardFields } from '../data/fieldNames';
 import { currentSeason, listSeasons, showSeason, viewedSeason, workingSeason } from './seasons';
@@ -256,10 +256,35 @@ export async function createBoard({ label, authorId = null, visibility, copyOf =
         createdAt: new Date().toISOString(),
     };
     const { id, ...fields } = board;
-    await createFilled(item(BOARDS_COLLECTION, boardFields, id, fields), entryItems(id, filled));
+    await together([item(BOARDS_COLLECTION, boardFields, id, fields), ...entryItems(id, filled)]);
     // Whoever a board holds is in its season's pool.
     markSeason(Object.keys(filled), season.id, { cast: true });
     return board;
+}
+
+/** Whether a board is this person's own to delete: theirs by authorship, and held by them. */
+export const isOwnBoard = board => !!board?.authorId
+    && board.authorId === repository.identity() && board.ownerId === repository.identity();
+
+/**
+ * Deletes a board of one's own: its entries go and its record is marked, so that no
+ * list shows it. Done with the database answering, or not at all.
+ *
+ * @returns {Promise<boolean>} false where it is not theirs to delete
+ */
+export async function deleteBoard(id) {
+    const board = boardById(id);
+    if (!isOwnBoard(board)) return false;
+    const path = entriesPath(id);
+    // What is there now, not what this page last saw.
+    await repository.reread(path);
+    if (repository.loadFailed(path)) throw new Error('The board could not be read. Nothing was changed.');
+    const gone = entryItems(id, Object.fromEntries(Object.keys(repository.docs(path) ?? {}).map(player => [player, null])));
+    const mark = item(BOARDS_COLLECTION, boardFields, id, { removed: true, entriesStampedAt: Date.now() });
+    // The mark goes first: should a later part fail, the board is already out of the lists.
+    await together([mark, ...gone.slice(0, MOST_ENTRIES)]);
+    for (let i = MOST_ENTRIES; i < gone.length; i += MOST_ENTRIES) await together(gone.slice(i, i + MOST_ENTRIES));
+    return true;
 }
 
 /**

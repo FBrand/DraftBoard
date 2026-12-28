@@ -19,7 +19,7 @@ import { boardFields, playerFields, seasonFields } from '../data/fieldNames';
 import { entriesPath, putEntries } from '../data/boardEntries';
 import { accessPath, askAccess, putChart, setChartVisibility, visibilitySaid } from '../data/depthChartStore';
 import { landed } from '../data/landed';
-import { createStoredBoard, holdBoard, invitePerson, makeAdmin, putSeasons, putSettings } from './records';
+import { createStoredBoard, holdBoard, invitePerson, makeAdmin, putSeasons, putSettings, unremoveBoard } from './records';
 import { putPlayers } from './playerRegistry';
 import { addToSeasons } from './seasonPlayers';
 import { correctPlayers, inWords } from './oldBackup';
@@ -235,6 +235,17 @@ export async function restorePlan(parsed) {
         const create = holder => landed(['boards'], () => createStoredBoard(id, stored, holder));
         const hold = holder => landed(['boards'], () => holdBoard(id, holder));
         const rank = docs => step(path, docs, all => putEntries(id, all));
+
+        // Deleted since the file was written: brought back whole, by whoever held it.
+        if (now?.removed) {
+            if (now.ownerId === me) {
+                place(path, `${label} (deleted)`, 'missing', missing + 1, async () => {
+                    await landed(['boards'], () => unremoveBoard(id));
+                    await rank({ ...change.missing, ...change.different });
+                }, why);
+            }
+            continue;
+        }
 
         if (!board.authorId) {
             // What they changed on the show's board in the old app is theirs, not the show's: never by itself.

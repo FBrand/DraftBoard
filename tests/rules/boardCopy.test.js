@@ -1,6 +1,6 @@
 import { it, describe, beforeAll, afterAll, beforeEach } from 'vitest';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, runTransaction, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, runTransaction, setDoc, updateDoc } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 
 /** A new board comes with its entries in one write, or not at all. */
@@ -67,4 +67,20 @@ describe('a board that comes filled', () => {
     });
 
     it('has no entries without a board', () => assertFails(make('dan', 'nowhere', null)));
+});
+
+describe('deleting a board: empty it and mark it', () => {
+    const entry = 'boards/held/entries/p_1';
+    beforeEach(() => env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), entry), { r: 1 })));
+    const remove = async (uid) => {
+        const db = as(uid);
+        await updateDoc(doc(db, 'boards/held'), { x: true });
+        await deleteDoc(doc(db, entry));
+    };
+
+    it('is for whoever holds it', () => assertSucceeds(remove('ryan')));
+
+    it('is not for another expert', () => assertFails(remove('dan')));
+
+    it('never deletes the record', () => assertFails(deleteDoc(doc(as('ryan'), 'boards/held'))));
 });

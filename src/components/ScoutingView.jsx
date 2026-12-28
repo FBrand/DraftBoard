@@ -20,14 +20,14 @@ import useUrlParam from '../hooks/useUrlParam';
 import { PLAYER_TAGS } from '../utils/playerTags';
 import AddProspectsModal from './AddProspectsModal';
 import SettingsModal from './SettingsModal';
-import { TextPromptDialog } from './Dialogs';
+import { TextPromptDialog, ConfirmDialog } from './Dialogs';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { addProspect, deletePlayer, restorePlayers, hiddenPlayers, toPoolPlayer } from '../utils/prospects';
 import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, mayViewBoard, boardBySlug, boardById, renameBoard, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy } from '../utils/boardRegistry';
+import { createBoard, mayViewBoard, boardBySlug, boardById, renameBoard, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, deleteBoard, isOwnBoard } from '../utils/boardRegistry';
 import { listSeasons, currentSeason, viewedSeason } from '../utils/seasons';
 import { followAdmins, followInvites, isAdminEmail, openPeople, signedInExperts } from '../utils/people';
 import { playerKey } from '../utils/playerKey';
@@ -94,6 +94,24 @@ export default function ScoutingView({ players }) {
     const [tagFilter, setTagFilter] = useState('all');
     const [addOpen, setAddOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    // The board asked about before it is deleted.
+    const [doomed, setDoomed] = useState(null);
+
+    const handleDeleteBoard = async () => {
+        const { id } = doomed;
+        setDoomed(null);
+        try {
+            await deleteBoard(id);
+        } catch (err) {
+            setToast({ message: err.message, tone: 'error' });
+            return;
+        }
+        // Forgotten by the list and the pools, as a new one is; another board is shown.
+        invalidateBoards();
+        rereadBoards();
+        setBoardSlug('');
+    };
+
     // Open while set: what to start from, and the experts to choose an author from.
     const [newBoard, setNewBoard] = useState(null);
     // Rows an import named that no board knows. They are PROPOSED, never
@@ -576,6 +594,7 @@ export default function ScoutingView({ players }) {
                         ...(viewedSeason()?.id === currentSeason()?.id ? [
                             { label: 'New Board…', onClick: () => openNewBoard(''), title: 'Empty, from a CSV file or from another board' },
                             boardById(activeBoard) && { label: 'Copy this board…', onClick: () => openNewBoard(activeBoard), title: 'A board of your own that starts as this one' },
+                            isOwnBoard(boardById(activeBoard)) && { label: 'Delete this board…', tone: 'danger', onClick: () => setDoomed(boardById(activeBoard)) },
                         ] : []),
                         { label: 'Settings…', onClick: () => setSettingsOpen(true), title: 'Positional value and the Athletic Matrix link — shared by every board' },
                         ...(hidden.length ? [{
@@ -659,6 +678,16 @@ export default function ScoutingView({ players }) {
                         rereadBoards();
                         setRenaming(null);
                     }}
+                />
+            )}
+
+            {doomed && (
+                <ConfirmDialog
+                    title={`Delete "${doomed.label}"?`}
+                    message="Its ranking and tags will be removed."
+                    confirmLabel="Delete"
+                    onConfirm={handleDeleteBoard}
+                    onCancel={() => setDoomed(null)}
                 />
             )}
 

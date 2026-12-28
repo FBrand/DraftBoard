@@ -183,7 +183,11 @@ export const boardFields = renamer({
     // worth re-reading by looking at one document it already has.
     entriesStampedAt: 'u',
     madeHere: 'h',
+    // Deleted by its holder: kept as a record, shown nowhere, its entries gone.
+    removed: 'x',
 }, 'board');
+
+export const isRemovedBoard = doc => !!doc?.[boardFields.map.removed];
 
 /** A person. `id` is the key. */
 // An author IS a person now: the document key is his Firebase Auth uid, so

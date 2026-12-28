@@ -7,6 +7,7 @@ import { repository } from '../data/repository';
 import { readEverything } from '../data/everything';
 import { answers, backToLive, keepFileData, showingFile } from '../data/restored';
 import { isExpertNow } from '../data/sessionRecords';
+import { isRemovedBoard } from '../data/fieldNames';
 import { ownDrafts, ownDraftRead, restoreOwnDraft } from '../data/ownDraft';
 import { backupCopy } from '../data/backupCopy';
 import { ownedKeys, isSettingKey, writeSettings } from './appStorage';
@@ -50,6 +51,8 @@ async function published(here) {
 /** The file as text. `here`: only what the page holds, for when the database is out of reach. */
 export async function backupFile({ here = false } = {}) {
     const { data, at = {}, missing } = await published(here);
+    // A deleted board is in no backup.
+    if (data.boards) data.boards = Object.fromEntries(Object.entries(data.boards).filter(([, board]) => !isRemovedBoard(board)));
     const read = Object.fromEntries(Object.keys(data).filter(p => at[p]).map(p => [p, new Date(at[p]).toISOString()]));
     const own = {};
     const drafts = await ownDrafts({ read: !here });
