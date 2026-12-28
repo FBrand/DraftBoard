@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { collection, doc, put } from './emulator.mjs';
 import { test, expect, open, loaded } from './harness';
+import { answerReview } from '../support/review';
 import { more, pickBoard } from '../support/header';
 
 const DAN = 'b_2026_dan';
@@ -24,11 +25,12 @@ const exported = async (page) => {
     return file;
 };
 
-/** Reads the file in and returns the list of places. */
-const offered = async (page, file) => {
+/** Reads the file in and returns the list of places. `asked`: what comes before it. */
+const offered = async (page, file, asked = async () => {}) => {
     const chooser = page.waitForEvent('filechooser');
     await manage(page, 'Import Full Session…');
     await (await chooser).setFiles(file);
+    await asked(page);
     const dialog = page.locator('.restore-dialog');
     await expect(dialog.getByRole('button', { name: 'Restore ticked' })).toBeVisible();
     await expect(dialog).not.toContainText('Comparing', { timeout: 90_000 });
@@ -91,18 +93,23 @@ test('an expert imports a file of the old app: what was theirs there is theirs h
     const { page, uid } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
     const shared = await collection(`boards/${SHARED}/entries`);
 
-    const dialog = await offered(page, MASTER);
+    const dialog = await offered(page, MASTER, answerReview);
     await expect(dialog.getByRole('checkbox', { name: /Mine's board 2026: \d+ missing/ })).toBeChecked();
+    // The old file says nothing about who may see the chart: theirs to tick.
+    const roster = dialog.getByRole('checkbox', { name: /Your roster 2026, visible to experts.*missing/ });
+    await expect(roster).not.toBeChecked();
+    await roster.check();
+    await expect(dialog.getByRole('checkbox', { name: /Player corrections from the old app/ })).not.toBeChecked();
+    await expect(dialog.getByRole('listitem').filter({ hasText: 'Niles King: position DE to LB' })).toBeVisible();
     await expect(dialog.getByRole('checkbox', { name: /Players you added: \d+ missing/ })).toBeChecked();
     await expect(dialog.getByRole('checkbox', { name: /Your changes to the shared board 2026 from the old app/ })).toBeDisabled();
     await expect(dialog).toContainText('only an admin can write the shared board');
-    await expect(dialog).toContainText('does not name for certain');
     await restored(page, dialog);
 
     await expect.poll(async () => (await mine(uid))?.[1]).toMatchObject({ o: uid, a: uid, v: 'expert', s: 's_2026' });
     expect((await mine(uid))[1].h, 'not marked as one browser\x27s own').toBeUndefined();
-    const rows = await collection(`seasons/s_2026/charts/rosterState/scopes/${uid}/rows`);
-    expect(rows, 'a chart naming somebody not matched for certain is left out').toEqual({});
+    const bands = await collection(`seasons/s_2026/charts/rosterState/scopes/${uid}/bands`);
+    expect(JSON.stringify(bands.reserve), 'their roster move').toContain('Tyquan Thornton');
     expect((await doc('players/p_zednewco')).n).toBe('Zed Newcomer');
     expect(await collection(`boards/${SHARED}/entries`), 'the show\x27s board is as it was').toEqual(shared);
 });
