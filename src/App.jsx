@@ -104,7 +104,6 @@ function App() {
     draftEditable,
     draftRefusal,
     independent,
-    draftTeam,
     following,
     setIndependent,
     draftPlayer,
@@ -427,7 +426,6 @@ function App() {
               undoAction={undoDraft}
               swapPick={swapPick}
               independent={independent}
-              draftTeam={draftTeam}
               following={following}
               setIndependent={setIndependent}
               draftEditable={draftEditable}
@@ -448,7 +446,6 @@ function App() {
               draftedPlayers={draftedPlayers}
               columnOrder={columnOrder}
               signUndrafted={signUndrafted}
-              draftTeam={draftTeam}
               undoAction={undoAction}
               draftEditable={draftEditable}
               following={following}

@@ -29,7 +29,7 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
     const [matrixUrl, setMatrixUrl] = useState(() => getAthleticMatrixUrl());
     const [team, setTeam] = useState(() => getSessionTeam());
     const [shownTeam] = useState(team);
-    const [showTeam, setShowTeam] = useState(() => getGlobalTeam());
+    const [appTeam, setAppTeam] = useState(() => getGlobalTeam());
     const [admin, setAdmin] = useState(false);
     useEffect(() => { amAdmin().then(setAdmin).catch(() => {}); }, []);
     const [rounds, setRounds] = useState(() => getRoundSizes().join(', '));
@@ -50,7 +50,7 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
         setLineup(lineup);
         // Untouched, it stays the show's for somebody who never chose one.
         if (team !== shownTeam) setSessionTeam(team);
-        if (admin && showTeam !== getGlobalTeam()) setGlobalTeam(showTeam);
+        if (admin && appTeam !== getGlobalTeam()) setGlobalTeam(appTeam);
         setRoundSizes(rounds);
         setError('');
         onChanged?.();
@@ -89,15 +89,15 @@ export default function SettingsModal({ isOpen, onClose, onChanged }) {
 
                     {admin && (
                         <label className="settings-field">
-                            <span className="settings-label">Show's team</span>
+                            <span className="settings-label">App team</span>
                             <span className="settings-hint">
-                                The live draft and what it writes for everybody. Experts start from it.
+                                The team experts start with.
                             </span>
                             <input
                                 type="text"
-                                className="text-input show-team"
-                                value={showTeam}
-                                onChange={e => setShowTeam(e.target.value)}
+                                className="text-input app-team"
+                                value={appTeam}
+                                onChange={e => setAppTeam(e.target.value)}
                             />
                         </label>
                     )}

@@ -315,10 +315,10 @@ differs, or one of them has no draft year.
 ### Settings
 
 **Team** is whose offseason you are working on. Until you choose one it is the
-show's team, which an admin sets; an expert's choice goes with them to their other
-devices. The live draft is always the show's. An expert whose team is not the
-show's can sign players to their own roster without changing those players' club
-for everybody.
+app's team, which an admin sets; an expert's starts from it and is then theirs on
+all their devices. Adding players to your roster or free agency never changes
+their club. The draft and undrafted signings record your team, and **Make
+official** on the roster gives everybody on it the maintainer's team.
 
 **Scouting → Settings** holds the **positional value** order and the
 **athletic matrix** weights. Both are global rather than per board: if analysts

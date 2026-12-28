@@ -22,6 +22,8 @@ import { readChart, writeChart, hasChart, hasOwnChart, readStamp, writeStamp, OF
 import { maintains } from '../data/holding';
 import { repository } from '../data/repository';
 import { slotIdentity } from './formatName';
+import { moveToClub } from './playerRegistry';
+import { getSessionTeam } from './appSettings';
 
 /**
  * Who may publish the official version.
@@ -69,6 +71,9 @@ function everySlot(chart) {
         ...(chart?.cuts ?? []),
     ];
 }
+
+/** The players a chart has on the team: depth chart and reserve, not the cuts. */
+const onTheTeam = chart => everySlot({ ...chart, cuts: [] }).map(slot => slot?.playerId).filter(Boolean);
 
 /**
  * Everybody in `from` who is nowhere in `to`, as slots ready for the cuts.
@@ -170,6 +175,8 @@ export function createOfficialVersion({ stage, seasonId, loadState, saveState, m
         if (!sid || !state || !canPublish() || !maintains(sid, stage)) return false;
         writeChart(stage, sid, { ...state, version }, OFFICIAL);
         writeStamp(stage, sid);
+        // The official roster says who is on the team, and the team is the maintainer's.
+        if (isRoster) moveToClub(onTheTeam(state), getSessionTeam());
         return true;
     }
 

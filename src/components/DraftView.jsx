@@ -27,7 +27,7 @@ import { readCsvFile } from '../utils/csvFile';
 export default function DraftView({
     players, ourPicksLeft, draftedPlayers, yourPicks, currentPick,
     draftPlayer, updateOurPicks,
-    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs, boardId, draftTeam,
+    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs, boardId,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const tagFor = usePlayerTags(boardId);
@@ -189,7 +189,6 @@ export default function DraftView({
             />
 
             <UnrankedModal
-                team={draftTeam}
                 key={`swap-${swapAt}`}
                 isOpen={swapAt != null}
                 onClose={() => setSwapAt(null)}
@@ -216,7 +215,6 @@ export default function DraftView({
             <input type="file" accept=".csv" ref={picksFileRef} onChange={handlePicksFile} hidden />
 
             <UnrankedModal
-                team={draftTeam}
                 key={`sign-${signPlayer?.name ?? 'none'}`}
                 isOpen={!!signPlayer}
                 onClose={() => setSignPlayer(null)}
@@ -233,7 +231,6 @@ export default function DraftView({
             )}
 
             <UnrankedModal
-                team={draftTeam}
                 key={`unranked-${isUnrankedModalOpen}`}
                 isOpen={isUnrankedModalOpen}
                 onClose={() => setIsUnrankedModalOpen(false)}

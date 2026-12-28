@@ -26,7 +26,7 @@ import OfficialBar from './OfficialBar';
 import { openMyCharts } from '../utils/openCharts';
 import { viewedSeason } from '../utils/seasons';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
-import { getSessionTeam, signingClub } from '../utils/appSettings';
+import { getSessionTeam } from '../utils/appSettings';
 import { authorById } from '../utils/people';
 import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
@@ -240,7 +240,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     };
 
     const applyImport = (reviewed) => {
-        history.reset(applyRosterRows(reviewed, pendingImport.layout, signingClub()));
+        history.reset(applyRosterRows(reviewed, pendingImport.layout));
         setPendingImport(null);
     };
 

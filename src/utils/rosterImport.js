@@ -3,8 +3,7 @@
  * is where their players are created; nothing before it writes.
  */
 import { createRow, settleIds } from './reviewRow';
-import { byId, loadRegistry, recordArrival, setFactsMany } from './playerRegistry';
-import { signingClub } from './appSettings';
+import { byId, loadRegistry, setFacts, setFactsMany } from './playerRegistry';
 import { placeRoster } from './rosterList';
 import { makeSlot } from './rosterState';
 import { parseAcquisition } from './draftPhase';
@@ -54,10 +53,20 @@ export function rowsFromChart({ positionConfig, depthChart, reserve = [] }) {
     return rows;
 }
 
-/** What signing somebody on one's own roster records on the player. */
-export function recordSigning(id, { team, previousTeam, draftYear, draftRound }) {
-    // His club, past and present, only where the roster's team is everybody's.
-    recordArrival(id, { ...(signingClub() ? { team, previousTeam } : {}), draftYear, draftRound });
+/**
+ * The club he came from, if this says one. The form offers the club he is at now,
+ * and while nothing moves him that is not one he came from.
+ */
+const cameFrom = (id, previousTeam) => (previousTeam && previousTeam !== byId(id)?.team ? previousTeam : null);
+
+/** What adding somebody to one's own chart records on the player. Never their club. */
+export function recordSigning(id, { previousTeam, draftYear, draftRound }) {
+    const from = cameFrom(id, previousTeam);
+    setFacts(id, {
+        ...(from ? { previousTeam: from } : {}),
+        ...(draftYear ? { draftYear } : {}),
+        ...(draftRound ? { draftRound, isUdfa: false } : {}),
+    });
 }
 
 /** A line without a spot stands where his position is called. */
@@ -73,21 +82,19 @@ export function rosterNote(reviewed, layout) {
 /**
  * @param {Array} rows from reviewRosterRows, every choice made
  * @param {object} layout positionConfig
- * @param {string|null} team the club they play for; null for candidates
  */
-export function applyRosterRows(rows, layout, team) {
+export function applyRosterRows(rows, layout) {
     const facts = [];
     const ids = settleIds(rows.map(r => r.review));
     const players = rows.map((row, i) => {
         const f = row.review.fields;
         const id = ids[i];
-        const patch = { ...implied(row.arrival), ...(team ? { team } : {}) };
+        const patch = { ...implied(row.arrival) };
         Object.entries(FACTS).forEach(([field, fact]) => {
             const value = f[field] ?? row[field];
             if (value != null && value !== '') patch[fact] = value;
         });
-        // A candidate has not moved: the club he is at is not one he came from.
-        if (!team && patch.previousTeam === byId(id)?.team) delete patch.previousTeam;
+        if (!cameFrom(id, patch.previousTeam)) delete patch.previousTeam;
         facts.push({ id, patch });
         return { spot: spotOf(row), slot: makeSlot(f.name, row.zone, row.arrival || null, id) };
     });

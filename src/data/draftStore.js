@@ -22,7 +22,7 @@
  */
 import { repository } from './repository';
 import { claim, release, holderOf, iHold, pendingOn, saveHeld, removeHeld } from './holding';
-import { getSessionTeam, getGlobalTeam } from '../utils/appSettings';
+import { getSessionTeam } from '../utils/appSettings';
 import { seasonFields } from './fieldNames';
 import {
     PLAYERS, loadRegistry, setFactsMany, factsFor, resolveAll,
@@ -71,7 +71,7 @@ export function openDraft() {
  * whose offseason this is — so it is answered here rather than stored. An
  * absent club is "signed, no club yet" and is nobody's.
  */
-function asPick(record, ours) {
+function asPick(record) {
     const team = record.team ?? null;
     return {
         playerId: record.id,
@@ -79,7 +79,7 @@ function asPick(record, ours) {
         position: record.position ?? '',
         pickNumber: record.draftPick ?? 'UDFA',
         team,
-        draftedByUs: !!team && team === ours,
+        draftedByUs: !!team && team === getSessionTeam(),
         drafted: true,
     };
 }
@@ -90,7 +90,7 @@ function draftedIn(seasonId) {
     if (year == null) return [];
     return loadRegistry()
         .filter(r => r.draftYear === year && (r.draftPick != null || r.isUdfa === true))
-        .map(r => asPick(r, draftTeam(seasonId)))
+        .map(asPick)
         // Drafted players in pick order, then the undrafted, who have no order
         // at all — there is no sequence to who signed first.
         .sort((a, b) => {
@@ -129,9 +129,6 @@ export function iAmLead(seasonId) {
 export function leadPending(seasonId) {
     return pendingOn(DRAFT_STATE, draftScope(seasonId));
 }
-
-/** Whose offseason a draft is: the live one is the show's, one's own is one's own. */
-export const draftTeam = seasonId => (iAmLead(seasonId) ? getGlobalTeam() : getSessionTeam());
 
 /**
  * Takes the lead, if nobody has it.

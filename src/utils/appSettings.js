@@ -168,7 +168,8 @@ const inBrowser = () => {
     try { return asTeam(localStorage.getItem(TEAM_KEY)); } catch { return ''; }
 };
 
-/** The show's team: what goes onto a shared player. An admin sets it. */
+/** The app's team, an admin's to set: what an expert's own starts as, and what shows
+ * where nobody chose one. Nothing is written onto a player from it. */
 export const getGlobalTeam = () => asTeam(readShared(TEAM_KEY)) || TEAM_CONFIG.abbreviation;
 
 export function setGlobalTeam(value) {
@@ -197,15 +198,6 @@ export function setSessionTeam(value) {
     // Emptied, it follows the show's again.
     if (expert.record()) expert.save(team || null);
     return getSessionTeam();
-}
-
-/**
- * The club a signing on one's own chart writes onto the player. An expert's write
- * is everybody's, so only where their team is the show's.
- */
-export function signingClub() {
-    const team = getSessionTeam();
-    return !expert.record() || team === getGlobalTeam() ? team : null;
 }
 
 /**

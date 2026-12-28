@@ -40,3 +40,14 @@ and later:
 Unit: lead with own team LV and app team KC: a pick of ours writes LV; expert without the role
 whose team equals the app's: a signing writes no club, past or present; with the role: writes it;
 visitor: writes to their own. Grep the specs for the old rule before the commit.
+
+## What the user then decided, and what is built
+
+> Draft, udfa Accepted.
+> Adding players to own roster/fa never sets team
+
+and, asked whether "Make official" gives the roster's players the maintainer's team: "Yes".
+
+So: the lead's draft and undrafted signings record the lead's team; adding to one's own roster or
+free agency never sets a club, for anybody; "Make official" on the roster gives everybody on it
+(depth chart and reserve) the maintainer's team.

@@ -7,6 +7,7 @@ import UnrankedModal from './UnrankedModal';
 import Menu from './Menu';
 import usePlayerTags from '../hooks/usePlayerTags';
 import { isDraftComplete, isUndraftedSigning } from '../utils/draftPhase';
+import { getSessionTeam } from '../utils/appSettings';
 import { formatUdfaList, parseUdfaList, reviewUdfaRows, signingsFrom } from '../utils/udfaList';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import ImportModal from './ImportModal';
@@ -22,7 +23,7 @@ import { readCsvFile } from '../utils/csvFile';
 // looked like the same action, but draftPlayer stamps the current pick number
 // and advances the draft, so clicking a UDFA card mid-draft consumed a real
 // pick and recorded the signing in draft order.
-export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, undoAction, draftEditable, following, currentPick, onInfoOpen, boardId, draftTeam: team }) {
+export default function UdfaView({ players, draftedPlayers, columnOrder, signUndrafted, undoAction, draftEditable, following, currentPick, onInfoOpen, boardId }) {
     const [isUnrankedOpen, setIsUnrankedOpen] = useState(false);
     // Clicking a card used to sign him outright. A signing records a team and
     // a league-entry fact, and doing that on one click — during a broadcast,
@@ -30,6 +31,8 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
     // nobody meant. It opens the same modal Draft uses, prefilled.
     const [signPlayer, setSignPlayer] = useState(null);
     const tagFor = usePlayerTags(boardId);
+    const team = getSessionTeam();
+
     // OUR undrafted signings, not the league's. The counter read every team's,
     // so it climbed while you signed nobody — and the players it was counting
     // were nowhere on this screen, because the board shows who is LEFT.
@@ -165,12 +168,11 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
             <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
 
             {pendingImport && (
-                <ImportModal title="Sign these players?" rows={pendingImport} review={rows => reviewUdfaRows(rows, team)}
+                <ImportModal title="Sign these players?" rows={pendingImport} review={reviewUdfaRows}
                     onConfirm={applyImport} onCancel={() => setPendingImport(null)} />
             )}
 
             <UnrankedModal
-                team={team}
                 key={`udfa-sign-${signPlayer?.name ?? 'none'}`}
                 isOpen={!!signPlayer}
                 onClose={() => setSignPlayer(null)}
@@ -180,7 +182,6 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
             />
 
             <UnrankedModal
-                team={team}
                 key={`udfa-unranked-${isUnrankedOpen}`}
                 isOpen={isUnrankedOpen}
                 onClose={() => setIsUnrankedOpen(false)}

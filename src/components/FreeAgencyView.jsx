@@ -8,7 +8,7 @@ import { viewedSeason } from '../utils/seasons';
 import { openMyCharts } from '../utils/openCharts';
 import * as rosterState from '../utils/rosterState';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
-import { applyRosterRows, reviewRosterRows, rosterNote } from '../utils/rosterImport';
+import { applyRosterRows, reviewRosterRows, rosterNote, recordSigning } from '../utils/rosterImport';
 import ImportModal from './ImportModal';
 import { getSessionTeam } from '../utils/appSettings';
 import { SPECIALIST_IDS } from '../utils/rosterState';
@@ -26,7 +26,6 @@ import { canEdit } from '../utils/permissions';
 import { canPublish } from '../utils/officialVersion';
 import useUndoableState from '../hooks/useUndoableState';
 import UnrankedModal from './UnrankedModal';
-import { setFacts } from '../utils/playerRegistry';
 import { downloadText } from '../utils/download';
 import { readCsvFile } from '../utils/csvFile';
 import useStoreChanges from '../hooks/useStoreChanges';
@@ -144,12 +143,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
 
         if (team || previousTeam || draftYear || draftRound) {
             const id = candidateId;
-            if (id) setFacts(id, {
-                ...(team ? { team } : {}),
-                ...(previousTeam ? { previousTeam } : {}),
-                ...(draftYear ? { draftYear } : {}),
-                ...(draftRound ? { draftRound, isUdfa: false } : {}),
-            });
+            if (id) recordSigning(id, { team, previousTeam, draftYear, draftRound });
         }
 
         // The row the form asked for outright, rather than inferred from what
@@ -187,7 +181,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     const applyImport = (reviewed) => {
         // reset, not setState: undoing back into the file you just replaced
         // would be surprising rather than useful. No club: these are candidates.
-        history.reset(applyRosterRows(reviewed, state.positionConfig, null));
+        history.reset(applyRosterRows(reviewed, state.positionConfig));
         setPendingImport(null);
     };
 

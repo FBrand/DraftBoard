@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { repository } from '../../src/data/repository';
 import { bindSharedSettings } from '../../src/data/settingsBinding';
-import { getGlobalTeam, getSessionTeam, setGlobalTeam, setSessionTeam, signingClub } from '../../src/utils/appSettings';
+import { getGlobalTeam, getSessionTeam, setGlobalTeam, setSessionTeam } from '../../src/utils/appSettings';
 import { takeUpTeam } from '../../src/utils/team';
-import { recordSigning } from '../../src/utils/rosterImport';
+import { applyRosterRows, recordSigning } from '../../src/utils/rosterImport';
 import { openRegistry } from '../../src/utils/playerRegistry';
 import { playerFields } from '../../src/data/fieldNames';
 
@@ -34,8 +34,6 @@ describe('the team', () => {
         expect(getSessionTeam()).toBe('LV');
         expect(getGlobalTeam()).toBe('BUF');
         expect(record()).toEqual({ n: 'Me' });
-        // A visitor's writes are their own.
-        expect(signingClub()).toBe('LV');
     });
 
     it('is copied to an expert from the show\x27s once, and independent after', async () => {
@@ -62,16 +60,6 @@ describe('the team', () => {
         expect(localStorage.getItem(KEY)).toBe('SEA');
     });
 
-    it('goes onto a shared player from an expert\x27s own chart only where it is the show\x27s', async () => {
-        setGlobalTeam('BUF');
-        expert();
-        await takeUpTeam();
-        expect(signingClub()).toBe('BUF');
-
-        setSessionTeam('LV');
-        expect(signingClub()).toBeNull();
-    });
-
     it('goes back to the show\x27s when an expert empties theirs', async () => {
         setGlobalTeam('BUF');
         expert();
@@ -94,26 +82,27 @@ describe('the team', () => {
     });
 });
 
-describe('signing on an expert\x27s own roster', () => {
+describe('a player\x27s club and one\x27s own roster', () => {
     const him = () => playerFields.fat(repository.get('players', 'p_1'));
+    const layout = { offense: [{ id: 'QB', label: 'QB', slots53: 1 }], defense: [] };
+    const row = previousTeam => [{ spot: 'QB', zone: '53', arrival: '', previousTeam,
+        review: { fields: { name: 'Theirs Now', position: 'QB' }, choice: 'p_1' } }];
     beforeEach(async () => {
         await openRegistry();
         await repository.set('players', 'p_1', playerFields.lean({ name: 'Theirs Now', position: 'QB', team: 'KC' }));
-        setGlobalTeam('BUF');
-        expert();
-        await takeUpTeam();
     });
 
-    it('records the move where their team is the show\x27s', () => {
+    it.each([['a visitor', () => {}], ['an expert', expert]])('is never set by %s adding him', async (_, become) => {
+        become();
         recordSigning('p_1', { team: 'BUF', previousTeam: 'KC', draftYear: 2024 });
-        expect(him()).toMatchObject({ team: 'BUF', previousTeam: 'KC', draftYear: 2024 });
-    });
-
-    it('says nothing about his club, past or present, where it is not', () => {
-        setSessionTeam('LV');
-        recordSigning('p_1', { team: 'LV', previousTeam: 'KC', draftYear: 2024 });
+        applyRosterRows(row('KC'), layout);
 
         expect(him()).toMatchObject({ team: 'KC', draftYear: 2024 });
         expect(him().previousTeam ?? null).toBeNull();
+    });
+
+    it('keeps a previous team somebody states', () => {
+        recordSigning('p_1', { previousTeam: 'DAL' });
+        expect(him()).toMatchObject({ team: 'KC', previousTeam: 'DAL' });
     });
 });
