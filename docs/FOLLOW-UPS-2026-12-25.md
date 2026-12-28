@@ -9,8 +9,8 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 28 Dec: `firebase0.2-upstream` is the working branch, `firebase0.2` the preview, `night-2026-12-27`
 frozen until nothing useful is left in it, then deleted. Items below that say "(night branch)" are on
-`firebase0.2-upstream`, except A15. Before upstream goes to `firebase0.2`, database rules step 1
-(`git show 55c2eb1:firestore.rules`) has to be deployed.
+`firebase0.2-upstream`, except A15. Merged and deployed 28 Dec (`ec13f6f`, PR 11); rules step 1 (`55c2eb1`) is live. Step 3 is not: no plain
+rules deploy from this branch until the experts have opened the new app.
 
 Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are also on `firebase0.2` are live: A6, A12, A13, A14, A21 to A24, A26, A27, A28.
 
@@ -127,3 +127,4 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 | A40 | Unsent and refused changes belong to no person | Found by the Reviewer's probe on `564d69e`, seen in the save bar, "Try again" not pressed: after signing out, the next expert on that browser sees the first one's refused changes and could send them with their own rights. Needs its own small plan. |
 | A41 | Browser-only build: one frame between boards on the first switch | Found 27 Dec moving the test: the old board's placement shows for a frame without its ★, before the new board appears. The Firebase build goes straight. Needs a small fix; its test stays in `tests/shared` until then. |
 | A42 | ~~A Back right after the page appeared was lost~~ | Fixed 28 Dec: the address was read at drawing and listened to only afterwards. Showed as `core.spec.js` "the stage is in the URL" going red on phone. |
+| A43 | Your own remarks are hidden on a Scouting card you can only read (older season; another's board for an expert) until you press the pencil | `ScoutingControls.jsx` draws `allVoiceNotes`, which `ScoutingView` never passes; the card can say "Not scouted yet". Found by the Reviewer 28 Dec; by reading, the version before has it too. Fix: show your own remarks read-only, with a test that is red first. |
