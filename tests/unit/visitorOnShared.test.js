@@ -24,7 +24,6 @@ vi.mock('../../src/data/backend', async () => {
         commitMany: put,
         identity: () => fake.who,
         isExpert: () => fake.expert,
-        newAuthorId: () => fake.who,
         watch: (p, on) => { queueMicrotask(() => on(structuredClone(fake.db[p] ?? {}))); return () => {}; },
     };
     return {

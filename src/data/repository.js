@@ -613,9 +613,8 @@ export function createRepository(adapter, { device = browser } = {}) {
     }
 
     /**
-     * Who is acting, what a new author's id should be, and whether this
-     * person's writes will be accepted — all three forwarded from the
-     * adapter, because all three are things only the backend knows.
+     * Who is acting and whether this person's writes will be accepted — both
+     * forwarded from the adapter, because both are things only the backend knows.
      *
      * They live here so that a store can ask without importing auth.js. On a
      * local build there is no auth.js to import at all, and on a Firebase one
@@ -626,10 +625,6 @@ export function createRepository(adapter, { device = browser } = {}) {
      */
     function identity() {
         return adapter.identity?.() ?? null;
-    }
-
-    function newAuthorId(taken) {
-        return adapter.newAuthorId?.(taken) ?? null;
     }
 
     function isExpert() {
@@ -1336,7 +1331,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, commitNow, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
-        identity, newAuthorId, isExpert, isQueued, isLanded, isSending, hasUnread, whoChanged,
+        identity, isExpert, isQueued, isLanded, isSending, hasUnread, whoChanged,
     };
 }
 

@@ -205,20 +205,23 @@ Ownership** are in the same menu.
 An expert is offered it for a board they may change; a viewer only for a board
 they made in their own browser. Links to it keep working.
 
-### Making a new board
+### Making or copying a board
 
-**More → New Board…** takes a name, an author, and optionally a CSV to start
-from. The CSV is optional on purpose: an empty board is a perfectly good
-start — every player shows as unranked until you place him.
+**More → New Board…** takes a name and what to start from: empty, a CSV file or
+one of the season's boards. **More → Copy this board…** is the same window,
+already set to the board on screen. A copy takes the places, the order within a
+tier, the tags and your reading of positions; remarks belong to the person who
+wrote them and stay where they are. Both are offered only while the season on
+screen is the one you work in.
 
-An author is who is writing it; leave it blank for a board nobody owns, which
-is what Consensus is. Reusing a name reuses that person, so one analyst keeps
-one identity across boards and seasons.
+On the shared version an expert also chooses the **author**, among the experts
+who have signed in, and who can see the board. A board made for another expert
+is held by nobody until they claim it. A viewer's board is their own and stays
+in their browser.
 
 A file is not written straight onto the board: its players are listed as in Add
 Players, each under *Who is this?*, with the tier, tag, remarks and scores the
-file gave. Nobody is added until you confirm; cancelling leaves the new board
-empty.
+file gave. The board is made when you confirm; cancelling leaves no board.
 
 ### Importing a roster or a candidate list
 

@@ -221,7 +221,6 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
 
         identity: () => remote.identity?.() ?? null,
         isExpert: () => (canWrite ? canWrite() : false),
-        newAuthorId: taken => remote.newAuthorId?.(taken) ?? null,
 
         readFailed: path => failed.has(path) || (errors.has(path) && !answered.has(path)),
         readError: path => errors.get(path),

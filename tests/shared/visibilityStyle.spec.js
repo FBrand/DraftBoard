@@ -22,6 +22,5 @@ test('who can see something is gold, whose it is and "Group by" are not', async 
     }
     await tab(page, 'scouting');
     await more(page, 'New Board…');
-    await page.locator('.modal-overlay input.text-input').nth(1).fill('Ann');
-    await expect(page.locator('.modal-overlay select')).toHaveCSS('color', GOLD);
+    await expect(page.getByLabel('Who can see it')).toHaveCSS('color', GOLD);
 });

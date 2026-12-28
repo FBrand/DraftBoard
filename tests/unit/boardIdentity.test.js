@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { seedApp } from './seedForTests';
 import { openBoards, listBoards, allBoards, boardById, boardBySlug, renameBoard, createBoard, isFrozen } from '../../src/utils/boardRegistry';
 import { authorOf, renameAuthor } from '../../src/utils/people';
@@ -19,6 +19,7 @@ import { asExpert } from '../support/asExpert';
  * things. Links say the slug, stored work says the id, and the label is just
  * what it is called this week — so renaming has to break neither.
  */
+afterEach(() => vi.restoreAllMocks());
 beforeEach(async () => {
     globalThis.resetStorage();
     repository.invalidate();
@@ -99,26 +100,21 @@ describe('renaming', () => {
 
 describe('making a board', () => {
     it('lands in the current season and is listed there', async () => {
-        const made = await createBoard({ label: 'Scout Board', authorName: 'Alex' });
+        const made = await createBoard({ label: 'Scout Board' });
         expect(made.seasonId).toBe(currentSeason().id);
         expect(listBoards().map(b => b.id)).toContain(made.id);
     });
 
-    it('reuses an analyst who already exists rather than duplicating him', async () => {
-        const first = await createBoard({ label: 'One', authorName: 'Alex' });
-        const second = await createBoard({ label: 'Two', authorName: 'alex' });
-        expect(second.authorId).toBe(first.authorId);
-    });
-
     it('makes the slug unique, because a link that matches two boards is ambiguous', async () => {
-        const first = await createBoard({ label: 'Big Board', authorName: 'Alex' });
-        const second = await createBoard({ label: 'Big Board', authorName: 'Sam' });
+        const first = await createBoard({ label: 'Big Board' });
+        const second = await createBoard({ label: 'Big Board' });
         expect(second.slug).not.toBe(first.slug);
         expect(boardBySlug(first.slug).id).toBe(first.id);
         expect(boardBySlug(second.slug).id).toBe(second.id);
     });
 
-    it('makes an authorless board when nobody is named — that is what consensus is', async () => {
+    it('makes an expert\x27s board without an author where none is named — that is what consensus is', async () => {
+        vi.spyOn(repository, 'isExpert').mockReturnValue(true);
         const made = await createBoard({ label: 'Group Board' });
         expect(made.authorId).toBeNull();
         expect(authorOf(made)).toBeNull();

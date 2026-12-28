@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openWarm, gotoTab, closeCardModal } from './helpers';
 import { inStore } from '../support/kept';
+import { openMore } from '../support/header';
 
 /**
  * The report of 28 October: roll over, make a board, add players, rank two,
@@ -67,4 +68,18 @@ test('a new season lists what was added to it: all in Scouting, the placed in th
         return players.filter(p => ['Aldo Quimby', 'Brice Harrowgate', 'Cyrus Vantreight'].includes(p.n)).length;
     });
     expect(counts).toBe(3);
+
+    // An older season's places are that year's: no board is made or copied from there.
+    await gotoTab(page, 'scouting');
+    const copyItem = page.getByRole('menuitem', { name: 'Copy this board…' });
+    await openMore(page);
+    await expect(copyItem).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => localStorage.setItem('viewed_season_v1', 's_2026'));
+    await page.reload();
+    await settle();
+    await openMore(page);
+    await expect(page.getByRole('menuitem', { name: /Export Board CSV/ })).toBeVisible();
+    await expect(copyItem).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'New Board…' })).toHaveCount(0);
 });

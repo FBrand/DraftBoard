@@ -53,7 +53,6 @@ vi.mock('../../src/data/backend', async () => {
         },
         identity: () => fake.who,
         isExpert: () => !!fake.who,
-        newAuthorId: () => fake.who,
     };
     return {
         BACKENDS: ['firebase'],

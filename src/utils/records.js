@@ -85,6 +85,10 @@ const now = items => repository.commitNow(items).catch((err) => {
     throw Object.assign(new Error(why), { code: err.code, unanswered: err.unanswered });
 });
 
+/** A new board and its entries: together, or nothing is written. A visitor's stays in their browser. */
+export const createFilled = (board, entries) => (repository.isExpert()
+    ? now([board, ...entries]) : repository.commitMany([board, ...entries]));
+
 /** The label on an author whose access was taken or given back. Nothing decides by it. */
 const label = (authorId, deactivated) => (authorId ? [item(AUTHORS, authorFields, authorId, { deactivated })] : []);
 

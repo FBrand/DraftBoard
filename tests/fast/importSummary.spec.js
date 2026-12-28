@@ -22,6 +22,7 @@ test('scouting: creating a board from a CSV reviews every row before writing', a
     await page.locator('button').filter({ hasText: /^More/ }).first().click();
     await page.locator('[role="menuitem"], .app-menu-item').filter({ hasText: /New Board/i }).first().click();
     await page.locator('.modal-overlay input.text-input, [role="dialog"] input').first().fill('Summary Test');
+    await page.getByLabel('Start From').selectOption('csv');
     await page.locator('.modal-overlay input[type="file"], [role="dialog"] input[type="file"]')
         .first().setInputFiles({ name: 'board.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await page.locator('button').filter({ hasText: /^Create Board$/ }).first().click();

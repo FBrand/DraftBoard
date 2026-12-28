@@ -258,13 +258,11 @@ function App() {
    * The guarded "new consensus" action — a shared (author-less) board, made
    * through the same createBoard() every other board uses, but only offered
    * (see isExpertNow && !hasSharedBoard() on the menu item below) and only
-   * attempted while none already exists for the season. CreateBoardModal's
-   * own blank-author field stays available for other legitimately shared
-   * boards; this is specifically the guarded, single-purpose version.
+   * attempted while none already exists for the season. This is the only way to make one.
    */
   const handleCreateConsensus = async () => {
     if (hasSharedBoard()) return;
-    const board = await createBoard({ label: 'Consensus', authorName: '' });
+    const board = await createBoard({ label: 'Consensus' }).catch(err => setToast({ message: err.message, tone: 'error' }));
     if (!board) return;
     invalidateBoards();
     setSeasonEpoch(n => n + 1);

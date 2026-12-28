@@ -226,6 +226,23 @@ export function writeEntries(boardId, entries) {
 
 const boardStamp = boardId => item(BOARDS, boardFields, boardId, { entriesStampedAt: Date.now() });
 
+// What a board can say of a player. An entry without any of it is only his being there.
+const SAYS = ['round', 'tag', 'isFavorite', 'athleticMatrixTotal', 'athleticMatrixPosition'].map(f => entryFields.map[f]);
+const says = ([id, doc]) => SAYS.some(f => !!doc[f])
+    || (!!doc[entryFields.map.position] && doc[entryFields.map.position] !== byId(canonicalId(id))?.position);
+
+/** What a board says, as stored, for a board that starts from it. */
+export const saidOn = boardId => Object.fromEntries(onBoard(boardId).filter(says));
+
+/** Entries as a screen holds them, as they are stored for a new board. */
+export const asStored = entries => Object.fromEntries(entries
+    .map(entry => [entry.playerId, filed(withoutNulls(entry))])
+    .filter(says));
+
+/** The writes that put these entries on a board. */
+export const entryItems = (boardId, docs) => Object.entries(docs)
+    .map(([id, doc]) => ({ collection: entriesPath(boardId), id, doc }));
+
 const ENTRY_KEYS = new Set(Object.values(entryFields.map));
 
 /** Entries as stored, from a file: written as a save writes them, the board told. */
