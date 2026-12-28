@@ -603,7 +603,9 @@ Two things will lose it, and they are worth knowing before a show:
 incognito window throws it away when you close the window. Don't build a board
 in one.
 
-**A browser can delete it on its own.** **Manage → Backup** says whether yours
+**A browser can delete it on its own.** This is about work kept in the browser.
+Signed in as an expert, your work is in the database; only your own draft, your
+view settings and changes not sent yet are in the browser. **Manage → Backup** says whether yours
 has agreed not to, and lets you ask where it has not (Firefox asks you). Safari
 may delete it after 7 days of use without a visit, whatever it answered.
 

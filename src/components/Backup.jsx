@@ -54,7 +54,16 @@ const PROMISE = {
     unsupported: 'This browser cannot promise to keep this data. A backup is your copy.',
 };
 
+// For somebody signed in "this" is only what has not gone to the database.
+const PROMISE_IN_DATABASE = {
+    granted: 'The browser has agreed not to delete that by itself.',
+    open: 'The browser may delete that.',
+    refused: 'The browser may delete that. The browser said no.',
+    unsupported: 'This browser cannot promise to keep that.',
+};
+
 export function BackupDialog({ onDownload, onClose }) {
+    const database = inDatabase();
     const [kept, setKept] = useState(null);
     const [{ at }, setState] = useState(() => backupState());
     useEffect(() => { keptByBrowser().then(setKept); }, []);
@@ -70,7 +79,8 @@ export function BackupDialog({ onDownload, onClose }) {
                 </div>
                 <div className="backup-body">
                     {!canBackUp() && <div role="alert">{NO_BACKUP}</div>}
-                    {kept && <div>{PROMISE[kept]}</div>}
+                    {database && <div>Your boards, roster, free agency and remarks are saved in the database. Only in this browser: your own draft, your view settings and changes not sent yet.</div>}
+                    {kept && <div>{(database ? PROMISE_IN_DATABASE : PROMISE)[kept]}</div>}
                     {(kept === 'open' || kept === 'refused') && (
                         <div>
                             <button type="button" className="action-pill" onClick={() => askToKeep().then(setKept)}>
@@ -79,11 +89,11 @@ export function BackupDialog({ onDownload, onClose }) {
                         </div>
                     )}
                     <div>{at ? `Last download started ${day(at)}. Check that the file is there.` : 'No backup downloaded from this browser yet.'}</div>
-                    {inDatabase() && <div>The file holds the data you can see, the e-mail addresses of invited experts among it. Other experts’ private boards are not in it: each backs up their own.</div>}
+                    {database && <div>The file holds the data you can see, the e-mail addresses of invited experts among it. Other experts’ private boards are not in it: each backs up their own.</div>}
                     <div className="backup-note">
-                        Clearing site data deletes everything, and on Safari so may 7 days of use without a visit.
-                        An app added to the home screen is spared that, but on an iPhone or iPad it starts empty:
-                        download a backup first and import it there.
+                        {database
+                            ? 'Clearing site data deletes only what is in this browser. On another device or in the home-screen app, sign in and your work is there; your own draft is not.'
+                            : 'Clearing site data deletes everything, and on Safari so may 7 days of use without a visit. An app added to the home screen is spared that, but on an iPhone or iPad it starts empty: download a backup first and import it there.'}
                     </div>
                 </div>
                 <div className="modal-actions">

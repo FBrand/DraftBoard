@@ -75,8 +75,6 @@ export function ownedKeys() {
  * Session is the only copy that survives the browser being wrong.
  */
 export function requestPersistentStorage() {
-    // Firefox asks the person, so there it waits for their click (askToKeep).
-    if (/firefox/i.test(globalThis.navigator?.userAgent ?? '')) return;
     askToKeep();
 }
 
