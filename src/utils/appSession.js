@@ -36,26 +36,12 @@ function identitiesIn(data) {
     return [...found];
 }
 
-/**
- * How a file is taken by whoever is here: `rename`, an identity in it that
- * becomes theirs; `own`, whether the work of its own is taken at all.
- *
- * An expert takes only their own: their next edit would publish somebody
- * else's. A visitor takes a file's work as theirs.
- *
- * Unsent writes are taken by nobody: they are sent with the rights of whoever
- * imports, and nothing shows who wrote a file.
- */
-export function takenFrom(parsed) {
+/** The identity in a file that becomes that of whoever imports it, as a pair; null where none does. */
+function renaming(parsed) {
     const me = repository.identity();
     const ids = identitiesIn(parsed.data);
     const owner = parsed.owner?.id ?? (ids.length === 1 ? ids[0] : null);
-    const mine = !!owner && owner === me;
-    if (repository.isExpert()) {
-        // A file from before owners were written, holding nothing that names one, is nobody else's to publish either.
-        return { rename: null, own: mine };
-    }
-    return { rename: owner && me && !mine ? [owner, me] : null, own: true };
+    return owner && me && owner !== me ? [owner, me] : null;
 }
 
 /** Whose file this is cannot be judged yet. */
@@ -85,7 +71,7 @@ export function leftOut(text) {
     }
     const has = test => Object.keys(parsed.data).some(test);
     const said = [
-        !takenFrom(parsed).own && has(k => OWN.test(k)) && 'The file does not say it is from this account, so its own changes are not taken; what you have stays.',
+        repository.isExpert() && has(k => OWN.test(k) || DRAFT.test(k)) && 'This is an older file: as an expert, only its settings are taken from it. What you have stays.',
         has(k => k === QUEUE) && 'Changes it holds that were never sent to the database are not taken.',
     ].filter(Boolean);
     return said.join(' ') || null;
@@ -187,10 +173,13 @@ export async function importSession(text, { useData = false, choices, correct = 
     if (unready()) throw new Error(`${unready()} Nothing was changed.`);
 
     // The file replaces what is held, so that a stage it does not mention does
-    // not linger — for the parts it is taken for: what it may not bring leaves
-    // what is here alone. All of it in one write: the database takes all or none.
-    const { rename, own } = takenFrom(parsed);
-    const taken = ([area]) => (area === 'mine' ? own : area !== 'queue');
+    // not linger. All of it in one write: the database takes all or none.
+    // An expert takes no work from such a file, as nothing shows who wrote it and
+    // their next edit would publish it. Unsent writes are taken by nobody: they
+    // are sent with the rights of whoever imports.
+    const expert = repository.isExpert();
+    const rename = expert ? null : renaming(parsed);
+    const taken = ([area]) => !expert && area !== 'queue';
     const before = device.records().filter(isData).filter(r => taken(r.key));
     const puts = new Map(toWrite.filter(([k]) => OWN.test(k) || DRAFT.test(k) || k === QUEUE)
         .flatMap(([k, v]) => recordsOf(k, JSON.parse(v)))

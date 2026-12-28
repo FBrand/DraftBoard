@@ -115,19 +115,23 @@ describe('a file from another browser', () => {
 
         expect(holds('mine').map(r => r.key[2])).toEqual(['held']);
         expect(holds('queue').map(r => r.key[2])).toEqual(['unsent']);
-        expect(device.get('draft', 's', '')).toEqual({ on: true });
+        expect(holds('draft')).toEqual([]);
     });
 
-    it.each([['says whose it is', f => f], ['is from before that', f => { const p = JSON.parse(f); delete p.owner; return JSON.stringify(p); }]])(
-        'brings an expert everything where it is their own and %s', async (_, asIs) => {
-            const file = asIs(await theirs(true));
-            who = 'them';
-            expert = true;
-            expect(leftOut(file)).toMatch(/never sent/);
-            await importSession(file);
-            expect(holds('mine')).toHaveLength(3);
-            expect(holds('queue')).toEqual([]);
-        });
+    it('brings an expert only the settings, also where the file names them as its owner', async () => {
+        localStorage.setItem('session_team_v1', 'KC');
+        const file = await theirs(true);
+        who = 'them';
+        expert = true;
+
+        expect(leftOut(file)).toMatch(/only its settings/);
+        await importSession(file);
+
+        expect(holds('mine')).toEqual([]);
+        expect(holds('draft')).toEqual([]);
+        expect(holds('queue')).toEqual([]);
+        expect(localStorage.getItem('session_team_v1')).toBe('KC');
+    });
 
     it('is refused, changing nothing, while access is not checked or nobody is named yet', async () => {
         const file = await theirs();

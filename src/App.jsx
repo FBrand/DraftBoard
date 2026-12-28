@@ -226,7 +226,8 @@ function App() {
     if (!file) return;
     const text = await file.text();
     if (oldFileOf(text)) { await openOldFile(file.name, text); return; }
-    const old = unidentified(text);
+    // No work is taken from such a file for an expert, so there is nobody to ask them about.
+    const old = isExpertNow ? null : unidentified(text);
     // An expert's work is in the database: a backup is restored into it, place by place.
     if (!old && isExpertNow) {
       if (await openRestore(text)) return;
