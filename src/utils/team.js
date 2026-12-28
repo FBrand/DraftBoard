@@ -2,7 +2,7 @@
 import { AUTHORS, patch } from './records';
 import { authorFields } from '../data/fieldNames';
 import { repository } from '../data/repository';
-import { getSessionTeam, setTeamSource } from './appSettings';
+import { chosenTeam, setTeamSource } from './appSettings';
 
 const record = () => {
     const mine = repository.isExpert() ? repository.get(AUTHORS, repository.identity()) : null;
@@ -12,9 +12,10 @@ const save = team => patch(AUTHORS, authorFields, repository.identity(), { team 
 
 setTeamSource({ record, save });
 
-/** Gives an expert a team of their own the first time: the browser's, else the show's. */
+/** Gives an expert a team of their own the first time there is one to copy. */
 export async function takeUpTeam() {
     await repository.ready('settings');
     const mine = record();
-    if (mine && !mine.team && repository.hasRead('settings')) await save(getSessionTeam());
+    const chosen = chosenTeam();
+    if (mine && !mine.team && chosen && repository.hasRead('settings')) await save(chosen);
 }

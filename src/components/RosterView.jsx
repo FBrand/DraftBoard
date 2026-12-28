@@ -4,7 +4,7 @@ import { mayPublish } from '../utils/roles';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
 import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
-import { applyRosterRows, reviewRosterRows, rosterNote, rowsFromChart } from '../utils/rosterImport';
+import { applyRosterRows, recordSigning, reviewRosterRows, rosterNote, rowsFromChart } from '../utils/rosterImport';
 import ImportModal from './ImportModal';
 import {
     loadState, saveState, defaultState, followState, followPath,
@@ -26,7 +26,6 @@ import OfficialBar from './OfficialBar';
 import { openMyCharts } from '../utils/openCharts';
 import { viewedSeason } from '../utils/seasons';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
-import { recordArrival } from '../utils/playerRegistry';
 import { getSessionTeam, signingClub } from '../utils/appSettings';
 import { authorById } from '../utils/people';
 import { canEdit } from '../utils/permissions';
@@ -183,7 +182,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             // the old one without keeping it lost where he came from: Diego
             // Pounds arrived from Baltimore and his card then showed no
             // previous team at all. An explicitly typed one still wins.
-            recordArrival(id, { team: signingClub() ? team : undefined, previousTeam, draftYear, draftRound });
+            recordSigning(id, { team, previousTeam, draftYear, draftRound });
         }
 
         // Computed outside setState: an updater is deferred to the render

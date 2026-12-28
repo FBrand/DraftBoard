@@ -176,6 +176,9 @@ export function setGlobalTeam(value) {
     writeSetting(TEAM_KEY, asTeam(value) || TEAM_CONFIG.abbreviation);
 }
 
+/** A team somebody really chose: this browser's, else the show's where one is set. Else ''. */
+export const chosenTeam = () => inBrowser() || asTeam(readShared(TEAM_KEY));
+
 /**
  * Whose offseason this is for the person here. Everyone on their roster plays for
  * them, everyone they draft on their own is drafted by them, and a free-agent
@@ -191,7 +194,8 @@ export function setSessionTeam(value) {
         if (!team) localStorage.removeItem(TEAM_KEY);
         else localStorage.setItem(TEAM_KEY, team);
     } catch { /* ignore */ }
-    if (expert.record()) expert.save(team || getGlobalTeam());
+    // Emptied, it follows the show's again.
+    if (expert.record()) expert.save(team || null);
     return getSessionTeam();
 }
 

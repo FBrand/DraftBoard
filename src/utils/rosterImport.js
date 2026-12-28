@@ -3,7 +3,8 @@
  * is where their players are created; nothing before it writes.
  */
 import { createRow, settleIds } from './reviewRow';
-import { byId, loadRegistry, setFactsMany } from './playerRegistry';
+import { byId, loadRegistry, recordArrival, setFactsMany } from './playerRegistry';
+import { signingClub } from './appSettings';
 import { placeRoster } from './rosterList';
 import { makeSlot } from './rosterState';
 import { parseAcquisition } from './draftPhase';
@@ -51,6 +52,12 @@ export function rowsFromChart({ positionConfig, depthChart, reserve = [] }) {
     ['P', 'K', 'LS'].forEach(id => add(depthChart[id]?.[0], id));
     reserve.forEach(slot => add(slot, '', 'ir'));
     return rows;
+}
+
+/** What signing somebody on one's own roster records on the player. */
+export function recordSigning(id, { team, previousTeam, draftYear, draftRound }) {
+    // His club, past and present, only where the roster's team is everybody's.
+    recordArrival(id, { ...(signingClub() ? { team, previousTeam } : {}), draftYear, draftRound });
 }
 
 /** A line without a spot stands where his position is called. */
