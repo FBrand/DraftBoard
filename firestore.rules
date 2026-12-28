@@ -533,6 +533,11 @@ service cloud.firestore {
       // An author is permanent. Deleting one would strand every evaluation
       // written in that voice and every board that names him.
       allow delete: if false;
+
+      // A draft somebody works on alone is theirs to read as well as to write.
+      match /drafts/{seasonId} {
+        allow read, write: if isExpert() && authorId == request.auth.uid;
+      }
     }
 
     // App-wide settings: position tables, positional value, the matrix link.

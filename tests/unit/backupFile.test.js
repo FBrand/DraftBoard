@@ -5,6 +5,7 @@ import { backupFile } from '../../src/utils/backupFile';
 import { backupCopy } from '../../src/data/backupCopy';
 import { backToLive, keepFileData, restorable } from '../../src/data/restored';
 import { importSession, leftOut } from '../../src/utils/appSession';
+import { readOwnDraft } from '../../src/data/ownDraft';
 
 let who = 'me', expert = false, real;
 beforeAll(() => {
@@ -47,6 +48,20 @@ describe('the backup file', () => {
         expect(file.settings.session_team_v1).toBe('KC');
         expect(file.missing).toEqual([]);
         expect(JSON.stringify(file)).not.toMatch(/mine:|db_own/);
+    });
+
+    it('takes an expert\x27s drafts from the database, and one only this browser has', async () => {
+        expert = true;
+        await repository.ready('authors/me/drafts');
+        await repository.set('authors/me/drafts', 's_1', { on: true, currentPick: 9 });
+        await device.put('draft', 's_1', '', { on: true, currentPick: 2 });
+        await device.put('draft', 's_2', '', { on: false });
+        // Considered for the database already, and since removed there.
+        await device.put('draft', 's_3', '', { on: false });
+        await device.put('draftTaken', 's_3', 'me', true);
+
+        expect(JSON.parse(await backupFile()).drafts)
+            .toEqual({ s_1: { on: true, currentPick: 9 }, s_2: { on: false } });
     });
 
     it('neither reads nor writes the saved copy while a file\x27s data is shown, and keeps its date', async () => {
@@ -104,7 +119,9 @@ describe('the backup file', () => {
         await importSession(file);
         expect(holds('mine')).toEqual({});
         expect(holds('restored')).toEqual({});
-        expect(holds('draft')).toEqual({ s_1: { on: true } });
+        // The expert's draft is the database's now; the browser's copy stays.
+        expect(readOwnDraft('s_1')).toMatchObject({ on: true });
+        expect(holds('draft')).toEqual({ s_1: { on: false } });
         expect(localStorage.getItem('session_team_v1')).toBe('KC');
     });
 

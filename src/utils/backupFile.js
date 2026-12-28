@@ -7,6 +7,7 @@ import { repository } from '../data/repository';
 import { readEverything } from '../data/everything';
 import { answers, backToLive, keepFileData, showingFile } from '../data/restored';
 import { isExpertNow } from '../data/sessionRecords';
+import { ownDrafts, ownDraftRead, restoreOwnDraft } from '../data/ownDraft';
 import { backupCopy } from '../data/backupCopy';
 import { ownedKeys, isSettingKey, writeSettings } from './appStorage';
 
@@ -49,9 +50,10 @@ async function published(here) {
 export async function backupFile({ here = false } = {}) {
     const { data, at = {}, missing } = await published(here);
     const read = Object.fromEntries(Object.keys(data).filter(p => at[p]).map(p => [p, new Date(at[p]).toISOString()]));
-    const own = {}, drafts = {};
+    const own = {};
+    const drafts = await ownDrafts({ read: !here });
+    if (!ownDraftRead()) missing.push('your own drafts');
     device.records('mine').forEach(({ key: [, path, id], doc }) => { (own[path] ??= {})[id] = doc; });
-    device.records('draft').forEach(({ key: [, season], doc }) => { drafts[season] = doc; });
     const settings = Object.fromEntries(ownedKeys().map(k => [k, localStorage.getItem(k)]));
     return JSON.stringify({
         format: 'draftboard-session',
@@ -109,13 +111,15 @@ export async function takeBackup(parsed, { useData = false, remote = repository.
     // Somebody else's draft and settings are not an expert's to take over.
     const theirs = expert && from !== me;
     const puts = [];
-    const gone = theirs ? [] : device.records('draft').map(({ key }) => ({ key, gone: true }));
+    const gone = expert ? [] : device.records('draft').map(({ key }) => ({ key, gone: true }));
     if (!expert) {
         gone.push(...device.records('mine').map(({ key }) => ({ key, gone: true })));
         Object.entries(rename(own)).forEach(([path, docs]) => Object.entries(docs)
             .forEach(([id, doc]) => puts.push({ key: ['mine', path, id], doc })));
     }
-    if (!theirs) Object.entries(drafts).forEach(([season, doc]) => puts.push({ key: ['draft', season, ''], doc }));
+    if (!expert) Object.entries(drafts).forEach(([season, doc]) => puts.push({ key: ['draft', season, ''], doc }));
+    // An expert's are in the database: the file's are put there, the others stay.
+    else if (!theirs) for (const [season, doc] of Object.entries(drafts)) await restoreOwnDraft(season, doc);
 
     const fromFile = !expert && Object.keys(data).length > 0 && (useData || !await answers(remote));
     const kept = new Set(puts.map(p => JSON.stringify(p.key)));

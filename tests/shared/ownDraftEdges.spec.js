@@ -51,3 +51,23 @@ test('whoever holds the lead leads after a reload, whatever they did alone befor
     await pick(page);
     await expect.poll(async () => (await doc(`draft_state/${season}`)).value.currentPick).toBe(2);
 });
+
+// X (L): stays until there is a backend with a sign-in and no database.
+test('an expert\'s own draft is there in a second browser, and two open pages keep both picks', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const email = 'two@example.com';
+    const { page: laptop, uid } = await open(browser, { email });
+    await alone(laptop);
+    await pick(laptop);
+    await expect(onTheClock(laptop)).toContainText('#2');
+    const stored = async () => (await doc(`authors/${uid}/drafts/${season}`))?.draftedPlayers?.map(p => p.pickNumber);
+    await expect.poll(stored).toEqual([1]);
+
+    const { page: tablet } = await open(browser, { email });
+    await expect(onTheClock(tablet)).toContainText('#2');
+    await pick(tablet);
+    await expect(onTheClock(laptop)).toContainText('#3', { timeout: 30_000 });
+    await pick(laptop);
+    await expect(onTheClock(tablet)).toContainText('#4', { timeout: 30_000 });
+    await expect.poll(stored).toEqual([1, 2, 3]);
+});
