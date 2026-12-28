@@ -801,6 +801,14 @@ service cloud.firestore {
         allow write: if boardExists(boardId) && ownsBoard(boardId) && boardOpen(boardId)
                      && (boardNow(boardId).a != null
                          || holdsRole(boardNow(boardId).get('s', ''), 'consensus'));
+        // With the board itself, in one write: a new board comes filled or not at all.
+        // Also for another expert, which leaves it held by nobody.
+        allow create: if isExpert() && !boardExists(boardId) && existsAfter(newBoard()) && comesWith(getAfter(newBoard()).data);
+        function newBoard() { return /databases/$(database)/documents/boards/$(boardId); }
+        function comesWith(b) {
+          return b.a != null && (b.o == null || b.o == request.auth.uid)
+              && (workingSeasonId() == null || workingSeasonId() == b.get('s', null));
+        }
       }
     }
 
