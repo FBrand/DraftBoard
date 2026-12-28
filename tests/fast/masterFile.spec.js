@@ -47,6 +47,9 @@ test('a file of the old app brings its work to this one', async ({ page }) => {
     await page.getByRole('button', { name: 'Replace everything' }).click();
     await page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
 
+    // Said where their tag went: not on the board they will look at first.
+    await expect(page.getByText('Your changes to Consensus are in a copy: Consensus (mine).')).toBeVisible({ timeout: 30_000 });
+
     await gotoTab(page, 'roster');
     await expect(page.locator('.roster-ir'), 'their chart').toContainText('Tyquan Thornton', { timeout: 30_000 });
 

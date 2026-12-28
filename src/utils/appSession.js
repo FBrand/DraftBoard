@@ -11,6 +11,7 @@ import { ownedKeys, isOwnedKey, isSettingKey, writeSettings } from './appStorage
 import { FILE_VERSION, renamed, takeBackup } from './backupFile';
 import { readLive } from '../data/everything';
 import { asCopies, fromOldLocal, isOldLocal } from './oldLocal';
+import { boardFields } from '../data/fieldNames';
 import { addToSeasons } from './seasonPlayers';
 import { removeFromSeasons } from './prospects';
 import { correctPlayers } from './oldBackup';
@@ -126,12 +127,19 @@ async function takeOldLocal(parsed, choices, { correct, drop }) {
     }
     const { taken, questions, added, removed, corrections, ...work } = turned;
     if (questions.length) throw new Error('The published players have changed meanwhile. Import the file again. Nothing was changed.');
-    await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...work, own: asCopies(work.own, published, me) });
+    const own = asCopies(work.own, published, me);
+    // They will look for their changes on the board they made them on.
+    const copied = Object.keys(own.boards ?? {}).filter(id => !work.own.boards?.[id]).map((id) => {
+        const { label } = boardFields.fat(own.boards[id]);
+        return `Your changes to ${label.replace(/ \(mine\)$/, '')} are in a copy: ${label}.`;
+    });
+    await takeBackup({ owner: { id: me }, exportedAt: parsed.exportedAt, ...work, own });
     await addToSeasons(added);
     if (drop) await removeFromSeasons(removed);
     const alike = correct ? await correctPlayers(corrections) : [];
     noteImported();
-    const said = alike.length ? `${taken} Not corrected, as two players would be alike: ${alike.join(', ')}.` : taken;
+    const said = [taken, ...copied, alike.length && `Not corrected, as two players would be alike: ${alike.join(', ')}.`]
+        .filter(Boolean).join(' ');
     return { restored: Object.keys(work.own), said };
 }
 
