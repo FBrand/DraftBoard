@@ -371,6 +371,37 @@ export function addRemark(ownerId, playerId, kind, text, seasonId) {
     return { id: String(n), ownerId, kind, text: body, seasonId: seasonId ?? null, createdAt: at };
 }
 
+// A reviewed row's lists, and the kind each holds.
+const ROW_LISTS = { strength: 'strengths', weakness: 'weaknesses', note: 'notes' };
+
+/** The players of these rows that something is said about. */
+export const saidAbout = rows => rows.filter(r => Object.values(ROW_LISTS).some(list => r[list]?.length)).map(r => r.id);
+
+/**
+ * What reviewed rows say about their players, as this person's remarks, one write
+ * for each player. What they have said about him already is not said again.
+ *
+ * @returns {Promise<boolean>} false when what is stored could not be read, so
+ *   nothing was written
+ */
+export async function addRemarks(ownerId, rows, seasonId) {
+    const ids = saidAbout(rows);
+    if (!ownerId || !ids.length) return true;
+    if (!await openEvaluations(ids)) return false;
+    rows.filter(r => ids.includes(r.id)).forEach((row) => {
+        const doc = structuredClone(docFor(row.id, ownerId));
+        const had = new Set(expand(ownerId, doc).map(r => `${r.kind}|${r.text}`));
+        let n = nextRemarkId(doc);
+        const at = Date.now();
+        const fresh = REMARK_KINDS.flatMap(kind => (row[ROW_LISTS[kind]] ?? [])
+            .map(text => ({ kind, text: String(text).trim() })))
+            .filter(({ kind, text }) => text && !had.has(`${kind}|${text}`) && !!had.add(`${kind}|${text}`));
+        fresh.forEach(({ kind, text }) => lineFor(doc, seasonId ?? null, kind).push({ n: n++, t: text, a: at }));
+        if (fresh.length) write(row.id, ownerId, doc);
+    });
+    return true;
+}
+
 /**
  * Corrects the wording. The season stamp is deliberately untouched: it records
  * when the remark was MADE, and fixing a typo doesn't move that.

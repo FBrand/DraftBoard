@@ -32,7 +32,7 @@ import { listSeasons, currentSeason, viewedSeason } from '../utils/seasons';
 import { followAdmins, followInvites, isAdminEmail, openPeople, signedInExperts } from '../utils/people';
 import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
-import { myVoice, remarksFor, addRemark, removeRemark, openEvaluations, remarkPaths, remarksRead } from '../utils/evaluations';
+import { myVoice, remarksFor, addRemark, addRemarks, saidAbout, removeRemark, openEvaluations, remarkPaths, remarksRead } from '../utils/evaluations';
 import { downloadText } from '../utils/download';
 import { readCsvFile } from '../utils/csvFile';
 import useStoreChanges from '../hooks/useStoreChanges';
@@ -283,9 +283,12 @@ export default function ScoutingView({ players }) {
     // Ranks are applied last, as moves against the ordering the earlier rows
     // produced, so a batch that ranks several players lands as one undo step
     // rather than one per player.
-    const handleAddProspects = (rows) => {
+    const handleAddProspects = async (rows) => {
         // Each row says who it is: a known player joins this season, anybody else is new.
         const known = rows.filter(r => r.playerId);
+        // Asked before anything is written: stored remarks must not be replaced by these.
+        const unread = 'Your remarks could not be read, so the ones here were not stored. Try again when online.';
+        if (!await openEvaluations(saidAbout(known.map(r => ({ ...r, id: r.playerId }))))) throw new Error(unread);
         restorePlayers(known.map(r => r.playerId));
         setHidden(hiddenPlayers());
         playerRegistry.fillBlanksMany(known.map(r => ({ id: r.playerId, position: r.position, school: r.school })));
@@ -318,10 +321,13 @@ export default function ScoutingView({ players }) {
         const entries = addPlayers(pendingBoard ? [] : boards[activeBoard].entries, rows.map((r, i) => ({ ...r, id: ids[i] })), pool);
 
         invalidatePools();
-        if (pendingBoard) return makeBoard({ ...pendingBoard, entries });
+        if (pendingBoard) await makeBoard({ ...pendingBoard, entries });
         // On a board that may not be changed the players only join the season.
-        if (!readOnly) commitBoard(entries);
-        return undefined;
+        else if (!readOnly) commitBoard(entries);
+        // Remarks are about the player, so they count wherever the rows went.
+        if (!await addRemarks(myVoice(), rows.map((r, i) => ({ ...r, id: ids[i] })), currentSeason()?.id ?? null)) {
+            setToast({ message: unread, tone: 'error' });
+        }
     };
 
     // Correcting a player's base data. Name, position and school together are
