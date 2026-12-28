@@ -59,15 +59,25 @@ describe('what a restore offers', () => {
         expect(offered['remarks:different']).toMatchObject({ count: 1, on: false });
     });
 
-    it('lists their own draft and settings apart, ticked only where the browser has none', async () => {
+    it('lists each own draft and the view settings apart, ticked where the browser has none', async () => {
         const parsed = file({}, { drafts: { s_1: { on: true } }, settings: { session_team_v1: 'KC' } });
-        expect((await places(parsed))['browser:missing']).toMatchObject({ on: true, count: 2 });
+        // A browser that has opened the app has view settings already; that says nothing about drafts.
+        localStorage.setItem('session_team_v1', 'LV');
+        const offered = await places(parsed);
+        expect(offered['draft:s_1:missing']).toMatchObject({ on: true, count: 1 });
+        expect(offered['browser:different']).toMatchObject({ on: false, count: 1 });
+
+        await device.put('draft', 's_2', '', { on: true });
+        await offered['draft:s_1:missing'].apply();
+        expect(device.get('draft', 's_1', '')).toMatchObject({ on: true });
+        expect(device.get('draft', 's_2', ''), 'another season\x27s draft is left alone').toEqual({ on: true });
+        expect(localStorage.getItem('session_team_v1')).toBe('LV');
+        await offered['browser:different'].apply();
+        expect(localStorage.getItem('session_team_v1')).toBe('KC');
+        expect(device.get('draft', 's_1', '')).toMatchObject({ on: true });
 
         await device.put('draft', 's_1', '', { on: false });
-        const there = await places(parsed);
-        expect(there['browser:different']).toMatchObject({ on: false });
-        expect(device.get('draft', 's_1', '')).toEqual({ on: false });
-
+        expect((await places(parsed))['draft:s_1:different']).toMatchObject({ on: false });
         expect(await places({ ...parsed, owner: { id: 'somebody' } })).toEqual({});
     });
 
@@ -199,6 +209,30 @@ describe('a restore by an expert', () => {
         await chart.apply();
         expect(repository.get('seasons/s_1/chart_access', `rosterState_${me()}`).v).toBe('private');
         expect(repository.get(rows, 'O-QB-0').l).toBe('QB');
+    });
+});
+
+describe('a season only the file has', () => {
+    const parsed = () => file({
+        seasons: { s_9: { y: 2029 } },
+        boards: { b_m: { g: 'mine', l: 'Mine', a: me(), o: me(), s: 's_9' } },
+        'boards/b_m/entries': { p_1: { r: 2 } },
+        [`seasons/s_9/charts/rosterState/scopes/${me()}/rows`]: { 'O-QB-0': { l: 'QB' } },
+    });
+
+    it('takes nothing of it from somebody who is no admin, and says an admin restores it first', async () => {
+        const { restorePlaces } = await import('../../src/utils/restore');
+        await repository.set('admins', 'a@x', null);
+        const offered = Object.values(await places(parsed()));
+        expect(offered.map(p => p.blocked)).toEqual(offered.map(() => '2029 is not in the database: an admin restores it first'));
+        expect(offered.length).toBe(2);
+        expect(await restorePlaces(offered)).toEqual({ done: [], failed: [], unanswered: [] });
+        expect(repository.get('boards', 'b_m')).toBeNull();
+    });
+
+    it('is nothing to an admin, who restores the season with it', async () => {
+        const offered = await places(parsed());
+        expect([offered['boards/b_m/entries:missing'].blocked, offered[`s_9/rosterState/${me()}:missing`].blocked]).toEqual([undefined, undefined]);
     });
 });
 

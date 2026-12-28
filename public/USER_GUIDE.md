@@ -64,14 +64,19 @@ lists each place that differs and you tick what to restore:
 - An **admin** also restores seasons, players, settings, the shared board, the
   official charts and other experts' missing boards. Those come back held by
   nobody, under their author's name, to be claimed.
-- Only the season you work in can be written; open an older one first.
+- Only the season you work in can be written; open an older one first. A season
+  the database lacks is an admin's to restore before anybody's work in it.
 - Nothing that the database holds beyond the file is deleted.
 
 **Files from the old app** that ran entirely in your browser can be imported too.
 What you had changed there becomes your own work. Signed out, the app says what
 it took; signed in as an expert, you get the list of places. Your changes to the
-shared board stay unticked, and only an admin can write them. Corrections you
-made to players there are not carried over.
+shared board stay unticked, and only an admin can write them. The app asks about
+every player it cannot match for certain. Corrections you made to players there,
+and players you had removed, are listed and unticked.
+
+An old app's file needs the published players to compare against. With an empty
+database, an admin first restores a newer backup file or runs the setup script.
 
 A session file from an older version may name players without saying which
 player is meant. Importing one first lists those names and asks who each is;

@@ -31,8 +31,9 @@ import { putRemarks } from './evaluations';
 import { amAdmin } from './people';
 import { workingSeason } from './seasons';
 import { device } from '../data/device';
-import { collections, takeBackup } from './backupFile';
-import { isSettingKey } from './appStorage';
+import { collections } from './backupFile';
+import { isSettingKey, writeSettings } from './appStorage';
+import { writeOwnDraft } from '../data/ownDraft';
 
 // Boards an admin created for somebody and has not yet let go.
 const HELD = 'restore_held_v1';
@@ -220,7 +221,8 @@ export async function restorePlan(parsed) {
     place('added', 'Players you had added to the class', 'missing', Object.values(added).flat().length,
         () => landed(['players'], () => addToSeasons(added)), unreadable(['players']));
     // A season only the file has: its boards and charts wait for it.
-    const unknownSeason = season => (parsed.oldLocal && data.seasons?.[season] && !live.seasons?.[season]
+    // For an admin restoring a new file, the season comes with the same list.
+    const unknownSeason = season => ((!admin || parsed.oldLocal) && data.seasons?.[season] && !live.seasons?.[season]
         ? `${year(season)} is not in the database: ${admin ? 'restore the season first' : 'an admin restores it first'}` : undefined);
 
     for (const [id, stored] of Object.entries(data.boards ?? {})) {
@@ -350,12 +352,18 @@ export async function restorePlan(parsed) {
     // Their own file also holds what only their browser had. Ticked only where this one has nothing of it.
     const drafts = Object.entries(parsed.drafts ?? {});
     const settings = Object.entries(parsed.settings ?? {}).filter(([k]) => isSettingKey(k));
-    if (parsed.owner?.id === me && (drafts.length || settings.length)) {
-        const otherDrafts = drafts.filter(([season, doc]) => !equal(device.get('draft', season, ''), doc));
-        const otherSettings = settings.filter(([k, v]) => localStorage.getItem(k) !== v);
-        const there = otherDrafts.some(([season]) => device.get('draft', season, '')) || otherSettings.some(([k]) => localStorage.getItem(k) !== null);
-        place('browser', 'Your own draft and settings in this browser', there ? 'different' : 'missing', otherDrafts.length + otherSettings.length,
-            () => takeBackup(parsed));
+    if (parsed.owner?.id === me) {
+        // Each by itself: any browser that has opened the app has view settings.
+        drafts.filter(([season, doc]) => !equal(device.get('draft', season, ''), doc)).forEach(([season, doc]) => {
+            place(`draft:${season}`, `Your own draft of ${year(season)} in this browser`, device.get('draft', season, '') ? 'different' : 'missing', 1,
+                async () => {
+                    await writeOwnDraft(season, doc);
+                    if (device.problem()) throw new Error('could not be stored (is the browser full?)');
+                });
+        });
+        const other = settings.filter(([k, v]) => typeof v === 'string' && localStorage.getItem(k) !== v);
+        place('browser', 'View settings of this browser', other.some(([k]) => localStorage.getItem(k) !== null) ? 'different' : 'missing', other.length,
+            () => writeSettings(other));
     }
     return places;
 }
