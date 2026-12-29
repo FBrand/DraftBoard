@@ -26,6 +26,6 @@ for (const email of ['around@example.com']) {
         expect(await everything()).toEqual(before);
         const kept = await inStore(page, () => JSON.parse(localStorage.getItem('db_own_firebase_v1') ?? '{}'));
         expect(Object.keys(kept.mine ?? {}), 'kept as this person\'s own').toEqual([]);
-        expect(kept.unsent ?? []).toEqual([]);
+        expect(await inStore(page, () => JSON.parse(localStorage.getItem('pending_writes_v1') ?? '[]')), 'still to be sent').toEqual([]);
     });
 }
