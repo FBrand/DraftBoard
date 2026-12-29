@@ -24,7 +24,7 @@ test('signing out with a refused change asks first, and the next expert sees not
     const asked = page.locator('.modal-content', { hasText: 'Sign out with unsaved changes?' });
     await expect(asked).toContainText('1 change has not reached the database');
     await asked.getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.locator('.session-user-name')).toHaveText(MINE);
+    await expect(page.locator('.session-user-name')).toHaveText(MINE.split('@')[0]);
 
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.evaluate(() => { window.__same = true; });
@@ -34,7 +34,7 @@ test('signing out with a refused change asks first, and the next expert sees not
     await expect(bar).toHaveCount(0);
 
     await signIn(page, 'lead@example.com');
-    await expect(page.locator('.session-user-name')).toHaveText('lead@example.com');
+    await expect(page.locator('.session-user-name')).toHaveText('lead');
     await openHim(page);
     await expect(bar).toHaveCount(0);
     await expect(page.getByText('Refused remark')).toHaveCount(0);

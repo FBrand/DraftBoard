@@ -43,7 +43,7 @@ export default function OfficialBar({
     const [asking, setAsking] = useState(null);   // 'publish' | 'adopt' | null
 
     const when = stamp?.at ? new Date(stamp.at).toLocaleString() : null;
-    const who = stampName ?? stamp?.by ?? null;
+    const who = stampName;
 
     return (
         <div className="official-bar">

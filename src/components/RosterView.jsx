@@ -26,7 +26,8 @@ import { openMyCharts } from '../utils/openCharts';
 import { viewedSeason } from '../utils/seasons';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
 import { getSessionTeam } from '../utils/appSettings';
-import { authorById } from '../utils/people';
+import { voiceName } from '../utils/people';
+import { AUTHOR_NAMES } from '../utils/records';
 import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
 import { TEAM_CONFIG } from '../constants';
@@ -59,7 +60,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     const [toast, setToast] = useState(null); // { message, tone }
     // The official bar and the publish button read the store while drawing, and
     // publishing follows whoever maintains the chart.
-    useStoreChanges([MAINTAINERS, ...chartPaths()]);
+    useStoreChanges([MAINTAINERS, AUTHOR_NAMES, ...chartPaths()]);
     // Stable identity: Toast's auto-dismiss timer keys off this, so an inline
     // arrow would restart the countdown on every render.
     const dismissToast = useCallback(() => setToast(null), []);
@@ -391,7 +392,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 isOwn={isOwn()}
                 official={!!loadOfficial()}
                 stamp={officialStamp()}
-                stampName={authorById(officialStamp()?.by)?.name ?? null}
+                stampName={voiceName(officialStamp()?.by)}
                 canPublish={!locked && canPublish() && mayPublish(viewedSeason()?.id, 'rosterState')}
                 readOnly={locked}
                 onPublish={handlePublish}

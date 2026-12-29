@@ -42,6 +42,9 @@ work are never touched. Each screen's More menu has the same for its own stage.
 **More → Delete this board** removes one of your boards, ranking and tags, after
 asking.
 
+**Manage → Your Name** (experts) sets what others see you called: your first name
+until you say otherwise. A board made for you in a new season is called by it.
+
 **Manage → Discard my changes** throws away everything this browser keeps of its
 own, after asking. What is published stays, and is what you see again.
 

@@ -163,10 +163,23 @@ export const makeAdmin = (email, admin, by) => now([admin
     ? { collection: ADMINS, id: email, doc: { addedBy: by, addedAt: new Date().toISOString() }, ifAbsent: true }
     : { collection: ADMINS, id: email, doc: null }]);
 
-/** At sign-in: the name anybody may read, and the author record where there is none yet. */
-export const signInAuthor = (id, record) => now([
-    { collection: AUTHOR_NAMES, id, doc: { n: record.name } },
-    { collection: AUTHORS, id, doc: authorFields.lean(record), ifAbsent: true },
+/**
+ * At sign-in, what is not stored yet or differs: the name anybody may read, and
+ * the author record or its name. `held` and `published`: what is stored now.
+ */
+export const signInAuthor = (id, record, { held, published } = {}) => {
+    const items = [
+        published !== record.name && { collection: AUTHOR_NAMES, id, doc: { n: record.name } },
+        !held && { collection: AUTHORS, id, doc: authorFields.lean(record), ifAbsent: true },
+        held && held.name !== record.name && item(AUTHORS, authorFields, id, { name: record.name }),
+    ].filter(Boolean);
+    return items.length ? now(items) : Promise.resolve();
+};
+
+/** The name somebody gave themselves, in both places. Not queued: it could be sent later over a newer one. */
+export const setName = (id, name) => now([
+    { collection: AUTHOR_NAMES, id, doc: { n: name } },
+    item(AUTHORS, authorFields, id, { name, nameChosen: true }),
 ]);
 
 // `f`: the file a seeded board was filled from.

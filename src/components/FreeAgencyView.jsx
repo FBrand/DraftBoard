@@ -21,7 +21,8 @@ import ViewedChart from './ViewedChart';
 import { TextPromptDialog } from './Dialogs';
 import Menu from './Menu';
 import OfficialBar from './OfficialBar';
-import { authorById } from '../utils/people';
+import { voiceName } from '../utils/people';
+import { AUTHOR_NAMES } from '../utils/records';
 import { canEdit } from '../utils/permissions';
 import { canPublish } from '../utils/officialVersion';
 import useUndoableState from '../hooks/useUndoableState';
@@ -49,7 +50,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
 
     // The official bar and the publish button read the store while drawing, and
     // publishing follows whoever maintains the chart.
-    useStoreChanges([MAINTAINERS, ...faState.paths()]);
+    useStoreChanges([MAINTAINERS, AUTHOR_NAMES, ...faState.paths()]);
     const [officialNote, setOfficialNote] = useState(null);
     const [toast, setToast] = useState(null);
     const dismissToast = useCallback(() => setToast(null), []);
@@ -290,7 +291,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 isOwn={faState.isOwn()}
                 official={!!faState.loadOfficial()}
                 stamp={faState.officialStamp()}
-                stampName={authorById(faState.officialStamp()?.by)?.name ?? null}
+                stampName={voiceName(faState.officialStamp()?.by)}
                 canPublish={!locked && canPublish() && mayPublish(viewedSeason()?.id, 'fa_state_v1')}
                 readOnly={locked}
                 onPublish={() => {

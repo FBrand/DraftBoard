@@ -207,4 +207,6 @@ export const authorFields = renamer({
     viewed: 'v',
     // And whose offseason theirs is.
     team: 't',
+    // The name is one they gave themselves.
+    nameChosen: 'k',
 }, 'author');

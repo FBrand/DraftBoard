@@ -2,6 +2,9 @@ import React from 'react';
 import { onAuthChange, signInExpert, signOutExpert, recheckAccess } from '../utils/auth';
 import { canSignIn } from '../utils/session';
 import { syncState } from '../utils/sync';
+import { voiceName } from '../utils/people';
+import { AUTHOR_NAMES } from '../utils/records';
+import useStoreChanges from '../hooks/useStoreChanges';
 import { ConfirmDialog } from './Dialogs';
 
 const unsaved = () => { const s = syncState(); return (s.pending ?? 0) + (s.refused ?? 0); };
@@ -35,6 +38,7 @@ export default function SessionUser() {
     // Subscribed even on a local build — the hook is free and calling hooks
     // conditionally is not allowed. The render below is what goes quiet.
     React.useEffect(() => onAuthChange(setUser), []);
+    useStoreChanges([AUTHOR_NAMES]);
 
     if (!canSignIn()) return null;
 
@@ -75,7 +79,7 @@ export default function SessionUser() {
     if (expert) {
         return (
             <span className="session-user">
-                <span className="session-user-name" title={user.email ?? user.name}>{user.name}</span>
+                <span className="session-user-name" title={user.email ?? user.name}>{voiceName(user.id) ?? user.name}</span>
                 <button
                     type="button"
                     className="view-tab"

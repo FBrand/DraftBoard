@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import DataProblems from '../components/DataProblems';
-import { ConfirmDialog } from '../components/Dialogs';
+import { ConfirmDialog, TextPromptDialog } from '../components/Dialogs';
 import ManageExpertsModal from '../components/ManageExpertsModal';
 import ResetDialog from '../components/ResetDialog';
 import SeasonModal from '../components/SeasonModal';
 import { wipeAppData } from '../utils/appInit';
 import { createBoard, hasSharedBoard } from '../utils/boardRegistry';
+import { NAME_LENGTH, renameAuthor, voiceName } from '../utils/people';
+import { getCurrentUser } from '../utils/permissions';
 import { currentSeason, viewedSeason } from '../utils/seasons';
 import { invalidateBoards } from './useBoardRankings';
 
@@ -39,7 +41,23 @@ export default function useManageMenu({ isExpertNow, report, onBackup, onChanged
     onChanged();
   };
 
+  const [naming, setNaming] = useState(false);
+  const [nameError, setNameError] = useState(null);
+  const closeName = () => { setNaming(false); setNameError(null); };
+  const saveName = async (name) => {
+    setNameError(null);
+    try {
+      if (!await renameAuthor(getCurrentUser()?.id, name)) throw new Error('Your profile is not there yet. Reload and try again.');
+      closeName();
+    } catch (err) {
+      setNameError(err.message);
+    }
+  };
+
   const items = [
+    isExpertNow
+      ? { label: 'Your Name…', onClick: () => setNaming(true), title: 'What others see you called' }
+      : null,
     isExpertNow
       ? { label: 'Manage Experts…', onClick: () => setExpertsModalOpen(true), title: 'View and add authorized experts' }
       : null,
@@ -76,6 +94,11 @@ export default function useManageMenu({ isExpertNow, report, onBackup, onChanged
       />
 
       {report && <DataProblems report={report} isOpen={problemsOpen} onClose={() => setProblemsOpen(false)} />}
+
+      {naming && (
+        <TextPromptDialog title="Your name" submitLabel="Save" initialValue={voiceName(getCurrentUser()?.id) ?? ''}
+          maxLength={NAME_LENGTH} error={nameError} onSubmit={saveName} onCancel={closeName} />
+      )}
 
       <ManageExpertsModal
         isOpen={expertsModalOpen}

@@ -4,7 +4,9 @@ import Menu from './Menu';
 import { draftLead, iAmLead, claimLead, releaseLead, leadPending, hasOwnDraft } from '../utils/roles';
 import { canSignIn, myId } from '../utils/session';
 import { isExpert } from '../utils/permissions';
-import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/people';
+import { followAdmins, followInvites, isAdminEmail, ownerRevokedLocally, voiceName } from '../utils/people';
+import { AUTHOR_NAMES } from '../utils/records';
+import useStoreChanges from '../hooks/useStoreChanges';
 import { viewedSeason } from '../utils/seasons';
 import { currentUser } from '../utils/auth';
 
@@ -32,13 +34,13 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     const [, setHeard] = useState(0);
     const [releasing, setReleasing] = useState(false);
     const [restarting, setRestarting] = useState(false);
+    useStoreChanges([AUTHOR_NAMES]);
     useEffect(() => (othersLead ? followInvites(() => setHeard(n => n + 1)) : undefined), [othersLead]);
     useEffect(() => (othersLead ? followAdmins(() => setHeard(n => n + 1)) : undefined), [othersLead]);
 
     if (!seasonId) return <Menu items={items} />;
 
-    // A name where the holder has an author record, the raw id otherwise.
-    const holderName = holder ? (authorById(holder)?.name ?? holder) : null;
+    const holderName = holder ? (voiceName(holder) ?? 'An expert') : null;
     const act = fn => () => { fn(seasonId, () => onChange?.()); onChange?.(); };
     const release = { label: 'Release lead', onClick: act(releaseLead), title: 'Your picks stay; whoever claims it next continues from there.' };
     const claim = { label: 'Claim the lead', onClick: act(claimLead), title: 'Your picks reach everybody; nobody else\'s do.' };

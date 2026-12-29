@@ -85,6 +85,8 @@ test('an old copy of the own draft in the browser cannot be picked on before the
     await expect.poll(async () => (await doc(stored))?.currentPick).toBe(2);
     // Drafted on elsewhere since: the browser's copy is the old one now.
     await patch(stored, { currentPick: 5 });
+    // Something for the sign-in to write: it writes only what differs.
+    await patch(`author_names/${uid}`, { n: 'Stale' });
 
     // The sign-inx27s own write is held back before it starts: until it answers, the check has not ended.
     let held = 0, release;

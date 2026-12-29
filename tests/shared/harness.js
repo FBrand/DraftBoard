@@ -19,7 +19,7 @@ export { expect };
 export async function loaded(page, email) {
     await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
     await expect(page.locator('.loading')).toHaveCount(0, { timeout: 60_000 });
-    if (email) await expect(page.locator('.session-user-name')).toHaveText(email, { timeout: 60_000 });
+    if (email) await expect(page.locator('.session-user-name')).toHaveText(email.split('@')[0], { timeout: 60_000 });
 }
 
 /**

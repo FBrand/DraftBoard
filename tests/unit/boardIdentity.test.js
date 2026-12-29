@@ -90,9 +90,9 @@ describe('renaming', () => {
         expect(boardById(board.id).label).toBe(board.label);
     });
 
-    it('renames the analyst without touching his boards', () => {
+    it('renames the analyst without touching his boards', async () => {
         const board = allBoards().find(b => b.authorId);
-        expect(renameAuthor(board.authorId, 'Somebody Else')).toBe(true);
+        expect(await renameAuthor(board.authorId, 'Somebody Else')).toBe(true);
         expect(authorOf(boardById(board.id)).name).toBe('Somebody Else');
         expect(boardById(board.id).label).toBe(board.label);
     });

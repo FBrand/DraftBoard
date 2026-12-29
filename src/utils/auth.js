@@ -46,6 +46,8 @@ import { repository } from '../data/repository';
 import { visitorId } from '../data/csv/visitor';
 import { adoptWork } from '../data/adoptWork';
 import { invitePerson, makeAdmin, revokePerson, signInAuthor } from './records';
+import { defaultName } from './people';
+import { authorFields } from '../data/fieldNames';
 
 let auth = null;
 let current = null;
@@ -113,7 +115,7 @@ function shape(user, isAllowed = false, unconfirmed = false) {
         : (user.providerData?.[0]?.providerId ?? 'unknown');
     return {
         id: user.uid,
-        name: user.displayName || user.email || 'Signed in',
+        name: user.isAnonymous ? 'Signed in' : defaultName(user),
         email: user.email ?? null,
         provider,
         isAnonymous: !!user.isAnonymous,
@@ -173,26 +175,26 @@ export async function isEmailInvited(email) {
  * author would require being an expert, and being an expert would require
  * an author.
  *
- * Never overwrites an existing record. A second sign-in is not a rename, and
- * a returning expert's own name is his to change, not this function's to
- * reset from whatever Google currently reports.
+ * A name somebody gave themselves is never touched. Until then it is the
+ * default, also where an earlier version stored something else.
  */
 async function ensureAuthorRecord(user) {
     const { db, doc, getDoc } = await store();
-    const name = user.displayName || user.email || 'Expert';
-    const there = (await getDoc(doc(db, 'authors', user.uid))).exists();
+    const record = (await getDoc(doc(db, 'authors', user.uid))).data();
+    const held = record ? authorFields.fat(record) : null;
+    const published = (await getDoc(doc(db, 'author_names', user.uid))).data()?.n;
+    const name = held?.nameChosen ? held.name : defaultName(user);
     // A new expert starts in the season the show is in.
-    const show = there ? undefined : (await getDoc(doc(db, 'settings', 'show'))).data()?.s;
+    const show = held ? undefined : (await getDoc(doc(db, 'settings', 'show'))).data()?.s;
     try {
         // The NAME goes where anybody can read it: the author record carries this
-        // person's email and must not, but a player card says who remarked. Every
-        // time, because a display name changes and this is where the app notices.
+        // person's email and must not, but a player card says who remarked.
         await signInAuthor(user.uid, {
             name, email: lower(user.email), createdAt: new Date().toISOString(),
             ...(show ? { season: show } : {}),
-        });
+        }, { held, published });
     } catch (err) {
-        if (!there) throw err;
+        if (!held) throw err;
         console.warn('Could not publish the author name.', err?.code ?? err);
     }
 }

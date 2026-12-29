@@ -35,6 +35,15 @@ describe('a first sign-in', () => {
         expect(await stored('authors', 'new')).toMatchObject({ e: 'new@example.com', n: 'New' });
         expect(await stored('author_names', 'new')).toEqual({ n: 'New' });
     });
+
+    it('is followed by a name of their own, in both places', async () => {
+        await seed({ 'email2author/new@example.com': { invitedBy: 'x' } });
+        const app = await as('new');
+        await app.signInAuthor('new', { name: 'New', email: 'new@example.com', createdAt: 'now' });
+        await app.setName('new', 'Newer');
+        expect(await stored('authors', 'new')).toMatchObject({ e: 'new@example.com', n: 'Newer', k: true });
+        expect(await stored('author_names', 'new')).toEqual({ n: 'Newer' });
+    });
 });
 
 describe('an admin\x27s act without a connection', () => {

@@ -1,6 +1,5 @@
 /** The people: author records, published names, invites and admins. */
-import { ADMINS, AUTHORS, AUTHOR_NAMES, EMAIL2AUTHOR, allOf, oneOf, write } from './records';
-import { authorFields } from '../data/fieldNames';
+import { ADMINS, AUTHORS, AUTHOR_NAMES, EMAIL2AUTHOR, allOf, oneOf, setName } from './records';
 import { repository } from '../data/repository';
 
 /**
@@ -45,13 +44,18 @@ export function authorOf(board) {
     return board?.authorId ? oneOf(AUTHORS, 'author', board.authorId) : null;
 }
 
-export function renameAuthor(id, name) {
-    const author = oneOf(AUTHORS, 'author', id);
-    const next = String(name ?? '').trim();
-    if (!author || !next || next === author.name) return false;
-    write(AUTHORS, authorFields, { ...author, name: next });
+export async function renameAuthor(id, name) {
+    const next = String(name ?? '').trim().slice(0, NAME_LENGTH);
+    if (!next || !oneOf(AUTHORS, 'author', id)) return false;
+    await setName(id, next);
     return true;
 }
+
+export const NAME_LENGTH = 40;
+
+/** What an expert is called until they say: their first name, else what stands before the @. */
+export const defaultName = ({ displayName, email } = {}) =>
+    (String(displayName ?? '').trim().split(/\s+/)[0] || String(email ?? '').split('@')[0] || 'Expert').slice(0, NAME_LENGTH);
 
 /**
  * Loads the invite list into the cache, for deciding what to OFFER.

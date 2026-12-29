@@ -140,12 +140,12 @@ describe('a remark is not on the board entry', () => {
         expect(remarksFor(owner, 'p_mendoza')).toHaveLength(1);
     });
 
-    it('survives renaming the analyst, because it is keyed by his id', () => {
+    it('survives renaming the analyst, because it is keyed by his id', async () => {
         const board = personal();
         const owner = board.authorId;
         addRemark(owner, 'p_mendoza', 'note', 'Still here', currentSeason().id);
 
-        renameAuthor(board.authorId, 'A Different Person Entirely');
+        await renameAuthor(board.authorId, 'A Different Person Entirely');
 
         expect(authorOf(board).name).toBe('A Different Person Entirely');
         expect(remarksFor(owner, 'p_mendoza')).toHaveLength(1);
