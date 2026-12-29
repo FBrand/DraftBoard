@@ -38,6 +38,7 @@ export default function OfficialBar({
     onAdopt,
     onFill,
     displacedCount,
+    readOnly = false,
 }) {
     const [asking, setAsking] = useState(null);   // 'publish' | 'adopt' | null
 
@@ -52,7 +53,7 @@ export default function OfficialBar({
                     // plainly: the first edit forks a personal copy, and a
                     // screen that looked editable while showing official is how
                     // one analyst's change becomes everybody's.
-                    ? <>Showing the <strong>official</strong> {stageLabel} — your first change makes it yours</>
+                    ? <>Showing the <strong>official</strong> {stageLabel}{!readOnly && ' — your first change makes it yours'}</>
                     : <>Your own {stageLabel}</>}
                 {official && when
                     ? <span className="official-bar-stamp"> · official set {who ? `by ${who} ` : ''}{when}</span>
@@ -63,7 +64,7 @@ export default function OfficialBar({
             </span>
 
             <span className="official-bar-actions">
-                {official && isOwn ? (
+                {official && isOwn && !readOnly ? (
                     <>
                         <button type="button" className="action-pill" onClick={() => setAsking('adopt')}
                             title="Replace yours with the official version. Anybody it does not carry moves to the cut panel.">

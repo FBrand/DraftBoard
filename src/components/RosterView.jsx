@@ -273,6 +273,9 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         setToast(describeSync(result));
     };
 
+    // What the save refuses is not offered. Asked at each drawing: who is here can arrive late.
+    const locked = !canEdit({ kind: 'stage' });
+
     const { positionConfig, depthChart, reserve, cuts } = state;
     let oCount = 0, dCount = 0, psCount = 0, total = 0;
 
@@ -353,23 +356,27 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                             >+</button>
                         </div>
                     )}
-                    <button onClick={() => setIsSignModalOpen(true)} className="action-pill">+ Sign Player</button>
-                    <button
-                        onClick={history.undo}
-                        disabled={!history.canUndo}
-                        className="action-pill undo-pill"
-                        title="Undo the last change"
-                    >Undo</button>
+                    {!locked && (
+                        <>
+                            <button onClick={() => setIsSignModalOpen(true)} className="action-pill">+ Sign Player</button>
+                            <button
+                                onClick={history.undo}
+                                disabled={!history.canUndo}
+                                className="action-pill undo-pill"
+                                title="Undo the last change"
+                            >Undo</button>
+                        </>
+                    )}
                     <Menu items={[
                         // The load/import options that used to be a blocking
                         // "initialize roster" screen.
-                        { label: 'Sync from FA/Draft/UDFA', onClick: handleSyncFromStages, title: 'Fill empty slots from FA candidates, draft picks, and UDFA signings — never overwrites' },
-                        hasRosterSourceAdapter() && { label: 'Auto-Fetch Depth Chart', onClick: fetchChart },
-                        { label: 'Paste Depth Chart Source…', onClick: openPaste },
-                        { label: 'Import Roster CSV…', file: { accept: '.csv', onFile: chooseFile } },
+                        !locked && { label: 'Sync from FA/Draft/UDFA', onClick: handleSyncFromStages, title: 'Fill empty slots from FA candidates, draft picks, and UDFA signings — never overwrites' },
+                        !locked && hasRosterSourceAdapter() && { label: 'Auto-Fetch Depth Chart', onClick: fetchChart },
+                        !locked && { label: 'Paste Depth Chart Source…', onClick: openPaste },
+                        !locked && { label: 'Import Roster CSV…', file: { accept: '.csv', onFile: chooseFile } },
                         { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
                         { label: 'Export Roster CSV…', onClick: exportCsv },
-                        canEdit({ kind: 'stage' }) && isOwn()
+                        !locked && isOwn()
                             && { label: 'Reset Roster…', onClick: () => setShowResetConfirm(true), tone: 'danger' },
                     ]} />
                 </div>
@@ -385,7 +392,8 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 official={!!loadOfficial()}
                 stamp={officialStamp()}
                 stampName={authorById(officialStamp()?.by)?.name ?? null}
-                canPublish={canEdit({ kind: 'stage' }) && canPublish() && mayPublish(viewedSeason()?.id, 'rosterState')}
+                canPublish={!locked && canPublish() && mayPublish(viewedSeason()?.id, 'rosterState')}
+                readOnly={locked}
                 onPublish={handlePublish}
                 onAdopt={handleAdopt}
                 onFill={handleFill}
@@ -393,6 +401,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             />
 
             <DepthChartGrid
+                readOnly={locked}
                 positionConfig={positionConfig}
                 depthChart={depthChart}
                 reserve={reserve}

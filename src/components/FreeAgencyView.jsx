@@ -187,6 +187,9 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         setPendingImport(null);
     };
 
+    // What the save refuses is not offered. Asked at each drawing: who is here can arrive late.
+    const locked = !canEdit({ kind: 'stage' });
+
     return (
         <div className="roster-view">
             <div className="top-panel">
@@ -238,19 +241,23 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 )}
 
                 <div className="top-actions">
-                    <button onClick={() => setIsAddOpen(true)} className="action-pill">+ Add Candidate</button>
-                    <button
-                        onClick={history.undo}
-                        disabled={!history.canUndo}
-                        className="action-pill undo-pill"
-                        title="Undo the last change"
-                    >Undo</button>
+                    {!locked && (
+                        <>
+                            <button onClick={() => setIsAddOpen(true)} className="action-pill">+ Add Candidate</button>
+                            <button
+                                onClick={history.undo}
+                                disabled={!history.canUndo}
+                                className="action-pill undo-pill"
+                                title="Undo the last change"
+                            >Undo</button>
+                        </>
+                    )}
                     <Menu items={[
-                        { label: 'Import Positions from Roster', onClick: handleSyncPositionsFromRoster, title: 'Adds any position row Roster has that FA doesn\'t' },
+                        !locked && { label: 'Import Positions from Roster', onClick: handleSyncPositionsFromRoster, title: 'Adds any position row Roster has that FA doesn\'t' },
                         { label: 'Export Candidates CSV…', onClick: handleExport },
-                        { label: 'Import Candidates CSV…', file: { accept: '.csv', onFile: handleImport } },
+                        !locked && { label: 'Import Candidates CSV…', file: { accept: '.csv', onFile: handleImport } },
                         { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
-                        canEdit({ kind: 'stage' }) && faState.isOwn()
+                        !locked && faState.isOwn()
                             && { label: 'Reset Free Agency…', tone: 'danger', onClick: () => setResetting(true) },
                     ]} />
                 </div>
@@ -284,7 +291,8 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 official={!!faState.loadOfficial()}
                 stamp={faState.officialStamp()}
                 stampName={authorById(faState.officialStamp()?.by)?.name ?? null}
-                canPublish={canEdit({ kind: 'stage' }) && canPublish() && mayPublish(viewedSeason()?.id, 'fa_state_v1')}
+                canPublish={!locked && canPublish() && mayPublish(viewedSeason()?.id, 'fa_state_v1')}
+                readOnly={locked}
                 onPublish={() => {
                     const ok = faState.publishOfficial(state);
                     setOfficialNote(ok ? 'This is now the official free agency board.' : 'Could not publish it.');
@@ -313,6 +321,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
             <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
 
             <DepthChartGrid
+                readOnly={locked}
                 showPracticeSquad={false}
                 positionConfig={state.positionConfig}
                 depthChart={state.depthChart}
