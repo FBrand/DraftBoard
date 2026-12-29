@@ -3,6 +3,7 @@ import MaintainerControl from './MaintainerControl';
 import { mayPublish } from '../utils/roles';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
+import useUrlParam from '../hooks/useUrlParam';
 import * as faState from '../utils/faState';
 import { viewedSeason } from '../utils/seasons';
 import { openMyCharts } from '../utils/openCharts';
@@ -46,6 +47,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     // phone it needs shrinking to be navigable. FA renders the identical
     // DepthChartGrid but was missing it.
     const isMobile = useIsMobile();
+    const [, setHelp] = useUrlParam('help', '');
     const [zoomLevel, setZoomLevel] = useState(1);
 
     // The official bar and the publish button read the store while drawing, and
@@ -260,6 +262,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                         { label: 'Download CSV Template', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
                         !locked && faState.isOwn()
                             && { label: 'Reset Free Agency', tone: 'danger', onClick: () => setResetting(true) },
+                        { label: 'Help', onClick: () => setHelp('fa') },
                     ]} />
                 </div>
             </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import useUrlParam from './useUrlParam';
 import ResetDialog from '../components/ResetDialog';
 import { TextPromptDialog, ConfirmDialog } from '../components/Dialogs';
 import { boardById, renameBoard, claimBoard, orphanBoard, deleteBoard, isOwnBoard } from '../utils/boardRegistry';
@@ -16,6 +17,7 @@ export default function useBoardMenu({ activeBoard, boards, readOnly, claimable,
     onRestoreAll, onExport, onNewBoard, onSettings, onChanged, onDeleted, onError }) {
     // The board asked about before it is deleted.
     const [doomed, setDoomed] = useState(null);
+    const [, setHelp] = useUrlParam('help', '');
     const [resetting, setResetting] = useState(false);
     const [renaming, setRenaming] = useState(null);
 
@@ -78,6 +80,7 @@ export default function useBoardMenu({ activeBoard, boards, readOnly, claimable,
             onClick: onRestoreAll,
             title: 'Bring back players removed from every board',
         }] : []),
+        { label: 'Help', onClick: () => setHelp('scouting') },
     ];
 
     const windows = (

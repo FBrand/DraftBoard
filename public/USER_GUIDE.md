@@ -1,514 +1,562 @@
-# DraftBoard — User Guide
-
-DraftBoard follows one NFL offseason from the end of a season to the day the
-roster gets cut to 53. It is built to be **shown**: the board is what your
-audience watches while you talk, so everything here is meant to be operated
-live without breaking your train of thought.
-
-Everything is saved as you go — close the tab, come back, and your work is where
-you left it. On the **shared** version experts sign in and publish; everybody
-else is a **viewer**, and whatever a viewer changes stays in their own browser.
-Where nobody can sign in, as in the version that reads its data from files,
-everybody is a viewer.
-
----
-
-## The five tabs
-
-The tabs across the top are the offseason in order. You can move between them
-freely and go back at any time; nothing locks.
-
-| Tab | What it is for |
-| --- | --- |
-| 💰 **Free Agency** | Who you have, where you're thin, and who you're considering |
-| 🔎 **Scouting** | Building your draft board — ranking, tiering, tagging |
-| 📋 **Draft Board** | The official draft: making picks, tracking the run |
-| 🪧 **UDFA** | Signing the players who went undrafted |
-| 🏈 **Roster** | The 53-man depth chart, practice squad and IR |
-
----
-
-## Starting a session
-
-Everything below lives in the **Manage** menu, at the top right. It used to be
-called Session; it holds the season stack too now, and a season outlasts any
-session.
-
-**Manage → Reset Season** puts your own work of the season back, stage by stage:
-free agency to the official one, the roster and the draft and the signings empty,
-your scouting boards replaced by one empty board. Tick what you want; a backup is
-offered first. Official work, shared boards, the official draft and other people's
-work are never touched. Each screen's More menu has the same for its own stage.
-**More → Delete this board** removes one of your boards, ranking and tags, after
-asking.
-
-**Manage → Your Name** (experts) sets what others see you called: your first name
-until you say otherwise. A board made for you in a new season is called by it.
-
-**Manage → Backup** holds both ways: **Download backup** and **Import backup**.
-A backup file has all the data you can see,
-your own changes over it, your drafts and your settings, though not which tab is
-open or focus mode. It is the same kind of
-file on every version, and **Import backup** reads it on any of them. The
-per-tab CSV exports are separate and narrower.
-
-- What an earlier export already read is not read again; after exporting, the
-  app says how old the oldest part is when it is more than a day old.
-- If something could not be read, the file and the app say so.
-- An expert's file holds the invited experts' e-mail addresses. It does not hold
-  other experts' private boards: each backs up their own.
-
-**Importing when you are not signed in:** the file's own changes become yours,
-also in a browser that lost everything. Its copy of the published data is left
-aside while the current data can be read. If it cannot, or you tick the box, the
-app shows the file's data instead and says so at the top, with **Back to live**.
-Nothing you do then is published.
-
-**Importing as an expert** puts published work back into the database. The app
-lists each place that differs and you tick what to restore:
-
-- What is **missing** is ticked. What is **different** is not: it has most likely
-  been changed since the file was made.
-- You restore your own boards, charts, remarks and draft. A board belongs to
-  whoever holds it now, whatever the file says.
-- An **admin** also restores seasons, players, settings, the shared board, the
-  official charts and other experts' missing boards. Those come back held by
-  nobody, under their author's name, to be claimed.
-- Only the season you work in can be written; open an older one first. A season
-  the database lacks is an admin's to restore before anybody's work in it.
-- Nothing that the database holds beyond the file is deleted.
-
-**Files from the old app** that ran entirely in your browser can be imported too.
-What you had changed there becomes your own work. Signed out, the app says what
-it took; signed in as an expert, you get the list of places. Your changes to the
-shared board stay unticked, and only an admin can write them. The app asks about
-every player it cannot match for certain. Corrections you made to players there,
-and players you had removed, are listed and unticked.
-
-An old app's file needs the published players to compare against. With an empty
-database, an admin first restores a newer backup file or runs the setup script.
-
-A session file from an older version may name players without saying which
-player is meant. Importing one first lists those names and asks who each is;
-nothing is replaced until you confirm, and a line you leave out is removed.
-
-**Manage → Seasons** is the season stack. One season is *current* and
-writable; the ones under it are kept and read-only, because a board is the
-record of where somebody had a player at the time and history does not get
-edited. Opening an old season shows it with a banner saying so — you can still
-add evaluations, because what you know about a player keeps growing after the
-board that ranked him is done.
-
-**Rolling over** starts a new year. Last season freezes and stays. The new one
-begins where an offseason begins: last season's roster becomes free agency's
-candidate pool, and the new roster keeps that roster's shape — its position
-rows and slot counts — and none of its players, because the 53 is what the
-offseason produces rather than what it starts from. Each expert moves on
-their own: you get an empty board, and the shared one is made if nobody has yet.
+<!--
+Each "# " heading is one help tab. The id in {#...} is for links and ?help=...
+A block from ":::name" to ":::" is shown to some readers only:
+viewer (not an expert), signin (signed out, where one can sign in), shared (where
+there is a sign-in), expert (admins included), admin. A tab with nothing to show is left out.
+-->
 
-The first expert into a season also creates its official boards, if the season
-left had an official roster: official free agency starts as that roster, and the
-official roster starts with the same position rows and nobody in them.
+# Basics {#basics}
 
-A viewer can start a season too. It is theirs, kept in their browser. Once the
-experts' season of that year exists, or the files bring it, the two are one
-season: what is published, with the viewer's own changes on top.
-
-**Rolling back** takes you to the previous season and asks first. Your roster
-and free agency for the season you leave are wiped, because they build on the
-earlier roster. Players and rankings stay. When the last expert leaves, the
-official roster and free agency and the draft picks are wiped too, and the
-season is hidden. For a viewer, rolling back removes only what is theirs: a
-season only they have goes entirely; from a published one their roster, free
-agency and draft go, and what they placed and tagged on boards stays.
-
-On the shared version the **show** is in one season: what the official draft runs in
-and the audience sees. Only an admin moves it (**Make it the show's**), and only
-an admin can roll back in a way that removes the show's season.
-
----
-
-## Is my work saved?
-
-Whether your work goes to a database or stays in this browser (see *Where your
-work is kept*), the app writes it to storage, and storage can refuse — a full disk is the usual reason.
-
-Most of the time there is nothing to see. When there is, a small marker appears
-next to the Manage menu:
-
-- **Saving…** — in passing, and not worth reading.
-- **N unsaved — retrying** — your changes are on screen and have not reached
-  storage. The app keeps trying, waiting a little longer each time.
-- **N unsaved — could not save** — it has stopped trying.
-- **Changes are not being kept** — this browser's storage will not take them.
-
-In either of the last two it offers **Try again** and **Save to a file**.
-"Save to a file" is the session export, and it is the one thing that does not
-need storage to be working. Take it.
-
-The file is a record of changes that have not reached the database: importing it
-does not send them.
-
-Your changes are not thrown away when a save fails, and they survive a reload —
-the app remembers what it still owes and picks up where it left off. But
-nothing leaves the machine until it is sent, so if the marker is red before a
-show, get it saved first.
-
----
-
-## Experts and admins
-
-On the shared version, **Manage → Manage Experts** lists who may publish. Some
-experts are **admins**: only they can invite or remove experts, make or unmake
-other admins, move the show to another season, and release the draft lead of
-somebody who is away. Nobody can remove themselves, so one admin always remains.
+DraftBoard follows one NFL offseason, from free agency to the final 53-man roster. Use it to follow a live show, or to build your own version.
 
-The **shared board**, the **official roster** and the **official free agency
-board** each have one **maintainer**. Only the maintainer changes the shared
-board or publishes that official version; everybody else reads it. An expert
-takes the role with **Maintain it** and gives it up with **Release**. An admin
-can release somebody who is away. While nobody holds a role, nothing is
-published under it. Where nobody can sign in there are no maintainers, and no
-**Make official**.
+## The five phases
 
-## 🔎 Scouting — building a board
-
-This is where most of the work happens. A **board** is one person's ranking of
-the class. The app ships with **Consensus** and one per analyst, and you can
-make more — they are genuinely different boards, not different views of one
-list. Switch between them with **BOARD** beside the title; past three boards the
-personal ones move into a dropdown so the bar stays readable.
-
-The screen reads left to right: your **ranking** in order, the same players
-**grouped**, the ones the grouping can't place, and the card for whoever is
-selected. On a phone you get the grouped list alone.
-
-### Reading the board
-
-**GROUP BY** arranges the same players three ways — by **position**, by
-**school**, or by **round**. It changes how they are laid out, never where
-they sit. Click a group header to collapse it.
-
-Each grouping leaves somebody out, and that is the point: grouped by school
-it's the players with no school recorded, by round the ones nobody has ranked,
-by position the ones nobody has labelled. They get their own **Unmatched**
-column, and each row says what it's missing — a worklist of gaps worth filling.
-
-### Ranking a player
-
-Every player sits in a **round** and a **tier** inside it (shown as `2.1`,
-`2.2`, and so on), and has a position within that tier. Three ways to move him:
-
-- **Drag him by the ⠿ handle** in the ranking column on the left.
-- **Type a total rank** on his card. This is a *move*, not a label: he takes
-  that slot and everyone between his old and new spot shifts by one. Two
-  players can never end up sharing a rank.
-- **Set his Round and Tier** on his card to re-tier him.
-
-**Total Rank** and **Position Rank** are counted off the board itself, so they
-can never disagree with where a card actually sits.
-
-The **board** buttons and the **group by** drop-down are at the top. **More → Rename Board**
-changes the name of the board on screen, and **Claim This Board** and **Release
-Ownership** are in the same menu.
-An expert is offered it for a board they may change; a viewer only for a board
-they made in their own browser. Links to it keep working.
-
-### Making or copying a board
-
-**More → New Board** takes a name and what to start from: empty, a CSV file or
-one of the season's boards. **More → Copy this board** is the same window,
-already set to the board on screen. A copy takes the places, the order within a
-tier, the tags and your reading of positions; remarks belong to the person who
-wrote them and stay where they are. Both are offered only while the season on
-screen is the one you work in.
-
-**A viewer changes only boards they made.** The experts' boards can be read,
-exported and copied; to move or tag a player, copy the board first. Remarks are
-your own and can be written on any player.
-
-On the shared version an expert also chooses the **author**, among the experts
-who have signed in, and who can see the board. A board made for another expert
-is held by nobody until they claim it. A viewer's board is their own and stays
-in their browser.
-
-A file is not written straight onto the board: its players are listed as in Add
-Players, each under *Who is this?*, with the tier, tag, remarks and scores the
-file gave. The board is made when you confirm; cancelling leaves no board.
-
-### Importing a roster or a candidate list
-
-**More → Import Roster CSV** on the Roster, and **Import Candidates CSV** in
-Free Agency, list every line of the file before anything happens. Each line says
-whether the player is already known, new, or needs you to say who is meant (see
-*Who is this?* below). **Leave this line out** drops one. Nothing is written
-until you press **Import**; Cancel leaves both the chart and the player list as
-they were.
-
-Importing **replaces who is on the chart**. The chart's rows and their number of
-spots stay as you set them up, so set those up first: a line whose spot the chart
-does not have goes to **Cuts**, and the import tells you how many will.
-
-### Unranked players
-
-A player someone else has ranked and you haven't is **unranked** on your board,
-not missing from it — he shows as `???`. That is deliberate: he has to be on your
-board for you to disagree about him.
-
-Unranked players show in **Scouting** only. The Draft and UDFA boards and their
-lists leave them out until you place them.
-
-**Unranked** is one of the filters in the top bar, alongside the tags.
-
-### Tags and remarks
-
-Click a player to tag him — **Like** ★, **Avoid** ❗, **Monitor** 🔎 or
-**Injury** ✚. A star in a rankings file becomes a Like, so the star and the tag
-are one mechanic rather than two that can disagree. In a spreadsheet the tag
-column takes either the symbol or the word.
-
-On a player's card you can record **strengths (+)**,
-**weaknesses (−)** and **notes (•)**. These belong to the person who wrote
-them, not to the board, so they keep growing across seasons — a note you made
-two drafts ago is still on the player's card today. Everywhere except Scouting
-they sit behind the **✎** pencil, so a card you opened to read can't collect a
-stray keystroke mid-broadcast.
-
-A player nobody has touched can be deleted. Once he has been placed, tagged or
-written about, he can't — the card tells you which boards hold him and offers
-to clear **your** opinions instead. Deleting was never meant to be a way to
-lose somebody else's work.
-
-**Strengths, weaknesses and notes are shared, not private to one board.**
-They belong to you, not to any one board — the same note follows a player
-across every season you've watched him — so they're always visible to anyone
-who can see your work, the same as everything else right now. If a note
-itself is something you're not ready to share, don't write it yet.
-
-### Adding a player who isn't in the file
-
-**+ Add Players** in Scouting is the only way to create a player who is in no
-rankings file — late declarations, risers, anyone missed. Type rows in by hand
-or paste a CSV; either way you land on the same verification step, and
-**nothing is saved until you submit it**. An import is a proposal, not a bulk
-write.
-
-The form starts with three rows and adds another as soon as you type in the last.
-
-An added player arrives **unranked** and is not marked as special in any way.
-From that point he is just a player: edit him, tag him, rank him, draft him
-like any other.
-
-### Who is this?
-
-Everywhere a player comes in — Add Players, the add, sign and swap forms, and
-the roster, free agency, UDFA and picks imports — the app shows who you might mean,
-best match first, with position, school, NFL team, draft year and how good the
-match is. **New player** is at the top.
-
-- The same name, position, school and draft year is a **perfect match**. It is
-  already selected, and only changing name, position or school releases it.
-- With any other candidate **you choose** before you can go on. With none, he is
-  new.
-- Choosing a player fills in the fields from his record. Changing his name,
-  position or school then makes him a new player; filling in something his
-  record lacks does not.
-- In Scouting, and when drafting or swapping, **Position on this board** keeps your own reading where it
-  differs from the player's record, and changing it keeps the player chosen.
-- A completely different name is never offered, and neither is somebody whose
-  draft year is more than a year from the one you are adding.
-
-Two players may share a name as long as the position, school or draft year
-differs, or one of them has no draft year.
-
-### Settings
-
-**Team** is whose offseason you are working on. Until you choose one it is the
-app's team, which an admin sets; an expert's starts from it and is then theirs on
-all their devices. Adding players to your roster or free agency never changes
-their club. The draft and undrafted signings record your team, and **Make
-official** on the roster gives everybody on it the maintainer's team.
-
-**Scouting → Settings** holds the **positional value** order and the
-**athletic matrix** weights. Both are global rather than per board: if analysts
-disagree about what a position is worth, that belongs in where they place
-players, not hidden in a default that quietly makes their boards differ.
-
-It also holds two tables about positions:
-
-- **Who can fill whose slot** — pairs like `OT/IOL`. A tackle who can play
-  guard is a fact about football rather than about one player, so it is stated
-  once. Used when placing somebody on a depth chart, and when asking whether
-  two entries might be the same man.
-- **Where each name lines up** — names against depth-chart spots, ticked, one
-  table for offense and one for defense. A group such as *OL* is a name ticked
-  for every line spot: a file that says *OL* has not said tackle or guard, so he
-  goes wherever there is most room. You can add a name of your own. Special
-  teams have no table.
-
-Neither table changes **who** a player is. That **EDGE** and **LDE** are the
-same man is built in: a tick that stopped it would quietly create a second
-record for him.
-
----
-
-## 📋 Draft Board — the official draft
-
-Position columns across, rounds and tiers down. Click a player to draft him.
-
-A player you have just drafted stays in the list for a moment before he
-disappears. That is on purpose: without it, the list closed up under your
-cursor and a second click — or a slightly long one — took the next man down
-instead.
-
-- **Normal view** hides drafted players and collapses emptied rows, so what's
-  left is what you see.
-- **⛶ Full Board** shows everyone, dimming the players already gone.
-- You **follow** the published draft, on the shared version the lead's picks as
-  they are made. **Run private Draft** starts your own version from where it had
-  got to; nobody else sees it. Signed in as an expert, it is kept in the database
-  and is there on your other devices; otherwise it stays in this browser.
-  **Follow the official draft** switches back, and
-  yours is kept. All of these, and claiming or releasing the lead where you can
-  sign in, are in the Draft Board's **More** menu. To begin yours again instead,
-  use **Continue official Draft as private** while following. In a season only you have,
-  there is nothing to follow and you draft straight away.
-- **Undo** takes back the latest pick, as often as you press it.
-- **⇄** on a pick in the list swaps the player taken there, keeping the number.
-- **Reset Draft** (under More) clears every pick, after telling you how many.
-  Undrafted signings stay; **Reset UDFA Signings** on the UDFA tab clears them.
-  Like every reset it offers to save a backup first.
-- **+ Draft Unranked Player** takes somebody who isn't on the board, unranked
-  players included.
-- Your own picks run along the bottom — scroll them with the wheel. UDFA
-  signings are not among them; those belong to the UDFA tab.
-- **More → Export Picks / Load Picks** writes this draft's picks to a CSV and
-  reads them back, listing every pick under *Who is this?* before anything
-  changes. That is the *picks*, not the whole app — Manage in the tab
-  bar is the one that covers every stage.
-
-**✎ Edit Board** makes the board itself draggable during the draft, because a
-player rises on the Friday night and the board has to say so before you are on
-the clock. Drop a card:
-
-- **on empty space in a cell** to move him to that round and tier;
-- **on another player** to put him directly above that man;
-- **in a different column** to change his position **on this board**. His name
-  and his school are facts and are the same everywhere; his position is a
-  read, and analysts disagree about it — Rueben Bain Jr. sits at DL.3T on one
-  board and EDGE on another. Moving him here says what *you* think, and leaves
-  everybody else's board alone.
-
-It is off by default. Mid-draft, a stray drag is expensive.
-
-On a phone, the **−** and **+** at the bottom shrink the board to show more
-positions at once, on the Draft and UDFA tabs.
-
-Each pick records the year, the overall pick number and the team. The **round
-is never guessed from the pick number** — compensatory picks make that
-arithmetic wrong from the third round on, and a confidently wrong round is
-worse than a blank one.
-
----
-
-## 🪧 UDFA
-
-Once the last pick is in, the UDFA tab opens. It is the same board grid showing
-exactly who is left, so priority free agents are picked off the same list you
-spent the spring building.
-
-Clicking a player opens a **signing form** rather than signing him outright —
-a signing records a club and a league-entry fact, and that shouldn't happen on
-one click during a broadcast. It arrives prefilled with what the app already
-knows, including his school.
-
-- **Sign UDFA** signs him to the team in the Team field.
-- **Sign · No Team** marks him signed but unassigned, for when the club isn't
-  settled yet.
-- **Minicamp Invite** records an invitation rather than a signing.
-
-Everyone you have signed shows in the **Signed** panel on the right — the board
-shows who is *left*, so without it your own signings would vanish the moment
-you made them. The counter counts your team's, not the league's, and
-**More → Export / Import Signed UDFAs** moves them as CSV.
-
----
-
-## 💰 Free Agency and 🏈 Roster
-
-Both are depth charts: position rows. The roster has slots for the 53, the
-practice squad, injured reserve and cuts; free agency has a projected 53, a
-reserve pool and cuts. Drag players between slots and rows; drag a row to reorder
-it.
-
-**Free Agency** holds *candidates* — people you are considering — and flags
-which positions are still short-handed by reading your actual roster. It never
-writes to the roster on its own.
-
-**Roster** is the real thing. **More → Sync from FA/Draft/UDFA** pulls in your draft
-picks, UDFA signings and FA choices, filling empty slots only: it never
-overwrites a slot you have already filled and never removes anyone. Run it as
-often as you like — after the draft, again after UDFAs, again later — and your
-hand edits survive every time.
-
-Sync puts a player in a free 53-man slot of his own row. If those are full, he
-goes to a free slot in a compatible row (an **OT** to guard), and the notice
-names him. A kicker, punter or long snapper whose spot is taken goes to the cut
-panel.
-
-### Looking at somebody else's
-
-With a shared database, the buttons at the top of each of the two screens
-switch between **yours**, the **official** one and another expert's. Theirs and
-the official one are to look at: nothing there can be changed, and your own is
-untouched. To take the official one over, use the buttons on your own screen.
-
-Beside it an expert chooses who sees theirs, for each screen separately:
-**Experts only** (the default), **Just you**, or **Everyone**. Somebody appears
-among them once they have a version of their own. As with boards, the
-private version of an expert who has been removed becomes visible to the other
-experts.
-
-### What he plays, and where he lines up
-
-Signing or adding somebody asks for two things side by side, and **either one
-on its own is enough** — the empty one takes the other's value.
-
-- **Position** is what he plays. It goes on his record: OT, WR, EDGE.
-- **Roster Position** is a dropdown of the rows your depth chart actually has,
-  and it is where he stands: LT, WR.Z, DL.3T.
-
-Most of the time they are the same word and you fill in one. Where you leave the
-dropdown empty, the position tables pick the row: an **OT** goes to whichever of
-**LT** and **RT** has fewer players. Choose the row yourself when the side
-matters. A position no row takes puts him in the **cut panel**, with a notice.
-
-So signing an OT at left tackle leaves him an OT who is standing at LT, rather
-than quietly rewriting what he plays.
-
-Both import and export CSV, so a roster can be bulk-edited in a spreadsheet.
-
----
-
-## Working with spreadsheets
-
-Every stage moves data as CSV, and the formats are meant to be typed in Google
-Sheets by hand — if a file only has to reach the app, that is all you need to
-write. Free Agency and Roster offer a **Download CSV Template** next to their
-import, so you never have to guess the columns.
-
-Every file begins `id, name, position, school`. The `id` is what the app knows
-a player by: an exported file carries it, so importing it again finds the same
-players without asking. A file you type yourself needs no `id` column.
-
-Scouting has one way in and two ways out. **+ Add Players** is the way in: type
-players by hand, or import a CSV — the **Download template** button inside that
-modal gives you the exact columns. Whichever you use, you land on the same
-verification step, and **nothing is written until you submit it**.
-
-The columns are `id, name, position, school, tag, round, tier, rank,
-matrixTotal, matrixPosition, evaluation`. Only the name is required. The evaluation cell
-holds remarks, one per line, marked by the symbol:
+| Tab | Use it to |
+|---|---|
+| 💰 Free Agency | See where the team is thin and list players to sign |
+| 🔎 Scouting | Rank and tag the draft class |
+| 📋 Draft Board | Follow the draft or make your own picks |
+| 🪧 UDFA | Sign players who weren't drafted |
+| 🏈 Roster | Build the 53-man roster and practice squad |
+
+You can switch tabs at any time. For help with a phase, choose **More → Help** there.
+
+## Read a player card
+
+| On the card | Meaning |
+|---|---|
+| **#103** | Rank on the selected board |
+| **PK 76 PIT** | Drafted 76th, by Pittsburgh |
+| **UDFA DAL** | Undrafted, signed by Dallas |
+| Faded card | Already drafted |
+| White border | Best available at the position |
+| Gold border | On your team |
+| ★ ❗ 🔎 ✚ | Tagged Like, Avoid, Monitor or Injury |
+
+Click a player in Scouting to open his full card. On the Draft Board and UDFA tab, right-click a card, or press and hold it. After the draft, a click on the Draft Board opens it too.
+
+:::shared
+## Viewers and experts
+
+**Viewers** can use every phase without signing in. Their changes stay in their own browser.
+
+**Experts** are invited. They sign in, and their work can be shown to others. Experts can set the name others see in **Manage → Your Name**.
+:::
+
+:::signin
+Are you an expert? Sign in to publish your work. [Show expert help](#expert-help)
+:::
+
+# 💰 Free Agency {#fa}
+
+:::viewer
+Your work is saved only in this browser, and nobody else can see it. [Keep a backup](#work)
+:::
+:::expert
+Your work is saved in the database, and you can publish it. [For experts ↓](#fa-experts)
+:::
+
+Find the positions that need help and list the players you might sign.
+
+## What you see
+
+- **Rows** are positions on the depth chart. The number is how many spots the position has.
+- **Projected 53** holds the players you expect to keep.
+- **Reserve** holds other candidates.
+- **Cut Panel** holds players you have let go.
+- **Needs**, at the top, lists the positions with fewer players than spots.
+
+Name colors show how a player arrived:
+
+| Color | Meaning |
+|---|---|
+| Blue | Free agent |
+| Bright yellow | Drafted this year |
+| Dark gold | Undrafted |
+| Red | Injured reserve |
+| White | Everyone else |
+
+The small label gives the details: **24/1** is drafted in 2024, round 1. **R5: 176** is this year's round 5, pick 176. **FA** is free agent, **UDFA** is undrafted and **TR** is trade.
+
+## What you can do
+
+- **Add a player:** press **+ Add Candidate**. See [Who is this?](#who)
+- **Move a player:** drag him to another spot or row.
+- **Reorder positions:** drag a row.
+- **Change the number of spots:** press **−** or **+** under the position.
+- **Remove a position:** press **✕**. Its players move to the Cut Panel.
+- **Take back a change:** press **Undo**.
+
+Until your first change, yours is the same as the official one and follows it.
+
+In an older season, Free Agency and Roster are read-only.
+
+Free Agency never changes your roster. To bring your choices over, use [Sync](#roster-sync) on the Roster tab.
+
+### Position and Roster Position
+
+When you add a player, you can fill in two fields:
+
+- **Position** is what he plays, such as OT.
+- **Roster Position** is the row he stands in, such as LT.
+
+One is enough. If you give only a position, the app picks a matching row. If no row matches, he goes to the Cut Panel.
+
+### Look at another version
+
+The buttons at the top switch between **Yours**, **Official** and those other people share. You can edit only your own.
+
+Once you have your own version, two more buttons appear:
+
+- **Take official** replaces yours with the official one. Players it doesn't have move to the Cut Panel.
+- **Fill gaps from official** fills only your empty spots.
+
+## More menu
+
+- **Import Positions from Roster** adds the rows your roster has and this chart doesn't.
+- **Import Candidates CSV** replaces the players on your chart. Set up the rows and spots first: players without a matching spot go to the Cut Panel.
+- **Export Candidates CSV** and **Download CSV Template** are here too. See [CSV files](#csv).
+- **Reset Free Agency** returns this phase to the official version.
+
+:::expert
+## For experts {#fa-experts}
+
+- **Choose who sees your version:** Experts only (the default), Just you, or Everyone.
+- **Publish the official version:** choose **Maintain it**, then **Make official**. Only one expert can be the maintainer at a time. Choose **Release** to hand it over.
+:::
+
+# 🔎 Scouting {#scouting}
+
+:::viewer
+Your work is saved only in this browser, and nobody else can see it. [Keep a backup](#work)
+:::
+:::expert
+Your work is saved in the database, and you can publish it. [For experts ↓](#scouting-experts)
+:::
+
+Rank the draft class and record what you think of each player.
+
+## What you see
+
+From left to right:
+
+1. **The board:** every ranked player, in order
+2. **The groups:** the same players by position, school or round
+3. **Unmatched:** players missing the information used for grouping
+4. **The player card,** once you select someone
+
+On a phone, you see only the groups.
+
+Players are ranked in rounds, and in tiers within each round. **2.1** is round 2, tier 1. **???** means the player isn't ranked on this board. Unranked players don't appear on the Draft Board or UDFA tab.
+
+The athletic matrix numbers on a card are measurements of the player, the same on every board. The link below them is where you can get your copy.
+
+## What you can do
+
+- **Switch boards:** choose a name under **Board**. Each board is one ranking of the class.
+- **Regroup or filter:** use **Group by** and the filter buttons. This doesn't change the ranking.
+
+### Start your own board
+
+:::viewer
+You can change only boards you made. To work from an expert's board, copy it first.
+:::
+
+1. Choose **More → New Board** or **More → Copy this board**
+2. Name the board.
+3. For a new board, choose a starting point: empty, a CSV file or an existing board.
+
+A copy includes the ranking and tags, but not the notes. You can create boards only in the current season.
+
+### Rank a player
+
+Use any of these:
+
+- **Drag** him in the ranking list.
+- **Change his total rank** on his card. The players in between move by one.
+- **Set his round and tier** on his card.
+
+### Tag a player
+
+Click him and choose **★ Like**, **❗ Avoid**, **🔎 Monitor** or **✚ Injury**.
+
+### Write notes
+
+Add strengths, weaknesses and notes on his card. You can do this for any player, on any board. Your notes stay with the player from season to season.
+
+:::expert
+> **Everyone can read your notes, viewers included, even if your board is private.** Don't write anything you aren't ready to share.
+:::
+
+On the Draft Board and UDFA tab, press **✎** on the card before writing.
+
+### Add a missing player
+
+1. Press **+ Add Players**.
+2. Type the players in, or import a CSV file.
+3. Check each match, then submit. Nothing is saved before that.
+
+New players start unranked. See [Who is this?](#who)
+
+### Delete a player
+
+You can delete a player only if nobody has ranked, tagged or written about him. Otherwise his card shows which boards include him and lets you clear your own opinions.
+
+## More menu
+
+- **Rename Board** changes the board's name. Existing links still work.
+- **Export Board CSV** saves the board as a spreadsheet file.
+- **Delete this board** removes the board with its ranking and tags.
+- **Reset Scouting** replaces your boards of this season with one empty board.
+- **Settings** is described under [Settings](#settings).
+
+:::expert
+## For experts {#scouting-experts}
+
+- **Choose who sees a board** when you create it.
+- **Create a board for another expert** by choosing them as the author. They then use **Claim This Board**.
+- **Give up a board** with **Release Board Ownership**.
+- **Edit the shared board:** only its maintainer can. Choose **Maintain it** if nobody has the role.
+:::
+
+# 📋 Draft Board {#draft}
+
+:::viewer
+Your work is saved only in this browser, and nobody else can see it. [Keep a backup](#work)
+:::
+:::expert
+Your work is saved in the database, and you can publish it. [For experts ↓](#draft-experts)
+:::
+
+Follow the draft as it happens, or make the picks yourself.
+
+## What you see
+
+- **Columns** are positions. **Rows** are the rounds players are ranked in, not the rounds they were picked in.
+- **Remaining,** on the left, lists the players still available.
+- **Picks,** on the right, lists every pick so far.
+- **Your picks** run along the bottom.
+
+A white border marks the best available player at each position. A player still high on the board after his round has passed has fallen further than expected.
+
+Rounds with nobody left are hidden. **⛶ Full Board** shows every round.
+
+On a phone, **📊** opens Remaining and **🕒** opens Picks. Use **−** and **+** to fit more positions on the screen.
+
+## What you can do
+
+### Follow the official draft
+
+This is the default. New picks appear as they are made.
+
+### Make your own picks
+
+1. Choose **More → Run private Draft**. The first time, you start from the current official pick.
+2. Click a player to draft him.
+3. Press **Undo** to take back the latest pick. Press it again to go back further.
+
+Nobody else sees your draft. **More → Follow the official draft** takes you back, and your draft is kept.
+
+To replace your private draft with the official one as it stands, choose **More → Continue official Draft as private** while following.
+
+### Correct a pick
+
+Press **⇄** beside a pick to change the player. The pick number stays the same.
+
+### Draft someone who isn't on the board
+
+Press **+ Draft Unranked Player**. See [Who is this?](#who)
+
+### Move players during the draft
+
+Choose **More → ✎ Edit Board**, then drag a card:
+
+- **To an empty space** to change his round and tier
+- **Onto another player** to rank him directly above that player
+- **To another column** to change his position on this board only
+
+Turn it off when you're done, so you don't move anyone by accident.
+
+## More menu
+
+- **Update Our Picks** changes which pick numbers are your team's.
+- **Export Picks** and **Load Picks** store this draft's picks in a CSV file and read them back.
+- **Export Board Image** saves a picture of the board.
+- **Reset Draft** clears every pick. UDFA signings stay.
+
+:::expert
+## For experts {#draft-experts}
+
+- **Lead the official draft:** choose **More → Run official Draft**. Viewers then see your picks as you make them.
+- **Hand over:** choose **More → Stop running official Draft**. If the lead is away, an admin can choose **More → Release their lead**.
+- A private draft is yours alone and is there on all your devices.
+:::
+
+# 🪧 UDFA {#udfa}
+
+:::viewer
+Your work is saved only in this browser, and nobody else can see it. [Keep a backup](#work)
+:::
+:::expert
+Your work is saved in the database. [For experts ↓](#udfa-experts)
+:::
+
+Sign the players who weren't drafted. This phase starts after the last pick.
+
+## What you see
+
+- **The board** shows who is still available, in the same layout as the Draft Board.
+- **Signed,** on the right, lists your team's signings.
+- **The counter** at the top counts your team's signings, not the whole league's.
+
+## What you can do
+
+While you follow the official draft you can't sign. Choose **Run private Draft** on the Draft Board first.
+
+### Sign a player
+
+1. Click him. A form opens with his details filled in.
+2. Check the team.
+3. Choose one:
+   - **Sign UDFA** signs him to that team.
+   - **Sign · No Team** marks him as signed when the team isn't known yet.
+   - **Minicamp Invite** records an invitation, not a signing.
+
+### Sign someone who isn't on the board
+
+Press **+ Sign Unranked Player**. See [Who is this?](#who)
+
+## More menu
+
+- **Export Signed UDFAs** and **Import Signed UDFAs** save your signings to a CSV file and read them back.
+- **Reset UDFA Signings** clears the signings. Draft picks stay.
+
+:::expert
+## For experts {#udfa-experts}
+
+Signings made while you run the official draft are everyone's. Signings in a private draft are yours alone.
+:::
+
+# 🏈 Roster {#roster}
+
+:::viewer
+Your work is saved only in this browser, and nobody else can see it. [Keep a backup](#work)
+:::
+:::expert
+Your work is saved in the database, and you can publish it. [For experts ↓](#roster-experts)
+:::
+
+Build the final 53-man roster and the practice squad.
+
+## What you see
+
+Roster works like [Free Agency](#fa), with the same rows, colors and labels. The columns are different:
+
+- **53-Man:** the active roster
+- **Practice Squad**
+- **Reserve:** injured players
+- **Cut Panel:** players you have let go
+
+The counters at the top show how many places are filled.
+
+## What you can do
+
+You add, move and remove players as in [Free Agency](#fa). The button here is **+ Sign Player**.
+
+### Fill the roster from the other phases {#roster-sync}
+
+Choose **More → Sync from FA/Draft/UDFA**. It adds your free agents, draft picks and UDFA signings.
+
+Sync fills only empty spots. It never replaces or removes anyone, so you can run it as often as you like.
+
+If a player's own row is full, he goes to a similar position with room, and a message names him. A player with no row for him goes to the Cut Panel, and so does a kicker, punter or long snapper whose spot is taken.
+
+### Look at another version
+
+The buttons at the top switch between **Yours**, **Official** and those other people share. You can edit only your own.
+
+Once you have your own roster, two more buttons appear:
+
+- **Take official** replaces your roster with the official one. Players it doesn't have move to the Cut Panel.
+- **Fill gaps from official** fills only your empty spots.
+
+## More menu
+
+- **Import Roster CSV** replaces the players on your roster. Set up the rows and spots first.
+- **Paste Depth Chart Source** reads the page source of a depth chart you paste in.
+- **Export Roster CSV** and **Download CSV Template** are here too. See [CSV files](#csv).
+- **Reset Roster** empties every spot and keeps the rows.
+
+:::expert
+## For experts {#roster-experts}
+
+- **Choose who sees your roster:** Experts only (the default), Just you, or Everyone. This is separate from Free Agency.
+- **Publish the official roster:** choose **Maintain it**, then **Make official**. Only one expert can be the maintainer at a time. Choose **Release** to hand it over.
+:::
+
+# Your work {#work}
+
+Changes are saved as you make them. Everything on this page is in the **Manage** menu.
+
+## Where it's saved
+
+:::viewer
+Your work is only in this browser, on this device. You can lose it if:
+
+- you clear your browsing data
+- you use a private window and close it
+- the browser deletes it. Safari may do this after 7 days of use without a visit to DraftBoard
+
+**Download a backup regularly,** above all before a draft. In **Manage → Backup** you can also ask the browser to keep the data permanently. Safari may delete it anyway.
+
+### Home screen app on iPhone and iPad
+
+Safari's 7-day limit doesn't apply to the app on your home screen. The app starts empty, so move your work first:
+
+1. Download a backup in Safari.
+2. Add DraftBoard to the home screen.
+3. Open it there and choose **Import backup**.
+:::
+:::expert
+Your boards, rosters, drafts and settings are in the database, and you can use them on any device. Changes that haven't been sent yet are only in this browser.
+:::
+
+## Back up and restore
+
+- **Manage → Backup → Download backup** saves everything you can see, including your own changes. Check that the file arrived.
+- **Manage → Backup → Import backup** reads the file again.
+
+The CSV exports in each phase cover only that phase. They don't replace a backup.
+
+:::viewer
+When you import a backup, your changes come back. The published data stays current. If it can't be loaded, you see the backup's copy until you choose **Back to live**.
+:::
+:::expert
+> **Your backup contains the email addresses of invited experts.** Be careful who you give it to. It doesn't contain other experts' private boards.
+
+When you import a backup, the app lists every difference from the database. Tick what you want to restore:
+
+- **Missing items** are already ticked.
+- **Changed items** aren't ticked, because the database version is probably newer.
+
+You can restore only your own work, and only in the current season. Restoring never deletes anything.
+:::
+
+## Undo or reset
+
+| To | Use |
+|---|---|
+| Take back the last change | **Undo** |
+| Clear one phase | **More** menu in that phase |
+| Clear several phases | **Manage → Reset Season** |
+
+Resets affect only your own work. The app offers a backup before a reset.
+
+## If saving fails
+
+A message appears beside the Manage menu:
+
+| Message | What to do |
+|---|---|
+| **Saving…** | Nothing |
+| **unsaved — retrying** | Wait. The app keeps trying |
+| **unsaved — could not save** | Press **Try again** or **Save to a file** |
+| **changes the database refused** | Press **Save to a file** to keep a copy |
+| **Changes are not being kept** | Press **Save to a file** now. The browser refuses to store your work |
+
+Your unsaved changes stay on the screen. **Save to a file** keeps a copy, but doesn't send the changes to the database.
+
+## Seasons {#seasons}
+
+You can edit only the current season. Older seasons are read-only, but you can still add notes to their players.
+
+Open **Manage → Seasons** to:
+
+- **Look at an older season:** click its year
+- **Start the next season** with **Roll over**. Last season's roster becomes your list of free agency candidates. Your new roster keeps its positions but has no players, and your board starts empty.
+- **Go back to the previous season** with **Roll back**
+
+> **Going back deletes your roster and free agency for the season you leave.** Download a backup first.
+
+:::viewer
+A season you start is only in your browser. If you go back from a season only you have, everything in it is deleted. In a season the experts have too, your roster, free agency and draft are deleted, and what you placed and tagged on boards stays.
+:::
+:::expert
+Each expert moves to the next season separately, with **Work in** and the year once somebody has started it. If last season had an official roster, the first expert to move also creates the new official versions.
+
+Players and rankings stay when you go back. When the last expert leaves a season, its official versions and draft picks are deleted too, and the season is hidden.
+:::
+
+# Admin {#admin}
+
+:::admin
+You can do everything experts can, and also manage people and the show.
+
+## Manage experts
+
+Open **Manage → Manage Experts** to invite or remove experts, and to make someone an admin. You can't remove yourself, so there is always at least one admin.
+
+> **When you remove an expert, the other experts can see that person's private boards and rosters.**
+
+## Release a role
+
+If someone is away, you can release their role so that another expert can take over: **Release their lead** in the Draft Board's More menu, or **Release their role** beside a maintainer's name.
+
+## Choose the show's season
+
+Open **Manage → Seasons** and choose **Make it the show's**. The official draft runs in this season, and it's the one the audience sees. Only an admin can go back in a way that removes it.
+
+## Restore published data
+
+When you import a backup, you can also restore seasons, players, settings, the shared board, the official versions, and other experts' missing boards. Restored boards have no owner until someone claims them.
+
+If a season is missing from the database, restore it before anyone's work in it.
+
+## Set the default team
+
+Set **App team** in **Scouting → More → Settings**. It is the team an expert starts with, and the team of a viewer who hasn't chosen one.
+:::
+
+# Reference {#reference}
+
+## Who is this? {#who}
+
+When you add, sign or import a player, the app checks whether it already knows him. It lists possible matches, best first.
+
+- **Perfect match:** already selected. Name, position, school and draft year are the same.
+- **Possible match:** choose the right player, or **New player**.
+- **No match:** the app adds him as a new player.
+
+If you select a player and then change his name, position or school, he becomes a new player.
+
+When you import a file, **Leave this line out** skips a player. Nothing is saved until you confirm.
+
+## Settings {#settings}
+
+**Team** is the team whose offseason you're working on.
+
+**Scouting → More → Settings** also has:
+
+- **Positional value:** the order of players nobody has placed
+- **Who can fill whose slot:** positions that can stand in for each other, such as OT and IOL
+- **Where each name lines up:** which roster rows a position name fits
+
+## CSV files {#csv}
+
+You can edit these files in any spreadsheet program. Every file starts with `id, name, position, school`. Leave `id` empty for players you type in yourself. The app uses it to recognize players it exported.
+
+| File | More columns |
+|---|---|
+| Board | `tag, round, tier, rank, matrixTotal, matrixPosition, evaluation` |
+| Roster, Free Agency | `spot, zone, arrival, previousTeam, draftYear, draftRound, matrixTotal, matrixPosition` |
+| UDFA signings | `team` |
+| Draft picks | `overall, team` |
+
+### Board files
+
+Only the name is required. Importing adds to the board and doesn't remove anyone.
+
+Write strengths, weaknesses and notes in `evaluation`, one per line:
 
 ```
 Remarks:
@@ -517,133 +565,80 @@ Remarks:
 • Two-year starter
 ```
 
-The `Remarks:` prefix on the first line matters: without it, a cell starting
-with `+` or `-` is treated as a formula by Sheets and Excel and the contents
-are mangled. Lines with no symbol are kept as notes, and any of the dashes a
-word processor might produce counts as a weakness.
+Keep `Remarks:` as the first line. Without it, spreadsheet programs may read the text as a formula.
 
-An import **adds to** the board rather than replacing it. Each row is checked
-as under *Who is this?*; a player already on the board gets his tier, tag and
-remarks from the row. Players you leave out of the file are left alone.
+### Roster and Free Agency files
 
-A worked example is already loaded. The seven Chiefs picks from the 2026 draft
-carry ten to fourteen remarks each in Dan's name, taken from Bleacher Report's
-scouting reports — open **Mansoor Delane** to see what a filled-in player looks
-like.
+- `spot` is the row, such as `WR.X`.
+- `zone` is `53`, `PS`, `reserve`, `IR` or `cut`. Empty means `53`.
+- `arrival` is `24/1` (2024, round 1), `5` (this year's round 5), `UDFA`, `FA` or `TR` (trade).
+- The order of the lines is the order on the depth chart.
 
-**Export Board CSV** writes the same columns back out, so a board round-trips.
-Boards have names, and the address of an open one can be sent to somebody else. **New Board** also reads the
-short `group,name,position` form.
+### UDFA files
 
-**Roster and Free Agency** have one line per player:
-`id, name, position, school, spot, zone, arrival, previousTeam, draftYear,
-draftRound, matrixTotal, matrixPosition`. `spot` is the row of the chart, such
-as `WR.X`; `zone` is `53`, `PS`, `reserve`, `IR` or `cut`, and empty means
-`53`. The order of the lines is the depth order. `arrival` records how he got
-there — `24/1` drafted 2024 round 1, `5` drafted in this year's fifth round,
-`UDFA`, `FA` free agent, `TR` trade.
+An empty `team` means the player has signed, but the team isn't known yet.
 
-**UDFA** signings are `id, name, position, school, team`. An empty `team` means
-signed with no club yet. An imported row records the same facts as a signing
-made with the button.
+## Files from the old app {#old-app}
 
-**The draft's picks** are their own file, under Draft → More → Export Picks:
-`id, name, position, school, overall, team`.
+A backup made by the old app, the one that ran only in your browser, can be imported with **Manage → Backup → Import backup**.
 
----
+- What you had changed there becomes your own work.
+- The app asks about every player it can't match for certain. A line you leave out is not imported.
+- Corrections you made to players, and players you had removed, are listed and not ticked.
 
-## The version that reads files
+:::expert
+Experts get the list of differences. Changes to the shared board are not ticked, and only an admin can write them.
+:::
 
-One build of the app takes everything from CSV files in a folder on the web and
-writes nothing back. Nobody signs in. What you change stays in your browser: your
-own draft, your own roster, your own tags.
+## The version without sign-in {#files}
 
-### The folder
+One version of DraftBoard reads its data from CSV files. Nobody signs in, and everyone's changes stay in their own browser.
+
+### Folder
+
+Each season has its own folder, and the highest year is the current season. Leave out any file you don't have.
 
 ```
 2026/
-  boards/consensus.csv    one board per file; the file name is its author
+  boards/consensus.csv    one file per board
   boards/dan.csv
-  roster.csv              the official roster
-  fa_candidates.csv       the official free agency
-  rosters/dan.csv         Dan's own roster
-  free_agency/dan.csv     Dan's own free agency
+  roster.csv              official roster
+  fa_candidates.csv       official free agency
+  rosters/dan.csv         Dan's roster
+  free_agency/dan.csv     Dan's free agency
   picks.csv               picks and UDFA signings
-  players.csv             extra facts: draft year, round, pick, team
+  players.csv             draft year, round, pick, team
 ```
 
-A year folder is a season; the highest one is the current one. Leave out what you
-don't have. Commas or semicolons both work.
+Three optional files in the top folder hold settings:
 
-Three optional files in the top folder hold settings: `settings.csv` (lines of
-`key,value`: roundSizes, columnOrder, positionValue, matrixUrl; a
-`settings.csv` inside a year folder can set that year's roundSizes),
-`lineup.csv` (`name,spots`) and `compatible.csv` (`position,position`).
+| File | Contents |
+|---|---|
+| `settings.csv` | `key,value` lines: `roundSizes`, `columnOrder`, `positionValue`, `matrixUrl` |
+| `lineup.csv` | `name,spots` |
+| `compatible.csv` | `position,position` |
 
-### Uploading
+A `settings.csv` inside a season folder can set that season's `roundSizes`.
 
-In the data repository on GitHub: open the folder, **Add file → Upload files**,
-drop your file, **Commit changes**. A file with the same name replaces the old
-one. It shows in the app a minute or two later, at most ten; reload the page.
+### Update a file
 
-Most files come straight out of the app: **Export Board CSV** (saved as
-`rankings_<name>.csv`, which can stay as it is), **Export Roster CSV**,
-**Export Candidates CSV**. **Export Picks** needs renaming to `picks.csv`. A board
-export carries the remarks of whoever exported it, so export your own board.
+1. Export it from the app. Rename the file from **Export Picks** to `picks.csv`. Board files can keep their exported name.
+2. Open the folder in the data repository on GitHub.
+3. Choose **Add file → Upload files**, add your file and choose **Commit changes**. A file with the same name is replaced.
+4. Wait up to ten minutes, then reload DraftBoard.
 
-### Who is who
+A board export contains the notes of the person who exports it, so export your own board.
 
-A player is recognised by `id` where a row has one, else by name, school and
-position. "Jr", capitals and punctuation don't matter; nicknames and typos do.
-**Manage → Data problems** lists what the app could not sort out, with file and
-line.
+If a player isn't recognized, check the spelling. Nicknames and typos cause mismatches. **Manage → Data problems** lists the file and line.
 
-## Things worth knowing
+## Words used here
 
-**What you change lies over what is published.** Where you have not changed
-something, you see it as it is published now, including later corrections.
-
-**Boards freeze, evaluations don't.** A board freezes when its owner moves on to
-the next season, where they get a fresh, empty one — a new draft class is
-entirely new players, so carrying placements forward would assert judgements
-about people nobody has watched yet. The rankings freeze; what you know about a
-player keeps growing.
-
-**Facts and opinions are different things.** Where a player was drafted, what
-team has him and what he scored on the athletic matrix are facts — they live
-on the player and are the same on everybody's board. Round, tier, order, tag
-and remarks are opinions and belong to whoever holds them.
-
-**If something looks wrong, export your session first.** A JSON export takes a
-second and gives you a point to come back to.
-
----
-
-## Where your work is kept
-
-In the local version, everything lives in your **browser's storage** on the
-machine you are using, and nothing is uploaded or synced. In the shared version
-that is true of a viewer's changes and a viewer's own draft. It survives closing the tab, quitting the browser and
-restarting the computer.
-
-Two things will lose it, and they are worth knowing before a show:
-
-**Clearing browsing data takes it with everything else**, and a private or
-incognito window throws it away when you close the window. Don't build a board
-in one.
-
-**A browser can delete it on its own.** This is about work kept in the browser.
-Signed in as an expert, your work, your own drafts and your settings are in the
-database; only changes not sent yet, which tab is open and focus mode are in the
-browser. Where your data is only in the browser, **Manage → Backup** lets you
-allow permanent storage (Firefox asks you). Safari may delete it after 7 days of
-use without a visit, whatever it answered.
-
-An app **added to the home screen** is spared Safari's 7 days. On an iPhone or
-iPad it keeps its own storage, apart from Safari's, so it opens empty: download
-a backup first, add the app, then **Import backup** inside it.
-
-So keep a copy: **Download backup** in that window. When there is work only this browser holds and no
-download for a day, a line beside the Manage menu says so; **Not now** puts it
-away for a week. The app cannot see whether the file was saved, so check that it
-is there. Keep the one from the night before a draft.
+| Word | Meaning |
+|---|---|
+| **Board** | One ranking of the draft class |
+| **Tier** | A group of similarly rated players within a round |
+| **Published** | Visible to other people |
+| **Official** | The published version that everyone sees by default |
+| **Maintainer** | The expert who can change an official version or the shared board |
+| **Lead** | The expert whose picks the official draft shows |
+| **UDFA** | Undrafted free agent |

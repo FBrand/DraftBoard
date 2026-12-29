@@ -4,6 +4,7 @@ import Toast from './Toast';
 import LeadControl from './LeadControl';
 import BoardSwitcher from './BoardSwitcher';
 import useBoardChoice from '../hooks/useBoardChoice';
+import useUrlParam from '../hooks/useUrlParam';
 
 /**
  * What the biggest text on the screen says when there is no pick left.
@@ -25,6 +26,7 @@ const PickHeadline = ({ currentPick, draftComplete }) => (
 );
 
 const TopPanel = ({ currentPick, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit, draftEditable = true, independent, onIndependent, boardOpen = true }) => {
+    const [, setHelp] = useUrlParam('help', '');
     const [isExporting, setIsExporting] = useState(false);
     const [toast, setToast] = useState(null);
     // Claiming or releasing the lead changes a document this panel reads
@@ -140,6 +142,7 @@ const TopPanel = ({ currentPick, draftComplete = false, ourPicksLeft, seasonId, 
                     draftEditable && { label: 'Load Picks', onClick: onLoadPicks, title: 'Replaces the picks made so far' },
                     { label: 'Export Board Image', onClick: handleExport, title: 'JPEG snapshot of the board' },
                     draftEditable && { label: 'Reset Draft', onClick: onReset, tone: 'danger' },
+                    { label: 'Help', onClick: () => setHelp('draft') },
                 ]} />
             </div>
 

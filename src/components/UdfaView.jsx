@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import useBoardChoice from '../hooks/useBoardChoice';
+import useUrlParam from '../hooks/useUrlParam';
 import BoardSwitcher from './BoardSwitcher';
 import CenterBoard from './CenterBoard';
 import PlayerCard from './PlayerCard';
@@ -33,6 +34,7 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
     // nobody meant. It opens the same modal Draft uses, prefilled.
     const [signPlayer, setSignPlayer] = useState(null);
     const [resetting, setResetting] = useState(false);
+    const [, setHelp] = useUrlParam('help', '');
     const tagFor = usePlayerTags(boardId);
     const team = getSessionTeam();
 
@@ -130,6 +132,7 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                         draftEditable && { label: 'Import Signed UDFAs', file: { accept: '.csv', onFile: importSigned }, title: 'Signs everyone in the file, the same way the button does' },
                         draftEditable && draftedPlayers.some(isUndraftedSigning)
                             && { label: 'Reset UDFA Signings', tone: 'danger', onClick: () => setResetting(true) },
+                        { label: 'Help', onClick: () => setHelp('udfa') },
                     ]} />
                 </div>
             </div>

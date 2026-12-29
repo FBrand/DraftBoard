@@ -2,6 +2,7 @@ import MaintainerControl from './MaintainerControl';
 import { mayPublish } from '../utils/roles';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
+import useUrlParam from '../hooks/useUrlParam';
 import { recordSigning } from '../utils/rosterImport';
 import useRosterFiles from '../hooks/useRosterFiles';
 import {
@@ -69,6 +70,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     // (not transform:scale, which wouldn't shrink the actual scrollable
     // layout) lets a mobile user shrink the whole grid to fit more on screen.
     const isMobile = useIsMobile();
+    const [, setHelp] = useUrlParam('help', '');
     const [zoomLevel, setZoomLevel] = useState(1);
 
     const [state, setUndoableState, history] = useUndoableState(() => {
@@ -379,6 +381,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                         { label: 'Export Roster CSV', onClick: exportCsv },
                         !locked && isOwn()
                             && { label: 'Reset Roster', onClick: () => setShowResetConfirm(true), tone: 'danger' },
+                        { label: 'Help', onClick: () => setHelp('roster') },
                     ]} />
                 </div>
             </div>
