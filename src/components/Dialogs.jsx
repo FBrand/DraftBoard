@@ -8,7 +8,7 @@ import useEscapeKey from '../hooks/useEscapeKey';
 // once Free Agency needed the same prompt, since it had been falling back to
 // a raw window.prompt.
 
-export function TextPromptDialog({ title, placeholder, submitLabel = 'Add', initialValue = '', onSubmit, onCancel }) {
+export function TextPromptDialog({ title, placeholder, submitLabel = 'Add', initialValue = '', maxLength, error, onSubmit, onCancel }) {
     // Prefilled when the dialog is editing something that already has a value,
     // like renaming a board — retyping a name to change one letter is a chore.
     const [value, setValue] = useState(initialValue);
@@ -27,8 +27,10 @@ export function TextPromptDialog({ title, placeholder, submitLabel = 'Add', init
                             type="text"
                             value={value}
                             placeholder={placeholder}
+                            maxLength={maxLength}
                             onChange={e => setValue(e.target.value)}
                         />
+                        {error && <div className="ap-error" role="alert">{error}</div>}
                     </div>
                     <div className="modal-footer">
                         <button type="button" className="cancel-pill" onClick={onCancel}>Cancel</button>

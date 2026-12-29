@@ -116,7 +116,7 @@ export const expectTagged = (page, name) => expect(row(page, name).getByTitle('A
 export const draft = (page, name) => page.locator('.left-panel .player-card:not(.drafted)', { hasText: name }).first().click();
 
 export async function submitBoard(page, label) {
-    await more(page, 'New Board…');
+    await more(page, 'New Board');
     await page.getByLabel('Board Name').fill(label);
     await page.getByRole('button', { name: 'Create Board', exact: true }).click();
 }
@@ -133,7 +133,7 @@ export async function newBoard(page, label) {
 export async function renamesOnlyOwn(page) {
     const offered = async () => {
         await page.locator('.top-panel').getByRole('button', { name: /^More/ }).click();
-        const count = await page.getByRole('menuitem', { name: 'Rename Board…' }).count();
+        const count = await page.getByRole('menuitem', { name: 'Rename Board' }).count();
         await page.keyboard.press('Escape');
         return count;
     };
@@ -143,7 +143,7 @@ export async function renamesOnlyOwn(page) {
     }
     await newBoard(page, 'Mine');
     expect(await offered(), '"1 local ones only": a board made here').toBe(1);
-    await more(page, 'Rename Board…');
+    await more(page, 'Rename Board');
     const dialog = page.locator('.rv-inline-dialog');
     await dialog.getByRole('textbox').fill('Renamed');
     await dialog.getByRole('button', { name: 'Rename', exact: true }).click();

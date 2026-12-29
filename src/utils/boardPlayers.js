@@ -6,7 +6,7 @@
  * lacks are added, so a prospect added in the app appears in the Draft too.
  */
 import { canEdit } from './permissions';
-import { boardById, boardBySlug } from './boardRegistry';
+import { boardById, linkedBoard } from './boardRegistry';
 import { loadState as loadBoardState, saveState } from './scoutingState';
 import { rankBoard } from './boardRanking';
 import { byId } from './playerRegistry';
@@ -14,13 +14,13 @@ import { seasonCast, removedFrom } from './seasonPlayers';
 
 const unplaced = p => ({ ...p, round: null, tier: null, overallRank: null, positionRank: null });
 
-export function resolveBoardPlayers(players, boardSlug, {
-    getBoard = boardBySlug,
+export function resolveBoardPlayers(players, boardId, {
+    getBoard = linkedBoard,
     loadState = loadBoardState,
     getRecord = byId,
     getCast = seasonCast,
 } = {}) {
-    const board = getBoard(boardSlug);
+    const board = getBoard(boardId);
     if (!board) return players;
     const { entries } = loadState(board.id);
     const ids = new Set(players.map(p => p.id));

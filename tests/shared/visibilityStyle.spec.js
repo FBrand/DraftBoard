@@ -21,6 +21,6 @@ test('who can see something is gold, whose it is and "Group by" are not', async 
         await expect(chosen(page.getByRole('group', { name: `Whose ${kind}`, exact: true }))).not.toHaveCSS('color', GOLD);
     }
     await tab(page, 'scouting');
-    await more(page, 'New Board…');
+    await more(page, 'New Board');
     await expect(page.getByLabel('Who can see it')).toHaveCSS('color', GOLD);
 });

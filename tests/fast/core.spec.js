@@ -39,7 +39,7 @@ test.describe('rendering', () => {
         await test.step('the user guide opens from the tab bar and renders the document', async () => {
             await page.getByRole('button', { name: '? Help' }).click();
             await expect(page.locator('.help-modal')).toBeVisible();
-            await expect(page.locator('.help-body h1')).toContainText('DraftBoard');
+            await expect(page.locator('.help-body h1')).toHaveText('Basics');
             await page.keyboard.press('Escape');
             await expect(page.locator('.help-modal')).toBeHidden();
         });

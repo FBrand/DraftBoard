@@ -3,6 +3,7 @@ import MaintainerControl from './MaintainerControl';
 import { mayPublish } from '../utils/roles';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
+import useUrlParam from '../hooks/useUrlParam';
 import * as faState from '../utils/faState';
 import { viewedSeason } from '../utils/seasons';
 import { openMyCharts } from '../utils/openCharts';
@@ -21,7 +22,8 @@ import ViewedChart from './ViewedChart';
 import { TextPromptDialog } from './Dialogs';
 import Menu from './Menu';
 import OfficialBar from './OfficialBar';
-import { authorById } from '../utils/people';
+import { voiceName } from '../utils/people';
+import { AUTHOR_NAMES } from '../utils/records';
 import { canEdit } from '../utils/permissions';
 import { canPublish } from '../utils/officialVersion';
 import useUndoableState from '../hooks/useUndoableState';
@@ -45,11 +47,12 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     // phone it needs shrinking to be navigable. FA renders the identical
     // DepthChartGrid but was missing it.
     const isMobile = useIsMobile();
+    const [, setHelp] = useUrlParam('help', '');
     const [zoomLevel, setZoomLevel] = useState(1);
 
     // The official bar and the publish button read the store while drawing, and
     // publishing follows whoever maintains the chart.
-    useStoreChanges([MAINTAINERS, ...faState.paths()]);
+    useStoreChanges([MAINTAINERS, AUTHOR_NAMES, ...faState.paths()]);
     const [officialNote, setOfficialNote] = useState(null);
     const [toast, setToast] = useState(null);
     const dismissToast = useCallback(() => setToast(null), []);
@@ -254,11 +257,12 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                     )}
                     <Menu items={[
                         !locked && { label: 'Import Positions from Roster', onClick: handleSyncPositionsFromRoster, title: 'Adds any position row Roster has that FA doesn\'t' },
-                        { label: 'Export Candidates CSV…', onClick: handleExport },
-                        !locked && { label: 'Import Candidates CSV…', file: { accept: '.csv', onFile: handleImport } },
-                        { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
+                        { label: 'Export Candidates CSV', onClick: handleExport },
+                        !locked && { label: 'Import Candidates CSV', file: { accept: '.csv', onFile: handleImport } },
+                        { label: 'Download CSV Template', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
                         !locked && faState.isOwn()
-                            && { label: 'Reset Free Agency…', tone: 'danger', onClick: () => setResetting(true) },
+                            && { label: 'Reset Free Agency', tone: 'danger', onClick: () => setResetting(true) },
+                        { label: 'Help', onClick: () => setHelp('fa') },
                     ]} />
                 </div>
             </div>
@@ -290,7 +294,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 isOwn={faState.isOwn()}
                 official={!!faState.loadOfficial()}
                 stamp={faState.officialStamp()}
-                stampName={authorById(faState.officialStamp()?.by)?.name ?? null}
+                stampName={voiceName(faState.officialStamp()?.by)}
                 canPublish={!locked && canPublish() && mayPublish(viewedSeason()?.id, 'fa_state_v1')}
                 readOnly={locked}
                 onPublish={() => {

@@ -17,7 +17,7 @@ import { openSetup } from '../utils/seasonInit';
 import { viewedSeason } from '../utils/seasons';
 import { getColumnOrder } from '../utils/appSettings';
 
-import { openBoards, boardBySlug } from '../utils/boardRegistry';
+import { openBoards, linkedBoard } from '../utils/boardRegistry';
 import { latestDraftPick, roundForPick, enteredElsewhen, leaveOutEntered } from '../utils/draftPhase';
 import * as moves from '../utils/draftMoves';
 import { setFacts, setFactsMany, byId } from '../utils/playerRegistry';
@@ -171,7 +171,7 @@ export const useDraftState = () => {
                 const season = seasonId();
                 await Promise.all([openStages(season), openProspects(season), openDepthCharts(season), openSetup(season)]);
                 await ensureOwnPlayers(season);
-                const board = boardBySlug(params.get('board'));
+                const board = linkedBoard(params.get('board'));
                 await openBoardEntries(board?.id ? [board.id] : []);
                 // Who is in the pool, by id, from the board's own entries.
                 const parsedPlayers = poolFromEntries(board?.id);
@@ -227,7 +227,8 @@ export const useDraftState = () => {
 
         const adopt = () => {
             const saved = hasDraft(sid) ? readDraft(sid) : null;
-            if (!saved) return;
+            // What was just done here is not written yet, and must not be taken back.
+            if (!saved || acted.current !== null) return;
             // The clock is the snapshot's own, never re-derived from the highest
             // pick seen: that would reset whose turn it is on every update.
             setDraft(held => fromSaved(saved, held));

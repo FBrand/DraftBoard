@@ -1,8 +1,8 @@
 /**
  * Every localStorage key the app owns — in ONE place.
  *
- * There were two lists: one in appSession.js for the export bundle, one in
- * appInit.js for a clean slate. Both were hand-maintained, and both rotted the
+ * There were two lists, one for the export bundle and one for a clean slate.
+ * Both were hand-maintained, and both rotted the
  * moment keys stopped being fixed strings. A board's key became
  * `scouting_board_v1__<board id>`, which no literal list can name, and the
  * lists went on confidently enumerating `scouting_overlay_v1__dan`. The result

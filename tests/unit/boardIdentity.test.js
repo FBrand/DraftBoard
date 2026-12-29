@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { seedApp } from './seedForTests';
-import { openBoards, listBoards, allBoards, boardById, boardBySlug, renameBoard, createBoard, isFrozen } from '../../src/utils/boardRegistry';
+import { openBoards, listBoards, allBoards, boardById, linkedBoard, renameBoard, createBoard, isFrozen } from '../../src/utils/boardRegistry';
 import { authorOf, renameAuthor } from '../../src/utils/people';
 import { currentSeason, listSeasons, viewedSeason, setViewedSeason, moveShow } from '../../src/utils/seasons';
 import { startSeason, scrapSeason } from '../../src/utils/seasonChange';
@@ -58,15 +58,16 @@ describe('the boards a fresh app comes up with', () => {
         expect(listSeasons().filter(s => s.status === 'current')).toHaveLength(1);
     });
 
-    it('finds a board by its slug, which is what a link carries', () => {
+    it('finds a board by its id, which is what a link carries', () => {
         const board = allBoards()[0];
-        expect(boardBySlug(board.slug).id).toBe(board.id);
+        expect(linkedBoard(board.id).id).toBe(board.id);
     });
 
-    it('falls back to the first board for a slug that means nothing', () => {
+    it('falls back to the first board for an id that means nothing here', () => {
         // A link from an older season, or a typo. Showing the default board is
         // better than showing nothing and better than an error page.
-        expect(boardBySlug('no-such-board').id).toBe(listBoards()[0].id);
+        expect(linkedBoard('no-such-board').id).toBe(listBoards()[0].id);
+        expect(linkedBoard('dan').id).toBe(listBoards()[0].id);
     });
 });
 
@@ -77,11 +78,10 @@ describe('renaming', () => {
         expect(boardById(board.id).label).toBe('Completely Different');
     });
 
-    it('keeps the slug, so links written before the rename still open it', () => {
+    it('keeps a link written before the rename', () => {
         const board = allBoards().find(b => b.authorId);
-        const slug = board.slug;
         renameBoard(board.id, 'Completely Different');
-        expect(boardBySlug(slug).id).toBe(board.id);
+        expect(linkedBoard(board.id).id).toBe(board.id);
     });
 
     it('refuses an empty name rather than leaving a board with none', () => {
@@ -90,9 +90,9 @@ describe('renaming', () => {
         expect(boardById(board.id).label).toBe(board.label);
     });
 
-    it('renames the analyst without touching his boards', () => {
+    it('renames the analyst without touching his boards', async () => {
         const board = allBoards().find(b => b.authorId);
-        expect(renameAuthor(board.authorId, 'Somebody Else')).toBe(true);
+        expect(await renameAuthor(board.authorId, 'Somebody Else')).toBe(true);
         expect(authorOf(boardById(board.id)).name).toBe('Somebody Else');
         expect(boardById(board.id).label).toBe(board.label);
     });
@@ -105,12 +105,12 @@ describe('making a board', () => {
         expect(listBoards().map(b => b.id)).toContain(made.id);
     });
 
-    it('makes the slug unique, because a link that matches two boards is ambiguous', async () => {
+    it('gives a board made here a slug of its own, which names its export file', async () => {
         const first = await createBoard({ label: 'Big Board' });
         const second = await createBoard({ label: 'Big Board' });
         expect(second.slug).not.toBe(first.slug);
-        expect(boardBySlug(first.slug).id).toBe(first.id);
-        expect(boardBySlug(second.slug).id).toBe(second.id);
+        expect(linkedBoard(first.id).id).toBe(first.id);
+        expect(linkedBoard(second.id).id).toBe(second.id);
     });
 
     it('makes an expert\x27s board without an author where none is named — that is what consensus is', async () => {

@@ -357,7 +357,7 @@ export async function restorePlan(parsed) {
         for (const [path, doc] of remarks[kind]) await landed([path], () => putRemarks(path, me, doc));
     }, unreadable(paths)));
 
-    if (admin) both('draft_state', 'The live draft\'s clock', diff('draft_state'), docs => step('draft_state', docs, putDraftState), unreadable(['draft_state']));
+    if (admin) both('draft_state', 'The official draft\'s clock', diff('draft_state'), docs => step('draft_state', docs, putDraftState), unreadable(['draft_state']));
 
     // Their own file also holds what only their browser had. Ticked only where this one has nothing of it.
     const drafts = Object.entries(parsed.drafts ?? {});

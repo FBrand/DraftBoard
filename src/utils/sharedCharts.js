@@ -1,14 +1,14 @@
 /** Other people's charts and the official one, as a screen looks at them. */
 import {
     OFFICIAL, accessPath, askAccess, listedCharts, openChart, followChart, followChartList, readChart, hasOwnChart,
-    chartVisibility, setChartVisibility, openDepthCharts, listOwnChart, CHART_STAGES,
+    chartVisibility, setChartVisibility, openDepthCharts, listOwnChart, rowsPath, myScope, CHART_STAGES,
 } from '../data/depthChartStore';
 import { repository } from '../data/repository';
 import { whenIdentityKnown } from '../data/identityReady';
 import { viewedSeason } from './seasons';
 import { openBoards } from './boardRegistry';
 import { voiceName, openPeople, ownerRevokedLocally } from './people';
-import { isExpert } from './permissions';
+import { canEdit, isExpert } from './permissions';
 
 export { OFFICIAL };
 
@@ -24,6 +24,13 @@ export function chartChoices(stage) {
         .map(c => ({ id: c.ownerId, name: voiceName(c.ownerId) ?? 'An expert' }))
         .sort((a, b) => a.name.localeCompare(b.name)));
 }
+
+/** Where one's own chart and the official one are kept, to hear of their arrival. */
+export const chartRows = stage => (season() ? [myScope(), OFFICIAL].filter(Boolean).map(scope => rowsPath(stage, season(), scope)) : []);
+
+/** Nothing of one's own, and none to be made: an old season has the official one only. */
+export const onlyOfficial = stage => !canEdit({ kind: 'stage' })
+    && !hasOwnChart(stage, season()) && hasOwnChart(stage, season(), OFFICIAL);
 
 export async function openChoices() {
     // The season first, or it is the list of no season that gets read.

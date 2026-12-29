@@ -65,7 +65,7 @@ test('a visitor drafts on their own from where the file stands', async ({ page }
     await someone().click();
     await expect(headline).toContainText('#3');
 
-    await more(page, 'Draft on your own');
+    await more(page, 'Run private Draft');
     await loaded(page);
     await someone().click();
     await expect(headline).toContainText('#4');
@@ -142,7 +142,7 @@ test('an export dropped into the folder shows the same', async ({ page }) => {
     const inFa = await names(page.locator('.rv-slot.filled'));
     const fa = await saved(/Export Candidates CSV/);
     await open(page, 'draft');
-    const picks = await saved(/Save Picks/);
+    const picks = await saved(/Export Picks/);
     const yours = await names(page.locator('.bottom-panel .player-card'));
 
     await serve(page, {

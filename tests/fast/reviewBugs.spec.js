@@ -59,7 +59,7 @@ test('choosing another board on the Draft changes it without reloading the page'
     await pickBoard(page, 'Dan');
 
     await showing(page, 'Dan');
-    await expect(page).toHaveURL(/board=dan/);
+    await expect(page).toHaveURL(/board=b_2026_dan/);
     expect(await page.evaluate(() => window.__sameLoad)).toBe(true);
     await page.goBack();
     await showing(page, 'Consensus');

@@ -22,7 +22,7 @@ test('draft: a saved file with signings in it loads back at the right pick', asy
     await draftAlone(page);
     await expect(headlineOf(page)).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
     const download = page.waitForEvent('download');
-    await more(page, /Save Picks/);
+    await more(page, /Export Picks/);
     const file = readFileSync(await (await download).path(), 'utf8');
     expect(file, 'a signing has no pick number').toMatch(/^(?:[^,]*,){4}UDFA,/m);
     // The last picks left out of it, so that there is a next one to come back to.

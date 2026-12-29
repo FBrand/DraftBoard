@@ -12,11 +12,11 @@ test('the Draft shows the selected board, and switching leaves none behind', asy
     await openWarm(page, 'draft');
     await expect(firstRow(page)).toContainText('Mendoza', { timeout: 30_000 });
 
-    await page.goto('/?view=draft&board=dan');
+    await page.goto('/?view=draft&board=b_2026_dan');
     await expect(firstRow(page)).toContainText('Downs', { timeout: 30_000 });
     await expect(firstRow(page)).not.toContainText('Mendoza');
 
-    await page.goto('/?view=draft&board=consensus');
+    await page.goto('/?view=draft&board=b_consensus_s_2026');
     await expect(firstRow(page)).toContainText('Mendoza', { timeout: 30_000 });
 });
 
@@ -24,7 +24,8 @@ test('a card moved on the Draft board stays on that board, and only there', asyn
     await openWarm(page, 'scouting');
     await pickBoard(page, 'Dan');
     await ownBoard(page);
-    await page.goto('/?view=draft&board=mine');
+    // The address names the board on screen, which is the new one.
+    await page.goto(`/?view=draft&board=${new URL(page.url()).searchParams.get('board')}`);
     await page.waitForSelector('.board-row', { timeout: 30_000 });
     await draftAlone(page);
 
@@ -101,7 +102,8 @@ test('a card on the Draft opens on the board being looked at and edits only that
     await openWarm(page, 'scouting');
     await pickBoard(page, 'Dan');
     await ownBoard(page);
-    await page.goto('/?view=draft&board=mine');
+    // The address names the board on screen, which is the new one.
+    await page.goto(`/?view=draft&board=${new URL(page.url()).searchParams.get('board')}`);
     const love = page.locator('.board-row .player-card', { hasText: 'Love' }).first();
     await expect(love).toBeVisible({ timeout: 30_000 });
     const before = await read(page, 'Jeremiyah Love');

@@ -124,7 +124,7 @@ const signings = drafted => drafted.filter(isUndraftedSigning).length;
 export function draftQuestion(drafted) {
     const signed = signings(drafted);
     const stay = signed
-        ? ` ${counted(signed, 'undrafted signing')} stay${signed === 1 ? 's' : ''}: "Reset UDFA Signings…" on the UDFA tab clears them.` : '';
+        ? ` ${counted(signed, 'undrafted signing')} stay${signed === 1 ? 's' : ''}: "Reset UDFA Signings" on the UDFA tab clears them.` : '';
     return `This clears ${counted(drafted.filter(isDraftPick).length, 'pick')}.${stay}`;
 }
 

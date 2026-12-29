@@ -2,6 +2,7 @@ import MaintainerControl from './MaintainerControl';
 import { mayPublish } from '../utils/roles';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
+import useUrlParam from '../hooks/useUrlParam';
 import { recordSigning } from '../utils/rosterImport';
 import useRosterFiles from '../hooks/useRosterFiles';
 import {
@@ -26,7 +27,8 @@ import { openMyCharts } from '../utils/openCharts';
 import { viewedSeason } from '../utils/seasons';
 import { syncFromStages, describeSync } from '../utils/rosterSync';
 import { getSessionTeam } from '../utils/appSettings';
-import { authorById } from '../utils/people';
+import { voiceName } from '../utils/people';
+import { AUTHOR_NAMES } from '../utils/records';
 import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
 import { TEAM_CONFIG } from '../constants';
@@ -59,7 +61,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     const [toast, setToast] = useState(null); // { message, tone }
     // The official bar and the publish button read the store while drawing, and
     // publishing follows whoever maintains the chart.
-    useStoreChanges([MAINTAINERS, ...chartPaths()]);
+    useStoreChanges([MAINTAINERS, AUTHOR_NAMES, ...chartPaths()]);
     // Stable identity: Toast's auto-dismiss timer keys off this, so an inline
     // arrow would restart the countdown on every render.
     const dismissToast = useCallback(() => setToast(null), []);
@@ -68,6 +70,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     // (not transform:scale, which wouldn't shrink the actual scrollable
     // layout) lets a mobile user shrink the whole grid to fit more on screen.
     const isMobile = useIsMobile();
+    const [, setHelp] = useUrlParam('help', '');
     const [zoomLevel, setZoomLevel] = useState(1);
 
     const [state, setUndoableState, history] = useUndoableState(() => {
@@ -372,12 +375,13 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                         // "initialize roster" screen.
                         !locked && { label: 'Sync from FA/Draft/UDFA', onClick: handleSyncFromStages, title: 'Fill empty slots from FA candidates, draft picks, and UDFA signings — never overwrites' },
                         !locked && hasRosterSourceAdapter() && { label: 'Auto-Fetch Depth Chart', onClick: fetchChart },
-                        !locked && { label: 'Paste Depth Chart Source…', onClick: openPaste },
-                        !locked && { label: 'Import Roster CSV…', file: { accept: '.csv', onFile: chooseFile } },
-                        { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
-                        { label: 'Export Roster CSV…', onClick: exportCsv },
+                        !locked && { label: 'Paste Depth Chart Source', onClick: openPaste },
+                        !locked && { label: 'Import Roster CSV', file: { accept: '.csv', onFile: chooseFile } },
+                        { label: 'Download CSV Template', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
+                        { label: 'Export Roster CSV', onClick: exportCsv },
                         !locked && isOwn()
-                            && { label: 'Reset Roster…', onClick: () => setShowResetConfirm(true), tone: 'danger' },
+                            && { label: 'Reset Roster', onClick: () => setShowResetConfirm(true), tone: 'danger' },
+                        { label: 'Help', onClick: () => setHelp('roster') },
                     ]} />
                 </div>
             </div>
@@ -391,7 +395,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 isOwn={isOwn()}
                 official={!!loadOfficial()}
                 stamp={officialStamp()}
-                stampName={authorById(officialStamp()?.by)?.name ?? null}
+                stampName={voiceName(officialStamp()?.by)}
                 canPublish={!locked && canPublish() && mayPublish(viewedSeason()?.id, 'rosterState')}
                 readOnly={locked}
                 onPublish={handlePublish}

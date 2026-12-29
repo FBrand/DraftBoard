@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { ConfirmDialog } from './Dialogs';
 import { maintainerOf, followMaintainers } from '../utils/roles';
 import { isExpert } from '../utils/permissions';
-import { authorById, followAdmins, followInvites, isAdminEmail, ownerRevokedLocally } from '../utils/people';
+import { followAdmins, followInvites, isAdminEmail, ownerRevokedLocally, voiceName } from '../utils/people';
+import { AUTHOR_NAMES } from '../utils/records';
+import useStoreChanges from '../hooks/useStoreChanges';
 import { currentUser } from '../utils/auth';
 
 /**
@@ -13,6 +15,7 @@ export default function MaintainerControl({ seasonId, role, label }) {
     const shown = isExpert() && !!seasonId;
     const [, setHeard] = useState(0);
     const [releasing, setReleasing] = useState(false);
+    useStoreChanges([AUTHOR_NAMES]);
     const again = () => setHeard(n => n + 1);
 
     useEffect(() => {
@@ -27,7 +30,7 @@ export default function MaintainerControl({ seasonId, role, label }) {
 
     const held = maintainerOf(seasonId, role);
     const { holder, mine, pending: asked } = held;
-    const name = holder ? (authorById(holder)?.name ?? holder) : null;
+    const name = holder ? (voiceName(holder) ?? 'An expert') : null;
     const act = (fn, opts) => () => { fn(again, opts); again(); };
 
     if (asked) return <span className="lead-control">{asked === 'claim' ? 'Claiming…' : 'Releasing…'}</span>;

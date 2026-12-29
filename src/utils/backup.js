@@ -51,9 +51,6 @@ export const noteBackup = () => save({ at: Date.now() });
 /** What is here came out of a file, so a file holds it. */
 export const noteImported = () => save({ at: read().at });
 export const notNow = () => save({ ...read(), quiet: Date.now() });
-export const forgetBackups = () => {
-    try { localStorage.removeItem(KEY); } catch { /* ignore */ }
-};
 
 /**
  * `at`: when the last download was started. `due`: since when there is work a

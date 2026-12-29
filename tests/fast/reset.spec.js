@@ -21,11 +21,11 @@ async function reset(page, says) {
 test('scouting: one\'s boards are replaced by one empty board', async ({ page }) => {
     await openWarm(page, 'scouting');
     await openMore(page);
-    await expect(moreItem(page, 'Reset Scouting…')).toHaveCount(0);
+    await expect(moreItem(page, 'Reset Scouting')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await ownBoard(page);
 
-    await more(page, 'Reset Scouting…');
+    await more(page, 'Reset Scouting');
     await reset(page, 'Backup downloaded. Reset: Scouting.');
 
     // With three personal boards they share a menu.
@@ -34,7 +34,7 @@ test('scouting: one\'s boards are replaced by one empty board', async ({ page })
     await expect(page.getByRole('menuitem', { name: 'Mine', exact: true })).toHaveCount(0);
 });
 
-for (const [tab, entry, label] of [['roster', 'Reset Roster…', 'Roster'], ['fa', 'Reset Free Agency…', 'Free agency']]) {
+for (const [tab, entry, label] of [['roster', 'Reset Roster', 'Roster'], ['fa', 'Reset Free Agency', 'Free agency']]) {
     test(`${tab}: one's own chart is reset from its menu`, async ({ page }) => {
         await openWarm(page, tab);
         await page.waitForSelector('.rv-slot-name', { timeout: 45_000 });
@@ -58,7 +58,7 @@ test('the season window: what is ticked, what there is nothing of, and one reset
     await dragTo(page, page.locator('.rv-slot-name').nth(0), page.locator('.rv-slot-name').nth(2));
     const open = async () => {
         await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-        await page.getByRole('menuitem', { name: 'Reset Season…' }).click();
+        await page.getByRole('menuitem', { name: 'Reset Season' }).click();
     };
     await open();
     const line = name => dialog(page).getByRole('checkbox', { name });

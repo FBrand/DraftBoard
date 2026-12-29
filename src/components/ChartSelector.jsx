@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { chartChoices, openChoices, followChoices, myVisibility, setMyVisibility } from '../utils/sharedCharts';
+import {
+    OFFICIAL, chartChoices, chartRows, openChoices, onlyOfficial, followChoices, myVisibility, setMyVisibility,
+} from '../utils/sharedCharts';
+import useStoreChanges from '../hooks/useStoreChanges';
 import { myId } from '../utils/session';
 import { isExpert } from '../utils/permissions';
 import BoardSwitcher from './BoardSwitcher';
@@ -22,6 +25,8 @@ export default function ChartSelector({ stage, label, scope, onChange }) {
         return () => { left = true; stop(); };
     }, [me, expert]);
 
+    useStoreChanges(chartRows(stage));
+    const noOwn = onlyOfficial(stage);
     const choices = known ? chartChoices(stage) : [];
     // Hidden or gone while being looked at: back to your own, without a word.
     const gone = known && !!scope && !choices.some(c => c.id === scope);
@@ -33,12 +38,12 @@ export default function ChartSelector({ stage, label, scope, onChange }) {
     return (
         <>
             <BoardSwitcher label={label.toUpperCase()} name={`Whose ${label}`}
-                boards={[{ id: 'mine', label: 'Yours' }, ...choices.map(c => ({
-                    id: c.id, label: c.name, authorId: c.id === 'official' ? null : c.id,
+                boards={[...(noOwn ? [] : [{ id: 'mine', label: 'Yours' }]), ...choices.map(c => ({
+                    id: c.id, label: c.name, authorId: c.id === OFFICIAL ? null : c.id,
                 }))]}
-                activeId={scope ?? 'mine'}
-                onSelect={b => onChange(b.id === 'mine' ? null : b.id)} />
-            {!scope && expert && known && (
+                activeId={scope ?? (noOwn ? OFFICIAL : 'mine')}
+                onSelect={b => onChange(b.id === 'mine' || (noOwn && b.id === OFFICIAL) ? null : b.id)} />
+            {!scope && !noOwn && expert && known && (
                 <label className="board-switcher">
                     <span className="switcher-label">VISIBLE TO</span>
                     <select className="header-select visibility-select" aria-label={`Who can see your ${label}`}

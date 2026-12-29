@@ -4,15 +4,15 @@ import useStoreChanges from './useStoreChanges';
 import { BOARDS_COLLECTION } from '../utils/records';
 import { repository } from '../data/repository';
 import { entriesPath, openBoardEntries } from '../data/boardEntries';
-import { boardById, boardBySlug, listBoards } from '../utils/boardRegistry';
+import { boardById, linkedBoard, listBoards } from '../utils/boardRegistry';
 import { resolveBoardPlayers, placeOnBoard, readOnBoard, mayPlace } from '../utils/boardPlayers';
 
 /** The pool as the selected board has it, following that board's changes. */
 export default function useBoardPlayers(players, view, draftedPlayers = []) {
-    const [slug] = useUrlParam('board', '');
+    const [asked] = useUrlParam('board', '');
     // The list arrives after the first draw, and nothing else need draw this again.
     useStoreChanges([BOARDS_COLLECTION]);
-    const wanted = (boardBySlug(slug) ?? listBoards()[0])?.id ?? null;
+    const wanted = linkedBoard(asked)?.id ?? null;
     const [opened, setOpened] = useState(wanted);
     const [epoch, setEpoch] = useState(0);
     // The board on screen stays until the one asked for has arrived, or the
@@ -35,7 +35,7 @@ export default function useBoardPlayers(players, view, draftedPlayers = []) {
 
     const boardPlayers = useMemo(() => {
         const board = boardById(boardId) ?? listBoards()[0];
-        return board ? resolveBoardPlayers(players, board.slug) : players;
+        return board ? resolveBoardPlayers(players, board.id) : players;
     // `epoch` and `view` stand for the entries, which live outside React.
     }, [players, view, epoch, boardId]);
 

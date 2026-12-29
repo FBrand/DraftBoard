@@ -17,7 +17,7 @@ test('picks made on one page of the lead stand while a second, slower one is ope
     const stored = async () => (await doc(`draft_state/${season}`)).value.currentPick;
 
     const { page: laptop } = await open(browser, { email: 'lead@example.com' });
-    await more(laptop, 'Claim the lead');
+    await more(laptop, 'Run official Draft');
     await pick(laptop);
     await expect(clock(laptop)).toContainText('#2');
     const tablet = await laptop.context().newPage();

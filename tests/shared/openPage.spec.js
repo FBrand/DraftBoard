@@ -39,7 +39,7 @@ for (const [name, turn] of [
             open(browser), open(browser, { email: 'lead@example.com' }),
         ]);
         await settled(viewer);
-        await more(lead, 'Claim the lead');
+        await more(lead, 'Run official Draft');
 
         for (let next = 2; next <= 4; next += 1) {
             await pick(lead);

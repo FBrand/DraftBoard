@@ -22,7 +22,7 @@ test('a pick on one of the lead\'s numbers gets the lead\'s team', async ({ brow
     await patch(`authors/${uid}`, { t: 'LV' });
     await page.reload();
     await loaded(page, email);
-    await more(page, 'Claim the lead');
+    await more(page, 'Run official Draft');
     await pick(page);
 
     const taken = async () => Object.values(await collection('players')).filter(p => p.y === 2026 && p.k === 1);

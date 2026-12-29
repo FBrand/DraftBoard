@@ -116,6 +116,13 @@ describe('a file of the old local app', { timeout: 30_000 }, () => {
         expect(fromOldLocal(data, published, 'v_me').own['boards/b_2026_dan/entries']).toBeUndefined();
     });
 
+    it('takes a board as their own where two published ones share its slug', () => {
+        const twin = { ...published, boards: { ...published.boards, b_2026_dan_two: published.boards.b_2026_dan } };
+        const made = own => Object.values(own.boards ?? {}).map(b => b.g);
+        expect(made(fromOldLocal(file.data, published, 'v_me').own)).not.toContain('dan');
+        expect(made(fromOldLocal(file.data, twin, 'v_me').own)).toContain('dan');
+    });
+
     it('takes their own chart, not the official one the file also holds', () => {
         const data = { ...file.data };
         Object.entries(file.data).filter(([k]) => k.includes('/charts/rosterState/')).forEach(([k, v]) => {

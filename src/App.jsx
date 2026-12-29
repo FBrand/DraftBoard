@@ -65,12 +65,13 @@ function App() {
   // The active stage lives in the URL so a view can be linked to. localStorage
   // is only the fallback for "where was I last time", used when the URL says
   // nothing — a shared link always wins over the recipient's last session.
-  const [helpOpen, setHelpOpen] = useState(false);
+  // Which help tab is open, in the address; the phases' menus set it too.
+  const [helpTab, setHelpTab] = useUrlParam('help', '');
   const [seasonEpoch, setSeasonEpoch] = useState(0);
   const [report] = useState(dataReport);
   const [noData, setNoData] = useState(null);
   React.useEffect(() => { report?.failure().then(setNoData); }, [report]);
-  // Subscribed directly (not read once) so "Manage Experts…" appears the
+  // Subscribed directly (not read once) so "Manage Experts" appears the
   // moment sign-in actually resolves, rather than staying hidden until some
   // unrelated re-render happens to run after it. Free on a local build, same
   // as SessionUser's own subscription — onAuthChange never touches the SDK.
@@ -178,7 +179,7 @@ function App() {
           <button
             type="button"
             className="view-tab help-tab"
-            onClick={() => setHelpOpen(true)}
+            onClick={() => setHelpTab('basics')}
             title="How this app works"
           >? Help</button>
           {/* "Session" named one of the things in here. It now also holds the
@@ -274,7 +275,7 @@ function App() {
       {backupWindows}
 
       <Toast message={toast?.message} tone={toast?.tone} onDismiss={dismissToast} />
-      <HelpModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HelpModal tab={helpTab} onTab={id => setHelpTab(id, { replace: true })} onClose={() => setHelpTab('', { replace: true })} />
 
       {/* The banner says WHY, because a stage that silently refuses to change
           looks broken. The reason comes from the same function the stores ask,

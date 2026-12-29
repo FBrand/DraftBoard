@@ -19,17 +19,28 @@ export { expect };
 export async function loaded(page, email) {
     await page.waitForSelector('.view-tabbar', { timeout: 60_000 });
     await expect(page.locator('.loading')).toHaveCount(0, { timeout: 60_000 });
-    if (email) await expect(page.locator('.session-user-name')).toHaveText(email, { timeout: 60_000 });
+    if (email) await expect(page.locator('.session-user-name')).toHaveText(email.split('@')[0], { timeout: 60_000 });
 }
+
+/** Runs in the page: whether Firebase has put down who is there. */
+const sessionKept = async () => {
+    const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+    if (!(await indexedDB.databases()).some(d => d.name === 'firebaseLocalStorageDb')) return false;
+    const db = await request(indexedDB.open('firebaseLocalStorageDb'));
+    const keys = await request(db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAllKeys());
+    db.close();
+    return keys.some(k => String(k).startsWith('firebase:authUser:'));
+};
 
 /**
  * Signs in on the page as it stands, without a reload. Returns the uid.
  *
- * Once the page is up, as somebody clicking the button would: until then the
- * app is still opening a visitor's session and would replace this one.
+ * Once the page is up and a session is there, as somebody clicking the button
+ * would: until then the app is still opening a visitor's, which replaces this one.
  */
 export async function signIn(page, email) {
     await loaded(page);
+    await expect.poll(() => page.evaluate(sessionKept), { timeout: 30_000 }).toBe(true);
     const { uid } = await signInAsExpert(page, email);
     await expect.poll(async () => (await collection('authors'))[uid]?.e, { timeout: 30_000 }).toBeTruthy();
     return uid;

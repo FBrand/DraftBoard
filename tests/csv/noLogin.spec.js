@@ -21,7 +21,7 @@ test('"csv version missing season rollover": a visitor starts a season and works
     await tag(page, 'Viewer Alpha');
     await place(page, 'Viewer Beta', 2);
     await tab(page, 'draft');
-    await expect(page.locator('.pick-section'), '"treated as a viewer": "Draft on your own" is not needed in a season only theirs').toContainText('#1');
+    await expect(page.locator('.pick-section'), '"treated as a viewer": "Run private Draft" is not needed in a season only theirs').toContainText('#1');
     await tab(page, 'scouting');
     await place(page, 'Viewer Gamma', 3);
     await tab(page, 'draft');
@@ -62,7 +62,7 @@ test('"local and official seasons merge once both are present": the files bring 
 
     expect((await seasonRows(page)).filter(r => r.startsWith(String(year)))).toHaveLength(1);
     await page.locator('.top-panel').getByRole('button', { name: /^More/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Follow the live draft' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Follow the official draft' })).toBeVisible();
     await page.keyboard.press('Escape');
     await tab(page, 'scouting');
     // The files' board is theirs to read; the visitor's own stays beside it.

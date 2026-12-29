@@ -20,13 +20,11 @@ import { expect, openWarm } from './helpers';
  */
 const officialBar = (page) => page.locator('.official-bar');
 
-test('roster: a first load is looking at the official roster, not its own', async ({ page }) => {
+test('roster: a first load calls what it shows one\'s own roster, and says who set the official one', async ({ page }) => {
     await openWarm(page, 'roster');
     await page.waitForSelector('.roster-grid', { timeout: 45_000 });
 
-    await expect(officialBar(page)).toContainText(/showing the official roster/i);
-    // And it says what will happen when you change something, because that is
-    // the moment a personal copy is forked.
-    await expect(officialBar(page)).toContainText(/your first change makes it yours/i);
+    await expect(officialBar(page)).toContainText('Your own roster');
+    await expect(officialBar(page)).not.toContainText(/showing|first change/i);
 });
 

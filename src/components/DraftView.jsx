@@ -43,7 +43,7 @@ export default function DraftView({
     const dismissHint = useCallback(() => setHint(null), []);
     // A click that did nothing would look like a fault.
     const pick = following
-        ? () => setHint('You are following the live draft. Choose “Draft on your own” to pick.')
+        ? () => setHint('You are following the official draft. Choose “Run private Draft” to pick.')
         : draftPlayer;
     const picksFileRef = useRef(null);
 

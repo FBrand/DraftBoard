@@ -4,6 +4,7 @@ import Toast from './Toast';
 import LeadControl from './LeadControl';
 import BoardSwitcher from './BoardSwitcher';
 import useBoardChoice from '../hooks/useBoardChoice';
+import useUrlParam from '../hooks/useUrlParam';
 
 /**
  * What the biggest text on the screen says when there is no pick left.
@@ -25,6 +26,7 @@ const PickHeadline = ({ currentPick, draftComplete }) => (
 );
 
 const TopPanel = ({ currentPick, draftComplete = false, ourPicksLeft, seasonId, onUndo, onUpdatePicks, onReset, isFocusMode, onToggleFocus, onDraftUnranked, onSavePicks, onLoadPicks, boardEditable, onToggleBoardEdit, draftEditable = true, independent, onIndependent, boardOpen = true }) => {
+    const [, setHelp] = useUrlParam('help', '');
     const [isExporting, setIsExporting] = useState(false);
     const [toast, setToast] = useState(null);
     // Claiming or releasing the lead changes a document this panel reads
@@ -132,14 +134,15 @@ const TopPanel = ({ currentPick, draftComplete = false, ourPicksLeft, seasonId, 
                 <button className="action-pill" onClick={onDraftUnranked} disabled={!draftEditable}>+ Draft Unranked Player</button>
                 <button className="action-pill focus-pill" onClick={onToggleFocus}>⛶ Full Board</button>
                 <button className="action-pill undo-pill" onClick={onUndo} disabled={!draftEditable}>Undo</button>
-                <LeadControl key={leadTick} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)}
+                <LeadControl key={leadTick} draftComplete={draftComplete} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)}
                     independent={independent} onIndependent={onIndependent} items={[
                     draftEditable && boardOpen && { label: boardEditable ? '✓ Editing board — click to stop' : '✎ Edit Board', onClick: onToggleBoardEdit, title: 'Drag cards between tiers, and into other position columns' },
-                    draftEditable && { label: 'Update Our Picks…', onClick: onUpdatePicks },
-                    { label: 'Save Picks…', onClick: onSavePicks, title: 'This draft\'s picks and UDFA signings, as CSV' },
-                    draftEditable && { label: 'Load Picks…', onClick: onLoadPicks, title: 'Replaces the picks made so far' },
-                    { label: 'Export Board Image…', onClick: handleExport, title: 'JPEG snapshot of the board' },
-                    draftEditable && { label: 'Reset Draft…', onClick: onReset, tone: 'danger' },
+                    draftEditable && { label: 'Update Our Picks', onClick: onUpdatePicks },
+                    { label: 'Export Picks', onClick: onSavePicks, title: 'This draft\'s picks and UDFA signings, as CSV' },
+                    draftEditable && { label: 'Load Picks', onClick: onLoadPicks, title: 'Replaces the picks made so far' },
+                    { label: 'Export Board Image', onClick: handleExport, title: 'JPEG snapshot of the board' },
+                    draftEditable && { label: 'Reset Draft', onClick: onReset, tone: 'danger' },
+                    { label: 'Help', onClick: () => setHelp('draft') },
                 ]} />
             </div>
 

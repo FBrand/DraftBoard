@@ -17,7 +17,7 @@ test('the lead\x27s pick, swap, undo, loaded file and reset reach the player rec
     const records = names => expect.poll(taken, { timeout: 30_000 }).toEqual(names);
 
     const { page } = await open(browser, { email: 'lead@example.com' });
-    await more(page, 'Claim the lead');
+    await more(page, 'Run official Draft');
     const first = (await page.locator('.left-panel .player-card:not(.drafted) .player-name').nth(1).innerText()).trim();
     await pick(page);
     await records([`1 ${first}`]);

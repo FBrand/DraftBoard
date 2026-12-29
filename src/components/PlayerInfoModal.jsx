@@ -5,7 +5,7 @@ import { rankBoard } from '../utils/boardRanking';
 import { applyEntry } from '../utils/boardEdits';
 import useBoardRankings from '../hooks/useBoardRankings';
 
-import { allBoards, boardById, boardBySlug } from '../utils/boardRegistry';
+import { allBoards, boardById, linkedBoard } from '../utils/boardRegistry';
 import { voiceName } from '../utils/people';
 import { currentSeason, listSeasons, viewedSeason } from '../utils/seasons';
 import { cardBoards } from '../utils/cardBoards';
@@ -48,7 +48,7 @@ import useStoreChanges from '../hooks/useStoreChanges';
 // numbers no matter which board you were looking at.
 export default function PlayerInfoModal({ player, players = [], onClose, editsOpinions = false }) {
     const [activeBoard, setActiveBoard] = useState(() => (
-        boardBySlug(new URLSearchParams(window.location.search).get('board')) ?? allBoards()[0]
+        linkedBoard(new URLSearchParams(window.location.search).get('board')) ?? allBoards()[0]
     )?.id ?? null);
     // Every board ever, not just this season's: a player card reaching back
     // into past scouting is the point of keeping old boards at all.

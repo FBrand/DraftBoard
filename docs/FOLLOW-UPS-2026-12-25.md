@@ -29,7 +29,7 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | X2 | (done 28 Dec) `d976127` merged into `firebase0.2` (PR 12). |
 | X3 | Your permission, SPEC §6: "Nobody else's draft or undrafted signings are shared. An expert's are kept in the database, where only that expert reads them; a viewer's stay in the browser." With it "yours is shown to nobody else" and "From then on your picks stay on your machine". |
 | X4 | Your permission, SPEC players: "Unranked players are listed in Scouting only." |
-| X5 | Unanswered: who sets the show's team. Built as: an admin. |
+| X5 | (answered) An admin sets the app's team; it only starts an expert's own. |
 | X6 | `CLAUDE.md` still says `CenterBoard` gives unranked players a `UR` row; yours to edit. |
 | X7 | (built 28 Dec) Board copies, viewers change only their own boards, and the dropped Add Players remarks: `PLAN-BOARD-COPY-2026-12-28.md`. |
 | X8 | Unranked players are hidden on the UDFA tab too, not only the Draft. Say if UDFA should list them. |
@@ -80,8 +80,13 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | A37 | Corrections made to players in the old app are not carried over | The old app rewrites player records itself, so they cannot be told apart. |
 | A38 | (done 28 Dec) `@vitejs/plugin-react` is loaded for the dev server only | All three builds came out byte for byte the same; the dev server still swaps a changed component. |
 | A44 | An unconfirmed change is sent again after a reload, also over a newer one made on another device | Rare: an expert's first copy of the team is still unacknowledged when the page closes, they change the team on another device, and the first device sends the old one over it when opened again. They can set it again. Found 29 Dec through the `leadTeam` test, which waits for it now. |
-| A45 | (fixed 29 Dec, not on `/firebase2/` yet) Roster and Free Agency could be edited in an old season | Both are read-only there now. Found by you. |
+| A45 | (fixed, live on `/firebase2/` 29 Dec) Roster and Free Agency could be edited in an old season | Both are read-only there now. Found by you. |
 | A46 | "Make official" is offered to a maintainer still working in a season the show has left | It then says "Could not publish"; nothing is lost. The button should not be there. Found by the Reviewer, 29 Dec. |
+| A47 | (fixed 29 Dec, on upstream; live on `/firebase2/` until merged) "Reset Draft" or "Load Picks" could be silently undone by a change arriving at the same moment | Found by the Reviewer. |
+| A48 | Waits for you: should an untouched roster follow the official one, or be a stored copy? | It follows until the first change now, and is called "Your own roster". |
+| A49 | (done 29 Dec, on upstream) "Start yours again from here" is "Continue official Draft as private"; "Release lead" is "Stop running official Draft" | |
+| A51 | (built 29 Dec, on upstream) The new help: a tab per phase, "Help" at the bottom of each More menu (`PLAN-HELP-2026-12-29.md`) | `CLAUDE.md` still says GitHub renders the guide; the blocks show as text there. Yours to edit. |
+| A50 | `SPEC.md` lines 343-345 say an untouched roster is shown "read-only"; it is editable | New wording needs your permission, with X3, X4 and X9. |
 
 ## B. Going live
 

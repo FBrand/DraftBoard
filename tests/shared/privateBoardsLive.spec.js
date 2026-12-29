@@ -73,7 +73,7 @@ test('the draft opens on one\'s own private board from its link', async ({ brows
 
     // The draft is over, and only the full board still shows who was taken.
     await page.evaluate(() => localStorage.setItem('draft_board_focus', 'true'));
-    await page.goto('/?view=draft&board=ryan', { waitUntil: 'commit' });
+    await page.goto(`/?view=draft&board=${ryan}`, { waitUntil: 'commit' });
     await loaded(page, 'link@example.com');
     await showing(page, 'Ryan');
     await expect(page.locator('.player-card', { hasText: name.split(' ').at(-1) }).locator('.tag-injury').first()).toBeVisible({ timeout: 20_000 });

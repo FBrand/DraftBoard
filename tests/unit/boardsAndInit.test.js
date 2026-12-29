@@ -1,18 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { seedApp } from './seedForTests';
-import {
-    wipeAppData,
-} from '../../src/utils/appInit';
 import { loadState, saveState, makeEntry } from '../../src/utils/scoutingState';
 import { allBoards } from '../../src/utils/boardRegistry';
 import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../../src/utils/draftPhase';
 import { repository } from '../../src/data/repository';
 import { asExpert } from '../support/asExpert';
-import { device } from '../../src/data/device';
 
 /**
- * Two things the browser suite used to prove by reloading the whole app:
- * which way it comes back up after a wipe (`init-modes.spec.js`), and that one
+ * What the browser suite used to prove by reloading the whole app: that one
  * analyst's board is not another's (`scouting.spec.js`, `undo.spec.js`).
  */
 // An expert: a visitor may not change the seeded boards.
@@ -22,31 +17,6 @@ beforeEach(async () => {
     globalThis.resetStorage();
     repository.invalidate();
     await seedApp();
-});
-
-describe('wiping', () => {
-    it('clears every collection, not just the ones a literal list could name', async () => {
-        const board = allBoards()[0];
-        saveState(board.id, { version: 1, entries: [makeEntry('Arvell Reese', 'EDGE')] });
-        await device.put('local', 'seasons/s1/charts/rosterState/rows', 'qb', { l: 'QB' });
-        await device.put('draft', 's1', '', { on: true });
-        localStorage.setItem('session_team_v1', 'DAL');
-
-        await await wipeAppData();
-
-        // The boards are the ones that got left behind before, because their
-        // key contains a board id and no fixed list can spell it.
-        expect(device.records()).toEqual([]);
-        expect(localStorage.getItem('session_team_v1')).toBeNull();
-    });
-
-    it('empties the repository’s memory too, not only the keys under it', async () => {
-        // Clearing storage alone left the in-memory copy intact, so the wiped
-        // collections came straight back on the next read.
-        expect(allBoards().length).toBeGreaterThan(0);
-        await wipeAppData();
-        expect(repository.all('boards')).toEqual([]);
-    });
 });
 
 describe('one analyst’s board is not another’s', () => {

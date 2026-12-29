@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import useBoardChoice from '../hooks/useBoardChoice';
+import useUrlParam from '../hooks/useUrlParam';
 import BoardSwitcher from './BoardSwitcher';
 import CenterBoard from './CenterBoard';
 import PlayerCard from './PlayerCard';
@@ -33,6 +34,7 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
     // nobody meant. It opens the same modal Draft uses, prefilled.
     const [signPlayer, setSignPlayer] = useState(null);
     const [resetting, setResetting] = useState(false);
+    const [, setHelp] = useUrlParam('help', '');
     const tagFor = usePlayerTags(boardId);
     const team = getSessionTeam();
 
@@ -107,9 +109,9 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                 <div className="top-actions">
                     {(!draftComplete || following) && (
                         <span className="udfa-locked-note" title={draftComplete
-                            ? 'You are following the live draft. To sign, choose “Draft on your own” in the Draft Board’s More menu.'
+                            ? 'You are following the official draft. To sign, choose “Run private Draft” in the Draft Board’s More menu.'
                             : `Signing opens when the draft ends; it is on pick ${currentPick}.`}>
-                            {draftComplete ? 'Following live' : 'After the draft'}
+                            {draftComplete ? 'Following official draft' : 'After the draft'}
                         </span>
                     )}
                     <button
@@ -126,10 +128,11 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                         title="Undo the last signing"
                     >Undo</button>
                     <Menu items={[
-                        { label: 'Export Signed UDFAs…', onClick: exportSigned, title: 'name, position, school, team' },
-                        draftEditable && { label: 'Import Signed UDFAs…', file: { accept: '.csv', onFile: importSigned }, title: 'Signs everyone in the file, the same way the button does' },
+                        { label: 'Export Signed UDFAs', onClick: exportSigned, title: 'name, position, school, team' },
+                        draftEditable && { label: 'Import Signed UDFAs', file: { accept: '.csv', onFile: importSigned }, title: 'Signs everyone in the file, the same way the button does' },
                         draftEditable && draftedPlayers.some(isUndraftedSigning)
-                            && { label: 'Reset UDFA Signings…', tone: 'danger', onClick: () => setResetting(true) },
+                            && { label: 'Reset UDFA Signings', tone: 'danger', onClick: () => setResetting(true) },
+                        { label: 'Help', onClick: () => setHelp('udfa') },
                     ]} />
                 </div>
             </div>
