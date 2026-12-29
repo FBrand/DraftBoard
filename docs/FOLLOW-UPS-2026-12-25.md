@@ -58,7 +58,7 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | A15 | (left out 28 Dec) "Start this season clean" | For signed-out people. An expert has none: it would empty database data that no file holds. |
 | A16 | (fixed: no import loop left, measured 26 Dec over 168 files) Six files imported each other in a loop | Code review S6. |
 | A17 | Tests still wait fixed times | Code review D7. Measured 27 Dec: they are a small share of the run, and the long ones test time-outs. Not worth it for speed. |
-| A18 | Never reviewed: phone performance, the look beyond the headers (`firestore.rules`: the Reviewer read all of it line by line, done 28 Dec; R1-R6 came from it). Complexity not re-measured since the restructure | From the code review of 26 Dec. |
+| A18 | Never reviewed: the look beyond the headers (`firestore.rules` read line by line by the Reviewer, phone performance measured, functions re-measured: all 28 Dec, see `PLAN-CLEANUP-2026-12-28.md`) | From the code review of 26 Dec. |
 | A19 | `scripts/build-player-facts.mjs` reads two files that exist only in the main checkout | Your answer (26 Dec): keep them local. |
 | A20 | Oversized functions, measured 26 Dec: `createRepository` 710 lines, `ScoutingView` 413 lines and complexity 63, `ScoutingControls` complexity 69, the roster chart screen 361 lines; 15 functions over 150 lines | Named in the review summary, never fixed. |
 | A21 | 12 lint rules switched off in the source (13 at the review) | Done 27 Dec: all read; one hid a fault ("Claim This Board" missing after another expert released it), fixed and its switch-off removed. 11 left, mostly hook dependency lists. |

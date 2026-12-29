@@ -42,3 +42,34 @@ The user, 28 Dec, after my list of known faults and cleanups:
 ## Order
 
 Faults; 1; 2; 3 one by one; 5. Each commit to the Reviewer; upstream only, nothing merged.
+
+## Result
+
+Faults: the version 1 file and the reload log are in; season removal needed nothing. Cleanups 1 and 2
+are in (builds byte for byte the same; the four paths write the same records). `createRepository`
+stays whole but for its saved queue: the cut planned would have left queue and cache calling into each
+other across two files (Reviewer). The other three are split. No further splits without an order.
+
+Code lines and complexity of the largest function, without comments and blank lines:
+
+| Function | Lines before / after | Complexity before / after |
+|---|---|---|
+| `createRepository` (complexity: its `flush`) | 769 / 734 | 37 / 36 |
+| `ScoutingView` | 475 / 374 | 84 / 52 |
+| `App` | 401 / 212 | 51 / 28 |
+| `OwnChart` | 337 / 263 | 21 / 19 |
+
+All four are still over 150 lines.
+
+Phone, CSV build, 390 px, processor slowed four times, median of three runs in milliseconds, before
+(`d976127`) and after, back to back on this machine (a slow VM; read the difference, not the figures):
+
+| | First visit | Free Agency | Scouting | Draft | Roster | UDFA |
+|---|---|---|---|---|---|---|
+| Before, first switch | 3020 | 722 | 768 | 1359 | 644 | 257 |
+| After, first switch | 3137 | 736 | 821 | 1396 | 608 | 277 |
+| Before, second switch | | 407 | 551 | 1184 | 520 | 217 |
+| After, second switch | | 421 | 533 | 1199 | 506 | 249 |
+
+No difference beyond the spread between runs. The Draft tab is the slowest, over a second on every
+switch.
