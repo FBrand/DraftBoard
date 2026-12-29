@@ -1,0 +1,41 @@
+# Experts set their own display name
+
+## What was asked
+
+The user, 30 Dec, after the UI review's item 1 (the roster banner shows an account id):
+
+> Experts set their own display name. default to first name. Use this where possible, also as name
+> for auto created board.
+
+## Today
+
+`ensureAuthorRecord` (`utils/auth.js`) takes the Google full name (or the e-mail address) and writes
+it to the public `author_names/{uid}` at **every** sign-in; the private record gets it once. Nobody
+can change it. `renameAuthor` (`utils/people.js`) has no caller. The official bar, the lead line and
+the maintainer line read the private record, which viewers may not read, and fall back to the id.
+
+## Change
+
+1. **Default:** the first word of the Google name; without one, the part of the address before `@`
+   (the whole address is not to be published).
+2. **One name, one writer:** `records.js` writes `authors/{uid}.n` and `author_names/{uid}.n`
+   together. At sign-in the public name is the record's name, never the Google one again. A record
+   that still holds the Google full name (or the address), so was never chosen, gets the default.
+3. **Setting it:** Manage → "Your Name…", a one-field window, experts only. `renameAuthor` becomes
+   this path. No new space on screen.
+4. **Use:** the signed-in name in the header; "official … by X"; "Following X"; the maintainer line;
+   remarks, chart switcher and the author list of New Board (they read the record or the public name
+   already); the board made on entering a season (reads the record already). The three lines that
+   read the private record use `voiceName` (public), and show no name rather than an id.
+5. Boards that exist keep their names (their owner can rename them).
+
+Rules: no change (`authors` own update keeping `e`; `author_names` own write of `n`, up to 120).
+The window limits the name to 40 characters.
+
+## Test
+
+Unit: the default (two-word name, one word, none); a sign-in keeps a chosen name; a never-chosen
+full name becomes the first name. Shared build, one spec: sign in, set the name, the header and the
+lead line show it, a viewer sees it in the official bar, a new season's board is called by it. The
+harness waits for the signed-in name, which changes from the address to the part before `@`.
+Then unit, lint, rules tests, phone tests, push to `firebase0.2-upstream`. No merge.
