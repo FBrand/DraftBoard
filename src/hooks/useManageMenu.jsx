@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import DataProblems from '../components/DataProblems';
-import { ConfirmDialog, TextPromptDialog } from '../components/Dialogs';
+import { TextPromptDialog } from '../components/Dialogs';
 import ManageExpertsModal from '../components/ManageExpertsModal';
 import ResetDialog from '../components/ResetDialog';
 import SeasonModal from '../components/SeasonModal';
-import { wipeAppData } from '../utils/appInit';
 import { createBoard, hasSharedBoard } from '../utils/boardRegistry';
 import { NAME_LENGTH, renameAuthor, voiceName } from '../utils/people';
 import { getCurrentUser } from '../utils/permissions';
@@ -23,8 +22,6 @@ export default function useManageMenu({ isExpertNow, report, onBackup, onChanged
   const [hasProblems, setHasProblems] = useState(false);
   React.useEffect(() => { report?.list().then(found => setHasProblems(found.length > 0)); }, [report]);
 
-  // Loading the current state throws away current work, so it confirms first.
-  const [pendingInit, setPendingInit] = useState(false);
   const [seasonReset, setSeasonReset] = useState(false);
 
   /**
@@ -56,35 +53,24 @@ export default function useManageMenu({ isExpertNow, report, onBackup, onChanged
 
   const items = [
     isExpertNow
-      ? { label: 'Your Name…', onClick: () => setNaming(true), title: 'What others see you called' }
+      ? { label: 'Your Name', onClick: () => setNaming(true), title: 'What others see you called' }
       : null,
     isExpertNow
-      ? { label: 'Manage Experts…', onClick: () => setExpertsModalOpen(true), title: 'View and add authorized experts' }
+      ? { label: 'Manage Experts', onClick: () => setExpertsModalOpen(true), title: 'View and add authorized experts' }
       : null,
     isExpertNow && !hasSharedBoard()
       ? { label: 'New Consensus Board', onClick: handleCreateConsensus, title: 'A shared board nobody owns individually — offered once, when the season has none yet' }
       : null,
-    hasProblems ? { label: 'Data problems…', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
-    { label: 'Seasons…', onClick: () => setSeasonOpen(true), title: 'Switch season, roll over to a new one, or roll back' },
-    { label: 'Backup…', onClick: onBackup, title: 'Save or import a backup file' },
+    hasProblems ? { label: 'Data problems', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
+    { label: 'Seasons', onClick: () => setSeasonOpen(true), title: 'Switch season, roll over to a new one, or roll back' },
+    { label: 'Backup', onClick: onBackup, title: 'Save or import a backup file' },
     // Of the season worked in only: an older one is a record.
     viewedSeason()?.id === currentSeason()?.id && viewedSeason()
-        && { label: 'Reset Season…', tone: 'danger', onClick: () => setSeasonReset(true), title: 'Your own work of this season, stage by stage' },
-    { label: 'Discard my changes…', onClick: () => setPendingInit(true), title: 'Everything this browser keeps of its own; what is published stays' },
+        && { label: 'Reset Season', tone: 'danger', onClick: () => setSeasonReset(true), title: 'Your own work of this season, stage by stage' },
   ];
 
   const windows = (
     <>
-      {pendingInit && (
-        <ConfirmDialog
-          title="Discard your changes?"
-          message="Everything this browser keeps of its own is thrown away: your boards, charts, drafts and tags. What is published stays. Export first if you may want it back."
-          confirmLabel="Discard"
-          onConfirm={async () => { await wipeAppData(); window.location.reload(); }}
-          onCancel={() => setPendingInit(false)}
-        />
-      )}
-
       {seasonReset && <ResetDialog title="Reset Season" seasonId={viewedSeason()?.id} onClose={() => setSeasonReset(false)} />}
 
       <SeasonModal

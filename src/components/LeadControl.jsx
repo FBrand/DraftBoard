@@ -43,11 +43,11 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     const holderName = holder ? (voiceName(holder) ?? 'An expert') : null;
     const act = fn => () => { fn(seasonId, () => onChange?.()); onChange?.(); };
     const release = { label: 'Release lead', onClick: act(releaseLead), title: 'Your picks stay; whoever claims it next continues from there.' };
-    const claim = { label: 'Claim the lead', onClick: act(claimLead), title: 'Your picks reach everybody; nobody else\'s do.' };
+    const claim = { label: 'Run official Draft', onClick: act(claimLead), title: 'Your picks reach everybody; nobody else\'s do.' };
 
     const kept = hasOwnDraft(seasonId);
     const goAlone = [
-        { label: 'Draft on your own', onClick: () => onIndependent(true),
+        { label: 'Run private Draft', onClick: () => onIndependent(true),
             title: kept ? 'Back to your own draft, as you left it.' : 'Make your own picks from here. They stay on this machine.' },
         kept && { label: 'Start yours again from here', onClick: () => setRestarting(true),
             title: 'Replace your own draft with the live one and carry on from there.' },

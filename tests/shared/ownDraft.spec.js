@@ -17,7 +17,7 @@ test('a follower drafts only after going their own way, and both drafts are kept
 
     const { page: viewer } = await open(browser);
     const { page: lead } = await open(browser, { email: 'lead@example.com' });
-    await more(lead, 'Claim the lead');
+    await more(lead, 'Run official Draft');
     await pick(lead);
     await expect(onTheClock(viewer)).toContainText('#2');
 
@@ -27,7 +27,7 @@ test('a follower drafts only after going their own way, and both drafts are kept
     await viewer.waitForTimeout(1000);
     await expect(onTheClock(viewer)).toContainText('#2');
 
-    await more(viewer, 'Draft on your own');
+    await more(viewer, 'Run private Draft');
     await expect(onTheClock(viewer)).toContainText('#2');
     await pick(viewer);
     await expect(onTheClock(viewer)).toContainText('#3');
@@ -42,7 +42,7 @@ test('a follower drafts only after going their own way, and both drafts are kept
 
     await more(viewer, 'Follow the official draft');
     await expect(onTheClock(viewer)).toContainText('#4');
-    await more(viewer, 'Draft on your own');
+    await more(viewer, 'Run private Draft');
     await expect(onTheClock(viewer)).toContainText('#3');
 
     // Or start it again from where the lead is now.

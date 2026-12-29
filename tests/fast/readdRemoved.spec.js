@@ -19,7 +19,7 @@ test('scouting: a removed player who is added again is back, and not still liste
     };
     const removedCount = async () => {
         await page.locator('button').filter({ hasText: /^More/ }).first().click();
-        await expect(page.getByText('Settings…')).toBeVisible();
+        await expect(page.getByText('Settings')).toBeVisible();
         const n = await page.getByText(/Restore \d+ Removed/).count();
         await page.keyboard.press('Escape');
         return n;

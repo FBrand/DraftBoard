@@ -20,13 +20,13 @@ test('a name an expert gives themselves is shown to everybody and stays', async 
     await expect.poll(async () => (await collection('author_names'))[uid].n).toBe('daniel');
 
     await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-    await page.getByRole('menuitem', { name: 'Your Name…' }).click();
+    await page.getByRole('menuitem', { name: 'Your Name' }).click();
     const box = page.locator('.modal-content', { hasText: 'Your name' });
     await box.locator('input').fill('Daniel the Scout');
     await box.getByRole('button', { name: 'Save' }).click();
     await expect(box).toHaveCount(0);
     await expect(name).toHaveText('Daniel the Scout');
-    await more(page, 'Claim the lead');
+    await more(page, 'Run official Draft');
 
     const viewer = await open(browser);
     await expect(viewer.page.locator('.lead-control')).toHaveText('Following Daniel the Scout', { timeout: 30_000 });

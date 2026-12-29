@@ -135,11 +135,11 @@ const TopPanel = ({ currentPick, draftComplete = false, ourPicksLeft, seasonId, 
                 <LeadControl key={leadTick} draftComplete={draftComplete} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)}
                     independent={independent} onIndependent={onIndependent} items={[
                     draftEditable && boardOpen && { label: boardEditable ? '✓ Editing board — click to stop' : '✎ Edit Board', onClick: onToggleBoardEdit, title: 'Drag cards between tiers, and into other position columns' },
-                    draftEditable && { label: 'Update Our Picks…', onClick: onUpdatePicks },
-                    { label: 'Save Picks…', onClick: onSavePicks, title: 'This draft\'s picks and UDFA signings, as CSV' },
-                    draftEditable && { label: 'Load Picks…', onClick: onLoadPicks, title: 'Replaces the picks made so far' },
-                    { label: 'Export Board Image…', onClick: handleExport, title: 'JPEG snapshot of the board' },
-                    draftEditable && { label: 'Reset Draft…', onClick: onReset, tone: 'danger' },
+                    draftEditable && { label: 'Update Our Picks', onClick: onUpdatePicks },
+                    { label: 'Export Picks', onClick: onSavePicks, title: 'This draft\'s picks and UDFA signings, as CSV' },
+                    draftEditable && { label: 'Load Picks', onClick: onLoadPicks, title: 'Replaces the picks made so far' },
+                    { label: 'Export Board Image', onClick: handleExport, title: 'JPEG snapshot of the board' },
+                    draftEditable && { label: 'Reset Draft', onClick: onReset, tone: 'danger' },
                 ]} />
             </div>
 

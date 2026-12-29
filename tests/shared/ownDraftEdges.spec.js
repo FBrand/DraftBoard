@@ -5,7 +5,7 @@ import { more } from '../support/header';
 /** Following and drafting alone, where the two could get mixed up. */
 const PICK = ['y', 'k', 't', 'u', 'd'];
 const onTheClock = page => page.locator('.pick-info');
-const alone = page => more(page, 'Draft on your own');
+const alone = page => more(page, 'Run private Draft');
 
 let season;
 test.beforeEach(async () => {
@@ -29,7 +29,7 @@ test('an expert\'s own picks reach nobody, and the lead\'s do not reach them', a
     expect((await doc(`draft_state/${season}`)).value.currentPick).toBe(1);
     expect(Object.values(await collection('players')).filter(p => p.y === 2026)).toHaveLength(0);
 
-    await more(lead, 'Claim the lead');
+    await more(lead, 'Run official Draft');
     for (const next of [2, 3]) { await pick(lead); await expect(onTheClock(lead)).toContainText(`#${next}`); }
     await expect.poll(async () => (await doc(`draft_state/${season}`)).value.currentPick).toBe(3);
     await expect(onTheClock(me)).toContainText('#2');

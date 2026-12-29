@@ -17,7 +17,7 @@ export async function more(page, name) {
 /** A visitor changes only their own boards: copies the one on screen in Scouting and shows the copy. */
 export async function ownBoard(page, label = 'Mine') {
     await expect(page.locator('.sg-row').first()).toBeVisible({ timeout: 45_000 });
-    await more(page, 'Copy this board…');
+    await more(page, 'Copy this board');
     await page.getByLabel('Board Name').fill(label);
     await page.getByRole('button', { name: 'Create Board', exact: true }).click();
     await expect(page.locator('.new-board')).toHaveCount(0, { timeout: 30_000 });
@@ -31,7 +31,7 @@ export async function pickPersonal(page, name) {
 
 export async function openBackup(page) {
     await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-    await page.getByRole('menuitem', { name: 'Backup…' }).click();
+    await page.getByRole('menuitem', { name: 'Backup' }).click();
 }
 
 /** Downloads from the Backup window, saves it where asked and closes the window. */

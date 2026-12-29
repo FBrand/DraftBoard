@@ -10,7 +10,7 @@ const BUILDS = {
     csv: `http://localhost:${process.env.CSV_PORT ?? 4185}`,
 };
 
-/** The example data has one faulty row, which "Data problems…" reports. That is the data, not the build. */
+/** The example data has one faulty row, which "Data problems" reports. That is the data, not the build. */
 const sound = () => {
     const files = example();
     const rows = files['2026/picks.csv'].split('\n');
@@ -61,7 +61,7 @@ async function offered(browser, base, files) {
     for (const view of Object.keys(TAB)) out[view] = await look(view);
     // Where a viewer works: the draft on their own.
     await tab(page, 'draft');
-    await more(page, 'Draft on your own');
+    await more(page, 'Run private Draft');
     for (const view of ['draft', 'udfa']) out[`own ${view}`] = await look(view);
     await context.close();
     return out;

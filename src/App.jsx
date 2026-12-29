@@ -70,7 +70,7 @@ function App() {
   const [report] = useState(dataReport);
   const [noData, setNoData] = useState(null);
   React.useEffect(() => { report?.failure().then(setNoData); }, [report]);
-  // Subscribed directly (not read once) so "Manage Experts…" appears the
+  // Subscribed directly (not read once) so "Manage Experts" appears the
   // moment sign-in actually resolves, rather than staying hidden until some
   // unrelated re-render happens to run after it. Free on a local build, same
   // as SessionUser's own subscription — onAuthChange never touches the SDK.

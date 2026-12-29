@@ -9,7 +9,7 @@ test('a board is renamed from Scouting, and keeps its link', async ({ page }) =>
     // A visitor renames only a board made here.
     await newBoard(page, 'Mine');
     const link = page.url();
-    await more(page, 'Rename Board…');
+    await more(page, 'Rename Board');
     const dialog = page.locator('.rv-inline-dialog');
     await dialog.getByRole('textbox').fill('Renamed');
     await dialog.getByRole('button', { name: 'Rename', exact: true }).click();

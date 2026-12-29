@@ -255,11 +255,11 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                     )}
                     <Menu items={[
                         !locked && { label: 'Import Positions from Roster', onClick: handleSyncPositionsFromRoster, title: 'Adds any position row Roster has that FA doesn\'t' },
-                        { label: 'Export Candidates CSV…', onClick: handleExport },
-                        !locked && { label: 'Import Candidates CSV…', file: { accept: '.csv', onFile: handleImport } },
-                        { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
+                        { label: 'Export Candidates CSV', onClick: handleExport },
+                        !locked && { label: 'Import Candidates CSV', file: { accept: '.csv', onFile: handleImport } },
+                        { label: 'Download CSV Template', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
                         !locked && faState.isOwn()
-                            && { label: 'Reset Free Agency…', tone: 'danger', onClick: () => setResetting(true) },
+                            && { label: 'Reset Free Agency', tone: 'danger', onClick: () => setResetting(true) },
                     ]} />
                 </div>
             </div>

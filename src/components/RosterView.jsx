@@ -373,12 +373,12 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                         // "initialize roster" screen.
                         !locked && { label: 'Sync from FA/Draft/UDFA', onClick: handleSyncFromStages, title: 'Fill empty slots from FA candidates, draft picks, and UDFA signings — never overwrites' },
                         !locked && hasRosterSourceAdapter() && { label: 'Auto-Fetch Depth Chart', onClick: fetchChart },
-                        !locked && { label: 'Paste Depth Chart Source…', onClick: openPaste },
-                        !locked && { label: 'Import Roster CSV…', file: { accept: '.csv', onFile: chooseFile } },
-                        { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
-                        { label: 'Export Roster CSV…', onClick: exportCsv },
+                        !locked && { label: 'Paste Depth Chart Source', onClick: openPaste },
+                        !locked && { label: 'Import Roster CSV', file: { accept: '.csv', onFile: chooseFile } },
+                        { label: 'Download CSV Template', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
+                        { label: 'Export Roster CSV', onClick: exportCsv },
                         !locked && isOwn()
-                            && { label: 'Reset Roster…', onClick: () => setShowResetConfirm(true), tone: 'danger' },
+                            && { label: 'Reset Roster', onClick: () => setShowResetConfirm(true), tone: 'danger' },
                     ]} />
                 </div>
             </div>

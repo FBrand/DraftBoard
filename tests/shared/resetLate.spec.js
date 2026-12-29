@@ -12,7 +12,7 @@ test('a reset holds when another change arrives before the page has drawn it', a
     const other = Object.entries(await collection('players')).find(([, p]) => p.k == null && p.z?.includes(season))[0];
 
     const { page } = await open(browser, { email: 'lead@example.com' });
-    await more(page, 'Claim the lead');
+    await more(page, 'Run official Draft');
     await expect(page.locator('.lead-control')).toContainText('You are leading', { timeout: 30_000 });
     await more(page, /Reset Draft/);
     await page.getByLabel('Back up first').uncheck();

@@ -6,7 +6,7 @@ import { board, moreItem, openMore, ownBoard, showing } from '../support/header'
 test('scouting: deleting one\'s own board asks first, and leaves the published ones', async ({ page }) => {
     await openWarm(page, 'scouting');
     await page.waitForSelector('.sg-row', { timeout: 45_000 });
-    const remove = moreItem(page, 'Delete this board…');
+    const remove = moreItem(page, 'Delete this board');
     await openMore(page);
     await expect(remove).toHaveCount(0);
     await page.keyboard.press('Escape');

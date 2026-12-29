@@ -24,8 +24,7 @@ import { adoptQuestion } from '../utils/officialVersion';
  *
  * The other half of its job is telling somebody he has fallen behind. Official
  * moving does not touch a personal chart, which is right, and silent — so the
- * strip says when official was last published and by whom, and a chart that is
- * not yet the person's own says THAT rather than pretending to be his.
+ * strip says when official was last published and by whom.
  */
 export default function OfficialBar({
     stageLabel,

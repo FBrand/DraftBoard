@@ -45,9 +45,6 @@ asking.
 **Manage → Your Name** (experts) sets what others see you called: your first name
 until you say otherwise. A board made for you in a new season is called by it.
 
-**Manage → Discard my changes** throws away everything this browser keeps of its
-own, after asking. What is published stays, and is what you see again.
-
 **Manage → Backup** holds both ways: **Download backup** and **Import backup**.
 A backup file has all the data you can see,
 your own changes over it, your drafts and your settings, though not which tab is
@@ -95,7 +92,7 @@ A session file from an older version may name players without saying which
 player is meant. Importing one first lists those names and asks who each is;
 nothing is replaced until you confirm, and a line you leave out is removed.
 
-**Manage → Seasons…** is the season stack. One season is *current* and
+**Manage → Seasons** is the season stack. One season is *current* and
 writable; the ones under it are kept and read-only, because a board is the
 record of where somebody had a player at the time and history does not get
 edited. Opening an old season shows it with a banner saying so — you can still
@@ -211,7 +208,7 @@ Every player sits in a **round** and a **tier** inside it (shown as `2.1`,
 **Total Rank** and **Position Rank** are counted off the board itself, so they
 can never disagree with where a card actually sits.
 
-The **board** buttons and the **group by** drop-down are at the top. **More → Rename Board…**
+The **board** buttons and the **group by** drop-down are at the top. **More → Rename Board**
 changes the name of the board on screen, and **Claim This Board** and **Release
 Ownership** are in the same menu.
 An expert is offered it for a board they may change; a viewer only for a board
@@ -219,8 +216,8 @@ they made in their own browser. Links to it keep working.
 
 ### Making or copying a board
 
-**More → New Board…** takes a name and what to start from: empty, a CSV file or
-one of the season's boards. **More → Copy this board…** is the same window,
+**More → New Board** takes a name and what to start from: empty, a CSV file or
+one of the season's boards. **More → Copy this board** is the same window,
 already set to the board on screen. A copy takes the places, the order within a
 tier, the tags and your reading of positions; remarks belong to the person who
 wrote them and stay where they are. Both are offered only while the season on
@@ -241,7 +238,7 @@ file gave. The board is made when you confirm; cancelling leaves no board.
 
 ### Importing a roster or a candidate list
 
-**More → Import Roster CSV…** on the Roster, and **Import Candidates CSV…** in
+**More → Import Roster CSV** on the Roster, and **Import Candidates CSV** in
 Free Agency, list every line of the file before anything happens. Each line says
 whether the player is already known, new, or needs you to say who is meant (see
 *Who is this?* below). **Leave this line out** drops one. Nothing is written
@@ -368,7 +365,7 @@ instead.
   left is what you see.
 - **⛶ Full Board** shows everyone, dimming the players already gone.
 - You **follow** the published draft, on the shared version the lead's picks as
-  they are made. **Draft on your own** starts your own version from where it had
+  they are made. **Run private Draft** starts your own version from where it had
   got to; nobody else sees it. Signed in as an expert, it is kept in the database
   and is there on your other devices; otherwise it stays in this browser.
   **Follow the official draft** switches back, and
@@ -385,7 +382,7 @@ instead.
   players included.
 - Your own picks run along the bottom — scroll them with the wheel. UDFA
   signings are not among them; those belong to the UDFA tab.
-- **More → Save Picks / Load Picks** writes this draft's picks to a CSV and
+- **More → Export Picks / Load Picks** writes this draft's picks to a CSV and
   reads them back, listing every pick under *Who is this?* before anything
   changes. That is the *picks*, not the whole app — Manage in the tab
   bar is the one that covers every stage.
@@ -535,7 +532,7 @@ scouting reports — open **Mansoor Delane** to see what a filled-in player look
 like.
 
 **Export Board CSV** writes the same columns back out, so a board round-trips.
-Boards have names, and the address of an open one can be sent to somebody else. **New Board…** also reads the
+Boards have names, and the address of an open one can be sent to somebody else. **New Board** also reads the
 short `group,name,position` form.
 
 **Roster and Free Agency** have one line per player:
@@ -550,7 +547,7 @@ there — `24/1` drafted 2024 round 1, `5` drafted in this year's fifth round,
 signed with no club yet. An imported row records the same facts as a signing
 made with the button.
 
-**The draft's picks** are their own file, under Draft → More → Save Picks:
+**The draft's picks** are their own file, under Draft → More → Export Picks:
 `id, name, position, school, overall, team`.
 
 ---
@@ -591,7 +588,7 @@ one. It shows in the app a minute or two later, at most ten; reload the page.
 
 Most files come straight out of the app: **Export Board CSV** (saved as
 `rankings_<name>.csv`, which can stay as it is), **Export Roster CSV**,
-**Export Candidates CSV**. **Save Picks** needs renaming to `picks.csv`. A board
+**Export Candidates CSV**. **Export Picks** needs renaming to `picks.csv`. A board
 export carries the remarks of whoever exported it, so export your own board.
 
 ### Who is who

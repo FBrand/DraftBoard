@@ -23,16 +23,16 @@ test('an expert copies a board for themselves and for another, and gets theirs b
         await expect(page.locator('.new-board')).toHaveCount(0);
     };
 
-    // "Copy this board…" starts from the board on screen.
-    await more(page, 'Copy this board…');
+    // "Copy this board" starts from the board on screen.
+    await more(page, 'Copy this board');
     await expect(page.getByLabel('Start From')).toHaveValue(DAN);
     await page.getByLabel('Author').selectOption(other.uid);
     await create('Theirs');
     const [theirs, record] = await made('Theirs');
     expect(record).toMatchObject({ a: other.uid, o: null });
 
-    // "New Board…" can start from any board, and is one's own unless said otherwise.
-    await more(page, 'New Board…');
+    // "New Board" can start from any board, and is one's own unless said otherwise.
+    await more(page, 'New Board');
     await page.getByLabel('Start From').selectOption(DAN);
     await create('Mine');
     const [mine, own] = await made('Mine');
@@ -64,7 +64,7 @@ test('a refused write keeps the file\'s review, and the second try makes nobody 
     const { page } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
     const csv = 'group,name,position\n1.1,Quill Ashgrove,QB\n';
 
-    await more(page, 'New Board…');
+    await more(page, 'New Board');
     await page.getByLabel('Board Name').fill('From a file');
     await page.getByLabel('Author').selectOption(other.uid);
     await expect(page.getByLabel('Who can see it').locator('option[value="private"]'))
@@ -98,7 +98,7 @@ test('a refused write keeps the file\'s review, and the second try makes nobody 
 test('an expert deletes a board of their own: no rankings left, and nobody lists it', async ({ browser }) => {
     test.setTimeout(240_000);
     const { page } = await open(browser, { view: 'scouting', email: 'lead@example.com' });
-    await more(page, 'New Board…');
+    await more(page, 'New Board');
     await page.getByLabel('Board Name').fill('Short lived');
     await page.getByLabel('Start From').selectOption(DAN);
     await page.getByRole('button', { name: 'Create Board', exact: true }).click();
@@ -106,7 +106,7 @@ test('an expert deletes a board of their own: no rankings left, and nobody lists
     const [id] = await made('Short lived');
     expect(Object.keys(await collection(`boards/${id}/entries`)).length).toBeGreaterThan(50);
 
-    await more(page, 'Delete this board…');
+    await more(page, 'Delete this board');
     await page.locator('.rv-inline-dialog').getByRole('button', { name: 'Delete', exact: true }).click();
     await expect.poll(async () => (await doc(`boards/${id}`)).x, { timeout: 30_000 }).toBe(true);
     expect(await collection(`boards/${id}/entries`)).toEqual({});

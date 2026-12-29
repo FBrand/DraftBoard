@@ -107,7 +107,7 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                 <div className="top-actions">
                     {(!draftComplete || following) && (
                         <span className="udfa-locked-note" title={draftComplete
-                            ? 'You are following the official draft. To sign, choose “Draft on your own” in the Draft Board’s More menu.'
+                            ? 'You are following the official draft. To sign, choose “Run private Draft” in the Draft Board’s More menu.'
                             : `Signing opens when the draft ends; it is on pick ${currentPick}.`}>
                             {draftComplete ? 'Following official draft' : 'After the draft'}
                         </span>
@@ -126,10 +126,10 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                         title="Undo the last signing"
                     >Undo</button>
                     <Menu items={[
-                        { label: 'Export Signed UDFAs…', onClick: exportSigned, title: 'name, position, school, team' },
-                        draftEditable && { label: 'Import Signed UDFAs…', file: { accept: '.csv', onFile: importSigned }, title: 'Signs everyone in the file, the same way the button does' },
+                        { label: 'Export Signed UDFAs', onClick: exportSigned, title: 'name, position, school, team' },
+                        draftEditable && { label: 'Import Signed UDFAs', file: { accept: '.csv', onFile: importSigned }, title: 'Signs everyone in the file, the same way the button does' },
                         draftEditable && draftedPlayers.some(isUndraftedSigning)
-                            && { label: 'Reset UDFA Signings…', tone: 'danger', onClick: () => setResetting(true) },
+                            && { label: 'Reset UDFA Signings', tone: 'danger', onClick: () => setResetting(true) },
                     ]} />
                 </div>
             </div>

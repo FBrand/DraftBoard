@@ -57,22 +57,22 @@ export default function useBoardMenu({ activeBoard, boards, readOnly, claimable,
         // for grabs, from the cached invites; the rules decide.
         isExpert() && boardById(activeBoard)?.authorId && (
             boardById(activeBoard)?.ownerId === getCurrentUser()?.id
-                ? { label: 'Release Ownership', onClick: handleOrphanBoard, title: 'Any expert can claim it again afterward' }
+                ? { label: 'Release Board Ownership', onClick: handleOrphanBoard, title: 'Any expert can claim it again afterward' }
                 : claimable && { label: 'Claim This Board', onClick: handleClaimBoard, title: boardById(activeBoard)?.ownerId
                     ? 'The expert who held this board no longer has access' : 'Nobody owns this board yet' }
         ),
         !readOnly && (isExpert() || boardById(activeBoard)?.madeHere) && boardById(activeBoard)
-            && { label: 'Rename Board…', onClick: () => setRenaming(activeBoard) },
-        { label: 'Export Board CSV…', onClick: onExport, title: 'The whole board, editable in Sheets and importable again' },
+            && { label: 'Rename Board', onClick: () => setRenaming(activeBoard) },
+        { label: 'Export Board CSV', onClick: onExport, title: 'The whole board, editable in Sheets and importable again' },
         // Into the season worked in only: an older board's places are that year's.
         ...(viewedSeason()?.id === currentSeason()?.id ? [
-            { label: 'New Board…', onClick: () => onNewBoard(''), title: 'Empty, from a CSV file or from another board' },
-            boardById(activeBoard) && { label: 'Copy this board…', onClick: () => onNewBoard(activeBoard), title: 'A board of your own that starts as this one' },
-            isOwnBoard(boardById(activeBoard)) && { label: 'Delete this board…', tone: 'danger', onClick: () => setDoomed(boardById(activeBoard)) },
+            { label: 'New Board', onClick: () => onNewBoard(''), title: 'Empty, from a CSV file or from another board' },
+            boardById(activeBoard) && { label: 'Copy this board', onClick: () => onNewBoard(activeBoard), title: 'A board of your own that starts as this one' },
+            isOwnBoard(boardById(activeBoard)) && { label: 'Delete this board', tone: 'danger', onClick: () => setDoomed(boardById(activeBoard)) },
         ] : []),
         viewedSeason()?.id === currentSeason()?.id && boards.some(isOwnBoard)
-            && { label: 'Reset Scouting…', tone: 'danger', onClick: () => setResetting(true) },
-        { label: 'Settings…', onClick: onSettings, title: 'Positional value and the Athletic Matrix link — shared by every board' },
+            && { label: 'Reset Scouting', tone: 'danger', onClick: () => setResetting(true) },
+        { label: 'Settings', onClick: onSettings, title: 'Positional value and the Athletic Matrix link — shared by every board' },
         ...(hiddenCount ? [{
             label: `Restore ${hiddenCount} Removed Player${hiddenCount === 1 ? '' : 's'}`,
             onClick: onRestoreAll,

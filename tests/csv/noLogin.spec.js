@@ -21,7 +21,7 @@ test('"csv version missing season rollover": a visitor starts a season and works
     await tag(page, 'Viewer Alpha');
     await place(page, 'Viewer Beta', 2);
     await tab(page, 'draft');
-    await expect(page.locator('.pick-section'), '"treated as a viewer": "Draft on your own" is not needed in a season only theirs').toContainText('#1');
+    await expect(page.locator('.pick-section'), '"treated as a viewer": "Run private Draft" is not needed in a season only theirs').toContainText('#1');
     await tab(page, 'scouting');
     await place(page, 'Viewer Gamma', 3);
     await tab(page, 'draft');

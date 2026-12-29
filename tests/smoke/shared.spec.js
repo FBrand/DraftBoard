@@ -18,7 +18,7 @@ test('a pick of the lead reaches a viewer who is not signed in, and the database
 
     const [{ page: viewer }, { page: lead }] = await Promise.all([open(browser), open(browser, { email: LEAD })]);
     await expect(viewer.locator('.pick-info').first()).toContainText('#1');
-    await more(lead, 'Claim the lead');
+    await more(lead, 'Run official Draft');
     const name = (await lead.locator('.left-panel .player-card:not(.drafted) .player-name').nth(1).innerText()).trim();
     await pick(lead);
     await expect(viewer.locator('.pick-info').first()).toContainText('#2', { timeout: 20_000 });

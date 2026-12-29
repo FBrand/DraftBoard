@@ -71,7 +71,7 @@ test('a new season lists what was added to it: all in Scouting, the placed in th
 
     // An older season's places are that year's: no board is made or copied from there.
     await gotoTab(page, 'scouting');
-    const copyItem = page.getByRole('menuitem', { name: 'Copy this board…' });
+    const copyItem = page.getByRole('menuitem', { name: 'Copy this board' });
     await openMore(page);
     await expect(copyItem).toBeVisible();
     await page.keyboard.press('Escape');
@@ -81,5 +81,5 @@ test('a new season lists what was added to it: all in Scouting, the placed in th
     await openMore(page);
     await expect(page.getByRole('menuitem', { name: /Export Board CSV/ })).toBeVisible();
     await expect(copyItem).toHaveCount(0);
-    await expect(page.getByRole('menuitem', { name: 'New Board…' })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'New Board' })).toHaveCount(0);
 });

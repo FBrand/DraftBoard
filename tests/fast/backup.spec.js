@@ -46,7 +46,7 @@ test('"Not now" puts the reminder away', async ({ page }) => {
 test('one menu entry, and a window that says where a visitor\x27s data is', async ({ page }) => {
     await openWarm(page, 'roster');
     await page.locator('.view-tabbar-actions .app-menu-trigger').click();
-    await expect(page.getByRole('menuitem', { name: 'Backup…' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Backup' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: /Full Session/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await openBackup(page);

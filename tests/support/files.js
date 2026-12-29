@@ -60,7 +60,7 @@ export async function work(page) {
     await tab(page, 'draft');
     // Theirs ranks nobody yet, and the draft list shows ranked players only.
     await pickBoard(page, 'Consensus');
-    await more(page, 'Draft on your own');
+    await more(page, 'Run private Draft');
     await more(page, /Reset Draft/);
     await page.getByLabel('Back up first').uncheck();
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
