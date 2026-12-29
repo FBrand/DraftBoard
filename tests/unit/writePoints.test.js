@@ -54,7 +54,7 @@ describe('one writing point per record', () => {
 
     it('writes the browser database from its owners only', () => {
         expect(others(/\bdevice\.(write|put|remove)\(/, [
-            'src/data/repository.js', 'src/data/layeredAdapter.js', 'src/data/ownDraft.js', 'src/data/restored.js',
+            'src/data/repository.js', 'src/data/savedQueue.js', 'src/data/layeredAdapter.js', 'src/data/ownDraft.js', 'src/data/restored.js',
         ])).toEqual([]);
     });
 });

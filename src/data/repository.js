@@ -29,9 +29,9 @@ import './storagePrefix';
 import { device as browser } from './device';
 import { createAdapter } from './backend';
 import { classifyWriteError } from './writeErrors';
+import { createSavedQueue, keyOf, queueRecordId } from './savedQueue';
 
-/** Where a queued write is kept: a refused one beside, not over, an unanswered one of the same document. */
-export const queueRecordId = w => (w.refused ? `${w.id}\u0001refused` : w.id);
+export { queueRecordId };
 
 /**
  * @param {import('./types').Adapter} adapter
@@ -519,7 +519,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         // Off disk as well, or the next visit picks it straight back up —
         // refusals are written down so a reload does not silently drop them,
         // which means discarding has to take them out of both places.
-        persistQueue();
+        saved.save();
         touched.forEach(notify);
         announce();
         return n;
@@ -673,19 +673,6 @@ export function createRepository(adapter, { device = browser } = {}) {
 
     const pending = new Map();      // key -> { collection, id, doc, op, attempts }
 
-    // ── The queue outlives the tab ────────────────────────────────────────
-    //
-    // A queue in memory is a queue that a reload throws away, and a reload is
-    // exactly what somebody does when the app seems stuck. So the pending
-    // writes are written down — to localStorage, which is emphatically NOT
-    // the store they failed to reach, and is therefore still available when
-    // that store is not.
-    //
-    // This is the difference between "your change is being retried" and "your
-    // change was being retried". Without it the promise of not losing work
-    // lasts until the next refresh, which is not a promise.
-    const QUEUE = 'queue';
-
     // Refused AND unacknowledged. A write the store never answered is not
     // safe just because nothing threw: offline, the Firestore SDK neither
     // resolves nor rejects it, it buffers in memory — and initializeFirestore
@@ -713,54 +700,11 @@ export function createRepository(adapter, { device = browser } = {}) {
         return [...byKey.values()];
     }
 
-    // What this page has put in the store: key -> { json, v }. Only those are
-    // removed, and only at the version written, so another tab's newer change
-    // for the same document stays.
-    const noted = new Map();
-
-    function persistQueue() {
-        if (!pending.size && !sending.size && !refused.size && !elsewhere.size && !noted.size) return;
-        const wanted = new Map(unlanded().map(w => [keyOf(w.collection, queueRecordId(w)), w]));
-        const changes = [];
-        wanted.forEach((w, key) => {
-            const json = JSON.stringify(w);
-            if (noted.get(key)?.json === json) return;
-            const id = queueRecordId(w);
-            changes.push({ key: [QUEUE, w.collection, id], doc: w });
-            noted.set(key, { json, collection: w.collection, id });
-        });
-        noted.forEach((held, key) => {
-            if (wanted.has(key)) return;
-            changes.push({ key: [QUEUE, held.collection, held.id], gone: true, ifV: held.v });
-            noted.delete(key);
-        });
-        device.write(changes);
-        noted.forEach((held) => { held.v ??= device.version(QUEUE, held.collection, held.id); });
-    }
-
-    // After a send and after an answer, once per tick: it writes the whole
-    // queue, and a write that settles within the tick needs no writing at all.
-    // A failure is written down at once.
-    let persistTimer = null;
-    function schedulePersist() {
-        persistTimer ??= setTimeout(() => { persistTimer = null; persistQueue(); }, 0);
-    }
-    globalThis.addEventListener?.('pagehide', () => {
-        if (!persistTimer) return;
-        clearTimeout(persistTimer);
-        persistTimer = null;
-        persistQueue();
-    });
+    const saved = createSavedQueue({ device, writes: unlanded });
 
     function restoreQueue() {
-        // By the record's own key: an earlier version kept a refused write under the plain id.
-        device.records(QUEUE).forEach(({ key: [, , id], doc }) => {
-            // Its number belonged to the last page's count. Unnumbered, it
-            // gives way to anything written from now on.
-            const { seq: _counted, ...w } = doc ?? {};
-            if (!w.collection || !w.id) return;
+        saved.read().forEach(({ id, write: w }) => {
             const key = keyOf(w.collection, w.id);
-            noted.set(keyOf(w.collection, id), { json: JSON.stringify(doc), collection: w.collection, id, v: device.version(QUEUE, w.collection, id) });
             // Nobody is known yet at a page's start: whoChanged files these again.
             if (others(w)) elsewhere.set(keyOf(w.collection, id), w);
             else if (w.refused) refused.set(key, { ...w });
@@ -784,8 +728,6 @@ export function createRepository(adapter, { device = browser } = {}) {
     let lastAdvice = null;
     let gaveUp = false;
     let inFlight = 0;
-
-    const keyOf = (collection, id) => `${collection}\u0000${id}`;
 
     // Set while the browser cannot keep this person's changes.
     let unkept = false;
@@ -882,7 +824,7 @@ export function createRepository(adapter, { device = browser } = {}) {
             next = { ...next, doc: { ...held.doc, ...doc }, merge: held.merge };
         }
         pending.set(key, next);
-        persistQueue();
+        saved.save();
         scheduleRetry();
         announce();
     }
@@ -924,7 +866,7 @@ export function createRepository(adapter, { device = browser } = {}) {
             if ((pending.get(key)?.seq ?? 0) <= (write.seq ?? 0)) pending.delete(key);
             refused.set(key, { ...current, error: err, advice: verdict.advice });
             gaveUp = true;
-            persistQueue();
+            saved.save();
         } else {
             enqueue(current);
         }
@@ -1012,10 +954,9 @@ export function createRepository(adapter, { device = browser } = {}) {
             if (!write) continue;
             // Another tab may have written over it, or sent it, since: what this
             // one holds is then older and must not be sent.
-            const held = noted.get(key);
-            if (held?.v && await device.storedVersion(QUEUE, write.collection, write.id) !== held.v) {
+            const asked = saved.dealtWithElsewhere(write);
+            if (asked && await asked) {
                 pending.delete(key);
-                noted.delete(key);
                 continue;
             }
             // A newer write of this page may have taken its place in that moment.
@@ -1027,7 +968,7 @@ export function createRepository(adapter, { device = browser } = {}) {
                 } else await adapter.set(write.collection, write.id, write.doc);
                 const newest = pending.get(key) === write;
                 if (newest) pending.delete(key);
-                persistQueue();
+                saved.save();
                 lastError = null;
                 landed(write.collection, write.id, write.doc, write.merge);
                 // A refused write had been taken off the screen.
@@ -1045,7 +986,7 @@ export function createRepository(adapter, { device = browser } = {}) {
                 const replaced = pending.get(key) !== write;
                 if (!current) {
                     if (!replaced) pending.delete(key);
-                    persistQueue();
+                    saved.save();
                     continue;
                 }
                 if (verdict.permanent) {
@@ -1058,7 +999,7 @@ export function createRepository(adapter, { device = browser } = {}) {
                     // read falls back to what the store actually says.
                     const held = fromStore.get(write.collection);
                     if (held) cache.set(write.collection, withPending(write.collection, held));
-                    persistQueue();
+                    saved.save();
                     notify(write.collection);
                     gaveUp = true;
                     continue;
@@ -1068,7 +1009,7 @@ export function createRepository(adapter, { device = browser } = {}) {
                 // A newer write queued meanwhile keeps its place on top.
                 if (replaced) enqueue(current);
                 else pending.set(key, { ...current, attempts, patient: verdict.patient });
-                persistQueue();
+                saved.save();
 
                 // A store that has JUDGED the write and refused it will refuse
                 // it again. Spending four more attempts on that buries the
@@ -1093,7 +1034,7 @@ export function createRepository(adapter, { device = browser } = {}) {
     function retryNow() {
         sortByWho();
         device.retry();
-        persistQueue();
+        saved.save();
         gaveUp = false;
         lastAdvice = null;
         // Refusals come back into the queue, because "the world may have
@@ -1120,7 +1061,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         let rejected = false;
         inFlight += 1;
         const settled = startSending(collection, id, doc, op, merge);
-        schedulePersist();
+        saved.saveSoon();
         announce();
         return Promise.resolve(run())
             .then(() => { lastError = null; landed(collection, id, doc, merge); })
@@ -1134,7 +1075,7 @@ export function createRepository(adapter, { device = browser } = {}) {
             .finally(() => {
                 settled();
                 if (rejected) revert(collection);
-                schedulePersist();
+                saved.saveSoon();
                 inFlight = Math.max(0, inFlight - 1);
                 announce();
             });
@@ -1191,7 +1132,7 @@ export function createRepository(adapter, { device = browser } = {}) {
             // A collection not held stays so: one document must not pass for all of it.
             if (cache.has(path)) applyLocal(path, id, doc && merge ? { ...cache.get(path)[id], ...doc } : doc);
         });
-        persistQueue();
+        saved.save();
         announce();
     }
 
@@ -1218,7 +1159,7 @@ export function createRepository(adapter, { device = browser } = {}) {
             c.collection, c.id, c.doc, c.doc === null ? 'remove' : 'set', c.merge,
         ));
         const rejected = new Set();
-        schedulePersist();
+        saved.saveSoon();
         announce();
         return Promise.resolve(write)
             .then(() => { lastError = null; items.forEach(c => landed(c.collection, c.id, c.doc, c.merge)); })
@@ -1233,7 +1174,7 @@ export function createRepository(adapter, { device = browser } = {}) {
                 });
                 reportWriteError({ collection: items[0]?.collection ?? null, id: null, op, error: err, permanent: verdict.permanent, advice: verdict.advice });
             })
-            .finally(() => { settled.forEach(done => done()); rejected.forEach(revert); schedulePersist(); inFlight = Math.max(0, inFlight - 1); announce(); });
+            .finally(() => { settled.forEach(done => done()); rejected.forEach(revert); saved.saveSoon(); inFlight = Math.max(0, inFlight - 1); announce(); });
     }
 
     const scoped = new Map();
