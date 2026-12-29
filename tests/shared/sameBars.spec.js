@@ -44,7 +44,7 @@ async function offered(browser, base, files) {
         bar: await texts(page.locator('.top-panel button, .official-bar button, .switcher-label')),
         // The one difference that depends on somebody being able to sign in.
         status: (await texts(page.locator('.lead-control, .official-bar-state, .season-banner, .pick-label')))
-            .filter(t => t !== 'No live draft yet'),
+            .filter(t => t !== 'No official draft yet'),
         more: await menu(page.locator('.top-panel').getByRole('button', { name: /^More/ })),
     });
     // Boards and charts arrive after the page does: read until it holds still.

@@ -48,12 +48,8 @@ export default function OfficialBar({
     return (
         <div className="official-bar">
             <span className="official-bar-state">
-                {!isOwn && official
-                    // Looking at somebody else's work, and it is worth saying so
-                    // plainly: the first edit forks a personal copy, and a
-                    // screen that looked editable while showing official is how
-                    // one analyst's change becomes everybody's.
-                    ? <>Showing the <strong>official</strong> {stageLabel}{!readOnly && ' — your first change makes it yours'}</>
+                {readOnly && !isOwn && official
+                    ? <>Official {stageLabel}</>
                     : <>Your own {stageLabel}</>}
                 {official && when
                     ? <span className="official-bar-stamp"> · official set {who ? `by ${who} ` : ''}{when}</span>

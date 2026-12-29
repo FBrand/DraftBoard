@@ -16,7 +16,7 @@ for (const email of ['looking@example.com']) {
 
             expect(await ownCharts(page)).toEqual([]);
             expect((await collectionGroup('rows')).filter(r => r.path.includes(uid))).toEqual([]);
-            await expect(page.locator('.official-bar-state')).toContainText('Showing the official');
+            await expect(page.locator('.official-bar-state')).toContainText('Your own');
         });
     }
 }

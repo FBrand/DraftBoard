@@ -11,7 +11,7 @@ import { viewedSeason } from '../utils/seasons';
 import { currentUser } from '../utils/auth';
 
 /**
- * Who is running the live draft, and whether you are watching him.
+ * Who is running the official draft, and whether you are watching him.
  *
  * A broadcast has one draft board. Two experts picking into the same document
  * would overwrite each other mid-round, so exactly one holds the LEAD and his
@@ -23,7 +23,7 @@ import { currentUser } from '../utils/auth';
  * menu, above the items the panel passes in. Whoever is not leading follows,
  * signed in or not.
  */
-export default function LeadControl({ seasonId, onChange, independent = false, onIndependent, items = [] }) {
+export default function LeadControl({ seasonId, onChange, independent = false, onIndependent, items = [], draftComplete = false }) {
     const holder = seasonId ? draftLead(seasonId) : null;
     const mine = !!seasonId && iAmLead(seasonId);
     const me = myId();
@@ -61,10 +61,10 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     } else if (independent) {
         status = 'Your own draft';
         // A season only theirs has no live draft to follow.
-        actions = [!viewedSeason()?.madeHere && { label: 'Follow the live draft', onClick: () => onIndependent(false), title: 'Yours is kept as it is.' }];
+        actions = [!viewedSeason()?.madeHere && { label: 'Follow the official draft', onClick: () => onIndependent(false), title: 'Yours is kept as it is.' }];
     } else if (!canLead) {
         // Where nobody can ever lead, there is nothing to say about it.
-        status = holder ? `Following ${holderName}` : canSignIn() ? 'No live draft yet' : null;
+        status = holder ? `Following ${holderName}` : canSignIn() && !draftComplete ? 'No official draft yet' : null;
         actions = goAlone;
     } else if (mine) {
         status = <strong>You are leading</strong>;
@@ -91,7 +91,7 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
             {restarting && (
                 <ConfirmDialog
                     title="Start your own draft again?"
-                    message="Your earlier solo picks are replaced by the live draft as it stands. This cannot be undone."
+                    message="Your earlier solo picks are replaced by the official draft as it stands. This cannot be undone."
                     confirmLabel="Start again"
                     onCancel={() => setRestarting(false)}
                     onConfirm={() => { setRestarting(false); onIndependent(true, { fresh: true }); }}

@@ -132,7 +132,7 @@ const TopPanel = ({ currentPick, draftComplete = false, ourPicksLeft, seasonId, 
                 <button className="action-pill" onClick={onDraftUnranked} disabled={!draftEditable}>+ Draft Unranked Player</button>
                 <button className="action-pill focus-pill" onClick={onToggleFocus}>⛶ Full Board</button>
                 <button className="action-pill undo-pill" onClick={onUndo} disabled={!draftEditable}>Undo</button>
-                <LeadControl key={leadTick} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)}
+                <LeadControl key={leadTick} draftComplete={draftComplete} seasonId={seasonId} onChange={() => setLeadTick(t => t + 1)}
                     independent={independent} onIndependent={onIndependent} items={[
                     draftEditable && boardOpen && { label: boardEditable ? '✓ Editing board — click to stop' : '✎ Edit Board', onClick: onToggleBoardEdit, title: 'Drag cards between tiers, and into other position columns' },
                     draftEditable && { label: 'Update Our Picks…', onClick: onUpdatePicks },

@@ -62,7 +62,7 @@ test('"local and official seasons merge once both are present": the files bring 
 
     expect((await seasonRows(page)).filter(r => r.startsWith(String(year)))).toHaveLength(1);
     await page.locator('.top-panel').getByRole('button', { name: /^More/ }).click();
-    await expect(page.getByRole('menuitem', { name: 'Follow the live draft' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Follow the official draft' })).toBeVisible();
     await page.keyboard.press('Escape');
     await tab(page, 'scouting');
     // The files' board is theirs to read; the visitor's own stays beside it.

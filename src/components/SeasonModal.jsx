@@ -167,7 +167,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                     {moving && (
                         <ConfirmDialog
                             title={`Move the show to ${moving.year}?`}
-                            message="The live draft and what the audience sees move there. Other experts stay where they are."
+                            message="The official draft and what the audience sees move there. Other experts stay where they are."
                             confirmLabel="Move the show"
                             onCancel={() => setMoving(null)}
                             onConfirm={async () => { await moveShow(moving.id); done(); }}

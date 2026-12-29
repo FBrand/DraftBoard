@@ -71,3 +71,34 @@ test('last season\'s roster and free agency offer nothing that changes them', as
         await expect(button(add)).toBeVisible();
     }
 });
+
+test('an old season without a chart of one\'s own offers the official one only', async ({ page }) => {
+    const view = page.locator('.roster-view');
+    const settle = async () => {
+        await page.waitForLoadState('load');
+        await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
+    };
+    const openSeasons = async () => {
+        await page.locator('.view-tabbar-actions .app-menu-trigger').click();
+        await page.getByRole('menuitem', { name: /Seasons/i }).click();
+        await page.waitForSelector('.season-modal', { timeout: 10_000 });
+    };
+    // Only looking: nothing of one's own is stored.
+    await openWarm(page, 'roster');
+    await expect(view.locator('.rv-slot-name').first()).toBeVisible({ timeout: 30_000 });
+    await openSeasons();
+    await page.locator('#season-year').fill('2027');
+    await page.getByRole('button', { name: /Roll over/i }).click();
+    await settle();
+    await openSeasons();
+    await page.locator('.season-open').filter({ hasText: '2026' }).click();
+    await settle();
+
+    for (const [tab, label] of [['roster', 'Whose roster'], ['fa', 'Whose free agency']]) {
+        await gotoTab(page, tab);
+        const whose = page.getByRole('group', { name: label });
+        await expect(whose.locator('.switcher-btn.active')).toHaveText('Official', { timeout: 30_000 });
+        await expect(whose.getByRole('button', { name: 'Yours' })).toHaveCount(0);
+        await expect(view.locator('.official-bar-state')).toContainText('Official');
+    }
+});

@@ -107,9 +107,9 @@ export default function UdfaView({ players, draftedPlayers, columnOrder, signUnd
                 <div className="top-actions">
                     {(!draftComplete || following) && (
                         <span className="udfa-locked-note" title={draftComplete
-                            ? 'You are following the live draft. To sign, choose “Draft on your own” in the Draft Board’s More menu.'
+                            ? 'You are following the official draft. To sign, choose “Draft on your own” in the Draft Board’s More menu.'
                             : `Signing opens when the draft ends; it is on pick ${currentPick}.`}>
-                            {draftComplete ? 'Following live' : 'After the draft'}
+                            {draftComplete ? 'Following official draft' : 'After the draft'}
                         </span>
                     )}
                     <button

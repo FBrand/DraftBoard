@@ -82,11 +82,10 @@ and the browser suites keep only what a browser can prove. See
 
 ### URL Parameters
 - **Board Selection**: `?board=<id>` opens that board — `?board=b_2026_ryan`
-  shows Ryan's rankings rather than the Consensus. The slug is the board's
-  name, lowercased.
+  shows Ryan's rankings rather than the Consensus.
   - *Replaces the old `?rankings=<url>` override, which loaded a CSV straight
     off a URL. A board is now a thing the app owns — it has an id, an author
-    and a season — so the board name is the switch, not the file behind it.
+    and a season — so the board is the switch, not the file behind it.
     The app strips `?rankings=` from any link that still carries it.*
 - **Athletic Matrix Link**: `?matrixUrl=https://your-store.com/matrix` changes the
   "Get your Athletic Matrix copy here." link shown on scouting cards that carry

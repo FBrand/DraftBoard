@@ -12,7 +12,7 @@ for (const [view, label] of [['roster', 'Whose roster'], ['fa', 'Whose free agen
         await expect(page.locator('.rv-slot-name').first()).toBeVisible();
         await page.waitForTimeout(2500);
         expect(Object.keys(await ownLayer(page, 'csv')).filter(k => k.includes('/charts/'))).toEqual([]);
-        await expect(page.locator('.official-bar-state')).toContainText('Showing the official');
+        await expect(page.locator('.official-bar-state')).toContainText('Your own');
         const whose = switcher(page, label);
         const official = whose.getByRole('button', { name: 'Official', exact: true });
         await expect(official).toHaveCount(1);

@@ -22,7 +22,7 @@ freely and go back at any time; nothing locks.
 | --- | --- |
 | 💰 **Free Agency** | Who you have, where you're thin, and who you're considering |
 | 🔎 **Scouting** | Building your draft board — ranking, tiering, tagging |
-| 📋 **Draft Board** | The live draft: making picks, tracking the run |
+| 📋 **Draft Board** | The official draft: making picks, tracking the run |
 | 🪧 **UDFA** | Signing the players who went undrafted |
 | 🏈 **Roster** | The 53-man depth chart, practice squad and IR |
 
@@ -37,7 +37,7 @@ session.
 **Manage → Reset Season** puts your own work of the season back, stage by stage:
 free agency to the official one, the roster and the draft and the signings empty,
 your scouting boards replaced by one empty board. Tick what you want; a backup is
-offered first. Official work, shared boards, the live draft and other people's
+offered first. Official work, shared boards, the official draft and other people's
 work are never touched. Each screen's More menu has the same for its own stage.
 **More → Delete this board** removes one of your boards, ranking and tags, after
 asking.
@@ -125,7 +125,7 @@ season is hidden. For a viewer, rolling back removes only what is theirs: a
 season only they have goes entirely; from a published one their roster, free
 agency and draft go, and what they placed and tagged on boards stays.
 
-On the shared version the **show** is in one season: what the live draft runs in
+On the shared version the **show** is in one season: what the official draft runs in
 and the audience sees. Only an admin moves it (**Make it the show's**), and only
 an admin can roll back in a way that removes the show's season.
 
@@ -355,7 +355,7 @@ record for him.
 
 ---
 
-## 📋 Draft Board — the live draft
+## 📋 Draft Board — the official draft
 
 Position columns across, rounds and tiers down. Click a player to draft him.
 
@@ -371,7 +371,7 @@ instead.
   they are made. **Draft on your own** starts your own version from where it had
   got to; nobody else sees it. Signed in as an expert, it is kept in the database
   and is there on your other devices; otherwise it stays in this browser.
-  **Follow the live draft** switches back, and
+  **Follow the official draft** switches back, and
   yours is kept. All of these, and claiming or releasing the lead where you can
   sign in, are in the Draft Board's **More** menu. To begin yours again instead,
   use **Start yours again from here** while following. In a season only you have,
