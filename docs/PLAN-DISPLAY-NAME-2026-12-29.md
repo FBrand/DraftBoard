@@ -54,3 +54,18 @@ Then unit, lint, rules tests, phone tests, push to `firebase0.2-upstream`. No me
 7. Header, lead line and official bar follow without a reload; before the record is there the header
    shows the default.
 8. One sentence in the user guide. No SPEC change.
+
+## Board links by id (the user, 29 Dec)
+
+> U tried to match on names again?
+
+I offered: the board's id in the link instead of the text made from its name, and the free-slug
+workaround dropped. The user: "ok."
+
+- `?board=` holds the board id: `useBoardChoice`, `useBoardPlayers` / `resolveBoardPlayers`,
+  `useDraftState`, `usePlayerTags`, `PlayerInfoModal`, `ScoutingView` (default: the season's first
+  board). `boardBySlug` goes. A link with an unknown value shows the first board, so old
+  `?board=dan` links do.
+- Point 2 of the sign-off is dropped with it: no `freeSlug`; `createBoard` and `enterSeason` are as
+  before. The `g` field stays stored (old-app import and export file names read it).
+- Tests that open `?board=<name>` open by id.
