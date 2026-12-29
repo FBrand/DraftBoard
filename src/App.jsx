@@ -9,27 +9,20 @@ import RosterView from './components/RosterView';
 import PlayerInfoModal from './components/PlayerInfoModal';
 import Menu from './components/Menu';
 import HelpModal from './components/HelpModal';
-import SeasonModal from './components/SeasonModal';
 import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
-import ManageExpertsModal from './components/ManageExpertsModal';
 import { followSignedInSeason } from './utils/playerRegistry';
 import { takeUpTeam } from './utils/team';
 import { currentSeason, joinSeasonList, viewedSeason, setViewedSeason } from './utils/seasons';
-import { createBoard, hasSharedBoard } from './utils/boardRegistry';
-import { invalidateBoards } from './hooks/useBoardRankings';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
 import { dataReport } from './utils/session';
-import DataProblems from './components/DataProblems';
 import useStoreNotices from './hooks/useStoreNotices';
 import useBoardAccess from './hooks/useBoardAccess';
 import Toast from './components/Toast';
-import { ConfirmDialog } from './components/Dialogs';
 import useBackupFile from './hooks/useBackupFile';
+import useManageMenu from './hooks/useManageMenu';
 import { BackupDialog, BackupReminder, FileData } from './components/Backup';
-import ResetDialog from './components/ResetDialog';
-import { wipeAppData } from './utils/appInit';
 import useUrlParam from './hooks/useUrlParam';
 import ErrorBoundary from './components/ErrorBoundary';
 import { rememberPref } from './utils/prefs';
@@ -73,17 +66,10 @@ function App() {
   // is only the fallback for "where was I last time", used when the URL says
   // nothing — a shared link always wins over the recipient's last session.
   const [helpOpen, setHelpOpen] = useState(false);
-  const [seasonOpen, setSeasonOpen] = useState(false);
   const [seasonEpoch, setSeasonEpoch] = useState(0);
-  const [expertsModalOpen, setExpertsModalOpen] = useState(false);
   const [report] = useState(dataReport);
-  const [problemsOpen, setProblemsOpen] = useState(false);
   const [noData, setNoData] = useState(null);
   React.useEffect(() => { report?.failure().then(setNoData); }, [report]);
-  // Offered where there is something to list, whichever store it comes from.
-  const [hasProblems, setHasProblems] = useState(false);
-  React.useEffect(() => { report?.list().then(found => setHasProblems(found.length > 0)); }, [report]);
-
   // Subscribed directly (not read once) so "Manage Experts…" appears the
   // moment sign-in actually resolves, rather than staying hidden until some
   // unrelated re-render happens to run after it. Free on a local build, same
@@ -134,10 +120,7 @@ function App() {
     if (draftRefusal) setToast({ message: draftRefusal.message, tone: 'error' });
   }, [draftRefusal]);
   const dismissToast = useCallback(() => setToast(null), []);
-  // Loading the current state throws away current work, so it confirms first.
-  const [pendingInit, setPendingInit] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
-  const [seasonReset, setSeasonReset] = useState(false);
 
   React.useEffect(() => {
     rememberPref('draft_board_view', view);
@@ -146,20 +129,6 @@ function App() {
   const unread = useStoreNotices(loading, setToast);
   // After the notices: what a restore has to say is set last, and so is the one seen.
   const { download, downloadHere, chooseFile, windows: backupWindows } = useBackupFile({ isExpertNow, setToast });
-
-  /**
-   * The guarded "new consensus" action — a shared (author-less) board, made
-   * through the same createBoard() every other board uses, but only offered
-   * (see isExpertNow && !hasSharedBoard() on the menu item below) and only
-   * attempted while none already exists for the season. This is the only way to make one.
-   */
-  const handleCreateConsensus = async () => {
-    if (hasSharedBoard()) return;
-    const board = await createBoard({ label: 'Consensus' }).catch(err => setToast({ message: err.message, tone: 'error' }));
-    if (!board) return;
-    invalidateBoards();
-    setSeasonEpoch(n => n + 1);
-  };
 
   // Keep the tab you are ON in view.
   //
@@ -174,6 +143,13 @@ function App() {
   React.useEffect(() => {
     activeTabRef.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [view]);
+
+  const { items: manageItems, windows: manageWindows } = useManageMenu({
+    isExpertNow, report,
+    onBackup: () => setBackupOpen(true),
+    onChanged: () => setSeasonEpoch(n => n + 1),
+    onError: message => setToast({ message, tone: 'error' }),
+  });
 
   const stageRefusal = editRefusal({ kind: 'stage' });
 
@@ -216,21 +192,7 @@ function App() {
           <SessionUser />
           <Menu
             label="Manage"
-            items={[
-              isExpertNow
-                ? { label: 'Manage Experts…', onClick: () => setExpertsModalOpen(true), title: 'View and add authorized experts' }
-                : null,
-              isExpertNow && !hasSharedBoard()
-                ? { label: 'New Consensus Board', onClick: handleCreateConsensus, title: 'A shared board nobody owns individually — offered once, when the season has none yet' }
-                : null,
-              hasProblems ? { label: 'Data problems…', onClick: () => setProblemsOpen(true), title: 'What is wrong in the data files, for whoever keeps them' } : null,
-              { label: 'Seasons…', onClick: () => setSeasonOpen(true), title: 'Switch season, roll over to a new one, or roll back' },
-              { label: 'Backup…', onClick: () => setBackupOpen(true), title: 'Save or import a backup file' },
-              // Of the season worked in only: an older one is a record.
-              viewedSeason()?.id === currentSeason()?.id && viewedSeason()
-                  && { label: 'Reset Season…', tone: 'danger', onClick: () => setSeasonReset(true), title: 'Your own work of this season, stage by stage' },
-              { label: 'Discard my changes…', onClick: () => setPendingInit(true), title: 'Everything this browser keeps of its own; what is published stays' },
-            ]}
+            items={manageItems}
           />
         </div>
       </div>
@@ -307,18 +269,6 @@ function App() {
         onClose={() => setInfoPlayer(null)}
       />
 
-      {pendingInit && (
-        <ConfirmDialog
-          title="Discard your changes?"
-          message="Everything this browser keeps of its own is thrown away: your boards, charts, drafts and tags. What is published stays. Export first if you may want it back."
-          confirmLabel="Discard"
-          onConfirm={async () => { await wipeAppData(); window.location.reload(); }}
-          onCancel={() => setPendingInit(false)}
-        />
-      )}
-
-      {seasonReset && <ResetDialog title="Reset Season" seasonId={viewedSeason()?.id} onClose={() => setSeasonReset(false)} />}
-
       {backupOpen && <BackupDialog onDownload={download} onImport={chooseFile} onClose={() => setBackupOpen(false)} />}
 
       {backupWindows}
@@ -356,18 +306,7 @@ function App() {
         </div>
       )}
 
-      <SeasonModal
-        isOpen={seasonOpen}
-        onClose={() => setSeasonOpen(false)}
-        onChanged={() => setSeasonEpoch(n => n + 1)}
-      />
-
-      {report && <DataProblems report={report} isOpen={problemsOpen} onClose={() => setProblemsOpen(false)} />}
-
-      <ManageExpertsModal
-        isOpen={expertsModalOpen}
-        onClose={() => setExpertsModalOpen(false)}
-      />
+      {manageWindows}
 
     </div>
   );
