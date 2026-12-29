@@ -11,6 +11,7 @@ import CreateBoardModal from './CreateBoardModal';
 import ResetDialog from './ResetDialog';
 import useScoutingLayout from '../hooks/useScoutingLayout';
 import useBoardUndo from '../hooks/useBoardUndo';
+import useMyRemarks from '../hooks/useMyRemarks';
 import Menu from './Menu';
 import { exportBoardCSV } from '../utils/boardCsv';
 import { rankBoard } from '../utils/boardRanking';
@@ -33,7 +34,7 @@ import { listSeasons, currentSeason, viewedSeason } from '../utils/seasons';
 import { followAdmins, followInvites, isAdminEmail, openPeople, signedInExperts } from '../utils/people';
 import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
-import { myVoice, remarksFor, addRemark, addRemarks, saidAbout, removeRemark, openEvaluations, remarkPaths, remarksRead } from '../utils/evaluations';
+import { myVoice, remarksFor, addRemarks, saidAbout, openEvaluations, remarksRead } from '../utils/evaluations';
 import { downloadText } from '../utils/download';
 import { readCsvFile } from '../utils/csvFile';
 import useStoreChanges from '../hooks/useStoreChanges';
@@ -206,34 +207,7 @@ export default function ScoutingView({ players }) {
     // the board freezing, and one man's view of a player runs across every
     // season he watches him. See utils/evaluations.js.
     const seasons = listSeasons();
-    // Mine, not the board's. What is shown here while building a board is
-    // what THIS analyst has written; everybody else's is on the player card,
-    // grouped by author, which is what SPEC.md asks for.
-    const ownerId = myVoice();
-    const selectedRemarksChanged = useStoreChanges(remarkPaths(selectedId));
-    // A player's remarks are loaded when somebody asks for him; their arrival,
-    // and every change to them, draws the card again.
-    useEffect(() => {
-        if (selectedId) openEvaluations([selectedId]);
-    }, [selectedId]);
-
-    const selectedRemarks = useMemo(
-        () => (ownerId && selectedId ? remarksFor(ownerId, selectedId) : []),
-        // The count stands for what is in the store.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [ownerId, selectedId, selectedRemarksChanged],
-    );
-
-    const handleAddRemark = (kind, text) => {
-        if (!ownerId || !selectedId) return;
-        // Stamped with the CURRENT season, not the board's: a note written
-        // today is a note from today, even while an old board is on screen.
-        addRemark(ownerId, selectedId, kind, text, currentSeason()?.id ?? null);
-    };
-
-    const handleRemoveRemark = (remarkId) => {
-        if (ownerId && selectedId) removeRemark(ownerId, selectedId, remarkId);
-    };
+    const { ownerId, remarks: selectedRemarks, addRemark: handleAddRemark, removeRemark: handleRemoveRemark } = useMyRemarks(selectedId);
 
     const visiblePlayers = useMemo(() => {
         return effectivePlayers.filter(p => {
