@@ -2,7 +2,7 @@
 
 ## What was asked
 
-The user, 30 Dec, after the UI review's item 1 (the roster banner shows an account id):
+The user, 29 Dec, after the UI review's item 1 (the roster banner shows an account id):
 
 > Experts set their own display name. default to first name. Use this where possible, also as name
 > for auto created board.
