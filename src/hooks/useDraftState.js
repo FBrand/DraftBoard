@@ -227,7 +227,8 @@ export const useDraftState = () => {
 
         const adopt = () => {
             const saved = hasDraft(sid) ? readDraft(sid) : null;
-            if (!saved) return;
+            // What was just done here is not written yet, and must not be taken back.
+            if (!saved || acted.current !== null) return;
             // The clock is the snapshot's own, never re-derived from the highest
             // pick seen: that would reset whose turn it is on every update.
             setDraft(held => fromSaved(saved, held));
