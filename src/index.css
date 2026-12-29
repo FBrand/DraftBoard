@@ -2105,7 +2105,7 @@ body.export-mode .card-glow {
   padding: 1rem 0;
 }
 
-/* My Board (ScoutingLeftPanel) — draggable ranked list */
+/* Ranking (ScoutingLeftPanel) — draggable ranked list */
 .scouting-rank-list {
   display: flex;
   flex-direction: column;

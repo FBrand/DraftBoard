@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import Toast from './Toast';
-import MaintainerControl from './MaintainerControl';
+import useMaintainer from '../hooks/useMaintainer';
 import ScoutingGroupedList, { UnmatchedList } from './ScoutingGroupedList';
 import { GROUPINGS } from '../utils/grouping';
 import ScoutingControls from './ScoutingControls';
@@ -40,7 +40,7 @@ import useStoreChanges from '../hooks/useStoreChanges';
 import { MAINTAINERS } from '../utils/roles';
 
 const TAG_FILTERS = [
-    { id: 'all', label: 'All' },
+    { id: 'all', label: 'None' },
     ...PLAYER_TAGS.map(t => ({ id: t.id, label: `${t.symbol} ${t.label}` })),
     { id: 'untagged', label: 'Untagged' },
     // Unranked is a filter like any other — "nobody has placed him" is a state
@@ -395,7 +395,10 @@ export default function ScoutingView({ players }) {
         downloadText(`rankings_${boardById(activeBoard)?.slug ?? activeBoard}.csv`, csv);
     };
 
+    const shared = boardById(activeBoard) && !boardById(activeBoard).authorId ? boardById(activeBoard) : null;
+    const maintainer = useMaintainer(shared?.seasonId, 'consensus');
     const menu = useBoardMenu({
+        maintainer,
         activeBoard, boards: boardList, readOnly, claimable, hiddenCount: hidden.length,
         onRestoreAll: handleRestoreAll,
         onExport: handleExportSpreadsheet,
@@ -428,9 +431,18 @@ export default function ScoutingView({ players }) {
                     onSelect={(b) => setActiveBoard(b.id)}
                 />
 
-                {boardById(activeBoard) && !boardById(activeBoard).authorId && (
-                    <MaintainerControl seasonId={boardById(activeBoard).seasonId} role="consensus"
-                        label="shared board" />
+                {/* The shared board's maintainer. Taking and giving up the role is in the menu. */}
+                {maintainer.shown && (
+                    <div className="board-switcher maintained">
+                        {maintainer.pending
+                            ? <span>{maintainer.pending === 'claim' ? 'Claiming…' : 'Releasing…'}</span>
+                            : maintainer.holder && !maintainer.revoked ? (
+                                <>
+                                    <span className="switcher-label">MAINTAINED BY</span>
+                                    <span>{maintainer.mine ? 'You' : maintainer.name}</span>
+                                </>
+                            ) : <span>Unmaintained</span>}
+                    </div>
                 )}
 
                 {/* Only the actual owner — matches what firestore.rules
@@ -452,16 +464,13 @@ export default function ScoutingView({ players }) {
                     </label>
                 )}
 
-                <div className="roster-zoom-ctrl" style={{ gap: 6 }}>
-                    {TAG_FILTERS.map(f => (
-                        <button
-                            key={f.id}
-                            onClick={() => setTagFilter(f.id)}
-                            className={`rv-ctrl-btn ${tagFilter === f.id ? 'active' : ''}`}
-                            style={{ width: 'auto', padding: '2px 8px' }}
-                        >{f.label}</button>
-                    ))}
-                </div>
+                <label className="board-switcher">
+                    <span className="switcher-label">FILTER</span>
+                    <select className="header-select" aria-label="Filter" value={tagFilter}
+                        onChange={e => setTagFilter(e.target.value)}>
+                        {TAG_FILTERS.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
+                    </select>
+                </label>
 
                 <label className="board-switcher">
                     <span className="switcher-label">GROUP BY</span>
@@ -551,6 +560,7 @@ export default function ScoutingView({ players }) {
             </div>
 
             {menu.windows}
+            {maintainer.dialog}
 
             {newBoard && (!isExpert() || newBoard.experts) && (
                 <CreateBoardModal

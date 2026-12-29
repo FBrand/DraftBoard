@@ -154,7 +154,7 @@ The athletic matrix numbers on a card are measurements of the player, the same o
 ## What you can do
 
 - **Switch boards:** choose a name under **Board**. Each board is one ranking of the class.
-- **Regroup or filter:** use **Group by** and the filter buttons. This doesn't change the ranking.
+- **Regroup or filter:** use **Group by** and **FILTER**. This doesn't change the ranking.
 
 ### Start your own board
 
@@ -216,7 +216,7 @@ You can delete a player only if nobody has ranked, tagged or written about him. 
 - **Choose who sees a board** when you create it, or later with **VISIBLE TO** beside the board buttons.
 - **Create a board for another expert** by choosing them as the author. They then use **Claim This Board**.
 - **Give up a board** with **Release Board Ownership**.
-- **Edit the shared board:** only its maintainer can. Choose **Maintain it** if nobody has the role.
+- **Edit the shared board:** only its maintainer can. Choose **More → Maintain shared board** if the bar says Unmaintained, and **More → Release shared board** to hand it over.
 :::
 
 # 📋 Draft Board {#draft}
@@ -501,7 +501,7 @@ Open **Manage → Manage Experts** to invite or remove experts, and to make some
 
 ## Release a role
 
-If someone is away, you can release their role so that another expert can take over: **Release their lead** in the Draft Board's More menu, or **Release their role** beside a maintainer's name.
+If someone is away, you can release their role so that another expert can take over: **Release their lead** in the Draft Board's More menu, or **Release their role** in Scouting's More menu for the shared board and beside the name on Free Agency and Roster.
 
 ## Choose the show's season
 

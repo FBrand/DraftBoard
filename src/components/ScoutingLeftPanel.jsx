@@ -92,7 +92,7 @@ export default function ScoutingLeftPanel({ orderedPlayers, selectedKey, onSelec
 
     return (
         <div className="side-panel left-panel">
-            <h3 className="panel-title text-center">My Board</h3>
+            <h3 className="panel-title text-center">Ranking</h3>
 
             <div className="search-bar">
                 {/* A placeholder is not a label: it vanishes as soon as

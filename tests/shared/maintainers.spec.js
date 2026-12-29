@@ -5,18 +5,25 @@ import { test, expect, open } from './harness';
 // X (L): stays until there is a backend with a sign-in and no database.
 test('one expert maintains the shared board and another cannot edit it', async ({ browser }) => {
     const [season] = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026);
-    const control = page => page.locator('.lead-control', { hasText: 'shared board' });
+    const control = page => page.locator('.board-switcher.maintained');
+    const entry = page => page.getByRole('menuitem', { name: 'Maintain shared board' });
+    const openMenu = page => page.locator('.top-actions .app-menu-trigger').click();
     const addPlayers = page => page.getByRole('button', { name: '+ Add Players' });
 
     const { page: first, uid } = await open(browser, { view: 'scouting', email: 'first@example.com' });
-    await expect(control(first)).toContainText('Nobody maintains the shared board', { timeout: 30_000 });
-    await first.getByRole('button', { name: 'Maintain it' }).click();
-    await expect(control(first)).toContainText('You maintain the shared board', { timeout: 30_000 });
+    await expect(control(first)).toHaveText('Unmaintained', { timeout: 30_000 });
+    await openMenu(first);
+    await entry(first).click();
+    await expect(control(first)).toHaveText('MAINTAINED BYYou', { timeout: 30_000 });
     await expect.poll(async () => (await doc(`maintainers/${season}_consensus`)).o).toBe(uid);
 
     const { page: second } = await open(browser, { view: 'scouting', email: 'second@example.com' });
-    await expect(control(second)).toContainText('maintains the shared board', { timeout: 30_000 });
-    await expect(second.getByRole('button', { name: 'Maintain it' })).toHaveCount(0);
+    await expect(control(second)).toHaveText('MAINTAINED BYfirst', { timeout: 30_000 });
+    await openMenu(second);
+    await expect(second.getByRole('menuitem', { name: /Export Board CSV/ })).toBeVisible();
+    await expect(entry(second)).toHaveCount(0);
+    await expect(second.getByRole('menuitem', { name: 'Release shared board' })).toHaveCount(0);
+    await second.keyboard.press('Escape');
     await second.locator('.sg-row').first().click();
     await expect(second.locator('.side-panel.right-panel').getByRole('button', { name: /Avoid/ })).toHaveCount(0);
 
