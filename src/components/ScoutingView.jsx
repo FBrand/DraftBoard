@@ -435,13 +435,13 @@ export default function ScoutingView({ players }) {
                 {maintainer.shown && (
                     <div className="board-switcher maintained">
                         {maintainer.pending
-                            ? <span>{maintainer.pending === 'claim' ? 'Claiming…' : 'Releasing…'}</span>
+                            ? <span className="switcher-label">{maintainer.pending === 'claim' ? 'Claiming…' : 'Releasing…'}</span>
                             : maintainer.holder && !maintainer.revoked ? (
                                 <>
                                     <span className="switcher-label">MAINTAINED BY</span>
-                                    <span>{maintainer.mine ? 'You' : maintainer.name}</span>
+                                    <span className="switcher-label">{maintainer.mine ? 'You' : maintainer.name}</span>
                                 </>
-                            ) : <span>Unmaintained</span>}
+                            ) : <span className="switcher-label">Unmaintained</span>}
                     </div>
                 )}
 

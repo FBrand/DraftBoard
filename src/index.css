@@ -90,6 +90,9 @@ body {
   gap: 0.2rem;
 }
 
+/* Set apart from the board buttons and the drop-downs on either side. */
+.board-switcher.maintained { margin: 0 1.5rem; }
+
 .switcher-label {
   font-size: 0.7rem;
   font-weight: 700;
