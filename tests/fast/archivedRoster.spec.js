@@ -6,7 +6,6 @@ const STAGES = [['roster', '+ Sign Player'], ['fa', '+ Add Candidate']];
 const CHANGING = /Sync|Auto-Fetch|Paste|Import|Reset/;
 
 test('last season\'s roster and free agency offer nothing that changes them', async ({ page }) => {
-    test.setTimeout(150_000);
     // Already drawn when asked: no waiting for something to go.
     const soon = { timeout: 500 };
     const view = page.locator('.roster-view');
