@@ -2,6 +2,7 @@
 import { collection, doc, patch, put, putAll } from './emulator.mjs';
 import { test, expect, open, loaded, pick } from './harness';
 import { more } from '../support/header';
+import { inStore } from '../support/kept';
 
 // X (L): stays until there is a backend with a sign-in and no database.
 test('a pick on one of the lead\'s numbers gets the lead\'s team', async ({ browser }) => {
@@ -16,6 +17,8 @@ test('a pick on one of the lead\'s numbers gets the lead\'s team', async ({ brow
     const { page, uid } = await open(browser, { email });
     // The first load copies the app's team into the record: only then is it theirs to change.
     await expect.poll(async () => (await doc(`authors/${uid}`)).t).toBe('KC');
+    // A write not yet acknowledged is sent again after a reload, over the change made here.
+    await expect.poll(() => inStore(page, () => JSON.parse(localStorage.getItem('pending_writes_v1') ?? '[]').length)).toBe(0);
     await patch(`authors/${uid}`, { t: 'LV' });
     await page.reload();
     await loaded(page, email);
