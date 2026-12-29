@@ -8,10 +8,10 @@ import ScoutingLeftPanel from './ScoutingLeftPanel';
 import BoardSwitcher from './BoardSwitcher';
 import { rowsFromBoardFile } from '../utils/boardImport';
 import CreateBoardModal from './CreateBoardModal';
-import ResetDialog from './ResetDialog';
 import useScoutingLayout from '../hooks/useScoutingLayout';
 import useBoardUndo from '../hooks/useBoardUndo';
 import useMyRemarks from '../hooks/useMyRemarks';
+import useBoardMenu, { isAdmin } from '../hooks/useBoardMenu';
 import Menu from './Menu';
 import { exportBoardCSV } from '../utils/boardCsv';
 import { rankBoard } from '../utils/boardRanking';
@@ -22,16 +22,15 @@ import useUrlParam from '../hooks/useUrlParam';
 import { PLAYER_TAGS } from '../utils/playerTags';
 import AddProspectsModal from './AddProspectsModal';
 import SettingsModal from './SettingsModal';
-import { TextPromptDialog, ConfirmDialog } from './Dialogs';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { addProspect, deletePlayer, restorePlayers, hiddenPlayers, toPoolPlayer } from '../utils/prospects';
 import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, mayViewBoard, boardBySlug, boardById, renameBoard, claimBoard, orphanBoard, setBoardVisibility, boardClaimableBy, deleteBoard, isOwnBoard } from '../utils/boardRegistry';
-import { listSeasons, currentSeason, viewedSeason } from '../utils/seasons';
-import { followAdmins, followInvites, isAdminEmail, openPeople, signedInExperts } from '../utils/people';
+import { createBoard, mayViewBoard, boardBySlug, boardById, setBoardVisibility, boardClaimableBy } from '../utils/boardRegistry';
+import { listSeasons, currentSeason } from '../utils/seasons';
+import { followAdmins, followInvites, openPeople, signedInExperts } from '../utils/people';
 import { playerKey } from '../utils/playerKey';
 import { canEdit, isExpert, getCurrentUser } from '../utils/permissions';
 import { myVoice, remarksFor, addRemarks, saidAbout, openEvaluations, remarksRead } from '../utils/evaluations';
@@ -65,8 +64,6 @@ const TAG_FILTERS = [
 // takes on the same player without losing the current selection. "My
 // Board" (ScoutingLeftPanel) always reflects the currently active board's
 // in-progress personal order.
-const isAdmin = () => isAdminEmail(getCurrentUser()?.email);
-
 export default function ScoutingView({ players }) {
     // Which boards exist comes from the registry and is only known once it has
     // loaded, which happens alongside the pools.
@@ -96,25 +93,6 @@ export default function ScoutingView({ players }) {
     const [tagFilter, setTagFilter] = useState('all');
     const [addOpen, setAddOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    // The board asked about before it is deleted.
-    const [doomed, setDoomed] = useState(null);
-    const [resetting, setResetting] = useState(false);
-
-    const handleDeleteBoard = async () => {
-        const { id } = doomed;
-        setDoomed(null);
-        try {
-            await deleteBoard(id);
-        } catch (err) {
-            setToast({ message: err.message, tone: 'error' });
-            return;
-        }
-        // Forgotten by the list and the pools, as a new one is; another board is shown.
-        invalidateBoards();
-        rereadBoards();
-        setBoardSlug('');
-    };
-
     // Open while set: what to start from, and the experts to choose an author from.
     const [newBoard, setNewBoard] = useState(null);
     // Rows an import named that no board knows. They are PROPOSED, never
@@ -125,7 +103,6 @@ export default function ScoutingView({ players }) {
     const [pendingBoard, setPendingBoard] = useState(null);
     // What the open review has made so far: what it asked for -> the new player's id.
     const created = useRef(new Map());
-    const [renaming, setRenaming] = useState(null);
     const [toast, setToast] = useState(null);
     const dismissToast = useCallback(() => setToast(null), []);
     // Removing a rankings-file player only HIDES him — the file still has him —
@@ -402,27 +379,6 @@ export default function ScoutingView({ players }) {
         });
     };
 
-    /**
-     * Claim/orphan — the board/author ownership model from BUGS.md. Both
-     * take the caller's own uid explicitly (getCurrentUser()?.id) rather
-     * than boardRegistry reading auth.js itself: boardRegistry is imported
-     * by permissions.js, which auth.js also feeds, and closing that into a
-     * cycle isn't worth it for one id. boardById/authorOf read the live
-     * repository directly, not boardList — rereadBoards() below only forces
-     * the re-render.
-     */
-    const handleClaimBoard = async () => {
-        const result = await claimBoard(activeBoard, getCurrentUser()?.id ?? null, { admin: isAdmin() });
-        if (!result.ok) return;
-        rereadBoards();
-    };
-
-    const handleOrphanBoard = async () => {
-        const result = await orphanBoard(activeBoard, getCurrentUser()?.id ?? null);
-        if (!result.ok) return;
-        rereadBoards();
-    };
-
     const handleExportSpreadsheet = async () => {
         // Remarks are loaded per player, and only the cards looked at have been:
         // on a shared build one read for each player on the board.
@@ -441,6 +397,18 @@ export default function ScoutingView({ players }) {
         });
         downloadText(`rankings_${boardById(activeBoard)?.slug ?? activeBoard}.csv`, csv);
     };
+
+    const menu = useBoardMenu({
+        activeBoard, boards: boardList, readOnly, claimable, hiddenCount: hidden.length,
+        onRestoreAll: handleRestoreAll,
+        onExport: handleExportSpreadsheet,
+        onNewBoard: openNewBoard,
+        onSettings: () => setSettingsOpen(true),
+        onChanged: rereadBoards,
+        // Forgotten by the list and the pools, as a new one is; another board is shown.
+        onDeleted: () => { invalidateBoards(); rereadBoards(); setBoardSlug(''); },
+        onError: message => setToast({ message, tone: 'error' }),
+    });
 
     return (
         <div className="roster-view">
@@ -520,33 +488,7 @@ export default function ScoutingView({ players }) {
                         className="action-pill undo-pill"
                         title="Undo the last change on this board"
                     >Undo</button>
-                    <Menu items={[
-                        // Only a personal board has an owner. Claim is offered when it is up
-                        // for grabs, from the cached invites; the rules decide.
-                        isExpert() && boardById(activeBoard)?.authorId && (
-                            boardById(activeBoard)?.ownerId === getCurrentUser()?.id
-                                ? { label: 'Release Ownership', onClick: handleOrphanBoard, title: 'Any expert can claim it again afterward' }
-                                : claimable && { label: 'Claim This Board', onClick: handleClaimBoard, title: boardById(activeBoard)?.ownerId
-                                    ? 'The expert who held this board no longer has access' : 'Nobody owns this board yet' }
-                        ),
-                        !readOnly && (isExpert() || boardById(activeBoard)?.madeHere) && boardById(activeBoard)
-                            && { label: 'Rename Board…', onClick: () => setRenaming(activeBoard) },
-                        { label: 'Export Board CSV…', onClick: handleExportSpreadsheet, title: 'The whole board, editable in Sheets and importable again' },
-                        // Into the season worked in only: an older board's places are that year's.
-                        ...(viewedSeason()?.id === currentSeason()?.id ? [
-                            { label: 'New Board…', onClick: () => openNewBoard(''), title: 'Empty, from a CSV file or from another board' },
-                            boardById(activeBoard) && { label: 'Copy this board…', onClick: () => openNewBoard(activeBoard), title: 'A board of your own that starts as this one' },
-                            isOwnBoard(boardById(activeBoard)) && { label: 'Delete this board…', tone: 'danger', onClick: () => setDoomed(boardById(activeBoard)) },
-                        ] : []),
-                        viewedSeason()?.id === currentSeason()?.id && boardList.some(isOwnBoard)
-                            && { label: 'Reset Scouting…', tone: 'danger', onClick: () => setResetting(true) },
-                        { label: 'Settings…', onClick: () => setSettingsOpen(true), title: 'Positional value and the Athletic Matrix link — shared by every board' },
-                        ...(hidden.length ? [{
-                            label: `Restore ${hidden.length} Removed Player${hidden.length === 1 ? '' : 's'}`,
-                            onClick: handleRestoreAll,
-                            title: 'Bring back players removed from every board',
-                        }] : []),
-                    ]} />
+                    <Menu items={menu.items} />
                 </div>
             </div>
 
@@ -611,34 +553,7 @@ export default function ScoutingView({ players }) {
                 )}
             </div>
 
-            {renaming && (
-                <TextPromptDialog
-                    title="Rename board"
-                    submitLabel="Rename"
-                    initialValue={boardById(renaming)?.label ?? ''}
-                    onCancel={() => setRenaming(null)}
-                    onSubmit={(label) => {
-                        renameBoard(renaming, label);
-                        rereadBoards();
-                        setRenaming(null);
-                    }}
-                />
-            )}
-
-            {doomed && (
-                <ConfirmDialog
-                    title={`Delete "${doomed.label}"?`}
-                    message="Its ranking and tags will be removed."
-                    confirmLabel="Delete"
-                    onConfirm={handleDeleteBoard}
-                    onCancel={() => setDoomed(null)}
-                />
-            )}
-
-            {resetting && (
-                <ResetDialog title="Reset scouting?" message="Your boards of this season are replaced by one empty board."
-                    seasonId={viewedSeason()?.id} stage="scouting" onClose={() => setResetting(false)} />
-            )}
+            {menu.windows}
 
             {newBoard && (!isExpert() || newBoard.experts) && (
                 <CreateBoardModal
