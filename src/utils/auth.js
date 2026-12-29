@@ -449,7 +449,10 @@ export async function startAuth() {
         } else {
             current = shape(user, false);
             // Work filed while no login could be had moves under its name, once.
-            if (user?.isAnonymous && await adoptWork(visitorId(), user.uid)) window.location.reload();
+            if (user?.isAnonymous && await adoptWork(visitorId(), user.uid)) {
+                if (globalThis.__DB_TRACE) console.log('[trace] reload: work moved under the signed-in name');
+                window.location.reload();
+            }
         }
         announce();
     });

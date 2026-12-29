@@ -16,6 +16,7 @@ import { boardFields, entryFields, playerFields, seasonFields, slotFields } from
 import { match } from './matchPlayer';
 import { nameKey } from './nameMatcher';
 import { isSettingKey } from './appStorage';
+import { boardRecord } from './boardRegistry';
 
 const ENTRIES = /^boards\/([^/]+)\/entries$/;
 const CHART = /^seasons\/([^/]+)\/charts\/([^/]+)\/(?:scopes\/([^/]+)\/)?(rows|bands)$/;
@@ -73,7 +74,7 @@ export function asCopies(own, published, me) {
         const copy = `${id}_mine`;
         out.boards = {
             ...out.boards,
-            [copy]: boardFields.lean({ ...b, slug: `${b.slug}-mine`, label: `${b.label} (mine)`, authorId: me, ownerId: me, madeHere: true }),
+            [copy]: boardFields.lean(boardRecord({ from: b, slug: `${b.slug}-mine`, label: `${b.label} (mine)`, authorId: me, maker: me, madeHere: true })),
         };
         const entries = { ...published[path] };
         Object.entries(changes).forEach(([player, parts]) => { entries[player] = withParts(entries[player] ?? {}, parts); });
@@ -217,7 +218,7 @@ export function fromOldLocal(data, published, me, choices = {}) {
         voices[id] = there ? boardFields.fat(there[1]).authorId : null;
         if (!there) {
             voices[id] = me;
-            put('boards', id, boardFields.lean({ ...b, seasonId: season, ownerId: me, authorId: me, madeHere: true }));
+            put('boards', id, boardFields.lean(boardRecord({ from: b, seasonId: season, authorId: me, maker: me, madeHere: true })));
         }
     });
 

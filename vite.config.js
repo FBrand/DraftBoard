@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
-import react from '@vitejs/plugin-react'
 
 const EXAMPLE = 'data-example'
 
@@ -27,14 +26,16 @@ function exampleData() {
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode, command, isPreview }) => {
   const env = loadEnv(mode, '.', 'VITE_')
   const ownFolder = (env.VITE_BACKEND || 'csv') === 'csv'
     && (env.VITE_DATA_URL || 'data/') === 'data/' && env.VITE_DATA_LIST !== 'github'
   let outDir = 'dist'
+  // It reloads a changed component in the dev server; a build compiles JSX without it.
+  const react = command === 'serve' && !isPreview && (await import('@vitejs/plugin-react')).default
   return {
     plugins: [
-      react(),
+      react && react(),
       ownFolder && exampleData(),
       {
         // The seeder's snapshot lies in public/ for the tests; no version reads it.

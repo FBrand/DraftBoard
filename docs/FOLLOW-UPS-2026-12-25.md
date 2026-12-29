@@ -7,12 +7,10 @@ table. The plan is built except the relay (K), the reading half of publishing
 
 ## Now
 
-28 Dec: `firebase0.2-upstream` is the working branch, `firebase0.2` the preview, `night-2026-12-27`
-frozen until nothing useful is left in it, then deleted. Items below that say "(night branch)" are on
-`firebase0.2-upstream`, except A15. Merged and deployed 28 Dec (`ec13f6f`, PR 11); rules step 1 (`55c2eb1`) is live. Step 3 is not: no plain
-rules deploy from this branch until the experts have opened the new app.
-
-Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are also on `firebase0.2` are live: A6, A12, A13, A14, A21 to A24, A26, A27, A28.
+28 Dec: `firebase0.2-upstream` is the working branch, `firebase0.2` the preview. The night branch is
+deleted (`7c052c6`); what it alone held is the night notes, the folder backup and A15, all left out.
+Merged and deployed 28 Dec: `d976127` (PR 12). The live rules are `1cb3ec5`.
+Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 
 | # | What |
 |---|---|
@@ -27,8 +25,8 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 
 | # | What |
 |---|---|
-| X1 | Your go: deploy `firestore.rules` as of `1cb3ec5`, in one go, before the new app: step 3, R1-R6, experts' own drafts, the show's team admin-only, a new board arriving filled. |
-| X2 | Your go: merge into `firebase0.2`. The expert store is `bdebb9c`; the board copies and the remarks fix are after it (`b345017`). Say if they go along. |
+| X1 | (done 28 Dec) Rules `1cb3ec5` deployed and read back. |
+| X2 | (done 28 Dec) `d976127` merged into `firebase0.2` (PR 12). |
 | X3 | Your permission, SPEC §6: "Nobody else's draft or undrafted signings are shared. An expert's are kept in the database, where only that expert reads them; a viewer's stay in the browser." With it "yours is shown to nobody else" and "From then on your picks stay on your machine". |
 | X4 | Your permission, SPEC players: "Unranked players are listed in Scouting only." |
 | X5 | Unanswered: who sets the show's team. Built as: an admin. |
@@ -36,57 +34,57 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 | X7 | (built 28 Dec) Board copies, viewers change only their own boards, and the dropped Add Players remarks: `PLAN-BOARD-COPY-2026-12-28.md`. |
 | X8 | Unranked players are hidden on the UDFA tab too, not only the Draft. Say if UDFA should list them. |
 | X9 | Your permission, SPEC §6: "A viewer changes only boards made in their browser; to change another, they copy it." SPEC §11: strike the line about an expert changing a board a viewer has altered. |
-| X10 | A board record is put together in four places (`boardRegistry`, `seasonChange`, twice in `oldLocal`). One function there would do. No change for the user; not ordered. |
+| X10 | (done 28 Dec) A board record was put together in four places | `boardRecord` in `boardRegistry` builds it now. The CSV compiler keeps its own, as it builds from the files under `data/csv`. |
 | X12 | (built 28 Dec) Delete this board, Reset Season and a reset on each stage: `PLAN-RESET-2026-12-28.md`. "Discard my changes…" kept, as you said. |
 
 ## A. Ready on your go, nothing to decide
 
 | # | What | Detail |
 |---|---|---|
-| A1 | Test run is over your limits (10 min in all, Playwright 5, unit 1) | Night branch, 27 Dec: about 27 min in all while other work ran beside it. Desktop and phone alone 7.6 min. Five minutes needs tests dropped or split off (your call). User, 27 Dec: speed the tests up with no loss. |
-| A2 | Unreliable tests | Night branch: the database is new for the browser tests (the late timeouts are gone) and a refused wipe is tried again. `csvCompile` "the example folder" timed out once beside another run. Two browser tests need internet for Google fonts. |
-| A3 | (night branch) Vulnerable packages | Safe updates, Vitest 5 and Firebase 13; no findings left in shipped packages. Not pushed. |
-| A4 | (night branch) Stale documents | `ROADMAP.md` brought up to date. The open parts of `BUGS.md` and the coverage summary are still old pictures. |
+| A1 | Test run is over your limits (10 min in all, Playwright 5, unit 1) | 27 Dec: about 27 min in all while other work ran beside it. Desktop and phone alone 7.6 min. Five minutes needs tests dropped or split off (your call). User, 27 Dec: speed the tests up with no loss. |
+| A2 | Unreliable tests | Done 27 Dec: the database is new for the browser tests (the late timeouts are gone) and a refused wipe is tried again. `csvCompile` "the example folder" timed out once beside another run. Two browser tests need internet for Google fonts. |
+| A3 | (done, live) Vulnerable packages | Safe updates, Vitest 5 and Firebase 13; no findings left in shipped packages. Not pushed. |
+| A4 | (done, live) Stale documents | `ROADMAP.md` brought up to date. The open parts of `BUGS.md` and the coverage summary are still old pictures. |
 | A5 | (fixed 26 Dec, a52dbb6) A lead's pick once did not register | The save of the render before the click wrote the old draft over the new pick. |
-| A6 | (night branch) Reads per first visit | A Draft visit was 1,777 on the full data, the board fetched three times; now 1,121. Left: the closed player card still opens players, remarks, prospects, charts and setup at start, which the stages open themselves. |
+| A6 | (done, live) Reads per first visit | A Draft visit was 1,777 on the full data, the board fetched three times; now 1,121. Left: the closed player card still opens players, remarks, prospects, charts and setup at start, which the stages open themselves. |
 | A7 | Phone test configuration | Answered 27 Dec: the phone project is part of the full run; 83 pass, 24 are desktop-only and skipped. |
 | A8 | (done 27 Dec) Local build wrote records of its own at first start | The local build is gone; the CSV build keeps nothing until something is changed (tested). |
 | A9 | (fixed, live 26 Dec, `2e964d6`) The shared build showed no page in a browser that blocks site data | Tested on all three builds. |
 | A10 | (fixed, live 26 Dec) Where storage is blocked, the notice said it was full | |
-| A11 | A page reload during sign-in in a test | Seen again 27 Dec in a full run: the page navigated during the test sign-in, and the app logged no reload of its own; in the same run another page came back signed out. 10 of 10 pass alone. Cause unknown. |
-| A12 | (night branch) Unused holdovers file and its script removed | `CLAUDE.md` still names both. |
-| A13 | (night branch) A refused write replaces a newer unanswered one of the same record in the saved queue (rare) | A reload at that moment forgets the newer edit. Older than the restructure. |
-| A14 | (night branch) A signed-out viewer on the shared build got no live updates of the board on the draft page, and the first switch showed everybody unplaced | Fixed in `e6a8f5c`. Live on `/firebase2/` until it is pushed. |
-| A15 | (night branch only, left out 28 Dec) "Start this season clean" | For signed-out people. An expert has none: it would empty database data that no file holds. |
+| A11 | A page reload during sign-in in a test | Seen again 27 Dec in a full run: the page navigated during the test sign-in, and the app logged no reload of its own; in the same run another page came back signed out. 10 of 10 pass alone. Cause unknown. 28 Dec: the one reload that logged nothing (work moved under a signed-in name) logs now; not proven to be the cause. |
+| A12 | (done, live) Unused holdovers file and its script removed | `CLAUDE.md` still names both. |
+| A13 | (done, live) A refused write replaces a newer unanswered one of the same record in the saved queue (rare) | A reload at that moment forgets the newer edit. Older than the restructure. |
+| A14 | (done, live) A signed-out viewer on the shared build got no live updates of the board on the draft page, and the first switch showed everybody unplaced | Fixed in `e6a8f5c`. Live on `/firebase2/` until it is pushed. |
+| A15 | (left out 28 Dec) "Start this season clean" | For signed-out people. An expert has none: it would empty database data that no file holds. |
 | A16 | (fixed: no import loop left, measured 26 Dec over 168 files) Six files imported each other in a loop | Code review S6. |
 | A17 | Tests still wait fixed times | Code review D7. Measured 27 Dec: they are a small share of the run, and the long ones test time-outs. Not worth it for speed. |
-| A18 | Never reviewed: the second half of `firestore.rules` line by line, phone performance, the look beyond the headers. Complexity not re-measured since the restructure | From the code review of 26 Dec. |
+| A18 | Never reviewed: the look beyond the headers (`firestore.rules` read line by line by the Reviewer, phone performance measured, functions re-measured: all 28 Dec, see `PLAN-CLEANUP-2026-12-28.md`) | From the code review of 26 Dec. |
 | A19 | `scripts/build-player-facts.mjs` reads two files that exist only in the main checkout | Your answer (26 Dec): keep them local. |
 | A20 | Oversized functions, measured 26 Dec: `createRepository` 710 lines, `ScoutingView` 413 lines and complexity 63, `ScoutingControls` complexity 69, the roster chart screen 361 lines; 15 functions over 150 lines | Named in the review summary, never fixed. |
-| A21 | 12 lint rules switched off in the source (13 at the review) | Night branch: all read; one hid a fault ("Claim This Board" missing after another expert released it), fixed and its switch-off removed. 11 left, mostly hook dependency lists. |
-| A22 | (night branch) A corrected player name never reaches Roster or Free Agency, for anybody | The charts show the name stored in the slot (`formatName.js`, `DepthChartGrid`). Found by the Reviewer. |
-| A23 | (night branch) `--gold` is used and never defined: the chosen board or chart name, its underline and the line under the top bar are not gold | Found 26 Dec writing `PLAN-STYLES`. Decide together with that plan: gold there would make the owner choice yellow. |
-| A24 | (night branch) The maintainer line above the official bar on Roster and Free Agency sits flush against the left edge of the window | Seen in a screenshot, 26 Dec. |
-| A25 | (night branch) A backup restores a signed-out person's work in another browser | Tested: a fresh browser, the other build, and with database and login blocked. |
-| A26 | (night branch) New storage: if a start fails to store an earlier page's note, "Try again" then works and the person deletes one of those records, the next start brings it back | Rare. Drop those notes once a later send succeeds. Found by the Reviewer in `b24deb9`. |
-| A27 | (night branch) The player card pages through every season's boards, without the year: after rolling over, six where the season has three | The user, 26 Dec. Choice asked: this season only, or also older boards that ranked him, labelled with the year. |
-| A28 | (fixed, live 27 Dec, `b9d73a3`) A made-up session file could write to the database with the importer's rights | A file never brings unsent writes now. The display part is A32, still open. Possible later: take only writes on the importer's own chart, boards and remarks, so an expert keeps the rescue. |
+| A21 | 12 lint rules switched off in the source (13 at the review) | Done 27 Dec: all read; one hid a fault ("Claim This Board" missing after another expert released it), fixed and its switch-off removed. 11 left, mostly hook dependency lists. |
+| A22 | (done, live) A corrected player name never reaches Roster or Free Agency, for anybody | The charts show the name stored in the slot (`formatName.js`, `DepthChartGrid`). Found by the Reviewer. |
+| A23 | (done, live) `--gold` is used and never defined: the chosen board or chart name, its underline and the line under the top bar are not gold | Found 26 Dec writing `PLAN-STYLES`. Decide together with that plan: gold there would make the owner choice yellow. |
+| A24 | (done, live) The maintainer line above the official bar on Roster and Free Agency sits flush against the left edge of the window | Seen in a screenshot, 26 Dec. |
+| A25 | (done, live) A backup restores a signed-out person's work in another browser | Tested: a fresh browser, the other build, and with database and login blocked. |
+| A26 | (done, live) New storage: if a start fails to store an earlier page's note, "Try again" then works and the person deletes one of those records, the next start brings it back | Rare. Drop those notes once a later send succeeds. Found by the Reviewer in `b24deb9`. |
+| A27 | (done, live) The player card pages through every season's boards, without the year: after rolling over, six where the season has three | The user, 26 Dec. Choice asked: this season only, or also older boards that ranked him, labelled with the year. |
+| A28 | (fixed, live 27 Dec, `b9d73a3`) A made-up session file could write to the database with the importer's rights | A file never brings unsent writes now. The display part was A32. Possible later: take only writes on the importer's own chart, boards and remarks, so an expert keeps the rescue. |
 | A29 | ~~CSV exports do not guard against spreadsheet formulas~~ | Fixed 28 Dec on upstream. |
-| A30 | Rules: any expert may remove any season but the show's; "the last one out" is only checked by the app | Also a stale comment (who may revoke) and `author_names`' `delete: false`, which restricts nothing. Audit of 27 Dec. Rules changes need your go. User asked about counting experts (27 Dec). Possible: a map of uids on the season record, each expert changes only their own key, hiding only if no other key. Conditions (Reviewer): every season write merges (startSeason, scrapSeason, restore); key and authors.w in one write; no map means only an admin hides; create holds only the creator; an admin removes deactivated experts; a season just hidden is handled on joining. Not built. |
+| A30 | (fixed, live 28 Dec: rules step 3) Rules: any expert may remove any season but the show's; "the last one out" is only checked by the app | Also a stale comment (who may revoke) and `author_names`' `delete: false`, which restricts nothing. Audit of 27 Dec. Rules changes need your go. User asked about counting experts (27 Dec). Possible: a map of uids on the season record, each expert changes only their own key, hiding only if no other key. Conditions (Reviewer): every season write merges (startSeason, scrapSeason, restore); key and authors.w in one write; no map means only an admin hides; create holds only the creator; an admin removes deactivated experts; a season just hidden is handled on joining. Not built. |
 | A31 | ~~Small faults from the audit of 27 Dec~~ | Closed 28 Dec: the sign-out marker is fixed with A40, the tab icon already answered, the rest went with the clean slate and the folder backup. |
-| A32 | A made-up `owner` in a session file | **Open, live.** Closed for version 2 files only. A version 1 file (what the live version writes) is believed about its owner: its own work is laid over an expert's screen, and "Make official" or their next edit publishes it. Proposed: an expert takes no own work from a version 1 file, and is told so. User, 27 Dec: not at the moment. |
-| A33 | (night branch) No local backend; the session file is a backup with the database data | Plan `PLAN-BACKUP-2026-12-27.md`. Visitor restore, `master` files, expert and admin restore. Not pushed. |
+| A32 | (fixed 28 Dec, not on `/firebase2/` yet) A made-up `owner` in a session file | A version 1 file was believed about its owner, so its work lay over an expert's screen. An expert takes only the settings from such a file now, and is told so. An expert's rescue of their own old file goes with it. A file of the old app is restored through the list as before. |
+| A33 | (done, live) No local backend; the session file is a backup with the database data | Plan `PLAN-BACKUP-2026-12-27.md`. Visitor restore, `master` files, expert and admin restore. Not pushed. |
 | A34 | Any expert can create a board nobody holds under another expert's name | Not a fault (user, 27 Dec: "Experts may create boards for others."). |
-| A35 | (night branch) A file from the old app imports for an expert or admin too | Through the restore list; their changes to the shared board unticked. Tested with a file a `master` build exported. |
-| A36 | (night branch) The second matcher in the `master` file import is deleted (user, 27 Dec) | The one matcher, a perfect match only. In the test file 111 players are not certain: what concerns them, both charts among it, is left out and named. Missing: the list to choose them, and whether a field the old file lacks counts against a match. |
+| A35 | (done, live) A file from the old app imports for an expert or admin too | Through the restore list; their changes to the shared board unticked. Tested with a file a `master` build exported. |
+| A36 | (done, live) The second matcher in the `master` file import is deleted (user, 27 Dec) | The one matcher, a perfect match only. In the test file 111 players are not certain: what concerns them, both charts among it, is left out and named. Missing: the list to choose them, and whether a field the old file lacks counts against a match. |
 | A37 | Corrections made to players in the old app are not carried over | The old app rewrites player records itself, so they cannot be told apart. |
-| A38 | Load `@vitejs/plugin-react` only for the dev server, not for build or preview | Relayed 27 Dec from your other session: "hand over to implementer to build with the next package changes". With the next package change, on the usual plan and review. In `vite.config.js`: no static import; `plugins` gets `(await import('@vitejs/plugin-react')).default()` only where `command === 'serve' && !isPreview`; keep the storage-name check and the example-data plugin. Check all builds, the dev server's instant reload, and Vitest. |
+| A38 | (done 28 Dec) `@vitejs/plugin-react` is loaded for the dev server only | All three builds came out byte for byte the same; the dev server still swaps a changed component. |
 
 ## B. Going live
 
 | # | What |
 |---|---|
-| B1 | You test `/firebase2/`. |
+| B1 | (done 28 Dec) You tested `/firebase2/`: sign-in works. |
 | B2a | Before that merge: the root address still runs master's old local version, and its users start fresh with the new storage. Tell them to export first, and check once that a file from master's version imports. |
 | B2 | Merge `firebase0.2` into `master` (your go). It brings the newer packages, so `master` needs no update of its own. |
 | B3 | Protect `/firebase2/` in `master`'s deploy. You said later (23 Dec); after the merge it may not matter. |
@@ -97,7 +95,7 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 
 | # | What | Waits for |
 |---|---|---|
-| C1 | Replace `localStorage`: IndexedDB with backup and persistence live on `/firebase2/` and `/csv/` since 26 Dec. Size handling removed, folder backup and installable app: built on the night branch. Local users start fresh only with the merge into `master` (B2a). | your pick |
+| C1 | Replace `localStorage`: IndexedDB with backup and persistence live on `/firebase2/` and `/csv/` since 26 Dec. Size handling removed, installable app: live; folder backup: left out 28 Dec. Local users start fresh only with the merge into `master` (B2a). | your pick |
 | C2 | Then: discard cached remarks (I5), show storage in use, and the limit of three to five seasons per browser. Keeping unsaved changes when storage is full is done, the same on all builds. | C1 |
 | C3 | Relay and snapshot host (K, and the reading half of O). Not needed for going live (your answer, 25 Dec). | you |
 | C4 | Version that reads CSV files and writes nothing back. Built 26 Dec (`PLAN-CSV-2026-12-25.md`); served at `/csv/`. Open: the data repository, and what the root address shows. | you |
@@ -139,7 +137,7 @@ Pushed 27 Dec (`b9d73a3`), so the items below that say "(night branch)" and are 
 - Old session files keep asking about every name (your answer: no change).
 - The older issue lists you pasted on 21 December are mapped item by item in the
   plan's "Where every open item goes"; I did not re-test each one.
-| A39 | ~~A click while following locked the card for 1.2 s~~ | Fixed 28 Dec on the night branch: held only when a pick was made. |
+| A39 | ~~A click while following locked the card for 1.2 s~~ | Fixed 28 Dec: held only when a pick was made. |
 | A40 | ~~Unsent and refused changes belong to no person~~ | Fixed 28 Dec: only their author sees or sends them; signing out with some asks first. |
 | A41 | ~~One frame between boards on the first switch~~ | Fixed 28 Dec: the tags followed the address before the cards did. |
 | A42 | ~~A Back right after the page appeared was lost~~ | Fixed 28 Dec: the address was read at drawing and listened to only afterwards. Showed as `core.spec.js` "the stage is in the URL" going red on phone. |

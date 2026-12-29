@@ -1,17 +1,15 @@
-import { ensureAllPlayers } from '../utils/seasonPlayers';
 import MaintainerControl from './MaintainerControl';
 import { mayPublish } from '../utils/roles';
 import React, { useState, useCallback, useEffect } from 'react';
 import useIsMobile from '../hooks/useIsMobile';
-import { formatRosterList, parseRosterList, ROSTER_COLUMNS } from '../utils/rosterList';
-import { applyRosterRows, recordSigning, reviewRosterRows, rosterNote, rowsFromChart } from '../utils/rosterImport';
-import ImportModal from './ImportModal';
+import { recordSigning } from '../utils/rosterImport';
+import useRosterFiles from '../hooks/useRosterFiles';
 import {
     loadState, saveState, defaultState, followState, followPath,
     loadOfficial, isOwn, officialStamp, publishOfficial, adoptOfficial, fillFromOfficial, countDisplaced,
     canPublish, paths as chartPaths,
     formRows, deletePositionRow,
-    SPECIALIST_IDS, hasRosterSourceAdapter, fetchAdapterRoster, parseHTMLToRoster
+    SPECIALIST_IDS, hasRosterSourceAdapter
 } from '../utils/rosterState';
 import * as faState from '../utils/faState';
 import { movePlayer, moveRow, setSpots, addRow, placeSigning, signedNotice, tidy } from '../utils/chartEdits';
@@ -32,8 +30,6 @@ import { authorById } from '../utils/people';
 import { canEdit } from '../utils/permissions';
 import useUndoableState from '../hooks/useUndoableState';
 import { TEAM_CONFIG } from '../constants';
-import { downloadText } from '../utils/download';
-import { readCsvFile } from '../utils/csvFile';
 import useStoreChanges from '../hooks/useStoreChanges';
 import { MAINTAINERS } from '../utils/roles';
 
@@ -57,10 +53,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
     // has somewhere to place players. The import options that used to live on
     // the blocking bootstrap screen are in this view's menu instead.
     const [seeding, setSeeding] = useState(() => loadState() === null);
-    const [pendingImport, setPendingImport] = useState(null);
     const [isSignModalOpen, setIsSignModalOpen] = useState(false);
-    const [isPasting, setIsPasting] = useState(false);
-    const [pastedHtml, setPastedHtml] = useState('');
     const [addPositionPhase, setAddPositionPhase] = useState(null); // 'offense' | 'defense' | null
     const [showResetConfirm, setShowResetConfirm] = useState(false);
     const [toast, setToast] = useState(null); // { message, tone }
@@ -218,58 +211,9 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         setState(prev => moveRow(prev, srcIdx, srcPhase, dstIdx, dstPhase));
     }, [setState]);
 
-    // An import is a proposal: every row is reviewed before anything is stored.
-    const handleBootstrap = async (e) => {
-        const file = e.target.files[0];
-        e.target.value = '';
-        if (!file) return;
-        const rows = parseRosterList(await readCsvFile(file));
-        if (!rows.length) {
-            setToast({ message: 'No players found in that file. It needs a name column.', tone: 'error' });
-            return;
-        }
-        await ensureAllPlayers();
-        setPendingImport({ rows, layout: state.positionConfig });
-    };
+    const { chooseFile, fetchChart, openPaste, downloadTemplate, exportCsv, reviewWindow, pasteWindow } =
+        useRosterFiles({ state, history, setToast });
 
-    // A pasted or fetched chart brings its own position rows.
-    const reviewChart = async (parsed) => {
-        const rows = rowsFromChart(parsed);
-        if (!rows.length) throw new Error('No players found in that source.');
-        await ensureAllPlayers();
-        setPendingImport({ rows, layout: parsed.positionConfig });
-    };
-
-    const applyImport = (reviewed) => {
-        history.reset(applyRosterRows(reviewed, pendingImport.layout));
-        setPendingImport(null);
-    };
-
-    const handleFetchAdapter = async () => {
-        try {
-            await reviewChart(await fetchAdapterRoster());
-        } catch (err) {
-            setToast({ message: 'Failed to fetch roster: ' + err.message, tone: 'error' });
-        }
-    };
-
-
-    const downloadTemplate = () => {
-        downloadText('roster_template.csv', `${ROSTER_COLUMNS.join(',')}\n`);
-    };
-
-
-    const handleExport = () => {
-        const csv = formatRosterList(state);
-        downloadText('roster.csv', csv);
-    };
-
-    // Explicit, anytime-runnable, additive-only: pulls FA's candidates,
-    // the user's own real draft picks, and UDFA signings into empty 53-man
-    // slots. Never overwrites an occupied slot or removes anything — safe
-    // to run repeatedly as new picks/signings/candidates accumulate without
-    // losing hand-edits made in Roster between runs. Never writes to FA's
-    // own state (read-only via faState.loadState()).
     /**
      * Publishing, taking and filling — the three ways this roster meets the
      * official one. Each re-reads through the store rather than trusting what
@@ -314,6 +258,12 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         });
     };
 
+    // Explicit, anytime-runnable, additive-only: pulls FA's candidates,
+    // the user's own real draft picks, and UDFA signings into empty 53-man
+    // slots. Never overwrites an occupied slot or removes anything — safe
+    // to run repeatedly as new picks/signings/candidates accumulate without
+    // losing hand-edits made in Roster between runs. Never writes to FA's
+    // own state (read-only via faState.loadState()).
     const handleSyncFromStages = () => {
         // Ours on this chart, which the live draft's team need not be.
         const team = getSessionTeam();
@@ -322,37 +272,6 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
         if (result.changed) setState(result.next);
         setToast(describeSync(result));
     };
-
-    const handlePasteHtml = async () => {
-        if (!pastedHtml.trim()) return;
-        try {
-            await reviewChart(parseHTMLToRoster(pastedHtml));
-            setIsPasting(false);
-        } catch (err) { setToast({ message: 'Could not parse pasted roster: ' + err.message, tone: 'error' }); }
-    };
-
-    // The paste-source flow is a modal now rather than a whole-screen mode,
-    // so the depth chart stays visible behind it.
-    const pasteDialog = isPasting && (
-        <div className="modal-overlay" onClick={() => setIsPasting(false)}>
-            <div className="modal-content roster-paste-box" onClick={e => e.stopPropagation()}>
-                <div className="modal-header">
-                    <h2>Paste depth chart source</h2>
-                    <button className="close-btn" onClick={() => setIsPasting(false)}>&times;</button>
-                </div>
-                <textarea
-                    className="roster-paste-textarea"
-                    placeholder="Paste the page source (Ctrl+U on the depth chart page)..."
-                    value={pastedHtml}
-                    onChange={e => setPastedHtml(e.target.value)}
-                />
-                <div className="modal-footer">
-                    <button onClick={() => setIsPasting(false)} className="cancel-pill">Cancel</button>
-                    <button onClick={handlePasteHtml} className="save-pill" disabled={!pastedHtml.trim()}>Process</button>
-                </div>
-            </div>
-        </div>
-    );
 
     const { positionConfig, depthChart, reserve, cuts } = state;
     let oCount = 0, dCount = 0, psCount = 0, total = 0;
@@ -445,28 +364,18 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                         // The load/import options that used to be a blocking
                         // "initialize roster" screen.
                         { label: 'Sync from FA/Draft/UDFA', onClick: handleSyncFromStages, title: 'Fill empty slots from FA candidates, draft picks, and UDFA signings — never overwrites' },
-                        hasRosterSourceAdapter() && { label: 'Auto-Fetch Depth Chart', onClick: handleFetchAdapter },
-                        { label: 'Paste Depth Chart Source…', onClick: () => setIsPasting(true) },
-                        { label: 'Import Roster CSV…', file: { accept: '.csv', onFile: handleBootstrap } },
+                        hasRosterSourceAdapter() && { label: 'Auto-Fetch Depth Chart', onClick: fetchChart },
+                        { label: 'Paste Depth Chart Source…', onClick: openPaste },
+                        { label: 'Import Roster CSV…', file: { accept: '.csv', onFile: chooseFile } },
                         { label: 'Download CSV Template…', onClick: downloadTemplate, title: 'The columns, with worked rows showing the slot prefixes and arrival suffixes' },
-                        { label: 'Export Roster CSV…', onClick: handleExport },
+                        { label: 'Export Roster CSV…', onClick: exportCsv },
                         canEdit({ kind: 'stage' }) && isOwn()
                             && { label: 'Reset Roster…', onClick: () => setShowResetConfirm(true), tone: 'danger' },
                     ]} />
                 </div>
             </div>
 
-            {pendingImport && (
-                <ImportModal
-                    title="Import this roster?"
-                    rows={pendingImport.rows}
-                    review={rows => reviewRosterRows(rows, getSessionTeam())}
-                    note={reviewed => rosterNote(reviewed, pendingImport.layout)}
-                    spots={[...pendingImport.layout.offense, ...pendingImport.layout.defense].map(r => r.label).concat(SPECIALIST_IDS)}
-                    onConfirm={applyImport}
-                    onCancel={() => setPendingImport(null)}
-                />
-            )}
+            {reviewWindow}
 
             <MaintainerControl seasonId={viewedSeason()?.id ?? null} role="rosterState"
                 label="official roster" />
@@ -511,7 +420,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 />
             )}
 
-            {pasteDialog}
+            {pasteWindow}
 
             {showResetConfirm && (
                 <ResetDialog title="Reset the roster?"
