@@ -29,7 +29,7 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | X2 | (done 28 Dec) `d976127` merged into `firebase0.2` (PR 12). |
 | X3 | Your permission, SPEC §6: "Nobody else's draft or undrafted signings are shared. An expert's are kept in the database, where only that expert reads them; a viewer's stay in the browser." With it "yours is shown to nobody else" and "From then on your picks stay on your machine". |
 | X4 | Your permission, SPEC players: "Unranked players are listed in Scouting only." |
-| X5 | Unanswered: who sets the show's team. Built as: an admin. |
+| X5 | (answered) An admin sets the app's team; it only starts an expert's own. |
 | X6 | `CLAUDE.md` still says `CenterBoard` gives unranked players a `UR` row; yours to edit. |
 | X7 | (built 28 Dec) Board copies, viewers change only their own boards, and the dropped Add Players remarks: `PLAN-BOARD-COPY-2026-12-28.md`. |
 | X8 | Unranked players are hidden on the UDFA tab too, not only the Draft. Say if UDFA should list them. |
