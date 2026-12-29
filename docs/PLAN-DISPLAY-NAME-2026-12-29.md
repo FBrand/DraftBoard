@@ -39,3 +39,18 @@ full name becomes the first name. Shared build, one spec: sign in, set the name,
 lead line show it, a viewer sees it in the official bar, a new season's board is called by it. The
 harness waits for the signed-in name, which changes from the address to the part before `@`.
 Then unit, lint, rules tests, phone tests, push to `firebase0.2-upstream`. No merge.
+
+## Added at sign-off (Reviewer, 29 Dec)
+
+1. Whether a name was chosen is stored (one field in the author record, set by "Your Name…").
+   Without it the default, also for records that exist; with it a sign-in never touches the name.
+   This replaces the comparison with the Google name in point 2.
+2. A board made on entering a season takes a free slug, by the same function as `createBoard`.
+3. Setting the name writes both documents now, not through the queue; a failure keeps the window
+   open with what was typed.
+4. The default is cut to 40 characters too.
+5. Where there is no name: "An expert".
+6. A sign-in writes only what differs.
+7. Header, lead line and official bar follow without a reload; before the record is there the header
+   shows the default.
+8. One sentence in the user guide. No SPEC change.
