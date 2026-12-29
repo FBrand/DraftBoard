@@ -84,7 +84,8 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | A46 | "Make official" is offered to a maintainer still working in a season the show has left | It then says "Could not publish"; nothing is lost. The button should not be there. Found by the Reviewer, 29 Dec. |
 | A47 | (fixed 29 Dec, on upstream; live on `/firebase2/` until merged) "Reset Draft" or "Load Picks" could be silently undone by a change arriving at the same moment | Found by the Reviewer. |
 | A48 | Waits for you: should an untouched roster follow the official one, or be a stored copy? | It follows until the first change now, and is called "Your own roster". |
-| A49 | Waits for you: "Start yours again from here" (rename to "Restart private Draft from official", or remove); rename "Release lead"? | |
+| A49 | Waits for you: the new text for "Start yours again from here" (you: "Continue private draft from official?"; suggested: "Restart private Draft from official") | "Release lead" is "Stop running official Draft" since 29 Dec. |
+| A51 | A new in-app help was relayed on 29 Dec: plan and text in `HELP-DRAFT-2026-12-29.md` | Not ordered to me yet. |
 | A50 | `SPEC.md` lines 343-345 say an untouched roster is shown "read-only"; it is editable | New wording needs your permission, with X3, X4 and X9. |
 
 ## B. Going live
