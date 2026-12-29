@@ -33,7 +33,7 @@ You can switch tabs at any time. For help with a phase, choose **More → Help**
 | Gold border | On your team |
 | ★ ❗ 🔎 ✚ | Tagged Like, Avoid, Monitor or Injury |
 
-Click a player in Scouting to open his full card. On the Draft Board and UDFA tab, right-click a card, or press and hold it. After the draft, a click on the Draft Board opens it too.
+Click a player in Scouting, Free Agency or Roster to open his full card. On the Draft Board and UDFA tab, right-click a card, or press and hold it. On the Draft Board, a click also opens the card of a drafted player, and of anybody once the draft is over.
 
 :::shared
 ## Viewers and experts
@@ -213,7 +213,7 @@ You can delete a player only if nobody has ranked, tagged or written about him. 
 :::expert
 ## For experts {#scouting-experts}
 
-- **Choose who sees a board** when you create it.
+- **Choose who sees a board** when you create it, or later with **VISIBLE TO** beside the board buttons.
 - **Create a board for another expert** by choosing them as the author. They then use **Claim This Board**.
 - **Give up a board** with **Release Board Ownership**.
 - **Edit the shared board:** only its maintainer can. Choose **Maintain it** if nobody has the role.
@@ -354,7 +354,8 @@ Roster works like [Free Agency](#fa), with the same rows, colors and labels. The
 
 - **53-Man:** the active roster
 - **Practice Squad**
-- **Reserve:** injured players
+- **Reserve:** more players at the position
+- **Injury Reserve,** the strip under the chart: injured players
 - **Cut Panel:** players you have let go
 
 The counters at the top show how many places are filled.
@@ -529,7 +530,7 @@ When you add, sign or import a player, the app checks whether it already knows h
 
 If you select a player and then change his name, position or school, he becomes a new player.
 
-When you import a file, **Leave this line out** skips a player. Nothing is saved until you confirm.
+When you import a file, press **✕** (Leave this line out) to skip a player. Nothing is saved until you confirm.
 
 ## Settings {#settings}
 
@@ -537,9 +538,19 @@ When you import a file, **Leave this line out** skips a player. Nothing is saved
 
 **Scouting → More → Settings** also has:
 
+- **Picks per round:** where each round of the draft ends
 - **Positional value:** the order of players nobody has placed
 - **Who can fill whose slot:** positions that can stand in for each other, such as OT and IOL
 - **Where each name lines up:** which roster rows a position name fits
+- **Draft board columns:** the order of the positions
+- **Athletic Matrix link:** where scouting cards send you for your copy
+
+:::expert
+> **Apart from Team, what you change here applies to everybody.**
+:::
+:::viewer
+What you change here stays in your browser.
+:::
 
 ## CSV files {#csv}
 

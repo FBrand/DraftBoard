@@ -48,9 +48,9 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     const kept = hasOwnDraft(seasonId);
     const goAlone = [
         { label: 'Run private Draft', onClick: () => onIndependent(true),
-            title: kept ? 'Back to your own draft, as you left it.' : 'Make your own picks from here. They stay on this machine.' },
+            title: kept ? 'Back to your own draft, as you left it.' : 'Make your own picks from here. Nobody else sees them.' },
         kept && { label: 'Continue official Draft as private', onClick: () => setRestarting(true),
-            title: 'Replace your own draft with the live one and carry on from there.' },
+            title: 'Replace your own draft with the official one and carry on from there.' },
     ];
 
     let status, actions = [];

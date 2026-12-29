@@ -4,7 +4,7 @@ import { render } from '../utils/renderGuide';
 import { helpTabs } from '../utils/helpDoc';
 import { onAuthChange } from '../utils/auth';
 import { canSignIn } from '../utils/session';
-import { isAdminEmail } from '../utils/people';
+import { amAdmin } from '../utils/people';
 
 /**
  * The user guide, shown inside the app, a tab for each phase.
@@ -38,8 +38,12 @@ export default function HelpModal({ tab, onTab, onClose }) {
     const [state, setState] = useState({ status: 'loading', text: '' });
     const [user, setUser] = useState(null);
     useEffect(() => onAuthChange(setUser), []);
+    // Asked, not read: the list of admins may not be loaded on this screen.
+    const [admin, setAdmin] = useState(false);
+    useEffect(() => { if (isOpen) amAdmin().then(setAdmin).catch(() => {}); }, [isOpen, user]);
     // "Show expert help", for a reader who is not signed in as one.
     const [revealed, setRevealed] = useState(false);
+    // A new object at every click, so that the same link scrolls again.
     const [anchor, setAnchor] = useState(null);
     const close = useRef(null);
     const body = useRef(null);
@@ -64,14 +68,14 @@ export default function HelpModal({ tab, onTab, onClose }) {
 
     const signIn = canSignIn();
     const expert = !!user?.isAllowed;
-    const reader = { signIn, expert: expert || (signIn && revealed), admin: expert && isAdminEmail(user?.email) };
+    const reader = { signIn, expert: expert || (signIn && revealed), admin: expert && admin };
     const tabs = state.status === 'ready' ? helpTabs(state.text, reader) : [];
     const shown = tabs.find(t => t.id === tab) ?? tabs[0];
 
     // A tab starts at its top; a link into one scrolls to its heading.
     useEffect(() => {
         if (!isOpen || !body.current) return;
-        const target = anchor && body.current.querySelector(`#help-${anchor}`);
+        const target = anchor?.id && body.current.querySelector(`#help-${anchor.id}`);
         if (target) target.scrollIntoView();
         else body.current.scrollTop = 0;
     }, [isOpen, shown?.id, anchor, state.status, revealed]);
@@ -82,7 +86,7 @@ export default function HelpModal({ tab, onTab, onClose }) {
         if (id === 'expert-help') { setRevealed(true); return; }
         const holder = tabs.find(t => t.anchors.includes(id));
         if (!holder) return;
-        setAnchor(id === holder.id ? null : id);
+        setAnchor({ id: id === holder.id ? null : id });
         onTab(holder.id);
     };
     const choose = (id) => { setAnchor(null); onTab(id); };
