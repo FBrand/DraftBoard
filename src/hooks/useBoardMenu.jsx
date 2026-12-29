@@ -14,7 +14,7 @@ export const isAdmin = () => isAdminEmail(getCurrentUser()?.email);
  * `windows` to draw where the view's other windows are.
  */
 export default function useBoardMenu({ activeBoard, boards, readOnly, claimable, hiddenCount,
-    onRestoreAll, onExport, onNewBoard, onSettings, onChanged, onDeleted, onError }) {
+    onRestoreAll, onExport, maintainer, onNewBoard, onSettings, onChanged, onDeleted, onError }) {
     // The board asked about before it is deleted.
     const [doomed, setDoomed] = useState(null);
     const [, setHelp] = useUrlParam('help', '');
@@ -63,6 +63,9 @@ export default function useBoardMenu({ activeBoard, boards, readOnly, claimable,
                 : claimable && { label: 'Claim This Board', onClick: handleClaimBoard, title: boardById(activeBoard)?.ownerId
                     ? 'The expert who held this board no longer has access' : 'Nobody owns this board yet' }
         ),
+        maintainer.claim && { label: 'Maintain shared board', onClick: maintainer.claim, title: 'Only its maintainer edits it' },
+        maintainer.release && { label: 'Release shared board', onClick: maintainer.release },
+        maintainer.releaseTheirs && { label: 'Release their role', onClick: maintainer.releaseTheirs, title: 'For a maintainer who is away' },
         !readOnly && (isExpert() || boardById(activeBoard)?.madeHere) && boardById(activeBoard)
             && { label: 'Rename Board', onClick: () => setRenaming(activeBoard) },
         { label: 'Export Board CSV', onClick: onExport, title: 'The whole board, editable in Sheets and importable again' },
