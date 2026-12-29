@@ -49,7 +49,7 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
     const goAlone = [
         { label: 'Run private Draft', onClick: () => onIndependent(true),
             title: kept ? 'Back to your own draft, as you left it.' : 'Make your own picks from here. They stay on this machine.' },
-        kept && { label: 'Start yours again from here', onClick: () => setRestarting(true),
+        kept && { label: 'Continue official Draft as private', onClick: () => setRestarting(true),
             title: 'Replace your own draft with the live one and carry on from there.' },
     ];
 
@@ -90,9 +90,9 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
             <Menu items={[...actions, ...items]} />
             {restarting && (
                 <ConfirmDialog
-                    title="Start your own draft again?"
-                    message="Your earlier solo picks are replaced by the official draft as it stands. This cannot be undone."
-                    confirmLabel="Start again"
+                    title="Continue official Draft as private?"
+                    message="Your earlier private picks are replaced by the official draft as it stands. This cannot be undone."
+                    confirmLabel="Continue"
                     onCancel={() => setRestarting(false)}
                     onConfirm={() => { setRestarting(false); onIndependent(true, { fresh: true }); }}
                 />

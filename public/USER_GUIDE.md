@@ -371,7 +371,7 @@ instead.
   **Follow the official draft** switches back, and
   yours is kept. All of these, and claiming or releasing the lead where you can
   sign in, are in the Draft Board's **More** menu. To begin yours again instead,
-  use **Start yours again from here** while following. In a season only you have,
+  use **Continue official Draft as private** while following. In a season only you have,
   there is nothing to follow and you draft straight away.
 - **Undo** takes back the latest pick, as often as you press it.
 - **⇄** on a pick in the list swaps the player taken there, keeping the number.

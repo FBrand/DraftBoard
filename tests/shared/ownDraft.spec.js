@@ -47,8 +47,8 @@ test('a follower drafts only after going their own way, and both drafts are kept
 
     // Or start it again from where the lead is now.
     await more(viewer, 'Follow the official draft');
-    await more(viewer, 'Start yours again from here');
-    await viewer.getByRole('button', { name: 'Start again', exact: true }).click();
+    await more(viewer, 'Continue official Draft as private');
+    await viewer.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(onTheClock(viewer)).toContainText('#4');
     await pick(viewer);
     await expect(onTheClock(viewer)).toContainText('#5');

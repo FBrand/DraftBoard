@@ -430,6 +430,7 @@ body {
 }
 
 .search-input {
+  box-sizing: border-box;
   width: 100%;
   padding: 0.5rem 0.75rem;
   background: var(--bg-color);
@@ -3579,7 +3580,7 @@ body.export-mode .card-glow {
 /* Signed UDFAs are shown as the same cards the board uses, so a player reads
    the same wherever he appears. */
 .udfa-signed-card { margin-bottom: 6px; }
-.udfa-signed-card .player-card { width: 100%; cursor: pointer; }
+.udfa-signed-card .player-card { box-sizing: border-box; width: 100%; cursor: pointer; }
 
 .cb-file-row { display: flex; align-items: center; gap: 10px; }
 .cb-file-name { font-size: 0.8rem; color: var(--text-dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
