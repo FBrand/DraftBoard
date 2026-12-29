@@ -36,7 +36,7 @@ describe('Scouting to Draft workflow', () => {
         expect(board.slug).toBe('felix-board');
 
         // Initial check: all unranked
-        let boardPlayers = resolveBoardPlayers(consensusPlayers, board.slug);
+        let boardPlayers = resolveBoardPlayers(consensusPlayers, board.id);
         expect(boardPlayers.every(p => p.round === null)).toBe(true);
 
         // 3. User subscribes in App.jsx
@@ -56,7 +56,7 @@ describe('Scouting to Draft workflow', () => {
         expect(epoch).toBeGreaterThan(0);
 
         // 5. Switching to Draft Board view
-        boardPlayers = resolveBoardPlayers(consensusPlayers, board.slug);
+        boardPlayers = resolveBoardPlayers(consensusPlayers, board.id);
         const hunter = boardPlayers.find(p => p.name === 'Travis Hunter');
         const ward = boardPlayers.find(p => p.name === 'Cam Ward');
         const carter = boardPlayers.find(p => p.name === 'Abdul Carter');
@@ -76,7 +76,7 @@ describe('Scouting to Draft workflow', () => {
         saveState(board.id, { version: 1, entries: updatedEntries });
 
         // 7. Re-resolve boardPlayers
-        boardPlayers = resolveBoardPlayers(consensusPlayers, board.slug);
+        boardPlayers = resolveBoardPlayers(consensusPlayers, board.id);
         const updatedWard = boardPlayers.find(p => p.name === 'Cam Ward');
         expect(updatedWard.tier).toBe(1);
 

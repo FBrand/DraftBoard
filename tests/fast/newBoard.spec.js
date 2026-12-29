@@ -82,7 +82,7 @@ test('a new empty board carries every player unranked, in Scouting only, without
         await expect(page.locator('.board-grid .player-card, .left-panel .player-card')).toHaveCount(0);
     }
     // While a ranked board has its players there.
-    await page.goto('/?view=draft&board=consensus');
+    await page.goto('/?view=draft&board=b_consensus_s_2026');
     await expect.poll(() => page.locator('.board-grid .player-card').count(), { timeout: 45_000 }).toBeGreaterThan(100);
     await expect(page.locator('.board-grid')).not.toContainText('UR');
 });

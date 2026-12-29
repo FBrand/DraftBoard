@@ -81,7 +81,7 @@ and the browser suites keep only what a browser can prove. See
 ## Options and saving
 
 ### URL Parameters
-- **Board Selection**: `?board=<slug>` opens a named board — `?board=ryan`
+- **Board Selection**: `?board=<id>` opens that board — `?board=b_2026_ryan`
   shows Ryan's rankings rather than the Consensus. The slug is the board's
   name, lowercased.
   - *Replaces the old `?rankings=<url>` override, which loaded a CSV straight

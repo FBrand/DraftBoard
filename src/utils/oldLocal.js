@@ -211,7 +211,9 @@ export function fromOldLocal(data, published, me, choices = {}) {
     Object.entries(file.boards ?? {}).forEach(([id, doc]) => {
         const b = boardFields.fat(doc);
         const season = seasons[b.seasonId] ?? b.seasonId;
-        const there = theirs.find(([, d]) => boardFields.fat(d).slug === b.slug && boardFields.fat(d).seasonId === season);
+        // Only where exactly one board is meant: two may share a slug, and then it is their own.
+        const alike = theirs.filter(([, d]) => boardFields.fat(d).slug === b.slug && boardFields.fat(d).seasonId === season);
+        const there = alike.length === 1 ? alike[0] : undefined;
         boards[id] = there?.[0] ?? id;
         // A board they made has no file it was filled from: all of it is theirs, also once it is here.
         isPublished[id] = !!there && !!doc.f;

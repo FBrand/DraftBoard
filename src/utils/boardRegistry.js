@@ -14,9 +14,9 @@
  *   "Dan's 2027 board" are two boards by one man.
  *
  *   A BOARD belongs to one season and, usually, one author. Its `label` is
- *   display text and can be changed freely, because nothing keys on it. Its
- *   `slug` is stable and only exists so a link like `?board=dan` keeps working
- *   after a rename.
+ *   display text and can be changed freely, because nothing keys on it, and a
+ *   link names a board by its id. Its `slug` names an export file and matches
+ *   a board in an old app's file; two boards may share one.
  *
  *   A SEASON is what makes a board an artifact. When a season is archived its
  *   boards freeze: the placements are the record of where somebody had a
@@ -137,10 +137,10 @@ export function boardById(id) {
     return oneOf(BOARDS_COLLECTION, 'board', id);
 }
 
-/** The board a `?board=` link means. Falls back to the first of the season. */
-export function boardBySlug(slug) {
+/** The board a `?board=` link means: by id among the season's listed ones, else the first of them. */
+export function linkedBoard(id) {
     const boards = listBoards();
-    return boards.find(b => b.slug === slug) ?? boards[0] ?? null;
+    return boards.find(b => b.id === id) ?? boards[0] ?? null;
 }
 
 /**
@@ -175,7 +175,6 @@ export function renameBoard(id, label) {
     const board = boardById(id);
     const next = String(label ?? '').trim();
     if (!board || !next || next === board.label) return false;
-    // The slug is deliberately untouched: it is what existing links say.
     write(BOARDS_COLLECTION, boardFields, { ...board, label: next });
     return true;
 }

@@ -1,7 +1,7 @@
 import { useMemo, useCallback, useEffect, useState } from 'react';
 import useStoreChanges from './useStoreChanges';
 import * as scoutingState from '../utils/scoutingState';
-import { listBoards, followBoards } from '../utils/boardRegistry';
+import { linkedBoard, followBoards } from '../utils/boardRegistry';
 import { entriesPath } from '../data/boardEntries';
 
 /**
@@ -9,15 +9,9 @@ import { entriesPath } from '../data/boardEntries';
  * the wrong analyst's board would be worse than showing none.
  */
 export function boardForCurrentRankings() {
-    const boards = listBoards();
-    const fallback = boards[0]?.id ?? null;
-    try {
-        const url = new URLSearchParams(window.location.search).get('board') ?? '';
-        const match = boards.find(b => b.slug === url);
-        return match?.id ?? fallback;
-    } catch {
-        return fallback;
-    }
+    let wanted = null;
+    try { wanted = new URLSearchParams(window.location.search).get('board'); } catch { /* the first one */ }
+    return linkedBoard(wanted)?.id ?? null;
 }
 
 /** A board's tags by player id. */

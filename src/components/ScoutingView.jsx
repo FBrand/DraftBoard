@@ -28,7 +28,7 @@ import { twinOf } from '../utils/matchPlayer';
 import * as athleticMatrix from '../utils/athleticMatrix';
 import * as playerRegistry from '../utils/playerRegistry';
 
-import { createBoard, mayViewBoard, boardBySlug, boardById, setBoardVisibility, boardClaimableBy } from '../utils/boardRegistry';
+import { createBoard, mayViewBoard, linkedBoard, boardById, setBoardVisibility, boardClaimableBy } from '../utils/boardRegistry';
 import { listSeasons, currentSeason } from '../utils/seasons';
 import { followAdmins, followInvites, openPeople, signedInExperts } from '../utils/people';
 import { playerKey } from '../utils/playerKey';
@@ -72,11 +72,8 @@ export default function ScoutingView({ players }) {
     const boardList = everyBoard.filter(mayViewBoard);
     // Board and selected player live in the URL: "here's what Dan says about
     // this guy" is the thing you actually want to send someone.
-    // The URL carries the board's slug, not its id: a link should survive an
-    // analyst being renamed, and an opaque id in an address bar helps nobody.
-    const [boardSlug, setBoardSlug] = useUrlParam('board', 'consensus');
-    const activeBoard = (boardBySlug(boardSlug) ?? boardList[0])?.id ?? null;
-    const setActiveBoard = (id) => setBoardSlug(boardById(id)?.slug ?? '');
+    const [askedBoard, setActiveBoard] = useUrlParam('board', '');
+    const activeBoard = (linkedBoard(askedBoard) ?? boardList[0])?.id ?? null;
     // Each analyst's own rankings file — switching board switches the actual
     // player pool, not just the overlay on top of one shared list.
     // Scouting is the one view that genuinely needs every board at once:
@@ -406,7 +403,7 @@ export default function ScoutingView({ players }) {
         onSettings: () => setSettingsOpen(true),
         onChanged: rereadBoards,
         // Forgotten by the list and the pools, as a new one is; another board is shown.
-        onDeleted: () => { invalidateBoards(); rereadBoards(); setBoardSlug(''); },
+        onDeleted: () => { invalidateBoards(); rereadBoards(); setActiveBoard(''); },
         onError: message => setToast({ message, tone: 'error' }),
     });
 

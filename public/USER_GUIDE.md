@@ -535,7 +535,7 @@ scouting reports — open **Mansoor Delane** to see what a filled-in player look
 like.
 
 **Export Board CSV** writes the same columns back out, so a board round-trips.
-Boards have names, and `?board=ryan` opens one. **New Board…** also reads the
+Boards have names, and the address of an open one can be sent to somebody else. **New Board…** also reads the
 short `group,name,position` form.
 
 **Roster and Free Agency** have one line per player:
