@@ -11,6 +11,13 @@ test('last season\'s roster and free agency offer nothing that changes them', as
     const view = page.locator('.roster-view');
     const names = () => view.locator('.rv-slot-name').allTextContents();
     const button = name => view.getByRole('button', { name, exact: true });
+    // Straight down: the next column is off a phone's screen, and dragging there scrolls the chart.
+    const dragDown = async () => {
+        const slots = view.locator('.rv-slot-name');
+        const { x } = await slots.nth(0).boundingBox();
+        const below = await slots.evaluateAll((all, left) => all.findIndex((e, i) => i && Math.abs(e.getBoundingClientRect().x - left) < 5), x);
+        await dragTo(page, slots.nth(0), slots.nth(below));
+    };
     const settle = async () => {
         await page.waitForLoadState('load');
         await page.waitForSelector('.view-tabbar', { timeout: 45_000 });
@@ -30,7 +37,7 @@ test('last season\'s roster and free agency offer nothing that changes them', as
     for (const [tab] of STAGES) {
         await open(tab);
         const before = await names();
-        await dragTo(page, view.locator('.rv-slot-name').nth(0), view.locator('.rv-slot-name').nth(1));
+        await dragDown();
         await expect.poll(names).not.toEqual(before);
         await expect(button('Take official')).toBeVisible();
     }
@@ -56,7 +63,7 @@ test('last season\'s roster and free agency offer nothing that changes them', as
         await expect.soft(items.filter({ hasText: CHANGING }), `${tab}: menu`).toHaveCount(0, soon);
         await page.keyboard.press('Escape');
         const before = await names();
-        await dragTo(page, view.locator('.rv-slot-name').nth(0), view.locator('.rv-slot-name').nth(1));
+        await dragDown();
         await page.waitForTimeout(500);
         expect.soft(await names(), `${tab}: a player was dragged`).toEqual(before);
     }
