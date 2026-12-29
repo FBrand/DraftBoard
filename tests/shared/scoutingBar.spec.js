@@ -24,8 +24,9 @@ test('an expert\'s top bar fits a 1080p window, and Filter leaves the right play
                 over: el.scrollWidth - el.clientWidth,
                 free: Math.round([...el.children].find(c => c.style.flexGrow === '1').getBoundingClientRect().width),
             }));
-            console.log(`ROOM ${board} at ${width}: free ${bar.free}, cut off ${bar.over}`);
+            // With room to spare, so that the next thing added to the bar is noticed here.
             soft(bar.over, `${board} at ${width}`).toBe(0);
+            soft(bar.free, `${board} at ${width}`).toBeGreaterThan(300);
             await soft(more).toBeInViewport({ ratio: 1 });
         }
     };

@@ -140,7 +140,7 @@ Rank the draft class and record what you think of each player.
 
 From left to right:
 
-1. **The board:** every ranked player, in order
+1. **Ranking:** every ranked player, in order
 2. **The groups:** the same players by position, school or round
 3. **Unmatched:** players missing the information used for grouping
 4. **The player card,** once you select someone
@@ -154,7 +154,7 @@ The athletic matrix numbers on a card are measurements of the player, the same o
 ## What you can do
 
 - **Switch boards:** choose a name under **Board**. Each board is one ranking of the class.
-- **Regroup or filter:** use **Group by** and **FILTER**. This doesn't change the ranking.
+- **Regroup or filter:** use **Group by** and **Filter**. This doesn't change the ranking.
 
 ### Start your own board
 
