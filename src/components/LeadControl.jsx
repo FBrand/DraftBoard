@@ -42,7 +42,7 @@ export default function LeadControl({ seasonId, onChange, independent = false, o
 
     const holderName = holder ? (voiceName(holder) ?? 'An expert') : null;
     const act = fn => () => { fn(seasonId, () => onChange?.()); onChange?.(); };
-    const release = { label: 'Release lead', onClick: act(releaseLead), title: 'Your picks stay; whoever claims it next continues from there.' };
+    const release = { label: 'Stop running official Draft', onClick: act(releaseLead), title: 'Your picks stay; whoever claims it next continues from there.' };
     const claim = { label: 'Run official Draft', onClick: act(claimLead), title: 'Your picks reach everybody; nobody else\'s do.' };
 
     const kept = hasOwnDraft(seasonId);
