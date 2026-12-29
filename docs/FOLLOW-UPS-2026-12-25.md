@@ -80,6 +80,7 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | A37 | Corrections made to players in the old app are not carried over | The old app rewrites player records itself, so they cannot be told apart. |
 | A38 | (done 28 Dec) `@vitejs/plugin-react` is loaded for the dev server only | All three builds came out byte for byte the same; the dev server still swaps a changed component. |
 | A44 | An unconfirmed change is sent again after a reload, also over a newer one made on another device | Rare: an expert's first copy of the team is still unacknowledged when the page closes, they change the team on another device, and the first device sends the old one over it when opened again. They can set it again. Found 29 Dec through the `leadTeam` test, which waits for it now. |
+| A45 | Roster and Free Agency can be edited in an old season | Only the save is blocked (`chartState.js`), so changes vanish on reload; "+ Sign Player" and import still write player facts. Also on `master`. Proposed: show both read-only there. Found by you, 29 Dec. Waits for your go. |
 
 ## B. Going live
 
