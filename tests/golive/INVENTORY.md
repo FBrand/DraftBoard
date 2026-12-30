@@ -1,94 +1,108 @@
-# Go-live suite: every UI action
+# Go-live suite: inventory (for review)
 
-Roles: V visitor (not signed in), E expert, O owner or maintainer or lead, A admin.
-Expected behaviour: docs/SPEC.md and the in-app help; where they are silent, the code, marked "as built".
-Bad paths list only what can really go wrong. Status: [ ] not written, [x] written and passing, [!] failing.
-Written so far (tests/golive/shared/boards.spec.js): S15 [!], S16 [x], S17 [x], S18 [x], S21 [x].
+Base firebase0.2-upstream 9979f26. Role: V visitor, E expert, O owner/maintainer/lead, A admin. B: S shared, C CSV.
+Dev: D desktop, P phone. Source: S§n SPEC, PR/PB/PO/PF/PH = PLAN RESET/BOARD-COPY/OFFICIAL-BUTTON/FILTER/HELP,
+R firestore.rules, H in-app help, "?" none found (to report, not to choose). Checks per action: screen, stored,
+after reload, and a second person's screen for shared work. "none:" = no realistic second bad path (for the user).
+Existing = specs that look related by name; not yet read line by line.
 
-## Everywhere
-| id | action | who | happy | bad |
-|---|---|---|---|---|
-| G1 | Switch phase tab | all | tab opens, address follows | unknown ?view=; Back and Forward |
-| G2 | Open Help, choose a topic, close | all | the screen's topic opens | unknown ?help=; Escape and click outside close |
-| G3 | Sign in / Sign out / Check access again | V E | name shown, then gone | not invited; invitation withdrawn; sign out with unsent changes asks |
-| G4 | Sync status: retry, save to file, discard unsent | E | retry sends | offline; refused write; discard asks first |
-| G5 | Reload banner / season moved banner / error screen | all | reloads to current | unsent changes survive |
+## Header and everywhere
+| id action | role | B | dev | expected, source | existing | happy | bad 1 | bad 2 |
+|---|---|---|---|---|---|---|---|---|
+| G1 phase tab | all | S C | D P | stage opens, linkable S§9 | core, activeTabVisible | tab and address | unknown ?view= | Back/Forward, reload |
+| G2 Help open/topic/close | all | S C | D P | PH, S§9 | help | screen's topic | unknown ?help= | Escape/outside; phone: under floating button |
+| G3 Sign in | E | S | D P | invited only S§6 | showIsAdmins | name shown | not invited | popup closed; offline |
+| G4 Sign out | E | S | D P | asks with unsent changes, F A40 | signOut | signed out | unsent: cancel keeps | second tab still open |
+| G5 Check access again | E | S | D | unconfirmed cannot edit R, permissions | - | confirms | still offline | withdrawn meanwhile |
+| G6 Sync: retry / save to file / discard | E V | S | D | failed save visible, work kept S§9 | writeRefused, storageFull | retry sends | still offline | discard: cancel keeps |
+| G7 Reload / season-moved banner, error screen | all | S C | D | ? | - | reloads current | with unsent changes | offline reload |
+| G8 Toast dismiss | all | S | D | ? | - | closes | none: nothing to refuse | none |
 
 ## Manage menu
-| M1 | Your Name | E | others see it | empty; too long |
-| M2 | Manage Experts: invite | A | invited, can sign in | not admin; invalid address; already invited |
-| M3 | Manage Experts: revoke / reinstate | A | access ends / returns | own account; while that expert is editing |
-| M4 | Manage Experts: make / remove admin | A | rights follow | own account; not admin |
-| M5 | New Consensus Board | E | one shared board | one exists already; two experts at once |
-| M6 | Data problems | all | list opens | hidden when there are none |
-| M7 | Seasons: view another season | all | older one read-only | edit attempts refused |
-| M8 | Seasons: work in year / make it the show's | E A | follows | not admin; scrapped year |
-| M9 | Seasons: roll over | E | new season made | year taken; not a year; two experts at once |
-| M10 | Seasons: leave (scrap) a season | E A | left | cancel; the show's season; others still in it |
-| M11 | Backup: download | all | whole file | storage unavailable; incomplete data |
-| M12 | Backup: import, tick, restore | all | restored | not JSON; foreign file; newer version; cancel |
-| M13 | Back up reminder / Allow permanent storage / Back to live | all | as labelled | "Not now"; refused by browser |
-| M14 | Reset Season (backup first, stages) | E V | ticked stages reset, official untouched | cancel; nothing ticked; offline; backup incomplete |
+| id action | role | B | dev | expected, source | existing | happy | bad 1 | bad 2 |
+|---|---|---|---|---|---|---|---|---|
+| M1 Your Name | E | S | D | others see it, ? (40 chars in code) | displayName | second sees it | blank | over 40 chars; offline |
+| M2 invite | A | S | D P | only admin S§6, R | adminWrites | can sign in | non-admin not offered/refused | bad address; twice |
+| M3 revoke / reinstate | A | S | D | S§6 deactivation, releases holdings | claimRevoked, revokedLead | access ends/returns | own account | target editing right now |
+| M4 make/remove admin | A | S | D | not themselves S§6 | - | rights follow | own account | target has window open |
+| M5 New Consensus Board | E | S | D | first rollover makes it S§5 | - | one board | not offered if exists | two experts at once |
+| M6 Data problems | all | C | D | ? | files | list | hidden when none | broken file |
+| M7 view another season | all | S C | D P | older read-only S§5 | archivedDraft, archivedRoster, seasons | looked at | edit refused | reload/deep link |
+| M8 work in year / make it the show's | E A | S | D | S§5 | seasonTwoExperts, showIsAdmins | follows | non-admin | frozen board stays frozen |
+| M9 roll over | E V | S C | D P | S§5, S§12.3 | rolloverYear, newSeason2027 | season, boards, carry-over | taken/blank year | two experts at once; double click |
+| M10 leave/scrap season | E A | S | D | wipes own FA/roster, S§5; R | seasonTwoExperts | back a season | cancel | others still in it; show's season |
+| M11 backup download | all | S C | D P | whole file S§7 | backup, backupExpert | complete file | data unreadable | offline |
+| M12 backup import/restore | all | S C | D P | reviewed first S§7, S§6 admin | restore, restoreExtras, filesExtras | restored | wrong/cut-off/newer file | cancel; same file twice; old-app file |
+| M13 reminder, allow storage, back to live | all | S C | D P | ? | backup | as labelled | Not now | browser refuses; edit while file data |
+| M14 Reset Season | E V | S C | D P | own work only, official untouched PR | reset, resetLate | ticked reset | cancel; nothing ticked | offline; backup incomplete; old season not offered |
 
 ## Scouting
-| S1 | Switch board (buttons, list, arrows) | all | board shown, address follows | private board of another; unknown ?board= |
-| S2 | Search, tag filter, group by, collapse groups | all | list narrows | no match; unranked only |
-| S3 | Select a player, card previous/next | all | card shows him | at the ends; removed meanwhile |
-| S4 | Drag to rank, tier, round, unranked | O V(own) | stays after reload | read-only board; drop outside; older season |
-| S5 | Round, tier, total rank, matrix numbers on card | O V(own) | entry updates | text, negative, huge, empty |
-| S6 | Tags | O V(own) | toggle on, off | read-only board; not offered |
-| S7 | Remarks add / remove | E V | under own voice | empty; another's remark |
-| S8 | Identity edit (name, position, school) | E | renamed everywhere | empty name; a name already there |
-| S9 | Facts (draft year, round, pick, team, UDFA) | E | kept | out of range; a pick that is the lead's |
-| S10 | Merge a duplicate | E | one player | with himself; cancel |
-| S11 | Clear card / Remove player / Restore removed | E | gone, back | keep (cancel); older season |
-| S12 | Add players: rows | O V(own) | added | no name; already on board; unmatched unresolved |
-| S13 | Add players: CSV and template | O V(own) | reviewed, added | not CSV; no name column; broken quotes |
-| S14 | Undo | O V(own) | last move back | nothing to undo; after switching board |
-| S15 | New Board (empty, CSV, copy; author; visibility) | E V | made | no name; file without players; offline |
-| S16 | Copy this board | E V | own copy | copy of a private board; older season |
-| S17 | Delete this board | O | gone after confirm | cancel; not own; offline |
-| S18 | Rename Board | O V(own) | renamed | empty; too long |
-| S19 | Claim / Release board | E | ownership moves | held by another; two claim at once |
-| S20 | Maintain / Release shared board / Release their role | E A | role moves | two claim at once; not admin |
-| S21 | Export Board CSV | all | file matches board | empty board; name starting "=" |
-| S22 | Reset Scouting | E V | one empty board | cancel; no own board |
-| S23 | Settings: team, app team, rounds, compatible, lineup, positions, columns, Matrix link | E V | applied | empty, duplicate, nonsense; "javascript:" link; not admin for show team; cancel |
+| id action | role | B | dev | expected, source | existing | happy | bad 1 | bad 2 |
+|---|---|---|---|---|---|---|---|---|
+| S1 switch board | all | S C | D P | linkable S§9; visibility S§6 | boardSwitch, privateBoardsLive | board shown | private board of another | unknown ?board= |
+| S2 search, filter, group by, collapse | all | S C | D P | S§2, PF | scoutingBar | narrows | no match | reload/other board keeps sane |
+| S3 select player, card prev/next | all | S C | D P | S§3 | candidateCard | card | ends of list | removed meanwhile |
+| S4 drag rank/tier/round/unranked | O V own | S C | D P | ranks unique S§2 | boardPlacements, touchDrag | kept | read-only board | old season; offline; drop outside |
+| S5 card numbers, total rank | O V own | S C | D | S§2, S§3 | pickRound | updates | text/negative/huge | double edit by two tabs |
+| S6 tags | O V own | S C | D P | four tags S§3 | tagsFresh | toggle | read-only | reload right after |
+| S7 remarks add/remove | E V | S C | D P | own voice, season S§3, S§5, S§12.7 | addedRemarks, remarksByAuthor, ownRemarks | shown under author | blank | cannot remove another's; offline |
+| S8 edit name/position/school | E | S | D | base position S§8, S§11 | correctedName, namesakes | renamed everywhere | blank name | collides with another |
+| S9 facts | E | S | D | S§3; show picks are lead's R | playerRecords, pickField | kept | out of range | non-lead sets show pick |
+| S10 merge duplicate | E | S | D | confirmed, never alone S§8 | namesakes | one player | with himself | cancel; other card open |
+| S11 clear card / remove / restore | E | S C | D | R no hard delete | removePlayer, readdRemoved, deleteProtection | gone and back | cancel | old season |
+| S12 add players, rows | O V own | S C | D P | verify step S§4 | addPlayers, addPlayersRows, addKnownPlayer | added | no name | collision blocks; cancel writes nothing |
+| S13 add players, CSV/template | O V own | S C | D | S§4 | bigImport, importReview, reviewList, importSummary | reviewed, added | wrong/cut-off file | same file twice; namesakes |
+| S14 undo | O V own | S C | D P | S§9 | - | step back | nothing to undo | after board switch; after another's change |
+| S15 New Board | E V | S C | D P | PB | newBoard, boardCopy | made | blank/no file/bad file | double click; cancel; offline |
+| S16 Copy this board | E V | S C | D | PB | boardCopy, viewerSeason | own copy | cancel | source private; old season not offered |
+| S17 Delete this board | O | S C | D | own only, confirm PR | deleteBoard | gone | cancel | not offered on others'; offline |
+| S18 Rename | O V own | S C | D | S§6 | renameBoard | renamed | blank | not offered on others'; cancel |
+| S19 claim/release board | E | S | D | S§6, R | claimAgain, claimRevoked, whoMayEdit | moves | held by another | two claim at once |
+| S20 shared board role | E A | S | D | S§6 one writer | maintainers, onlyLooking | moves | two at once | release another's: admin only |
+| S21 export CSV | all | S C | D | S§7 | files | matches board | nobody ranked | name starting "="; remarks unreadable |
+| S22 Reset Scouting | E V | S C | D | PR | reset | one empty board | cancel | no own board: not offered; offline |
+| S23 Settings (team, rounds, compatible, lineup, positions, columns, link) | E V | S C | D P | S§2, S§8, S§12.5 | lineupMatrix, columnOrder, cutoffs, sameBars | applied, kept | nonsense/empty/duplicate | cancel; unsafe link; team: admin |
 
 ## Draft
-| D1 | Pick from list / search | O V(private) | pick at current number | following; double click; already drafted |
-| D2 | Draft Unranked Player (draft, sign, no team) | O V | drafted | no name; already drafted |
-| D3 | Swap a pick | O V | replaced | following; cancel |
-| D4 | Undo | O V | last pick back | nothing to undo |
-| D5 | Update Picks (our picks) | O V | strip updates | text, duplicates, zero; cancel |
-| D6 | Export Picks / Load Picks | all O | round trip | not CSV; unknown players; duplicates |
-| D7 | Export Board Image | all | image downloads | empty board |
-| D8 | Run official / Stop / Take the lead / Release their lead | E A | lead moves | held already; two at once; not admin |
-| D9 | Run private / Continue as private / Follow official | E V | switches, kept | nothing kept; restart cancel |
-| D10 | Edit Board, drag on the draft board | O V(own) | moved | off by default; not own board |
-| D11 | Sidebars, Full Board, player card from board | all | toggles | (view only: happy path) |
-| D12 | Reset Draft | O V | picks cleared, signings stay | cancel; offline |
+| id action | role | B | dev | expected, source | existing | happy | bad 1 | bad 2 |
+|---|---|---|---|---|---|---|---|---|
+| D1 pick from list, search | O V private | S C | D P | click takes S§2 | pickAtOnce, doubleClickDraft, phoneDraftHold | picked | following: refused | double click; late snapshot |
+| D2 unranked player: draft/sign/no team | O V | S C | D | S§4 | draftOffBoard, noNewRecords | drafted | blank | already drafted; namesake |
+| D3 swap pick | O V | S C | D | S§6 swap | swapPick | same number | cancel | already-drafted player |
+| D4 undo | O V | S C | D P | latest only S§6 | undoPicks, resetLate | back | none left | follower cannot |
+| D5 update our picks | O V | S C | D | ? | - | strip | text/zero/duplicate | cancel |
+| D6 export/load picks | all O | S C | D | S§7 reviewed | loadPicks, csv files | round trip | wrong file | unknown/duplicate players |
+| D7 export image | all | S C | D | ? | - | image | empty board | none: no input |
+| D8 lead: run/stop/take/release theirs | E A | S | D P | one writer S§6, PO | leadRecords, leadTeam, twoLeadPages, revokedLead, officialClosed | moves | held/two at once | non-admin release; old season |
+| D9 private / continue / follow | E V | S C | D | S§6 (X3) | ownDraft, ownDraftEdges, officialChoice | switch, nothing lost | cancel restart | reload; sign out and in |
+| D10 edit board on draft | O V own | S C | D P | off by default S§6 | boardPlacements | moved | not own board | old season |
+| D11 sidebars, full board, card | all | S C | D P | focus shows all S§2 | layout, core, modalReach | toggles | none: view only | none |
+| D12 reset draft | O V | S C | D | says how many S§6, PR | reset | cleared, signings stay | cancel | offline |
 
 ## UDFA
-| U1 | Sign (Draft Unranked, list) | O V | signed | before the draft is over; already signed |
-| U2 | Undo | O V | back | nothing to undo |
-| U3 | Export / Import signed | all O | round trip | bad file; already drafted players |
-| U4 | Reset UDFA Signings | O V | cleared, picks stay | cancel |
+| id action | role | B | dev | expected, source | existing | happy | bad 1 | bad 2 |
+|---|---|---|---|---|---|---|---|---|
+| U1 sign | O V | S C | D P | shut until draft done S§2 | udfaImport, draftComplete | signed | before draft done | already signed; blank |
+| U2 undo | O V | S C | D | S§9 | undoPicks | back | none | follower |
+| U3 export/import signed | all O | S C | D | S§7 | udfaImport | round trip | wrong file | already drafted players |
+| U4 reset signings | O V | S C | D | PR | reset | cleared, picks stay | cancel | offline |
 
-## Free Agency and Roster (depth charts)
-| F1 | Chart selector: yours, official, another's; visibility | E V | shown | private chart of another; offline |
-| F2 | Add Candidate / Sign Player | E V | placed | no name; already there; read-only chart |
-| F3 | Drag between slots and positions | E V | stays | onto occupied; locked position; read-only; older season |
-| F4 | Add / delete position, slots53 +/- | E V | changes | duplicate; delete with players; limits 0 and 6 |
-| F5 | Undo, zoom | E V | works | nothing to undo; zoom limits |
-| F6 | Import Positions from Roster / Sync from FA, Draft, UDFA | E V | fills empty slots only | nothing to take |
-| F7 | Import CSV, export CSV, template | E V | round trip | wrong file; broken quotes; unknown positions |
-| F8 | Auto-fetch / paste depth chart source | E V | loaded | nonsense; fetch fails |
-| F9 | Official bar: adopt, fill, Make official | E O | published or taken | not maintainer; older season; cancel |
-| F10 | Maintain / release official chart | E A | role moves | two at once |
-| F11 | Reset Free Agency / Reset Roster | E V | back to official / empty | cancel; official untouched |
+## Free Agency and Roster
+| id action | role | B | dev | expected, source | existing | happy | bad 1 | bad 2 |
+|---|---|---|---|---|---|---|---|---|
+| F1 chart selector, visibility | E V | S C | D P | S§6 | chartSelector, liveCharts, visibilityStyle | shown | another's private | offline: not "empty" |
+| F2 add candidate / sign | E V | S C | D P | S§2, S§4 | positionSuggest, noRowToCuts, addKnownPlayer | placed | blank | no matching row: cuts+notice; already there |
+| F3 drag (incl. IR) | E V | S C | D P | S§2 | touchDrag, irActivation | kept | read-only/untouched rule A50 | old season; late snapshot |
+| F4 add/delete position, slots +/- | E V | S C | D | ? | officialRoster | changes | duplicate | delete with players; limits 0/6 |
+| F5 undo, zoom | E V | S C | D P | S§9 | boardZoom | works | nothing to undo | zoom limits |
+| F6 import positions / sync from stages | E V | S C | D | only adds S§2 | - | fills gaps | nothing to take | run twice |
+| F7 CSV import/export/template | E V | S C | D | no gaps S§7 | importReview | round trip | wrong file | unknown positions; twice |
+| F8 auto-fetch / paste depth chart | E V | S C | D | ? | pasteChart | loaded | nonsense | fetch fails |
+| F9 adopt / fill / Make official | E O | S C | D | cuts not lost, explicit S§6, PO | officialChoice, officialUntouched, sameBars | taken/published | cancel | non-holder; old season (A46) |
+| F10 maintain/release official | E A | S | D | S§6 | maintainers | moves | two at once | non-admin release other's |
+| F11 reset FA / Roster | E V | S C | D | official untouched PR | reset | reset | cancel | offline; old season |
 
-## Across the list
-- Builds: shared (emulator) and CSV; desktop and phone.
-- Two people at once: every write another open page should see.
-- After each change: reload, and check what is stored, not only what is drawn.
+## Actions with no realistic second bad path (for the user)
+G8 toast dismiss, D7 export image (only one), D11 view toggles.
+## No source for expected behaviour (to report)
+G7, G8, M1, M6, M13, D5, D7, F4, F8.
