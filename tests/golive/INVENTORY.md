@@ -172,6 +172,18 @@ signed-out viewer, Draft board and Scouting drags.
 
 The Roster closing gaps in practice squad and reserve is taken from tidy(); SPEC says nothing about it.
 
+## The Reviewer's four states that could lose work or stop a show
+| state | file | not yet |
+|---|---|---|
+| database emptied | shared/disaster.spec.js | a second expert with work of their own |
+| full class, ten boards, ten experts | shared/fullsize.spec.js | ten experts at once on one draft; load picks |
+| end of the draft | shared/draftend.spec.js | swap of the last pick |
+| undo and reset beside signings | shared/draftend.spec.js | load picks, private draft |
+
+An expert's remarks come back only with that expert's own restore.
+Random runs: shared/draftrun.spec.js (draft), shared/chartmatrix.spec.js (charts). None of these files has been
+checked against a broken app yet.
+
 ## Missing rows the Reviewer added
 | id action | role | B | dev | expected, source | happy | bad 1 | bad 2 |
 |---|---|---|---|---|---|---|---|
