@@ -33,6 +33,17 @@ golive `chartmatrix` (random drags and undos) must show it does not.
 
 **Not solved.** A change not yet heard of (offline) cannot be noticed.
 
+**Signed with these added (Reviewer):**
+1. No text of the whole state at every drawing (328 entries on a phone). It is taken after one's own
+   step and when the follower reports a change; the button reads the resulting yes/no.
+2. UDFA's Undo is off while there is nothing of one's own to take back, not a button that does
+   nothing (`useDraftState` hands the yes/no to `UdfaView`).
+3. A refused write puts the stored state back. The follower reports it, the text differs from what
+   one's step left, so the history is dropped and no older state is written over the refusal. In the
+   unit test.
+
+Not handed in without golive `chartmatrix`: it decides whether one's own echo is told apart.
+
 ## 6. Roster and FA import cannot be undone
 
 **Cause.** Both `applyImport`s go through `history.reset`, on purpose at the time. SPEC §9: Undo
