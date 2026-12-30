@@ -113,3 +113,45 @@ for (const [title, value] of [['Positional value', 'WR, QB, EDGE'], ['Draft boar
         expect(flat(await field(theirs.page, title).inputValue())).toContain(flat(value));
     });
 }
+
+/* The line-up table: a tick is a setting like any other. */
+const tick = page => window_(page).getByLabel('OT at C', { exact: true });
+test('happy: a line-up tick is saved and still there after a reload', async ({ browser }) => {
+    const { page } = await expert(browser);
+    await settings(page);
+    const was = await tick(page).isChecked();
+    await tick(page).click();
+    await save(page);
+    await reread(page);
+    expect(await tick(page).isChecked()).toBe(!was);
+});
+test('bad: Cancel keeps the line-up', async ({ browser }) => {
+    const { page } = await expert(browser);
+    await settings(page);
+    const was = await tick(page).isChecked();
+    await tick(page).click();
+    await window_(page).getByRole('button', { name: 'Cancel' }).click();
+    await reread(page);
+    expect(await tick(page).isChecked()).toBe(was);
+});
+test('bad: a name that is no position is refused and said so', async ({ browser }) => {
+    const { page } = await expert(browser);
+    await settings(page);
+    const add = window_(page).locator('.lineup').locator('input[type=text]').first();
+    await add.fill('nonsense');
+    await add.press('Enter');
+    await expect(window_(page).locator('.lineup')).toContainText('is not a position');
+});
+test('bad: a line-up tick set by another expert while my window is open survives my Save of something else', async ({ browser }) => {
+    const mine = await expert(browser);
+    const theirs = await expert(browser, OTHER);
+    await settings(mine.page);
+    await settings(theirs.page);
+    const was = await tick(theirs.page).isChecked();
+    await tick(theirs.page).click();
+    await save(theirs.page);
+    await field(mine.page, 'Team').fill('DEN');
+    await save(mine.page);
+    await reread(theirs.page, OTHER);
+    expect(await tick(theirs.page).isChecked()).toBe(!was);
+});
