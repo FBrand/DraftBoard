@@ -1,5 +1,7 @@
 # Load Picks: two players on one pick number
 
+Signed by the Reviewer, 30 Dec.
+
 **Not to be built yet:** the user's word on it has come only through another session. It is built
 once the user says so to the implementer or the Reviewer.
 
@@ -13,10 +15,14 @@ numbers. The same player twice is already held back.
 
 - `utils/reviewRow`: which rows of a review hold a draft pick number another row holds. Only draft
   picks (`isDraftPick`): a signing's "UDFA" is not a number and never collides.
-- `ImportReview` / `ImportModal`: **both** lines are marked, their status reads "pick 12 twice",
+- `ImportReview` / `ImportModal`: **both** lines are marked, their status reads "pick 12 more than once",
   they count as problems, and Import stays off until one of them is left out (✕).
 - The number cannot be typed in the review (the field is fixed for a picks file), so no other way
   to collide arises there.
+- Numbers are compared through `draftPhase` (`isDraftPick`, `pickNumberOf`), not the raw field,
+  which can be a number or text.
+- A line that is also a repeated player counts as one problem; leaving the right line out clears
+  both.
 - Nothing else: the rule applies to the file only, as the import replaces every pick.
 
 ## Test
