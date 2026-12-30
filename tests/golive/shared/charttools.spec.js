@@ -115,6 +115,8 @@ for (const [stage, view, resetName, exportName, importName] of [
             await b.page.locator('.modal-content').getByRole('button', { name: 'Take official' }).click();
             await b.page.waitForTimeout(6000);
             const after = await chart(b.uid);
+            /* Taken means taken: everybody stands where the official chart has them. */
+            expect(closed(published).filter(line => !line.startsWith('cuts') && !closed(after).includes(line))).toEqual([]);
             expect(before.filter(id => !who(after).includes(id))).toEqual([]);
             expect(new Set(who(after)).size).toBe(after.length);
             expect(await chart(await official())).toEqual(published);
