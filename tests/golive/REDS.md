@@ -178,7 +178,11 @@ Planned wording (plan E, not built, may still change): "The database isn't answe
 - csv/viewerhides › S8 bad: new team
 - csv/viewerhides › S9 bad: matrix then new name
 
-## 28. Non-admin restore window claims the database holds everything (2)
+## 28. Add Players takes a wrong file (web page, {"a":1}) as a player, "All clear" (2)
+- shared/entry › S13 bad: a file that is not a list adds nobody and says so
+- shared/entry › S13 bad: a web page adds nobody and says so
+
+## 29. Non-admin restore window claims the database holds everything (2)
 - shared/restore › M12d admin restores published data › bad: somebody who is no admin is not offered it
 - shared/restore › M12d admin restores published data › bad: it does not claim the database holds everything while an entry is gone
 
