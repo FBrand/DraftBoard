@@ -140,7 +140,7 @@ test('bad: a name that is no position is refused and said so', async ({ browser 
     const add = window_(page).locator('.lineup').locator('input[type=text]').first();
     await add.fill('nonsense');
     await add.press('Enter');
-    await expect(window_(page).locator('.lineup')).toContainText('is not a position');
+    await expect(window_(page).locator('.lineup').first()).toContainText('is not a position');
 });
 test('bad: a line-up tick set by another expert while my window is open survives my Save of something else', async ({ browser }) => {
     const mine = await expert(browser);
