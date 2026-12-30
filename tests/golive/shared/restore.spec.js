@@ -1,7 +1,8 @@
 /** Backup import on the shared build: rows M12b, M12d and M13d. */
+import { readFileSync, writeFileSync } from 'node:fs';
 import { collection, doc, put, remove } from '../../shared/emulator.mjs';
 import { test, expect, open, loaded } from '../../shared/harness';
-import { downloadBackup, importBackup } from '../../support/header';
+import { downloadBackup, importBackup, more } from '../../support/header';
 
 const BOSS = 'boss@example.com';
 const ME = 'second@example.com';
@@ -156,4 +157,82 @@ test.describe('M13d back to live', () => {
         expect(names).toContain('Renamed Since');
         expect(names).not.toContain('Fernando Mendoza');
     });
+});
+
+/* SPEC §7: a file is reviewed first; what is missing is ticked, what differs is not. */
+test.describe('M12a an expert restores their own work', () => {
+    async function withBoard(browser) {
+        await put('settings/show', { s: await season() });
+        const it = await open(browser, { view: 'scouting', email: ME });
+        const mine = async () => Object.entries(await collection('boards')).filter(([, b]) => b.o === it.uid && !b.x).map(([id]) => id);
+        await expect(it.page.locator('.sg-row').first()).toBeVisible({ timeout: 45_000 });
+        const had = await mine();
+        await more(it.page, 'Copy this board');
+        await it.page.getByLabel('Board Name').fill('Work');
+        await it.page.getByRole('button', { name: 'Create Board', exact: true }).click();
+        await expect(it.page.locator('.new-board')).toHaveCount(0, { timeout: 30_000 });
+        await expect.poll(async () => (await mine()).filter(id => !had.includes(id)).length, { timeout: 30_000 }).toBe(1);
+        const board = (await mine()).find(id => !had.includes(id));
+        const path = `boards/${board}/entries`;
+        await expect.poll(async () => Object.keys(await collection(path)).length, { timeout: 30_000 }).toBeGreaterThan(1);
+        await it.page.waitForTimeout(3000);
+        const file = await exported(it.page);
+        const [[one, first], [two, second]] = Object.entries(await collection(path));
+        return { ...it, file, path, one, first, two, second };
+    }
+    const reopened = async (page, file) => {
+        await page.reload();
+        await loaded(page, ME);
+        await offered(page, file);
+    };
+    const line = (page, what) => list(page).getByRole('checkbox', { name: new RegExp(`Work's board 2026: 1 ${what}|board 2026: 1 ${what}`) }).first();
+
+    test('happy: a lost entry comes back, and the same file again has nothing left to do', async ({ browser }) => {
+        const { page, file, path, one, first } = await withBoard(browser);
+        await remove(`${path}/${one}`);
+        await reopened(page, file);
+        await expect(line(page, 'missing')).toBeChecked();
+        await restore(page).click();
+        await expect(said(page)).toContainText('Restored:', { timeout: 90_000 });
+        await expect.poll(async () => (await doc(`${path}/${one}`))?.r).toBe(first.r);
+        await reopened(page, file);
+        await expect(list(page)).toContainText('The database holds everything in this file');
+    });
+    test('bad: what was changed since is kept unless ticked', async ({ browser }) => {
+        const { page, file, path, one, two, second } = await withBoard(browser);
+        await put(`${path}/${two}`, { ...second, r: 7 });
+        await remove(`${path}/${one}`);
+        await reopened(page, file);
+        await expect(line(page, 'different')).not.toBeChecked();
+        await restore(page).click();
+        await expect(said(page)).toContainText('Restored:', { timeout: 90_000 });
+        expect((await doc(`${path}/${two}`)).r).toBe(7);
+    });
+    test('bad: what was made after the file is not deleted', async ({ browser }) => {
+        const { page, file, path, one, first } = await withBoard(browser);
+        await put(`${path}/p_added_since`, { ...first });
+        await remove(`${path}/${one}`);
+        await reopened(page, file);
+        await restore(page).click();
+        await expect(said(page)).toContainText('Restored:', { timeout: 90_000 });
+        expect(await doc(`${path}/p_added_since`)).toBeTruthy();
+    });
+    for (const [what, damage] of [
+        ['a cut-off file', text => text.slice(0, text.length / 2)],
+        ['a file of a newer version', text => JSON.stringify({ ...JSON.parse(text), version: 99 })],
+    ]) {
+        test(`bad: ${what} is refused and says why, nothing written`, async ({ browser }) => {
+            const { page, file, path, one } = await withBoard(browser);
+            const broken = test.info().outputPath('broken.json');
+            writeFileSync(broken, damage(readFileSync(file, 'utf8')));
+            await remove(`${path}/${one}`);
+            await page.reload();
+            await loaded(page, ME);
+            await importBackup(page, broken);
+            const confirm = page.locator('.modal-content', { hasText: 'Import backup?' });
+            await confirm.getByRole('button', { name: /Replace everything|Import settings/ }).click();
+            await expect(page.locator('.app-toast')).toContainText(/Not a|newer|could not|damaged/i, { timeout: 30_000 });
+            expect(await doc(`${path}/${one}`) ?? null).toBeNull();
+        });
+    }
 });
