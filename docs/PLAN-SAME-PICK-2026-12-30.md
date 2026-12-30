@@ -36,7 +36,9 @@ the pick-loading specs, smoke, phone, push; no merge without the user's word.
 
 The user's word on the open list: "? Needs fixing". **Read as this item; to be confirmed.**
 
-Where the draft on screen holds one number twice, and it can be changed, the Draft screen says: "Pick
-12 is held by two players. Export Picks, then Load Picks, and leave one out." The export holds every
-line, the signings included, and the review above then marks both. `DraftView.jsx`. Nothing is
-removed by itself. Test, red first: a stored duplicate shows the notice; without one there is none.
+Where the draft on screen holds one number twice, and it can be changed, a banner under the top bar
+says: "Pick 12 is held twice. Export Picks, then Load Picks." Like the season banner: seen on a
+phone, where the pick list is closed, and no space taken without a duplicate. The export holds every
+line, signings included, and the review above then marks both lines. `DraftView.jsx`. Nothing is
+removed by itself. Test, red first: a stored duplicate shows the banner, at phone width too; without
+one there is none.

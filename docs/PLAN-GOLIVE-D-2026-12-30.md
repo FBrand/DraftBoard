@@ -53,15 +53,20 @@ what the page holds: a pick made while the dialog is open is still caught by the
 This replaces "Not solved" (condition 3).
 
 **D1. A chart holding both records shows the player twice.** `readChart` (`depthChartStore.js`): where
-two slots come to the same player and one is stored under the folded id, the folded slot is left out
-(an empty spot in a row, gone from Injury Reserve or the Cut Panel). The kept record's slot stays,
-with its arrival; the folded slot's place and arrival are lost. Nothing is written at the merge: each
-chart, own, official or another's, reads right, and is stored that way at its next save. A player
-merely signed twice is not touched.
+slots of one player are stored under **different** ids, the first one stays, in the order rows,
+Injury Reserve, Cut Panel; the others are left out. The ids are compared before `fatSlots` replaces
+them. So a starter is kept over a cut, and two records folded into a third still leave one slot. The
+arrival and place of a dropped slot are lost. Nothing is written at the merge: each chart reads right
+and is stored that way at its next save. A player signed twice under one id is not touched.
 
-**D2. A private draft holding both lists the player at two numbers.** It is not removed by itself:
-that would leave a number vacant (SPEC §6). In the pick list both lines are marked "same player
-twice"; the owner swaps one with the swap button that is there. This covers other people's drafts
-too, which cannot be seen at the merge. `RightPanel.jsx`.
+**D2. A private draft holding both lists the player twice.** Nothing is removed by itself: that would
+leave a number vacant (SPEC §6). A function in `utils/` compares the draft's lines, picks and signings,
+through `canonicalId` (an own draft keeps the old id). The pick list marks the pick "same player
+twice"; the owner swaps it with the swap button that is there. So a pick and a signing of one player
+are covered, on the pick's line. `RightPanel.jsx`. Covers other people's drafts too.
 
-Tests, red first: unit, `readChart` with both ids; the pick list with both.
+**Not solved (to tell the user):** two signings of one player, both records signed, are in no pick
+list and are not marked.
+
+Tests, red first: unit, `readChart` with both ids, with two records folded into a third, with the kept
+one in the Cut Panel and the folded one a starter; unit, the `utils/` function.

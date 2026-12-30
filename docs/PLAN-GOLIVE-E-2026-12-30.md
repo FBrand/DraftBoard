@@ -15,7 +15,8 @@ lines, checked like the rest of the file, a patch laid over the document it patc
 the usual lines ("Your remarks: 1 different"), with the usual ticks (missing ticked, different not),
 and the rules decide as always. What only an admin may write is offered to an admin only. A
 visitor's import ignores the list. The two texts that say importing does not send them change:
-- bar: "Importing the file offers them again."
+- bar (where it shows): "Importing the file offers them again." Untrue for an expert's own player
+  corrections while restore offers players to admins only (E3, the user's yes or no is open).
 - Discard dialog: "…importing that file offers those you are allowed to write."
 Files also: `restore.js`, `SyncStatus.jsx`.
 **Green:** golive `header` G6b.
@@ -34,29 +35,26 @@ An automatic check that finds the invite gone says so where the Retry button's a
 ## 10. Browser offline: "Saving…" without end
 
 **Cause.** A write offline neither succeeds nor fails, so it stays "on the way" for good.
-**Change.** A write on the way for 55 s (within the 60 s accepted) turns the bar into this, with
-"Save to a file":
-> The database isn't answering. 2 changes are not saved yet; they are sent as soon as it does.
+**Change.** A write on the way for 55 s (within the 60 s accepted) turns the bar into the user's own
+words, with "Save to a file":
+> DB connection lost [2 unsaved changes]
 
-(one: "1 change is not saved yet; it is sent as soon as it does.") No "Try again": it is already
-sent, and the button would do nothing. It goes back by itself when the write lands. The "retrying"
-state means the same to a person: the same sentence instead of "N unsaved — retrying", and it keeps
-its "Try again". A used-up daily allowance is no silent database: there the bar says the advice it
-has for that ("The database's daily allowance is used up…").
-The new words hold no "unsaved": tests that look for it in the bar (golive `header` G6, G6b,
-`draft`) change.
+(one: "[1 unsaved change]"). No other sentence beside it. No "Try again": it is already sent, and the
+button would do nothing. It goes back by itself when the write lands. The "retrying" state says the
+same and keeps its "Try again". A used-up daily allowance is no lost connection: there the bar says
+the advice it has for that ("The database's daily allowance is used up…").
 `repository.js` (**one** timer, for the oldest still on the way; when it fires it announces and is set
 for the next: an import sends hundreds at once), `SyncStatus.jsx`. With item 5 the file holds these writes.
 **Green:** golive `header` G6.
 
 **Help (signed condition 2).** `USER_GUIDE.md`, "If saving fails", one row changes and no other:
-the row "unsaved — retrying" becomes "**The database isn't answering** | Nothing. The changes are sent
-when it does. **Save to a file** keeps a copy".
+the row "unsaved — retrying" becomes "**DB connection lost** | Nothing. The changes are sent when it
+returns. **Save to a file** keeps a copy".
 
 **Not solved.** After access is confirmed by itself the page still says something could not be
 loaded, and the draft stays locked until Reload, as after Retry today.
 
-**Could break.** A slow but working write over 55 s says the database is not answering until it lands. Rules and SPEC
+**Could break.** A slow but working write over 55 s says the connection is lost until it lands. Rules and SPEC
 unchanged.
 
 ## Tests, red first
@@ -76,8 +74,10 @@ second.
 
 This replaces "Not solved".
 
-**E1. After access is confirmed by itself the draft stays locked until Reload.** When the automatic
-check succeeds for a page that could not be checked **at its start**, the page reloads once. Waiting
-changes are kept in the browser and sent after it. Not for a check that failed later, on a page that
-had loaded. Lost with the reload: text typed and not yet saved, and an open window. `auth.js`,
-`App.jsx`. The test of item 9 also asserts that the draft can be changed afterwards.
+**E1. After access is confirmed the draft stays locked until Reload.** When access is confirmed, by the
+automatic check or by the Retry button, **and something could not be loaded** (`hasUnread()`), the
+page reloads. Where only the invite check failed and the data is there, announcing is enough: no
+reload of a working page. At most **one** automatic reload per tab (`sessionStorage`); after that the
+Reload button stays as today. Waiting changes are kept and sent after it. Lost with the reload: text
+typed and not yet saved, and an open window. `auth.js`, `App.jsx`. The test of item 9 also asserts
+that the draft can be changed afterwards.
