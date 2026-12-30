@@ -2,6 +2,7 @@
  * The end of the draft, and signings beside picks: rows D1, D4, D12 and U1 of tests/golive/INVENTORY.md.
  * The draft is set to the last picks; what stands before them does not matter here.
  */
+import { readFileSync } from 'node:fs';
 import { collection, doc, put } from '../../shared/emulator.mjs';
 import { test, expect, open, loaded } from '../../shared/harness';
 import { more } from '../../support/header';
@@ -124,4 +125,55 @@ test('D12 bad: a reset with signings clears the picks and keeps every signing', 
     await stored([]);
     expect(await signed()).toEqual(names);
     await expect(headline(viewer)).toContainText('#1');
+});
+
+test('D3 bad: the last pick of a finished draft can be swapped, and the draft stays finished', async ({ browser }) => {
+    const { page, viewer } = await nearTheEnd(browser, 1);
+    await take(page);
+    await expect(headline(page)).toContainText('DRAFT COMPLETE');
+    await page.getByRole('button', { name: 'Swap the player at pick 257', exact: true }).click();
+    await page.getByLabel('Player Name', { exact: true }).fill('Ansel Quimby');
+    await page.getByLabel('Position', { exact: true }).fill('QB');
+    await page.getByRole('button', { name: 'Swap', exact: true }).click();
+    await stored(['257 Ansel Quimby']);
+    expect(await clock()).toBe(258);
+    for (const screen of [page, viewer]) await expect(headline(screen)).toContainText('DRAFT COMPLETE');
+});
+test('D6 bad: a picks file loaded over a draft with signings leaves every signing', async ({ browser }) => {
+    const { page } = await nearTheEnd(browser, 1);
+    const last = await take(page);
+    await stored([`257 ${last}`]);
+    const download = page.waitForEvent('download');
+    await more(page, 'Export Picks');
+    const text = readFileSync(await (await download).path(), 'utf8');
+    const name = await signing(page);
+    await undo(page).click();
+    await expect.poll(signed, { timeout: 30_000 }).toEqual([]);
+    const again = await signing(page);
+    expect(again).toBe(name);
+    const chooser = page.waitForEvent('filechooser');
+    await more(page, 'Load Picks');
+    await (await chooser).setFiles({ name: 'picks.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+    await page.locator('.modal-content.add-prospects').getByRole('button', { name: 'Import', exact: true }).click();
+    await page.waitForTimeout(5000);
+    await stored([`257 ${last}`]);
+    expect(await signed()).toEqual([name]);
+});
+test('D9 bad: undo and reset in a private draft touch neither the official picks nor its signings', async ({ browser }) => {
+    const { page: leading } = await nearTheEnd(browser, 1);
+    const last = await take(leading);
+    const name = await signing(leading);
+    await stored([`257 ${last}`]);
+    const { page } = await open(browser, { email: 'second@example.com' });
+    await more(page, 'Run private Draft');
+    if (await undo(page).isEnabled()) await undo(page).click();
+    await more(page, 'Reset Draft');
+    const back = page.getByLabel('Back up first');
+    if (await back.count()) await back.uncheck();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await page.waitForTimeout(5000);
+    expect(await held()).toEqual([`257 ${last}`]);
+    expect(await signed()).toEqual([name]);
+    expect(await clock()).toBe(258);
+    await expect(headline(leading)).toContainText('DRAFT COMPLETE');
 });

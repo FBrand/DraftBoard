@@ -177,8 +177,8 @@ The Roster closing gaps in practice squad and reserve is taken from tidy(); SPEC
 |---|---|---|
 | database emptied | shared/disaster.spec.js | a second expert with work of their own |
 | full class, ten boards, ten experts | shared/fullsize.spec.js | ten experts at once on one draft; load picks |
-| end of the draft | shared/draftend.spec.js | swap of the last pick |
-| undo and reset beside signings | shared/draftend.spec.js | load picks, private draft |
+| end of the draft | shared/draftend.spec.js | double click on a drafted card |
+| undo, reset, load picks, private draft beside signings | shared/draftend.spec.js | a signing made in a private draft |
 
 An expert's remarks come back only with that expert's own restore.
 Random runs: shared/draftrun.spec.js (draft), shared/chartmatrix.spec.js (charts). None of these files has been
