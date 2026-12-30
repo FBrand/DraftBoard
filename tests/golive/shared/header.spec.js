@@ -1,0 +1,336 @@
+/** Header and everywhere, rows G1 to G8. */
+import { readFileSync } from 'node:fs';
+import { collectionGroup, doc, inviteExpert, put, remove } from '../../shared/emulator.mjs';
+import { test, expect, open, loaded, signIn } from '../../shared/harness';
+import { openHim, openRemarks } from '../../support/fileExtras';
+
+const ME = 'second@example.com';
+const DB = /127\.0\.0\.1:808\d/;
+const AUTH = /127\.0\.0\.1:9098|identitytoolkit|securetoken/;
+const tab = (page, name) => page.locator('.view-tabbar button', { hasText: name });
+const view = page => new URL(page.url()).searchParams.get('view');
+const header = page => page.locator('.session-user-name');
+const signInButton = page => page.getByRole('button', { name: 'Sign in', exact: true });
+const signOut = page => page.getByRole('button', { name: 'Sign out', exact: true });
+const bar = page => page.locator('.sync-status:not(.backup-due)');
+const help = page => page.getByRole('dialog', { name: 'Help' });
+const toast = page => page.locator('.app-toast');
+async function cutOff(page) {
+    await page.route(DB, route => route.abort());
+    await page.context().setOffline(true);
+}
+async function online(page) {
+    await page.unroute(DB);
+    await page.context().setOffline(false);
+}
+const broken = page => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    return errors;
+};
+
+test.describe('G1 phase tabs', () => {
+    test('happy: every tab opens its stage and says so in the address', async ({ browser }) => {
+        const { page } = await open(browser);
+        for (const [name, id, shown] of [['Free Agency', 'fa', '.roster-view'], ['Scouting', 'scouting', '.scouting-layout'],
+            ['UDFA', 'udfa', '.udfa-body'], ['Roster', 'roster', '.roster-view'], ['Draft Board', 'draft', '.main-layout']]) {
+            await tab(page, name).click();
+            await expect(page.locator(shown).first()).toBeVisible();
+            expect(view(page)).toBe(id);
+        }
+    });
+    test('bad: an address naming no stage still opens the app', async ({ browser }) => {
+        const { page } = await open(browser);
+        const errors = broken(page);
+        await page.goto('/?view=nonsense');
+        await loaded(page);
+        await expect(page.locator('.roster-view, .main-layout, .scouting-layout').first()).toBeVisible();
+        expect(errors).toEqual([]);
+    });
+    test('bad: back, forward and reload land on the stage of the address', async ({ browser }) => {
+        const { page } = await open(browser);
+        await tab(page, 'Scouting').click();
+        await tab(page, 'Roster').click();
+        await page.goBack();
+        await expect(page.locator('.scouting-layout')).toBeVisible();
+        await page.goForward();
+        await expect(page.locator('.roster-view')).toBeVisible();
+        await page.reload();
+        await loaded(page);
+        await expect(page.locator('.roster-view')).toBeVisible();
+    });
+});
+
+test.describe('G2 help', () => {
+    const opener = page => page.getByRole('button', { name: /Help$/ }).first();
+    const current = page => help(page).locator('nav [aria-current="page"]');
+    /* PLAN-HELP: the top "? Help" opens Basics; a phase's More menu opens its own tab. */
+    test('happy: the header opens Basics, the More menu the screen\x27s topic, and it closes', async ({ browser }) => {
+        const { page } = await open(browser);
+        await opener(page).click();
+        await expect(current(page)).toContainText('Basics');
+        await help(page).getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(help(page)).toHaveCount(0);
+        expect(new URL(page.url()).searchParams.get('help')).toBe(null);
+        await page.locator('.top-panel').getByRole('button', { name: /^More/ }).click();
+        await page.getByRole('menuitem', { name: 'Help' }).click();
+        await expect(current(page)).toContainText('Draft');
+    });
+    test('bad: a topic that does not exist opens the help all the same', async ({ browser }) => {
+        const { page } = await open(browser);
+        const errors = broken(page);
+        await page.goto('/?help=nonsense');
+        await expect(help(page).locator('h1').first()).not.toBeEmpty({ timeout: 60_000 });
+        expect(errors).toEqual([]);
+    });
+    test('bad: Escape and a click beside it close it, the screen stays', async ({ browser }) => {
+        const { page } = await open(browser, { view: 'scouting' });
+        await opener(page).click();
+        await expect(help(page)).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(help(page)).toHaveCount(0);
+        await opener(page).click();
+        await page.locator('.help-overlay').click({ position: { x: 5, y: 5 } });
+        await expect(help(page)).toHaveCount(0);
+        await expect(page.locator('.scouting-layout')).toBeVisible();
+    });
+});
+
+/* The Google window itself needs a Google script this machine cannot reach: the button
+   up to that window, and what follows a sign-in, are what can be tested here. */
+test.describe('G3 sign in', () => {
+    test('happy: somebody invited is signed in and named, on the open page', async ({ browser }) => {
+        const { page } = await open(browser);
+        await signIn(page, ME);
+        await expect(header(page)).toHaveText('second', { timeout: 60_000 });
+        await expect(signInButton(page)).toHaveCount(0);
+    });
+    test('bad: somebody signed in but never invited is no expert', async ({ browser }) => {
+        const { page } = await open(browser);
+        await page.waitForFunction(() => typeof globalThis.__testSignIn === 'function');
+        await page.waitForTimeout(2000);
+        await page.evaluate(() => globalThis.__testSignIn({ email: 'stranger@example.com' })).catch(() => {});
+        await page.waitForTimeout(5000);
+        await expect(header(page)).toHaveCount(0);
+        await expect(signInButton(page)).toBeVisible();
+    });
+    test('bad: with Google out of reach the button says so and stays usable', async ({ browser }) => {
+        const { page } = await open(browser);
+        await signInButton(page).click();
+        await expect(page.locator('.session-user-problem')).toBeVisible({ timeout: 60_000 });
+        await expect(signInButton(page)).toBeEnabled();
+        await expect(header(page)).toHaveCount(0);
+    });
+});
+
+test.describe('G4 sign out', () => {
+    test('happy: signed out, and still after a reload', async ({ browser }) => {
+        const { page } = await open(browser, { email: ME });
+        await signOut(page).click();
+        await expect(signInButton(page)).toBeVisible({ timeout: 60_000 });
+        await page.reload();
+        await loaded(page);
+        await expect(signInButton(page)).toBeVisible();
+        await expect(header(page)).toHaveCount(0);
+    });
+    /* SPEC "Working together": what changes reaches the screen without a reload. */
+    test('bad: a second tab of the same browser does not stay signed in', async ({ browser }) => {
+        const { page } = await open(browser, { email: ME });
+        const second = await page.context().newPage();
+        await second.goto('/?view=draft');
+        await loaded(second, ME);
+        await signOut(page).click();
+        await expect(signInButton(page)).toBeVisible({ timeout: 60_000 });
+        await expect(header(second)).toHaveCount(0, { timeout: 60_000 });
+    });
+    test('bad: with a change the database refused it asks, and cancel keeps you signed in', async ({ browser }) => {
+        const { page } = await refused(browser);
+        await signOut(page).click();
+        const asked = page.locator('.modal-content', { hasText: 'Sign out with unsaved changes?' });
+        await expect(asked).toContainText('1 change has not reached the database');
+        await asked.getByRole('button', { name: 'Cancel' }).click();
+        await expect(header(page)).toHaveText('second');
+        await expect(bar(page)).toContainText('the database refused');
+    });
+});
+
+/** Signed in, but whether still invited cannot be asked. */
+async function unconfirmed(browser) {
+    const it = await open(browser, { email: ME });
+    await it.page.route(DB, route => route.abort());
+    await it.page.reload({ waitUntil: 'commit' });
+    await expect(it.page.locator('.session-user-problem').first()).toContainText('could not confirm access yet', { timeout: 60_000 });
+    return it;
+}
+const retry = page => page.getByRole('button', { name: 'Retry', exact: true });
+/** "Try again in a moment": pressed again for as long as a person might. */
+const pressUntil = (page, done) => expect(async () => {
+    if (await retry(page).count()) await retry(page).click();
+    await done();
+}).toPass({ timeout: 90_000 });
+
+test.describe('G5 check access again', () => {
+    test('happy: it confirms once the database answers', async ({ browser }) => {
+        const { page } = await unconfirmed(browser);
+        await page.unroute(DB);
+        await pressUntil(page, () => expect(header(page)).toHaveText('second', { timeout: 5000 }));
+    });
+    test('bad: still unreachable it says so and stays unconfirmed', async ({ browser }) => {
+        const { page } = await unconfirmed(browser);
+        await retry(page).click();
+        await expect(page.locator('.session-user-problem', { hasText: 'Could not verify your access' }))
+            .toBeVisible({ timeout: 90_000 });
+        await expect(header(page)).toHaveCount(0);
+    });
+    test('bad: access taken away in the meantime ends as a viewer, and it says why', async ({ browser }) => {
+        const { page } = await unconfirmed(browser);
+        await remove(`email2author/${ME}`);
+        await page.unroute(DB);
+        await pressUntil(page, () => expect(page.locator('.session-user-problem', { hasText: 'has not been invited' }))
+            .toBeVisible({ timeout: 5000 }));
+        await expect(header(page)).toHaveCount(0);
+    });
+});
+
+/** A remark the database refuses, because the invite went while the page was open. */
+async function refused(browser, meanwhile) {
+    const it = await open(browser, { view: 'scouting', email: ME });
+    await meanwhile?.(it.page);
+    await openHim(it.page);
+    await expect.poll(async () => (await doc('seasons/s_2026/members/all'))?.[it.uid]).toBe(true);
+    await remove(`email2author/${ME}`);
+    const field = await openRemarks(it.page);
+    await field.fill('Refused remark');
+    await field.press('Enter');
+    await expect(bar(it.page)).toContainText('the database refused', { timeout: 30_000 });
+    return it;
+}
+const stored = async () => JSON.stringify(await collectionGroup('remarks'));
+const tryAgain = page => bar(page).getByRole('button', { name: 'Try again' });
+const save = page => bar(page).getByRole('button', { name: 'Save to a file' });
+const discard = page => bar(page).getByRole('button', { name: 'Discard them' });
+const fileOf = async (page) => {
+    const download = page.waitForEvent('download', { timeout: 60_000 });
+    await save(page).click();
+    return readFileSync(await (await download).path(), 'utf8');
+};
+
+test.describe('G6a try again', () => {
+    test('happy: once allowed again the change is sent', async ({ browser }) => {
+        const { page } = await refused(browser);
+        await inviteExpert(ME);
+        await tryAgain(page).click();
+        await expect.poll(stored, { timeout: 30_000 }).toContain('Refused remark');
+        await expect(bar(page)).toHaveCount(0);
+    });
+    test('bad: still refused it stays and says so', async ({ browser }) => {
+        const { page } = await refused(browser);
+        await tryAgain(page).click();
+        await page.waitForTimeout(3000);
+        await expect(bar(page)).toContainText('the database refused');
+        expect(await stored()).not.toContain('Refused remark');
+    });
+    test('bad: after a reload the change is still there to send', async ({ browser }) => {
+        const { page } = await refused(browser);
+        await page.reload();
+        await inviteExpert(ME);
+        await loaded(page);
+        await expect(bar(page)).toBeVisible({ timeout: 60_000 });
+        await tryAgain(page).click();
+        await expect.poll(stored, { timeout: 30_000 }).toContain('Refused remark');
+    });
+});
+
+test.describe('G6b save to a file', () => {
+    /* USER_GUIDE: "changes the database refused | Press Save to a file to keep a copy". */
+    test('happy: the file holds the change that was not sent', async ({ browser }) => {
+        const { page } = await refused(browser);
+        expect(await fileOf(page)).toContain('Refused remark');
+    });
+    test('bad: saving does not send it or take it off the list', async ({ browser }) => {
+        const { page } = await refused(browser);
+        await fileOf(page);
+        await expect(bar(page)).toContainText('the database refused');
+        expect(await stored()).not.toContain('Refused remark');
+    });
+    test('bad: saved twice, both are whole files and nothing changes', async ({ browser }) => {
+        const { page } = await refused(browser);
+        for (let i = 0; i < 2; i += 1) expect(JSON.parse(await fileOf(page)).format).toBe('draftboard-session');
+        await expect(bar(page)).toContainText('1 change the database refused');
+    });
+});
+
+test.describe('G6c discard them', () => {
+    const confirm = page => page.getByRole('button', { name: 'Discard and reload' });
+    test('happy: gone, also after the access returns', async ({ browser }) => {
+        const { page } = await refused(browser);
+        await discard(page).click();
+        await confirm(page).click();
+        await expect(bar(page)).toHaveCount(0, { timeout: 60_000 });
+        await inviteExpert(ME);
+        await page.reload();
+        await loaded(page);
+        await page.waitForTimeout(3000);
+        expect(await stored()).not.toContain('Refused remark');
+        await expect(bar(page)).toHaveCount(0);
+    });
+    test('bad: cancel keeps the change', async ({ browser }) => {
+        const { page } = await refused(browser);
+        await discard(page).click();
+        await page.locator('.modal-content', { has: confirm(page) }).getByRole('button', { name: 'Cancel' }).click();
+        await expect(confirm(page)).toHaveCount(0);
+        await inviteExpert(ME);
+        await tryAgain(page).click();
+        await expect.poll(stored, { timeout: 30_000 }).toContain('Refused remark');
+    });
+    test('bad: discarded in one tab, a second tab does not send it later', async ({ browser }) => {
+        let second;
+        const { page } = await refused(browser, async (first) => {
+            second = await first.context().newPage();
+            await second.goto('/?view=scouting');
+            await loaded(second, ME);
+        });
+        await discard(page).click();
+        await confirm(page).click();
+        await expect(bar(page)).toHaveCount(0, { timeout: 60_000 });
+        await inviteExpert(ME);
+        await page.waitForTimeout(2000);
+        if (await tryAgain(second).count()) await tryAgain(second).click();
+        await second.waitForTimeout(3000);
+        expect(await stored()).not.toContain('Refused remark');
+    });
+});
+
+const moveShow = async () => {
+    await put('seasons/s_2027', { y: 2027, t: 'open' });
+    await put('settings/show', { s: 's_2027' });
+};
+
+test.describe('G8 passing notices', () => {
+    test('happy: the notice closes', async ({ browser }) => {
+        const { page } = await open(browser);
+        await page.waitForTimeout(2000);
+        await moveShow();
+        await expect(toast(page)).toContainText('The show moved to 2027', { timeout: 30_000 });
+        await toast(page).getByRole('button', { name: 'Dismiss' }).click();
+        await expect(toast(page)).toHaveCount(0);
+    });
+    test('bad: a second notice replaces the first and is read', async ({ browser }) => {
+        const { page } = await open(browser);
+        await page.waitForTimeout(2000);
+        await moveShow();
+        await expect(toast(page)).toContainText('The show moved to 2027', { timeout: 30_000 });
+        await put('seasons/s_2028', { y: 2028, t: 'open' });
+        await put('settings/show', { s: 's_2028' });
+        await expect(toast(page)).toContainText('The show moved to 2028', { timeout: 30_000 });
+        await expect(toast(page)).toHaveCount(1);
+    });
+    test('bad: changing the screen under it does not strand it', async ({ browser }) => {
+        const { page } = await open(browser);
+        await page.waitForTimeout(2000);
+        await moveShow();
+        await expect(toast(page)).toBeVisible({ timeout: 30_000 });
+        await tab(page, 'Roster').click();
+        await expect(toast(page)).toHaveCount(0, { timeout: 15_000 });
+    });
+});
