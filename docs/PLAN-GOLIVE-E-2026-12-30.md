@@ -67,7 +67,7 @@ Also within the first 55 s (Reviewer): `unsaved()` in `SessionUser.jsx` counts t
 too, so `syncState` reports their number while saving. With a connection that lasts a fraction of a
 second.
 
-## Added 31 Dec: the user's "E1 needs fixing" (not yet signed)
+## Added 31 Dec: the user's "E1 needs fixing" (signed)
 
 **E1. After access is confirmed the draft stays locked until Reload.** When access is confirmed, by the
 automatic check or by the Retry button, **and something could not be loaded** (`hasUnread()`), the

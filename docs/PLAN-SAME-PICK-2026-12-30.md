@@ -32,7 +32,9 @@ line is left out. One browser test on the review, red first: a file with two pla
 Import off and both lines say so; after leaving one out, Import stores one pick 1. Then lint, unit,
 the pick-loading specs, smoke, phone, push; no merge without the user's word.
 
-## Added 31 Dec: duplicates already stored (not yet signed)
+## Added 31 Dec: duplicates already stored (signed)
+
+Signed on condition that the user confirms the "?" means this item.
 
 The user's word on the open list: "? Needs fixing". **Read as this item; to be confirmed.**
 

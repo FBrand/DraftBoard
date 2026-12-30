@@ -48,7 +48,7 @@ what the page holds: a pick made while the dialog is open is still caught by the
 
 **Turns green:** `tests/golive/shared/merge.spec.js`.
 
-## Added 31 Dec: the user's "D1, 2 need fixing, 3 ok" (not yet signed)
+## Added 31 Dec: the user's "D1, 2 need fixing, 3 ok" (signed)
 
 This replaces "Not solved" (condition 3).
 
