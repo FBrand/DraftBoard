@@ -30,6 +30,17 @@ what the page holds: a pick made while the dialog is open is still caught by the
 
 **Not changed.** Rules, SPEC.
 
+**Signed with these added (Reviewer):**
+1. `merge()` itself asks `mergeRefusal` just before it writes, not only the list: a lead with a
+   second page passes the rules, and a pick made meanwhile would be lost. The dialog says the reason.
+2. One more case: one has a pick in a year, the other is an undrafted signing of that year
+   (`isUdfa`): "One was picked in 2026, the other signed undrafted that year, so they cannot be
+   merged."
+3. **Not solved** (by the code, not tried on screen):
+   - a chart holding both then shows him in two spots; both read as the kept record, nothing breaks;
+   - a private draft holding both lists him at two numbers; other people's cannot be seen.
+   No warning in the dialog: the card would have to load both charts and one's private draft first.
+
 ## Tests, red first
 
 - unit: `mergeRefusal`, one case per row; the pick moved whole;
