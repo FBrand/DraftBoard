@@ -59,3 +59,6 @@ pick is in the database without a click.
 Also green, and staying so: golive `header` G4 with a waiting change (sign-out keeps asking).
 The waiting state reports its writes as `pending`, so sign-out asks for them too; today it does not
 ask for writes that are only on the way.
+Also within the first 55 s (Reviewer): `unsaved()` in `SessionUser.jsx` counts the writes on the way
+too, so `syncState` reports their number while saving. With a connection that lasts a fraction of a
+second.
