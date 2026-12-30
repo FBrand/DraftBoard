@@ -2,7 +2,7 @@
 
 From the full run of 30 Dec. Without a finding: none.
 
-## 1. Card boxes save old or empty values on leaving them (22)
+## 1. Card boxes save old or empty values on leaving them (22) [known, declined by the user]
 - shared/cardboxes › S5 bad: the open player is dragged down the ranking, then Tab through the boxes leaves him there
 - shared/cardboxes › S5 bad: round and tier set at another screen, then Tab through the boxes keeps them
 - shared/cardboxes › S5 bad: after a reload, Tab through the boxes changes nothing
@@ -65,7 +65,7 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/chartwidth › F3 bad: at 1440x900 every reserve spot of the Roster can be reached and takes the drop aimed at it
 - shared/chartwidth › F3 bad: at 1920x1080 every reserve spot of the Roster can be reached and takes the drop aimed at it
 
-## 4. Undo takes back another tab's change (charts, Scouting) (3)
+## 4. Undo takes back another tab's change (charts, Scouting) (3) [known, declined by the user]
 - shared/chartdrag › Roster: drag and drop › F5 bad: Undo does not take back what another tab did since
 - shared/chartdrag › Free Agency: drag and drop › F5 bad: Undo does not take back what another tab did since
 - shared/scouting › S14 undo › bad: it does not take back what another tab did since
@@ -74,7 +74,7 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/draftend › D4 bad: Undo after Update Our Picks here does not take back the picks made since in another tab
 - shared/draftend › D4 bad: Undo after a swap here does not take back the picks made since in another tab
 
-## 6. Settings Save overwrites another expert's change (6)
+## 6. Settings Save overwrites another expert's change (6) [known, declined by the user]
 - shared/settings › bad: Picks per round changed by another expert while my window is open survives my Save of something else
 - shared/settings › bad: Who can fill whose slot changed by another expert while my window is open survives my Save of something else
 - shared/settings › bad: Positional value changed by another expert while my window is open survives my Save of something else
@@ -82,7 +82,7 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/settings › bad: Athletic Matrix link changed by another expert while my window is open survives my Save of something else
 - shared/settings › bad: a line-up tick set by another expert while my window is open survives my Save of something else
 
-## 7. A wrong file replaces the Roster / Free Agency chart, Undo off (6)
+## 7. A wrong file replaces the Roster / Free Agency chart, Undo off (6) [known, declined by the user]
 - shared/charttools › roster › F7 bad: after a junk file is confirmed, Undo brings the chart back
 - shared/charttools › roster › F7 bad: a file that is not a chart changes nothing and says so
 - shared/charttools › roster › F7 bad: a file that is a picks file changes nothing and says so
@@ -90,11 +90,11 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/charttools › fa › F7 bad: a file that is not a chart changes nothing and says so
 - shared/charttools › fa › F7 bad: a file that is a picks file changes nothing and says so
 
-## 8. UDFA import signs players from a wrong file (2)
+## 8. UDFA import signs players from a wrong file (2) [known, declined by the user]
 - shared/udfa › U3 bad: a file that is without a name column signs nobody
 - shared/udfa › U3 bad: a file that is not a list signs nobody
 
-## 9. Picks: wrong file read as players (2)
+## 9. Picks: wrong file read as players (2) [known, declined by the user]
 - csv/draft › D6 export and load picks › bad: a file that is not a picks file writes nothing by itself
 - shared/draft › D6 export and load picks › bad: a file that is not a picks file writes nothing by itself
 
@@ -102,14 +102,14 @@ From the full run of 30 Dec. Without a finding: none.
 - csv/draft › D6 export and load picks › bad: two players on one pick number block the import
 - shared/draft › D6 export and load picks › bad: two players on one pick number block the import
 
-## 11. Update Our Picks drops or keeps bad numbers silently (2)
+## 11. Update Our Picks drops or keeps bad numbers silently (2) [known, declined by the user]
 - csv/draft › D5 update our picks › bad: only pick numbers that can exist are kept, each once
 - shared/draft › D5 update our picks › bad: only pick numbers that can exist are kept, each once
 
 ## 12. Load Picks removes later signings (open, not being fixed) (1)
 - shared/draftend › D6 bad: a picks file loaded over a draft with signings leaves every signing
 
-## 13. Player can be signed twice (planned) (4)
+## 13. Player can be signed twice (planned) (4) [known, declined by the user]
 - shared/signing › F2a Sign FA › bad: signed a second time, they stand on the chart once
 - shared/signing › F2b Trade › bad: signed a second time, they stand on the chart once
 - shared/signing › F2c Add as FA Target › bad: signed a second time, they stand on the chart once
@@ -123,7 +123,7 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/merge › S10 bad: another expert is refused where one has a pick and the other signed undrafted that year
 - shared/scoutplayers › S10 fold a duplicate › bad: two drafted records are not offered for folding, and both stay
 
-## 15. Image export error names a button that is not there (1)
+## 15. Image export error names a button that is not there (1) [known, declined by the user]
 - shared/draft › D7 export the board as an image › bad: the failure message sends nobody to a button that is not there
 
 ## 16. Offline pick not sent until Retry (1)
@@ -137,7 +137,7 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/seasonsused › M8 happy: a used account chooses "Work in 2031" and is there, though the write is slow
 - shared/seasonsused › M10 happy: a used account rolls back and is in the old season, though the write is slow
 
-## 18. Other open page keeps the old expert name (1)
+## 18. Other open page keeps the old expert name (1) [known, declined by the user]
 - shared/experts › M1 Your Name › happy: another person's open page shows the new name without a reload
 
 ## 19. New Board takes a CSV without a name column (1)
@@ -150,17 +150,17 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/header › G6b the list of what was not sent › bad: after 55 seconds of waiting it is called unsaved, and "Try again" is not offered
 
 ## 21. "Saving…" forever, no "unsaved" without a connection (2)
-Planned wording (plan E, not built, may still change): "The database isn't answering. 2 changes are not saved yet; they are sent as soon as it does." The tests that look for "unsaved" (header G6, G6b, the draft one) change when it is built.
+Planned wording (plan E, not built): "DB connection lost [2 unsaved changes]". The tests that look for "unsaved" (header G6, G6b, the draft one) change when it is built.
 - shared/header › G6 the connection gone › bad: within a minute the change is called unsaved and a file is offered
 - shared/restore › M12 what a restore must not do › bad: the connection goes in the middle, what is not written is named, the same file finishes
 
 ## 22. Sign out while saving does not ask (sometimes) (1)
 - shared/header › G4 sign out › bad: with a change still waiting for the connection, it asks too
 
-## 23. Roll over accepts an earlier year (1)
+## 23. Roll over accepts an earlier year (1) [known, declined by the user]
 - shared/seasons › M9 roll over › bad: an earlier year that was never there is not started
 
-## 24. Two experts make two consensus boards (1)
+## 24. Two experts make two consensus boards (1) [known, declined by the user]
 - shared/manage › M5 New Consensus Board › bad: two experts at once make one board
 
 ## 25. A viewer who saved one setting no longer sees experts' later ones (1)
@@ -184,11 +184,11 @@ Planned wording (plan E, not built, may still change): "The database isn't answe
 - phone/charts › Roster by finger › F3b happy: a finger moves the second player into the empty spot before them
 - phone/charts › Free Agency by finger › F3b happy: a finger moves the second player into the empty spot before them
 
-## 29. Add Players takes a wrong file (web page, {"a":1}) as a player, "All clear" (2)
+## 29. Add Players takes a wrong file (web page, {"a":1}) as a player, "All clear" (2) [known, declined by the user]
 - shared/entry › S13 bad: a file that is not a list adds nobody and says so
 - shared/entry › S13 bad: a web page adds nobody and says so
 
-## 30. Non-admin restore window claims the database holds everything (2)
+## 30. Non-admin restore window claims the database holds everything (2) [known, declined by the user]
 - shared/restore › M12d admin restores published data › bad: somebody who is no admin is not offered it
 - shared/restore › M12d admin restores published data › bad: it does not claim the database holds everything while an entry is gone
 
