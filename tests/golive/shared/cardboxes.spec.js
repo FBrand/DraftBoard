@@ -114,10 +114,10 @@ test('S5 bad: a matrix score somebody else types while the card is open survives
 });
 
 /* Facts are corrected on the Roster: the card opens with the right button, the pencil unlocks it. */
-async function rosterCard(browser, context) {
+async function rosterCard(browser, context, view = 'roster') {
     const it = context
-        ? await (async () => { const page = await context.newPage(); await page.goto('/?view=roster'); await loaded(page, ME); return { page }; })()
-        : await open(browser, { view: 'roster', email: ME });
+        ? await (async () => { const page = await context.newPage(); await page.goto(`/?view=${view}`); await loaded(page, ME); return { page }; })()
+        : await open(browser, { view, email: ME });
     await it.page.setViewportSize({ width: 2000, height: 1400 });
     const player = it.page.locator('.roster-grid .rv-slot.filled').first();
     await expect(player).toBeVisible({ timeout: 45_000 });
@@ -128,17 +128,89 @@ async function rosterCard(browser, context) {
     return it;
 }
 
-test('S9 bad: a fact somebody else types while the card is open survives a Tab through it', async ({ browser }) => {
-    await put('settings/show', { s: await season() });
-    const it = await rosterCard(browser);
-    const second = await rosterCard(browser, it.page.context());
-    await typed(second.page, 'Team', 'XYZ');
-    const players = async () => JSON.stringify(Object.values(await collection('players')).filter(p => JSON.stringify(p).includes('XYZ')));
-    const was = await players();
-    expect(was).not.toBe('[]');
-    await it.page.waitForTimeout(3000);
-    const shown = await box(it.page, 'Team').inputValue();
-    await through(it.page, 'Tab');
-    expect.soft(shown).toBe('XYZ');
-    expect(await players()).toBe(was);
+/* Each fact as the first box touched: a box further down is read anew by the ones left before it. */
+for (const [label, value] of [['Draft Year', '2001'], ['Round', '6'], ['Pick', '199'], ['Team', 'XYZ'], ['Previous Team', 'ABC']]) {
+    for (const how of ['Tab', 'click']) {
+        test(`S9 bad: ${label} typed by somebody else, then ${how} out of that box in the open card, is not stored over`, async ({ browser }) => {
+            await put('settings/show', { s: await season() });
+            const it = await rosterCard(browser);
+            const second = await rosterCard(browser, it.page.context());
+            const before = await collection('players');
+            await typed(second.page, label, value);
+            const changed = Object.entries(await collection('players')).filter(([id, p]) => JSON.stringify(p) !== JSON.stringify(before[id]));
+            expect(changed.length).toBe(1);
+            const [id, record] = changed[0];
+            await it.page.waitForTimeout(3000);
+            const shown = await box(it.page, label).inputValue();
+            if (how === 'click') {
+                await box(it.page, label).click();
+                await card(it.page).locator('.scouting-fact-header').click();
+            } else {
+                await box(it.page, label).focus();
+                await it.page.keyboard.press('Tab');
+            }
+            await it.page.waitForTimeout(4000);
+            expect.soft(shown).toBe(value);
+            expect(await doc(`players/${id}`)).toEqual(record);
+        });
+    }
+}
+
+for (const [screen, view, at, cards] of [['Draft', 'draft', 1, '.left-panel .player-card:not(.drafted)'], ['UDFA', 'udfa', 258, '.player-card:not(.drafted):visible']]) {
+test(`S5 bad: on the ${screen} screen too, a Tab through the card keeps what was set elsewhere`, async ({ browser }) => {
+    /* A draft that has not begun: the left panel lists those still to be had. */
+    for (const [id, p] of Object.entries(await collection('players')).filter(([, p]) => p.y === 2026)) {
+        await put(`players/${id}`, Object.fromEntries(Object.entries(p).filter(([k]) => !['k', 't', 'u', 'd'].includes(k))));
+    }
+    await put(`draft_state/${await season()}`, { value: { currentPick: at, ourPicksLeft: [] } });
+    const it = await own(browser);
+    const draft = await it.page.context().newPage();
+    await draft.setViewportSize({ width: 1800, height: 1400 });
+    await draft.goto(`/?view=${view}&board=${it.id}`);
+    await loaded(draft, ME);
+    /* Somebody still to be drafted: the left panel lists no other. */
+    const player = draft.locator(cards).first();
+    await expect(player).toBeVisible({ timeout: 45_000 });
+    await draft.waitForTimeout(3000);
+    const who = (await player.locator('.player-name').first().innerText()).trim();
+    const [pid] = Object.entries(await collection('players')).find(([, p]) => p.n === who);
+    const entry = async () => { const { e, ...rest } = (await doc(`boards/${it.id}/entries/${pid}`)) ?? {}; return JSON.stringify(rest); };
+    await player.click({ button: 'right' });
+    await card(draft).locator('.scouting-edit-btn').first().click();
+    const roundBox = card(draft).locator('.scouting-group-fields').getByLabel('Round', { exact: true });
+    await expect(roundBox).toBeVisible();
+    /* Already open if they are first on the board: a second click would close it. */
+    if (who !== it.who) await rows(it.page).filter({ hasText: who }).first().locator('.scouting-rank-card').click();
+    await typed(it.page, 'Round', '5');
+    const was = await entry();
+    expect(JSON.parse(was)).toMatchObject({ r: 5 });
+    await draft.waitForTimeout(3000);
+    const shown = await roundBox.inputValue();
+    await through(draft, 'Tab');
+    expect.soft(shown).toBe('5');
+    expect(await entry()).toBe(was);
 });
+}
+
+for (const how of ['Tab', 'click']) {
+    test(`S9 bad: on Free Agency, Team typed by somebody else, then ${how} out of that box in the open card, is not stored over`, async ({ browser }) => {
+        await put('settings/show', { s: await season() });
+        const it = await rosterCard(browser, null, 'fa');
+        const second = await rosterCard(browser, it.page.context(), 'fa');
+        const before = await collection('players');
+        await typed(second.page, 'Team', 'XYZ');
+        const changed = Object.entries(await collection('players')).filter(([id, p]) => JSON.stringify(p) !== JSON.stringify(before[id]));
+        expect(changed.length).toBe(1);
+        const [id, record] = changed[0];
+        await it.page.waitForTimeout(3000);
+        if (how === 'click') {
+            await box(it.page, 'Team').click();
+            await card(it.page).locator('.scouting-fact-header').click();
+        } else {
+            await box(it.page, 'Team').focus();
+            await it.page.keyboard.press('Tab');
+        }
+        await it.page.waitForTimeout(4000);
+        expect(await doc(`players/${id}`)).toEqual(record);
+    });
+}

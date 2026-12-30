@@ -69,7 +69,7 @@ for (const [id, button, view, stage, opener] of ACTIONS) {
             await expect.poll(() => it.places('Gary Gunner'), { timeout: 30_000 }).toBe(1);
         });
        
-        /* WAITING FOR THE USER: SPEC neither allows nor forbids one player in two rows. Red until they say. */
+        /* The user decided: one player is never signed twice. */
         test('bad: signed a second time, they stand on the chart once', async ({ browser }) => {
             const it = await form(browser);
             await it.fill('Gary Gunner', 'WR');
