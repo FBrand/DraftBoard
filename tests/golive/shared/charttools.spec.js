@@ -1,0 +1,210 @@
+/**
+ * The depth charts' tools: maintaining and publishing the official one, taking it over, filling gaps,
+ * CSV out and back in, and reset. Rows F7, F9, F10 and F11 of tests/golive/INVENTORY.md.
+ */
+import { readFileSync } from 'node:fs';
+import { collection, put } from '../../shared/emulator.mjs';
+import { test, expect, open, loaded } from '../../shared/harness';
+import { more, openMore, moreItem } from '../../support/header';
+import { dragTo } from '../../fast/helpers';
+
+const ME = 'second@example.com';
+const OTHER = 'lead@example.com';
+const season = async () => Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026)[0];
+const grid = page => page.locator('.roster-grid').first();
+const filled = page => grid(page).locator('.rv-slot.filled');
+const bar = page => page.locator('.official-bar');
+const control = page => page.locator('.lead-control').filter({ hasText: /maintain|access/i });
+
+for (const [stage, view, resetName, exportName, importName] of [
+    ['rosterState', 'roster', 'Reset Roster', 'Export Roster CSV', 'Import Roster CSV'],
+    ['fa_state_v1', 'fa', 'Reset Free Agency', 'Export Candidates CSV', 'Import Candidates CSV'],
+]) {
+    test.describe(view, () => {
+        /** Who stands how often where, on one chart: "row:spot" for everybody. */
+        const chart = async (scope) => {
+            const base = `seasons/${await season()}/charts/${stage}/scopes/${scope}`;
+            const found = [];
+            const rows = Object.entries(await collection(`${base}/rows`)).sort(([, a], [, b]) => `${a.f}${a.order}`.localeCompare(`${b.f}${b.order}`));
+            rows.forEach(([, r]) => (r.s ?? []).forEach((slot, n) => { if (slot?.i) found.push(`${r.f} ${r.order} ${n} ${slot.i}`); }));
+            Object.entries(await collection(`${base}/bands`)).forEach(([id, d]) => Object.values(d).filter(Array.isArray)
+                .forEach(list => list.forEach((slot) => { if (slot?.i) found.push(`${id} ${slot.i}`); })));
+            return found.sort();
+        };
+        /* An export has no gaps inside a section (SPEC §7): the order in a row, not the spot's number. */
+        const closed = list => list.map((line) => {
+            const part = line.split(' ');
+            if (part.length !== 4) return line;
+            const [f, order, n, id] = part;
+            const before = list.filter(l => l.startsWith(`${f} ${order} `) && Number(l.split(' ')[2]) < Number(n)).length;
+            return `${f} ${order} #${before} ${id}`;
+        }).sort();
+        const who = list => list.map(line => line.split(' ').at(-1)).sort();
+        const official = async () => {
+            const ids = Object.keys(await collection(`seasons/${await season()}/charts/${stage}/scopes`));
+            return ids.find(id => /official/i.test(id)) ?? 'official';
+        };
+
+        async function mine(browser, email = ME) {
+            await put('settings/show', { s: await season() });
+            const it = await open(browser, { view, email });
+            await it.page.setViewportSize({ width: 2400, height: 2400 });
+            await expect(filled(it.page).first()).toBeVisible({ timeout: 45_000 });
+            await it.page.waitForTimeout(3000);
+            return it;
+        }
+        /** Somebody of one's own cut: a change that makes the chart one's own and stored. */
+        async function cut(it) {
+            const before = (await chart(it.uid)).length;
+            await dragTo(it.page, filled(it.page).first(), it.page.locator('.roster-cuts').first());
+            await expect.poll(async () => (await chart(it.uid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+            await it.page.waitForTimeout(3000);
+            return before;
+        }
+        async function maintain(it) {
+            await it.page.getByRole('button', { name: 'Maintain it' }).click();
+            await expect(it.page.getByText(/You maintain the official/)).toBeVisible({ timeout: 30_000 });
+        }
+        async function publish(it) {
+            await bar(it.page).getByRole('button', { name: 'Make official' }).click();
+            await it.page.locator('.modal-content').getByRole('button', { name: 'Make official' }).click();
+            await it.page.waitForTimeout(5000);
+        }
+
+        test('F10 happy: maintaining is taken on and given up', async ({ browser }) => {
+            const { page } = await mine(browser);
+            await page.getByRole('button', { name: 'Maintain it' }).click();
+            await expect(page.getByText(/You maintain the official/)).toBeVisible({ timeout: 30_000 });
+            await control(page).getByRole('button', { name: 'Release' }).click();
+            await expect(page.getByRole('button', { name: 'Maintain it' })).toBeVisible({ timeout: 30_000 });
+        });
+        test('F10 bad: taken on by two at once, one of them maintains it', async ({ browser }) => {
+            const a = await mine(browser);
+            const b = await mine(browser, OTHER);
+            await Promise.all([a, b].map(it => it.page.getByRole('button', { name: 'Maintain it' }).click()));
+            await a.page.waitForTimeout(8000);
+            const told = await Promise.all([a, b].map(it => it.page.getByText(/You maintain the official/).count()));
+            expect(told.filter(Boolean).length).toBe(1);
+        });
+        test('F9 bad: without maintaining it, "Make official" is not offered', async ({ browser }) => {
+            const { page } = await mine(browser);
+            await expect(bar(page).getByRole('button', { name: 'Make official' })).toHaveCount(0);
+        });
+        test('F9c bad: Cancel on "Make official" publishes nothing', async ({ browser }) => {
+            const it = await mine(browser);
+            await cut(it);
+            await maintain(it);
+            const was = await chart(await official());
+            await bar(it.page).getByRole('button', { name: 'Make official' }).click();
+            await it.page.locator('.modal-content').getByRole('button', { name: 'Cancel' }).click();
+            await it.page.waitForTimeout(4000);
+            expect(await chart(await official())).toEqual(was);
+        });
+        test('F9 happy: published, then taken by another expert, nobody is lost', async ({ browser }) => {
+            const a = await mine(browser);
+            await cut(a);
+            await maintain(a);
+            await publish(a);
+            const published = await chart(await official());
+            expect(published).toEqual(await chart(a.uid));
+            const b = await mine(browser, OTHER);
+            await cut(b);
+            await cut(b);
+            const before = who(await chart(b.uid));
+            await bar(b.page).getByRole('button', { name: 'Take official' }).click();
+            await b.page.locator('.modal-content').getByRole('button', { name: 'Take official' }).click();
+            await b.page.waitForTimeout(6000);
+            const after = await chart(b.uid);
+            expect(before.filter(id => !who(after).includes(id))).toEqual([]);
+            expect(new Set(who(after)).size).toBe(after.length);
+            expect(await chart(await official())).toEqual(published);
+        });
+        test('F9b bad: "Fill gaps" removes nobody, moves nobody and doubles nobody', async ({ browser }) => {
+            const a = await mine(browser);
+            await maintain(a);
+            await cut(a);
+            await publish(a);
+            const b = await mine(browser, OTHER);
+            await cut(b);
+            await dragTo(b.page, filled(b.page).nth(3), b.page.locator('.roster-cuts').first());
+            await b.page.waitForTimeout(3000);
+            const before = await chart(b.uid);
+            await bar(b.page).getByRole('button', { name: 'Fill gaps from official' }).click();
+            await b.page.waitForTimeout(6000);
+            const after = await chart(b.uid);
+            expect.soft(before.filter(line => !after.includes(line) && !line.startsWith('cuts'))).toEqual([]);
+            expect.soft(who(before).filter(id => !who(after).includes(id))).toEqual([]);
+            expect(new Set(who(after)).size).toBe(after.length);
+        });
+        test('F11 bad: Cancel on reset keeps my chart', async ({ browser }) => {
+            const it = await mine(browser);
+            await cut(it);
+            const was = await chart(it.uid);
+            await more(it.page, resetName);
+            await it.page.getByRole('button', { name: 'Cancel', exact: true }).click();
+            await it.page.waitForTimeout(4000);
+            expect(await chart(it.uid)).toEqual(was);
+        });
+        test(`F11 happy: reset leaves the official chart alone and mine is ${view === 'fa' ? 'as it is' : 'empty'}`, async ({ browser }) => {
+            const a = await mine(browser);
+            await maintain(a);
+            await cut(a);
+            await publish(a);
+            const published = await chart(await official());
+            const b = await mine(browser, OTHER);
+            await cut(b);
+            await more(b.page, resetName);
+            const back = b.page.getByLabel('Back up first');
+            if (await back.count()) await back.uncheck();
+            await b.page.getByRole('button', { name: 'Reset', exact: true }).click();
+            await b.page.waitForTimeout(6000);
+            await b.page.reload();
+            await loaded(b.page, OTHER);
+            await expect(grid(b.page)).toBeVisible({ timeout: 45_000 });
+            await b.page.waitForTimeout(3000);
+            expect(await chart(await official())).toEqual(published);
+            if (view === 'roster') {
+                expect(await chart(b.uid)).toEqual([]);
+                await expect(filled(b.page)).toHaveCount(0);
+            } else {
+                const own = await chart(b.uid);
+                if (own.length) expect(who(own)).toEqual(who(published));
+                await expect(filled(b.page).first()).toBeVisible();
+            }
+        });
+        test('F7 happy: exported and imported again, everybody stands where they stood', async ({ browser }) => {
+            const it = await mine(browser);
+            await cut(it);
+            const was = await chart(it.uid);
+            const download = it.page.waitForEvent('download');
+            await more(it.page, exportName);
+            const text = readFileSync(await (await download).path(), 'utf8');
+            await dragTo(it.page, filled(it.page).first(), it.page.locator('.roster-cuts').first());
+            await expect.poll(() => chart(it.uid), { timeout: 30_000 }).not.toEqual(was);
+            await openMore(it.page);
+            const chooser = it.page.waitForEvent('filechooser');
+            await moreItem(it.page, importName).click();
+            await (await chooser).setFiles({ name: 'in.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+            await it.page.locator('.modal-content.add-prospects').getByRole('button', { name: /^Import/ }).click();
+            await it.page.waitForTimeout(6000);
+            expect(closed(await chart(it.uid))).toEqual(closed(was));
+        });
+        for (const [what, text] of [['empty', ''], ['not a chart', '{"a":1}'], ['a header only', 'position,name\n']]) {
+            test(`F7 bad: a file that is ${what} changes nothing and says so`, async ({ browser }) => {
+                const it = await mine(browser);
+                await cut(it);
+                const was = await chart(it.uid);
+                await openMore(it.page);
+                const chooser = it.page.waitForEvent('filechooser');
+                await moreItem(it.page, importName).click();
+                await (await chooser).setFiles({ name: 'in.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+                await it.page.waitForTimeout(3000);
+                const confirm = it.page.locator('.modal-content.add-prospects').getByRole('button', { name: /^Import/ });
+                if (await confirm.count() && await confirm.isEnabled()) await confirm.click();
+                await it.page.waitForTimeout(4000);
+                expect(await chart(it.uid)).toEqual(was);
+                await expect(it.page.locator('body')).toContainText(/no players|not |could|nothing|empty|0 /i);
+            });
+        }
+    });
+}
