@@ -1,6 +1,6 @@
 # Red tests by finding
 
-From the full run of 30 Dec. Without a finding: shared/scoutplayers › S10 fold a duplicate › bad: after confirming, two drafted records become one.
+From the full run of 30 Dec. Without a finding: none.
 
 ## 1. Card boxes save old or empty values on leaving them (22)
 - shared/cardboxes › S5 bad: the open player is dragged down the ranking, then Tab through the boxes leaves him there
@@ -107,7 +107,7 @@ From the full run of 30 Dec. Without a finding: shared/scoutplayers › S10 fold
 ## 12. Load Picks removes later signings (open, not being fixed) (1)
 - shared/draftend › D6 bad: a picks file loaded over a draft with signings leaves every signing
 
-## 13. Player can be signed twice (open per Reviewer) (4)
+## 13. Player can be signed twice (planned) (4)
 - shared/signing › F2a Sign FA › bad: signed a second time, they stand on the chart once
 - shared/signing › F2b Trade › bad: signed a second time, they stand on the chart once
 - shared/signing › F2c Add as FA Target › bad: signed a second time, they stand on the chart once
