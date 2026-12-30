@@ -87,7 +87,16 @@ for (const seed of [SEED, SEED + 1, SEED + 2]) {
         const { page: viewer } = await open(browser);
         const { page } = await lead(browser);
         let model = [];
+        /* SPEC §10: Undo steps back through what was done, a swap included. A reload forgets the steps,
+           and Undo then takes the latest pick. */
+        let history = [];
         let swapped = 0;
+        const steps = [];
+        /* Unlike each other, so the form asks nobody "who is this?". */
+        const STRANGERS = ['Ansel Quimby', 'Bartek Vondrak', 'Cosmo Ilunga', 'Dashiell Pruett', 'Evander Oyelaran', 'Fyodor Mbeki',
+            'Gideon Sato', 'Horatio Nkemelu', 'Ignatius Varga', 'Jubal Ostrowski', 'Kasimir Adebayo', 'Lucan Ferreira',
+            'Mordecai Lindqvist', 'Nehemiah Zulu', 'Osric Tanaka', 'Peregrine Kowal', 'Quillon Abernathy', 'Rufus Delacroix',
+            'Silvanus Ngata', 'Thaddeus Mwale', 'Ulric Petrenko', 'Valentin Okonjo', 'Wendell Haruki', 'Xerxes Bramble', 'Yevgeny Castellan', 'Zephyr Ambrose'];
         const agree = async (label) => {
             const written = model.map((name, i) => `${i + 1} ${name}`);
             await expect.poll(taken, { timeout: 30_000, message: label }).toEqual(written);
@@ -100,14 +109,14 @@ for (const seed of [SEED, SEED + 1, SEED + 2]) {
         };
         for (let n = 1; n <= 50; n += 1) {
             const roll = rnd();
-            const label = what => `seed ${seed} step ${n}: ${what}`;
+            const label = what => { steps.push(`${n}: ${what}`); return `seed ${seed}\n${steps.join('\n')}`; };
             if (roll < 0.25 && model.length) {
                 await undo(page).click();
-                model = model.slice(0, -1);
+                model = history.length ? history.pop() : model.slice(0, -1);
                 await agree(label('undo'));
             } else if (roll < 0.35 && model.length) {
                 const at = 1 + Math.floor(rnd() * model.length);
-                const name = `Golive Swap${String.fromCharCode(65 + (swapped % 26))}`;
+                const name = STRANGERS[swapped % STRANGERS.length];
                 swapped += 1;
                 await page.getByRole('button', { name: `Swap the player at pick ${at}`, exact: true }).click();
                 await page.getByLabel('Player Name', { exact: true }).fill(name);
@@ -115,11 +124,12 @@ for (const seed of [SEED, SEED + 1, SEED + 2]) {
                 const known = page.getByRole('option', { name: new RegExp(name) });
                 if (await known.count()) await known.first().click();
                 await page.getByRole('button', { name: 'Swap', exact: true }).click();
-                if (!model.includes(name)) model = model.map((old, i) => (i === at - 1 ? name : old));
-                else await page.keyboard.press('Escape');
+                history.push(model);
+                model = model.map((old, i) => (i === at - 1 ? name : old));
                 await agree(label(`swap pick ${at} for ${name}`));
             } else if (roll < 0.42) {
                 await reload(page, LEAD);
+                history = [];
                 await expect(page.locator('.lead-control'), label('lead after a reload')).toHaveText('You are leading', { timeout: 30_000 });
                 await agree(label('the lead reloads'));
             } else if (roll < 0.47) {
@@ -129,6 +139,7 @@ for (const seed of [SEED, SEED + 1, SEED + 2]) {
                 const card = available(page).nth(Math.floor(rnd() * 5));
                 const name = await nameOf(card);
                 await card.click();
+                history.push(model);
                 model = [...model, name];
                 await agree(label(`pick ${name}`));
             }

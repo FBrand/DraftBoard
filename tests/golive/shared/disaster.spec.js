@@ -73,12 +73,16 @@ test('M12 happy: the database lost everything, the admin and then the expert res
     await boss.page.waitForTimeout(5000);
 
     const after = await everything();
-    const gone = Object.keys(before).filter(path => !(path in after));
+    /* Remarks come back with their writer's own restore only; Dan and Ryan have never signed in. */
+    const gone = Object.keys(before).filter(path => !(path in after) && !/\/remarks\/a_(dan|ryan)$/.test(path));
     expect.soft(gone, 'documents that did not come back').toEqual([]);
-    const different = Object.keys(before).filter(path => path in after && JSON.stringify(sorted(after[path])) !== JSON.stringify(sorted(before[path])));
+    const different = Object.keys(before).filter(path => path in after && !same(after[path], before[path]));
     expect.soft(different.map(p => ({ p, was: before[p], is: after[p] })).slice(0, 10), `documents that came back changed (${different.length})`).toEqual([]);
     expect(await doc(`settings/show`)).toBeTruthy();
 });
 
+/* A board's `u` is when it was last written: a restore is a write. */
+const kept = ({ u, ...fields }) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null));
+const same = (is, was) => JSON.stringify(sorted(kept(is))) === JSON.stringify(sorted(kept(was)));
 const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object'
     ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v);
