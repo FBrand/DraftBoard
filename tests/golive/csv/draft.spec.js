@@ -450,6 +450,16 @@ test.describe('D12 reset the draft', () => {
         await reload(page);
         await expect(headline(page)).toContainText('#1');
     });
+    test('bad: Escape closes it and keeps every pick', async ({ page }) => {
+        await alone(page);
+        const [a] = await picks(page, 1);
+        await more(page, 'Reset Draft');
+        await expect(page.locator('.reset-dialog')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.reset-dialog')).toHaveCount(0);
+        await page.waitForTimeout(2000);
+        expect(await taken(page)).toEqual([`1 ${a}`]);
+    });
     test('bad: cancel keeps every pick', async ({ page }) => {
         await alone(page);
         const [a, b] = await picks(page, 2);
