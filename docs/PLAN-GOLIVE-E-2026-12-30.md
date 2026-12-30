@@ -9,9 +9,15 @@ is only where its collection has been read, which after a reload without connect
 **Change.** `backupFile()` adds one list, `unsent`: this person's queued writes (waiting, on the way,
 refused) as `{collection, id, doc, op, refused}`, from a new `repository.unsent()`. Both exports get
 it. Somebody else's writes kept in this browser are not in it.
-**What an import does with them.** Nothing with `unsent`: it is a record to read, as the Discard
-dialog says ("importing that file does not send them"). Unchanged: a waiting write of a read
-collection is also in `data`, so an expert's restore can list it as a difference and write it.
+**What an import does with them (signed condition 3).** An expert's restore (`restorePlan`) lays
+the `unsent` of one's **own** file (`owner.id` is me) over its `data` before it compares: a few
+lines, checked like the rest of the file, a patch laid over the document it patches. They show in
+the usual lines ("Your remarks: 1 different"), with the usual ticks (missing ticked, different not),
+and the rules decide as always. What only an admin may write is offered to an admin only. A
+visitor's import ignores the list. The two texts that say importing does not send them change:
+- bar: "Importing the file offers them again."
+- Discard dialog: "…importing that file offers those you are allowed to write."
+Files also: `restore.js`, `SyncStatus.jsx`.
 **Green:** golive `header` G6b.
 
 ## 9. After a reload without connection the access check is never repeated
@@ -31,8 +37,15 @@ An automatic check that finds the invite gone says so where the Retry button's a
 **Change.** A write on the way for 55 s (within the 60 s accepted) turns the bar into
 "N unsaved — waiting for the database" with "Save to a file". No "Try again": it is already sent, and
 the button would do nothing. It goes back by itself when the write lands.
-`repository.js` (a timer per send), `SyncStatus.jsx`. With item 5 the file holds these writes.
+`repository.js` (**one** timer, for the oldest still on the way; when it fires it announces and is set
+for the next: an import sends hundreds at once), `SyncStatus.jsx`. With item 5 the file holds these writes.
 **Green:** golive `header` G6.
+
+**Help (signed condition 2).** `USER_GUIDE.md`, "If saving fails", one new row and no other change:
+"**unsaved — waiting for the database** | Nothing, or press **Save to a file**".
+
+**Not solved.** After access is confirmed by itself the page still says something could not be
+loaded, and the draft stays locked until Reload, as after Retry today.
 
 **Could break.** A slow but working write over 55 s shows "unsaved" until it lands. Rules and SPEC
 unchanged.
@@ -42,3 +55,5 @@ unchanged.
 Lasting (push run): unit, `unsent` holds a refused and a waiting write and the file carries it; unit
 with a fake clock, the state after 55 s and back; shared, offline pick, reload, connection back, the
 pick is in the database without a click.
+
+Also green, and staying so: golive `header` G4 with a waiting change (sign-out keeps asking).
