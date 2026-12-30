@@ -396,7 +396,7 @@ function OwnChart({ masterPlayers, draftedPlayers, onInfoOpen, selector }) {
                 official={!!loadOfficial()}
                 stamp={officialStamp()}
                 stampName={voiceName(officialStamp()?.by)}
-                canPublish={!locked && canPublish() && mayPublish(viewedSeason()?.id, 'rosterState')}
+                canPublish={canEdit({ kind: 'stage', shared: true }) && canPublish() && mayPublish(viewedSeason()?.id, 'rosterState')}
                 readOnly={locked}
                 onPublish={handlePublish}
                 onAdopt={handleAdopt}
