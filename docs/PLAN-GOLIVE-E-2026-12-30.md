@@ -56,7 +56,7 @@ when it does. **Save to a file** keeps a copy".
 **Not solved.** After access is confirmed by itself the page still says something could not be
 loaded, and the draft stays locked until Reload, as after Retry today.
 
-**Could break.** A slow but working write over 55 s shows "unsaved" until it lands. Rules and SPEC
+**Could break.** A slow but working write over 55 s says the database is not answering until it lands. Rules and SPEC
 unchanged.
 
 ## Tests, red first
