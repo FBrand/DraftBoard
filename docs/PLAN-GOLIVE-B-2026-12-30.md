@@ -30,3 +30,10 @@ cuts and nobody else has moved. One drop by finger added to `touchDrag.spec.js` 
 
 **Turns green:** `tests/golive/shared/dropaim.spec.js`; `chartdrag`, `chartmatrix` as far as they
 fail on aim. `tests/fast/core.spec.js` and `archivedRoster.spec.js` drag on this chart and must stay green.
+
+## Added condition (Reviewer, 31 Dec)
+
+The drop by finger in `touchDrag.spec.js` is **required**, not "if it is small", with exactly this
+case: an empty spot with a filled one after it, on the phone (the test session reports no finger
+position reaches it today; not run by us). Golive `phone/charts.spec.js` (`claude/extended-tests`,
+183d120) is green on this point before B is handed in.
