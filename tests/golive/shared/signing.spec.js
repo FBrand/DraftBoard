@@ -79,8 +79,9 @@ for (const [id, button, view, stage, opener] of ACTIONS) {
             await it.fill('Gary Gunner', 'WR');
             const known = it.page.getByRole('listbox', { name: 'Who is this' }).getByRole('option', { name: /Gary Gunner/ });
             if (await known.count()) await known.first().click();
-            if (await it.act().isEnabled()) await it.act().click();
-            await it.page.waitForTimeout(4000);
+            await expect(it.act()).toBeDisabled();
+            await expect(it.modal).toContainText('Already on this chart');
+            await it.page.waitForTimeout(3000);
             expect({ people: (await it.called('Gary Gunner')).length, places: await it.places('Gary Gunner') }).toEqual({ people: 1, places: 1 });
         });
         test('bad: closed without pressing it, nobody is added', async ({ browser }) => {

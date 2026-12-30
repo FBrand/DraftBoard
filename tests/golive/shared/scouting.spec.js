@@ -283,8 +283,7 @@ test.describe('S14 undo', () => {
         expect(theirs.indexOf(before[5])).toBe(3);
         await expect.poll(() => names(it.page), { timeout: 30_000 }).toEqual(theirs);
         await it.page.waitForTimeout(2000);
-        if (await undo(it.page).isEnabled()) await undo(it.page).click();
-        await it.page.waitForTimeout(3000);
+        await expect(undo(it.page)).toBeDisabled();
         expect((await names(it.page)).indexOf(before[5])).toBe(3);
     });
 });

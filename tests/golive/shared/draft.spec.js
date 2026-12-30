@@ -305,8 +305,14 @@ test.describe('D5 update our picks', () => {
         const { page } = await lead(browser);
         await updatePicks(page, 'abc, 0, -3, 12, 12, 9999');
         await page.getByRole('button', { name: 'Save Changes' }).click();
-        await expect.poll(async () => (await clock()).ourPicksLeft).not.toEqual(PICKS);
-        expect((await clock()).ourPicksLeft).toEqual([12]);
+        const window_ = page.locator('.modal-content');
+        await expect(window_).toContainText('Not a pick');
+        await expect(window_).toContainText('Twice: 12');
+        await page.waitForTimeout(2000);
+        expect((await clock()).ourPicksLeft).toEqual(PICKS);
+        await window_.locator('textarea').fill('12');
+        await page.getByRole('button', { name: 'Save Changes' }).click();
+        await expect.poll(async () => (await clock()).ourPicksLeft).toEqual([12]);
     });
 });
 
@@ -344,19 +350,16 @@ test.describe('D6 export and load picks', () => {
         await expect.poll(async () => (await clock()).ourPicksLeft).toEqual([29]);
     });
 
-    /* SPEC §7: an import is a proposal. A file that is not a picks file is read
-     * as one without headings and offered, so what matters is that nothing is written. */
     test('bad: a file that is not a picks file writes nothing by itself', async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 1);
         const before = await taken();
         await load(page, '<html><body>not a csv</body></html>');
-        await expect(review(page)).toContainText('Load these picks?');
+        await expect(page.locator('body')).toContainText('No picks found');
+        await expect(review(page)).toHaveCount(0);
         await page.waitForTimeout(3000);
         expect(await taken()).toEqual(before);
         expect(await clock()).toMatchObject({ currentPick: 2, ourPicksLeft: PICKS });
-        await review(page).getByRole('button', { name: 'Cancel' }).click();
-        await expect(review(page)).toHaveCount(0);
     });
 
     test('bad: a player nobody knows is added once, only after the review', async ({ browser }) => {

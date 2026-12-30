@@ -334,6 +334,25 @@ test.describe('G6b save to a file', () => {
     });
 });
 
+/* docs/PLAN-GOLIVE: the file lists what was not sent, and one's own import offers it again. */
+test.describe('G6b the list of what was not sent', () => {
+    test('happy: the file carries the waiting change in "unsent"', async ({ browser }) => {
+        const { page } = await refused(browser);
+        const unsent = JSON.parse(await fileOf(page)).unsent;
+        expect(JSON.stringify(unsent ?? null)).toContain('Refused remark');
+    });
+    test('bad: after 55 seconds of waiting it is called unsaved, and "Try again" is not offered', async ({ browser }) => {
+        const { page } = await open(browser, { view: 'scouting', email: ME });
+        await openHim(page);
+        await page.route(DB, route => route.abort());
+        const field = await openRemarks(page);
+        await field.fill('Waiting remark');
+        await field.press('Enter');
+        await expect(bar(page)).toContainText('waiting for the database', { timeout: 70_000 });
+        await expect(tryAgain(page)).toHaveCount(0);
+    });
+});
+
 test.describe('G6c discard them', () => {
     const confirm = page => page.getByRole('button', { name: 'Discard and reload' });
     test('happy: gone, also after the access returns', async ({ browser }) => {

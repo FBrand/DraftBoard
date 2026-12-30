@@ -229,9 +229,15 @@ test.describe('D5 update our picks', () => {
     test('bad: only pick numbers that can exist are kept, each once', async ({ page }) => {
         await alone(page);
         await updatePicks(page, 'abc, 0, -3, 12, 12, 9999');
+        const before = await ourStored(page);
         await page.getByRole('button', { name: 'Save Changes' }).click();
-        await expect.poll(() => ourStored(page)).not.toBe(null);
-        expect(await ourStored(page)).toEqual([12]);
+        const window_ = page.locator('.modal-content');
+        await expect(window_).toContainText('Not a pick');
+        await expect(window_).toContainText('Twice: 12');
+        expect(await ourStored(page)).toEqual(before);
+        await window_.locator('textarea').fill('12');
+        await page.getByRole('button', { name: 'Save Changes' }).click();
+        await expect.poll(() => ourStored(page)).toEqual([12]);
     });
 });
 
@@ -263,8 +269,8 @@ test.describe('D6 export and load picks', () => {
         await alone(page);
         const [first] = await picks(page, 1);
         await load(page, '<html><body>not a csv</body></html>');
-        await expect(review(page)).toContainText('Load these picks?');
-        await page.waitForTimeout(2000);
+        await expect(page.locator('body')).toContainText('No picks found');
+        await expect(review(page)).toHaveCount(0);
         expect(await taken(page)).toEqual([`1 ${first}`]);
     });
     /* SPEC §4: "Collisions ... are flagged and block submission". */

@@ -314,7 +314,8 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             /* The first tab has it too, before Undo is pressed there. */
             await expect(cuts(it.page)).toContainText(otherFamily, { timeout: 30_000 });
             await it.page.waitForTimeout(3000);
-            if (await undoButton(it.page).isEnabled()) await undoButton(it.page).click();
+            /* The other page's change stays, and there is nothing of one's own left to undo. */
+            await expect(undoButton(it.page)).toBeDisabled();
             await it.page.waitForTimeout(3000);
             expect((await it.places())[other]).toEqual(gone);
             expect(await it.everybody()).toEqual(all);

@@ -78,7 +78,16 @@ async function fold(it) {
 }
 const foldedAway = async it => !!Object.values(await players()).find(p => p.n === it.fold)?.g;
 const clock = async it => (await collection('draft_state'))[it.s].value;
-const told = page => expect(page.locator('body')).toContainText(/has a pick|only the lead|two different picks/i);
+/** The name is found, is off, says why about a pick, and nothing has been folded. */
+async function offOfferedWithReason(it) {
+    await openCard(it, it.keep);
+    await card(it.page).getByRole('button', { name: 'Edit name, position and school' }).click();
+    await card(it.page).getByLabel('Fold a duplicate into this player').fill(it.fold);
+    const offer = card(it.page).locator('.scouting-base-edit .ap-link', { hasText: it.fold }).first();
+    await expect(offer).toBeDisabled();
+    await expect(card(it.page).locator('.scouting-base-edit')).toContainText(/pick/i);
+    expect(await foldedAway(it)).toBe(false);
+}
 
 for (const [who, email, lead] of [['the lead', LEAD, true], ['another expert', OTHER, false]]) {
     test(`S10 happy: ${who} folds two that neither has a pick`, async ({ browser }) => {
@@ -99,11 +108,9 @@ for (const [who, email, lead] of [['the lead', LEAD, true], ['another expert', O
         const it = await ready(browser, email, [1, 2], { lead });
         const was = await held();
         const state = await clock(it);
-        await fold(it);
-        expect.soft(await held()).toEqual(was);
-        expect.soft(await foldedAway(it)).toBe(false);
+        await offOfferedWithReason(it);
+        expect(await held()).toEqual(was);
         expect(await clock(it)).toEqual(state);
-        await told(it.page);
     });
 }
 
@@ -118,11 +125,29 @@ test('S10 happy: the lead folds where only the folded one has a pick, and the pi
 test('S10 bad: another expert, where only the folded one has a pick, is refused and told why', async ({ browser }) => {
     const it = await ready(browser, OTHER, [null, 2]);
     const was = await held();
-    await fold(it);
-    expect.soft(await held()).toEqual(was);
-    expect.soft(await foldedAway(it)).toBe(false);
-    await told(it.page);
+    await offOfferedWithReason(it);
+    expect(await held()).toEqual(was);
 });
+test('S10 happy: another expert folds the one without a pick into the one with it, and the pick stays', async ({ browser }) => {
+    const it = await ready(browser, OTHER, [1, null]);
+    const was = await held();
+    await fold(it);
+    expect(await foldedAway(it)).toBe(true);
+    expect(await held()).toEqual(was);
+});
+for (const [who, email, lead] of [['the lead', LEAD, true], ['another expert', OTHER, false]]) {
+    test(`S10 bad: ${who} is refused where one has a pick and the other signed undrafted that year`, async ({ browser }) => {
+        const it = await ready(browser, email, [1, null], { lead });
+        const [id, p] = Object.entries(await players()).find(([, x]) => x.n === it.fold);
+        await put(`players/${id}`, { ...p, u: true, t: 'KC' });
+        await it.page.reload();
+        await loaded(it.page, email);
+        await it.page.waitForTimeout(3000);
+        const was = await held();
+        await offOfferedWithReason(it);
+        expect(await held()).toEqual(was);
+    });
+}
 test('S10 happy: what was written about the folded one shows on the kept one', async ({ browser }) => {
     const it = await ready(browser, OTHER, [null, null]);
     await openCard(it, it.fold);

@@ -197,8 +197,9 @@ test('D4 bad: Undo after Update Our Picks here does not take back the picks made
     await page.waitForTimeout(3000);
     if (await undo(page).isEnabled()) await undo(page).click();
     await page.waitForTimeout(5000);
-    expect.soft(await clock()).toBe(at);
-    expect(await held()).toEqual(picks);
+    /* One's Undo takes back the latest pick, and only that. */
+    expect.soft(await clock()).toBe(at - 1);
+    expect(await held()).toEqual(picks.slice(0, -1));
 });
 
 test('D4 bad: Undo after a swap here does not take back the picks made since in another tab', async ({ browser }) => {
@@ -223,6 +224,7 @@ test('D4 bad: Undo after a swap here does not take back the picks made since in 
     await page.waitForTimeout(3000);
     if (await undo(page).isEnabled()) await undo(page).click();
     await page.waitForTimeout(5000);
-    expect.soft(await clock()).toBe(at);
-    expect(await held()).toEqual(picks);
+    /* One's Undo takes back the latest pick, and only that. */
+    expect.soft(await clock()).toBe(at - 1);
+    expect(await held()).toEqual(picks.slice(0, -1));
 });

@@ -52,7 +52,7 @@ test.describe('M12d admin restores published data', () => {
     });
     test('bad: somebody who is no admin is not offered it', async ({ browser }) => {
         const { page, path } = await lost(browser, ME);
-        await expect(list(page)).toContainText(/database holds everything|Never restored|only an admin/);
+        await expect(list(page)).toContainText(/only an admin/i);
         await expect(line(page)).toHaveCount(0);
         expect(await doc(path) ?? null).toBeNull();
     });
