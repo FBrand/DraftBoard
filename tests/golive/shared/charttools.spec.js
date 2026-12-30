@@ -189,7 +189,53 @@ for (const [stage, view, resetName, exportName, importName] of [
             await it.page.waitForTimeout(6000);
             expect(closed(await chart(it.uid))).toEqual(closed(was));
         });
-        for (const [what, text] of [['empty', ''], ['not a chart', '{"a":1}'], ['a header only', 'position,name\n']]) {
+        test('F9 happy: "Make official" reaches another person\'s open page', async ({ browser }) => {
+            const a = await mine(browser);
+            const b = await mine(browser, OTHER);
+            await bar(b.page).waitFor();
+            await b.page.getByRole('button', { name: 'Official', exact: true }).click().catch(() => {});
+            await maintain(a);
+            const gone = (await filled(a.page).first().innerText()).split('\n')[0].trim();
+            await cut(a);
+            await publish(a);
+            await expect(b.page.locator('.roster-grid').first()).toBeVisible({ timeout: 30_000 });
+            await expect(b.page.locator('.roster-grid').first().getByText(gone, { exact: true })).toHaveCount(0, { timeout: 30_000 });
+        });
+        test('F7 bad: after a junk file is confirmed, Undo brings the chart back', async ({ browser }) => {
+            const it = await mine(browser);
+            await cut(it);
+            const was = await chart(it.uid);
+            await openMore(it.page);
+            const chooser = it.page.waitForEvent('filechooser');
+            await moreItem(it.page, importName).click();
+            await (await chooser).setFiles({ name: 'in.csv', mimeType: 'text/csv', buffer: Buffer.from('{"a":1}') });
+            await it.page.locator('.modal-content.add-prospects').getByRole('button', { name: /^Import/ }).click();
+            await it.page.waitForTimeout(6000);
+            const undo = it.page.getByRole('button', { name: 'Undo', exact: true });
+            expect(await undo.isEnabled(), 'Undo is offered after the import').toBe(true);
+            await undo.click();
+            await expect.poll(() => chart(it.uid), { timeout: 30_000 }).toEqual(was);
+        });
+        test('F7 bad: a file cut off halfway does not quietly drop the rest', async ({ browser }) => {
+            const it = await mine(browser);
+            await cut(it);
+            const was = await chart(it.uid);
+            const download = it.page.waitForEvent('download');
+            await more(it.page, exportName);
+            const text = readFileSync(await (await download).path(), 'utf8');
+            await openMore(it.page);
+            const chooser = it.page.waitForEvent('filechooser');
+            await moreItem(it.page, importName).click();
+            const half = text.slice(0, text.lastIndexOf('\n', text.length / 2) + 1);
+            await (await chooser).setFiles({ name: 'in.csv', mimeType: 'text/csv', buffer: Buffer.from(half) });
+            const window_ = it.page.locator('.modal-content.add-prospects');
+            await expect(window_).toBeVisible();
+            /* Valid, but half the team: the window has to say how many will go. */
+            await expect.soft(window_).toContainText(/\d+ (players? )?(will )?(go|move|be removed|not in)/i, { timeout: 3000 });
+            expect(await chart(it.uid)).toEqual(was);
+        });
+        for (const [what, text] of [['empty', ''], ['not a chart', '{"a":1}'], ['a header only', 'position,name\n'],
+            ['a picks file', 'pick,name,position,school,team\n1,Ansel Quimby,QB,Nowhere,KC\n']]) {
             test(`F7 bad: a file that is ${what} changes nothing and says so`, async ({ browser }) => {
                 const it = await mine(browser);
                 await cut(it);

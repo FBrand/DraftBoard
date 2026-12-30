@@ -115,11 +115,13 @@ test('S10 happy: the lead folds where only the folded one has a pick, and the pi
     expect(await held()).toEqual(was.map(line => line.replace(it.fold, it.keep)));
     expect(await clock(it)).toEqual(state);
 });
-test('S10 bad: another expert, where only the folded one has a pick, loses no pick', async ({ browser }) => {
+test('S10 bad: another expert, where only the folded one has a pick, is refused and told why', async ({ browser }) => {
     const it = await ready(browser, OTHER, [null, 2]);
     const was = await held();
     await fold(it);
-    expect([was, was.map(line => line.replace(it.fold, it.keep))]).toContainEqual(await held());
+    expect.soft(await held()).toEqual(was);
+    expect.soft(await foldedAway(it)).toBe(false);
+    await told(it.page);
 });
 test('S10 happy: what was written about the folded one shows on the kept one', async ({ browser }) => {
     const it = await ready(browser, OTHER, [null, null]);

@@ -100,3 +100,16 @@ for (const [title, value] of FIELDS.filter(([t]) => t !== 'Team')) {
         expect(flat(await field(theirs.page, title).inputValue())).toContain(flat(value));
     });
 }
+
+for (const [title, value] of [['Positional value', 'WR, QB, EDGE'], ['Draft board columns', 'WR, QB, RB']]) {
+    test(`happy: ${title} saved by one expert is in another's window on a page that was already open`, async ({ browser }) => {
+        const mine = await expert(browser);
+        const theirs = await expert(browser, OTHER);
+        await settings(mine.page);
+        await field(mine.page, title).fill(value);
+        await save(mine.page);
+        await theirs.page.waitForTimeout(5000);
+        await settings(theirs.page);
+        expect(flat(await field(theirs.page, title).inputValue())).toContain(flat(value));
+    });
+}
