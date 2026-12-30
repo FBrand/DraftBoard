@@ -57,3 +57,5 @@ with a fake clock, the state after 55 s and back; shared, offline pick, reload, 
 pick is in the database without a click.
 
 Also green, and staying so: golive `header` G4 with a waiting change (sign-out keeps asking).
+The waiting state reports its writes as `pending`, so sign-out asks for them too; today it does not
+ask for writes that are only on the way.
