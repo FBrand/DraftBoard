@@ -1,0 +1,127 @@
+/**
+ * The end of the draft, and signings beside picks: rows D1, D4, D12 and U1 of tests/golive/INVENTORY.md.
+ * The draft is set to the last picks; what stands before them does not matter here.
+ */
+import { collection, doc, put } from '../../shared/emulator.mjs';
+import { test, expect, open, loaded } from '../../shared/harness';
+import { more } from '../../support/header';
+
+const LEAD = 'lead@example.com';
+const season = async () => Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026)[0];
+const headline = page => page.locator('.pick-info:visible').first();
+const available = page => page.locator('.left-panel .player-card:not(.drafted)');
+const nameOf = async card => (await card.locator('.player-name').first().innerText()).trim();
+const undo = page => page.getByRole('button', { name: 'Undo', exact: true });
+const clock = async () => (await doc(`draft_state/${await season()}`)).value.currentPick;
+const held = async () => Object.values(await collection('players'))
+    .filter(p => p.y === 2026 && p.k != null).sort((a, b) => a.k - b.k).map(p => `${p.k} ${p.n}`);
+const signed = async () => Object.values(await collection('players'))
+    .filter(p => p.y === 2026 && p.u === true).map(p => p.n).sort();
+const stored = list => expect.poll(held, { timeout: 30_000 }).toEqual(list);
+
+/** The lead, `left` picks before the end. */
+async function nearTheEnd(browser, left) {
+    const s = await season();
+    await put('settings/show', { s });
+    for (const [id, p] of Object.entries(await collection('players')).filter(([, p]) => p.y === 2026)) {
+        await put(`players/${id}`, Object.fromEntries(Object.entries(p).filter(([k]) => !['k', 't', 'u', 'd'].includes(k))));
+    }
+    await put(`draft_state/${s}`, { value: { currentPick: 258 - left, ourPicksLeft: [] } });
+    const { page: viewer } = await open(browser);
+    const { page } = await open(browser, { email: LEAD });
+    await more(page, 'Run official Draft');
+    await expect(page.locator('.lead-control')).toHaveText('You are leading', { timeout: 30_000 });
+    return { page, viewer };
+}
+async function take(page, n = 1) {
+    const card = available(page).nth(n);
+    const name = await nameOf(card);
+    await card.click();
+    return name;
+}
+async function signing(page) {
+    const card = available(page).nth(1);
+    const name = await nameOf(card);
+    await card.click();
+    await page.getByRole('button', { name: 'Sign UDFA' }).click();
+    await expect.poll(signed, { timeout: 30_000 }).toContain(name);
+    return name;
+}
+
+test('D1 happy: picks 256 and 257 finish the draft, for the follower too, and after a reload', async ({ browser }) => {
+    const { page, viewer } = await nearTheEnd(browser, 2);
+    const first = await take(page);
+    await stored([`256 ${first}`]);
+    await expect(headline(viewer)).toContainText('#257');
+    const last = await take(page);
+    await stored([`256 ${first}`, `257 ${last}`]);
+    await expect.poll(clock).toBe(258);
+    for (const screen of [page, viewer]) await expect(headline(screen)).toContainText('DRAFT COMPLETE');
+    await page.reload();
+    await loaded(page, LEAD);
+    await expect(headline(page)).toContainText('DRAFT COMPLETE');
+    await expect(headline(page)).not.toContainText('#258');
+});
+test('D1 bad: after the last pick, a click and a double click take no further pick', async ({ browser }) => {
+    const { page } = await nearTheEnd(browser, 1);
+    const last = await take(page);
+    await stored([`257 ${last}`]);
+    await expect(headline(page)).toContainText('DRAFT COMPLETE');
+    await available(page).nth(1).dblclick();
+    await page.waitForTimeout(4000);
+    expect(await held()).toEqual([`257 ${last}`]);
+    expect(await clock()).toBe(258);
+    expect(await signed()).toEqual([]);
+});
+test('D1 bad: a double click on the last card takes one pick, not two', async ({ browser }) => {
+    const { page } = await nearTheEnd(browser, 2);
+    await available(page).nth(1).dblclick();
+    await page.waitForTimeout(4000);
+    expect((await held()).length).toBe(1);
+    expect(await clock()).toBe(257);
+});
+test('D4 happy: Undo from a finished draft puts pick 257 back on the clock', async ({ browser }) => {
+    const { page, viewer } = await nearTheEnd(browser, 1);
+    await take(page);
+    await expect(headline(page)).toContainText('DRAFT COMPLETE');
+    await undo(page).click();
+    await stored([]);
+    await expect.poll(clock).toBe(257);
+    for (const screen of [page, viewer]) await expect(headline(screen)).toContainText('#257');
+});
+test('D4 bad: with a signing made since, Undo after a reload takes the last pick, never the signing', async ({ browser }) => {
+    const { page } = await nearTheEnd(browser, 1);
+    const last = await take(page);
+    await stored([`257 ${last}`]);
+    const name = await signing(page);
+    await page.reload();
+    await loaded(page, LEAD);
+    await expect(page.locator('.lead-control')).toHaveText('You are leading', { timeout: 30_000 });
+    await undo(page).click();
+    await expect.poll(clock, { timeout: 30_000 }).toBe(257);
+    await stored([]);
+    expect(await signed()).toEqual([name]);
+});
+/* SPEC §10: Undo steps back through what was done, newest first. */
+test('D4 bad: straight after a signing, Undo takes the signing back and leaves the pick', async ({ browser }) => {
+    const { page } = await nearTheEnd(browser, 1);
+    const last = await take(page);
+    await stored([`257 ${last}`]);
+    await signing(page);
+    await undo(page).click();
+    await expect.poll(signed, { timeout: 30_000 }).toEqual([]);
+    expect(await held()).toEqual([`257 ${last}`]);
+    expect(await clock()).toBe(258);
+});
+test('D12 bad: a reset with signings clears the picks and keeps every signing', async ({ browser }) => {
+    const { page, viewer } = await nearTheEnd(browser, 1);
+    await take(page);
+    await expect(headline(page)).toContainText('DRAFT COMPLETE');
+    const names = [await signing(page), await signing(page)].sort();
+    await more(page, 'Reset Draft');
+    await page.getByLabel('Back up first').uncheck();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await stored([]);
+    expect(await signed()).toEqual(names);
+    await expect(headline(viewer)).toContainText('#1');
+});
