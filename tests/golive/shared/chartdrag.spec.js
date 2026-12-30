@@ -20,7 +20,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             const s = await season(2026);
             await put('settings/show', { s });
             const it = await open(browser, { view, email: ME });
-            /* At 1280 the reserve column lies half under the Cut Panel, and a drop meant for it lands there. */
+            /* A tall wide window keeps every column in sight; the usual widths are chartwidth.spec.js's business. */
             await it.page.setViewportSize({ width: 2400, height: 2600 });
             await addSpot(it.page);
             const base = `seasons/${s}/charts/${stage}/scopes/${it.uid}`;

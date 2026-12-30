@@ -177,3 +177,52 @@ test('D9 bad: undo and reset in a private draft touch neither the official picks
     expect(await clock()).toBe(258);
     await expect(headline(leading)).toContainText('DRAFT COMPLETE');
 });
+
+test('D4 bad: Undo after Update Our Picks here does not take back the picks made since in another tab', async ({ browser }) => {
+    const { page } = await nearTheEnd(browser, 6);
+    await more(page, 'Update Our Picks');
+    await page.locator('.modal-content textarea').fill('255, 257');
+    await page.getByRole('button', { name: 'Save Changes' }).click();
+    await expect.poll(async () => (await doc(`draft_state/${await season()}`)).value.ourPicksLeft).toEqual([255, 257]);
+    const second = await page.context().newPage();
+    await second.goto('/');
+    await loaded(second, LEAD);
+    const before = (await held()).length;
+    for (let n = 1; n <= 3; n += 1) {
+        await take(second);
+        await expect.poll(async () => (await held()).length, { timeout: 30_000 }).toBe(before + n);
+    }
+    const picks = await held();
+    const at = await clock();
+    await page.waitForTimeout(3000);
+    if (await undo(page).isEnabled()) await undo(page).click();
+    await page.waitForTimeout(5000);
+    expect.soft(await clock()).toBe(at);
+    expect(await held()).toEqual(picks);
+});
+
+test('D4 bad: Undo after a swap here does not take back the picks made since in another tab', async ({ browser }) => {
+    const { page } = await nearTheEnd(browser, 6);
+    const early = await take(page);
+    await stored([`252 ${early}`]);
+    await page.getByRole('button', { name: 'Swap the player at pick 252', exact: true }).click();
+    await page.getByLabel('Player Name', { exact: true }).fill('Ansel Quimby');
+    await page.getByLabel('Position', { exact: true }).fill('QB');
+    await page.getByRole('button', { name: 'Swap', exact: true }).click();
+    await stored(['252 Ansel Quimby']);
+    const second = await page.context().newPage();
+    await second.goto('/');
+    await loaded(second, LEAD);
+    const before = (await held()).length;
+    for (let n = 1; n <= 3; n += 1) {
+        await take(second);
+        await expect.poll(async () => (await held()).length, { timeout: 30_000 }).toBe(before + n);
+    }
+    const picks = await held();
+    const at = await clock();
+    await page.waitForTimeout(3000);
+    if (await undo(page).isEnabled()) await undo(page).click();
+    await page.waitForTimeout(5000);
+    expect.soft(await clock()).toBe(at);
+    expect(await held()).toEqual(picks);
+});

@@ -7,6 +7,9 @@
  * Roster closes them up in practice squad and reserve (from tidy() and its test; SPEC says nothing).
  * The runs that keep clear of the known drop faults, and of empty first spots, leave out the
  * two faults of dropaim.spec.js, so that others stay visible until those are fixed.
+ *
+ * Two rules of the model are what the app does, not what SPEC says: a taken spot trades places
+ * (from a list, the other one goes to that list), and Roster closes gaps in practice squad and reserve.
  */
 import { collection, put } from '../../shared/emulator.mjs';
 import { test, expect, open, loaded } from '../../shared/harness';
