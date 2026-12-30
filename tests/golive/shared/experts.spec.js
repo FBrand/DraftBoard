@@ -1,6 +1,6 @@
 /** Manage menu, rows M1 to M4: your name, invite, revoke and reinstate, admins. */
 import { collection, doc, inviteExpert, put, putAll, remove } from '../../shared/emulator.mjs';
-import { test, expect, open, loaded } from '../../shared/harness';
+import { test, expect, open, loaded, sessionKept } from '../../shared/harness';
 import { more, openMore, moreItem } from '../../support/header';
 
 const ADMIN = 'boss@example.com';
@@ -133,7 +133,8 @@ test.describe('M2 invite an expert', () => {
         expect((await doc('email2author/new@example.com')).invitedBy).toBe(ADMIN);
         const fresh = await open(browser);
         await fresh.page.waitForFunction(() => typeof globalThis.__testSignIn === 'function');
-        await fresh.page.waitForTimeout(2000);
+        // The visitor's own session first, or it replaces the one signed in here.
+        await expect.poll(() => fresh.page.evaluate(sessionKept), { timeout: 30_000 }).toBe(true);
         await fresh.page.evaluate(() => globalThis.__testSignIn({ email: 'new@example.com' }));
         await expect(fresh.page.locator('.session-user-name')).toHaveText('new', { timeout: 60_000 });
     });
@@ -193,9 +194,10 @@ test.describe('M3 revoke and reinstate', () => {
         await button(boss.page, OTHER, 'Revoke').click();
         await expect(row(boss.page, OTHER)).toContainText('Revoked', { timeout: 30_000 });
         expect(await invited()).not.toContain(OTHER);
-        await more(other.page, 'Run official Draft').catch(() => {});
+        await more(other.page, 'Run official Draft');
         await other.page.waitForTimeout(5000);
         expect(await holder()).toEqual([]);
+        await expect(other.page.locator('.top-panel')).not.toContainText('You are leading');
         await button(boss.page, OTHER, 'Reinstate').click();
         await expect(row(boss.page, OTHER)).toContainText('Active', { timeout: 30_000 });
         await other.page.reload();
@@ -220,7 +222,7 @@ test.describe('M3 revoke and reinstate', () => {
         await button(boss.page, OTHER, 'Revoke').click();
         await expect.poll(invited).not.toContain(OTHER);
         await other.page.locator('.left-panel .player-card:not(.drafted)').nth(1).click();
-        await other.page.waitForTimeout(5000);
+        await expect(other.page.locator('.sync-status:not(.backup-due)')).toContainText(/refused|unsaved/, { timeout: 30_000 });
         expect(await picked()).toBe(before);
     });
     test('bad: offline nothing is revoked, then or later', async ({ browser }) => {
@@ -274,5 +276,44 @@ test.describe('M4 make and remove an admin', () => {
         await online(boss.page);
         await boss.page.waitForTimeout(5000);
         expect(await admins()).not.toContain(OTHER);
+    });
+});
+
+/* USER_GUIDE: there is always at least one admin. */
+test.describe('M3, M4 two admins at the same moment', () => {
+    async function twoAdmins(browser) {
+        await setup();
+        await put(`admins/${OTHER}`, { addedBy: 'test-harness' });
+        const other = await open(browser, { email: OTHER });
+        const boss = await admin(browser);
+        await manage(other.page, /Manage Experts/);
+        await expect(button(boss.page, OTHER, 'Remove admin')).toBeVisible({ timeout: 30_000 });
+        await expect(button(other.page, ADMIN, 'Remove admin')).toBeVisible({ timeout: 30_000 });
+        return { boss, other };
+    }
+    /** Writes held back a moment, so that both have clicked before either has landed. */
+    const slowly = page => page.route(/(Write|commit)/i, async (route) => {
+        await new Promise(r => setTimeout(r, 2000));
+        await route.continue().catch(() => {});
+    });
+    async function atOnce(boss, other, name) {
+        await slowly(boss.page);
+        await slowly(other.page);
+        await button(boss.page, OTHER, name).click();
+        await button(other.page, ADMIN, name).click();
+        await boss.page.waitForTimeout(10_000);
+    }
+    /** Admins who are still invited: the ones who can still act. */
+    const working = async () => { const who = await invited(); return (await admins()).filter(a => who.includes(a)); };
+
+    test('bad: both remove the other as admin, one admin is left', async ({ browser }) => {
+        const { boss, other } = await twoAdmins(browser);
+        await atOnce(boss, other, 'Remove admin');
+        expect(await working()).toHaveLength(1);
+    });
+    test('bad: both revoke the other, one admin is left', async ({ browser }) => {
+        const { boss, other } = await twoAdmins(browser);
+        await atOnce(boss, other, 'Revoke');
+        expect(await working()).toHaveLength(1);
     });
 });

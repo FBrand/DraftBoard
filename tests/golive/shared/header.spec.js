@@ -1,8 +1,9 @@
 /** Header and everywhere, rows G1 to G8. */
 import { readFileSync } from 'node:fs';
 import { collectionGroup, doc, inviteExpert, put, remove } from '../../shared/emulator.mjs';
-import { test, expect, open, loaded, signIn } from '../../shared/harness';
+import { test, expect, open, loaded, signIn, sessionKept } from '../../shared/harness';
 import { openHim, openRemarks } from '../../support/fileExtras';
+import { inStore } from '../../support/kept';
 
 const ME = 'second@example.com';
 const DB = /127\.0\.0\.1:808\d/;
@@ -23,6 +24,8 @@ async function online(page) {
     await page.unroute(DB);
     await page.context().setOffline(false);
 }
+/** The writes this browser still holds, whatever the bar says. */
+const queued = async page => JSON.stringify(await inStore(page, () => JSON.parse(localStorage.getItem('pending_writes_v1') ?? '[]')));
 const broken = page => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -108,7 +111,7 @@ test.describe('G3 sign in', () => {
     test('bad: somebody signed in but never invited is no expert', async ({ browser }) => {
         const { page } = await open(browser);
         await page.waitForFunction(() => typeof globalThis.__testSignIn === 'function');
-        await page.waitForTimeout(2000);
+        await expect.poll(() => page.evaluate(sessionKept), { timeout: 30_000 }).toBe(true);
         await page.evaluate(() => globalThis.__testSignIn({ email: 'stranger@example.com' })).catch(() => {});
         await page.waitForTimeout(5000);
         await expect(header(page)).toHaveCount(0);
@@ -151,6 +154,27 @@ test.describe('G4 sign out', () => {
         await asked.getByRole('button', { name: 'Cancel' }).click();
         await expect(header(page)).toHaveText('second');
         await expect(bar(page)).toContainText('the database refused');
+        expect(await queued(page)).toContain('Refused remark');
+        expect(await stored()).not.toContain('Refused remark');
+    });
+    /* The question's own text: "It stays in this browser for when you sign in here again." */
+    test('bad: signed out all the same, the change is kept for the next sign-in and sent nowhere', async ({ browser }) => {
+        const { page } = await refused(browser);
+        await signOut(page).click();
+        await page.evaluate(() => { window.__same = true; });
+        await page.locator('.modal-content').getByRole('button', { name: 'Sign out' }).click();
+        await page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
+        await loaded(page);
+        await expect(bar(page)).toHaveCount(0);
+        expect(await queued(page)).toContain('Refused remark');
+        expect(await stored()).not.toContain('Refused remark');
+        await inviteExpert(ME);
+        await signIn(page, ME);
+        await expect(async () => {
+            const sent = (await stored()).includes('Refused remark');
+            expect(sent || (await queued(page)).includes('Refused remark'), 'neither stored nor waiting').toBe(true);
+            expect(sent || await bar(page).count() > 0, 'waiting, and not shown').toBe(true);
+        }).toPass({ timeout: 60_000 });
     });
 });
 
@@ -222,6 +246,7 @@ test.describe('G6a try again', () => {
         await tryAgain(page).click();
         await expect.poll(stored, { timeout: 30_000 }).toContain('Refused remark');
         await expect(bar(page)).toHaveCount(0);
+        await expect.poll(() => queued(page)).not.toContain('Refused remark');
     });
     test('bad: still refused it stays and says so', async ({ browser }) => {
         const { page } = await refused(browser);
@@ -229,6 +254,7 @@ test.describe('G6a try again', () => {
         await page.waitForTimeout(3000);
         await expect(bar(page)).toContainText('the database refused');
         expect(await stored()).not.toContain('Refused remark');
+        expect(await queued(page)).toContain('Refused remark');
     });
     test('bad: after a reload the change is still there to send', async ({ browser }) => {
         const { page } = await refused(browser);
@@ -272,6 +298,7 @@ test.describe('G6c discard them', () => {
         await loaded(page);
         await page.waitForTimeout(3000);
         expect(await stored()).not.toContain('Refused remark');
+        expect(await queued(page)).not.toContain('Refused remark');
         await expect(bar(page)).toHaveCount(0);
     });
     test('bad: cancel keeps the change', async ({ browser }) => {
@@ -279,6 +306,7 @@ test.describe('G6c discard them', () => {
         await discard(page).click();
         await page.locator('.modal-content', { has: confirm(page) }).getByRole('button', { name: 'Cancel' }).click();
         await expect(confirm(page)).toHaveCount(0);
+        expect(await queued(page)).toContain('Refused remark');
         await inviteExpert(ME);
         await tryAgain(page).click();
         await expect.poll(stored, { timeout: 30_000 }).toContain('Refused remark');
@@ -298,6 +326,44 @@ test.describe('G6c discard them', () => {
         if (await tryAgain(second).count()) await tryAgain(second).click();
         await second.waitForTimeout(3000);
         expect(await stored()).not.toContain('Refused remark');
+        expect(await queued(second)).not.toContain('Refused remark');
+    });
+});
+
+test.describe('G7 the reload banner', () => {
+    const banner = page => page.locator('.season-banner', { hasText: 'Could not load from the database' });
+    const reloadButton = page => banner(page).getByRole('button', { name: 'Reload' });
+    /** A first visit with the database out of reach. */
+    async function missing(browser) {
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        await page.route(DB, route => route.abort());
+        await page.goto('/?view=draft', { waitUntil: 'commit' });
+        await expect(banner(page)).toBeVisible({ timeout: 90_000 });
+        return page;
+    }
+    test('happy: once the database answers, Reload brings everything', async ({ browser }) => {
+        const page = await missing(browser);
+        await page.unroute(DB);
+        await reloadButton(page).click();
+        await loaded(page);
+        // The seeded draft is complete: the board is what shows it came.
+        await expect(page.locator('.board-row .player-card').first()).toBeVisible({ timeout: 60_000 });
+        await expect(banner(page)).toHaveCount(0);
+    });
+    test('bad: reloaded while still out of reach, it says so again', async ({ browser }) => {
+        const page = await missing(browser);
+        await page.evaluate(() => { window.__same = true; });
+        await reloadButton(page).click();
+        await page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
+        await expect(banner(page)).toBeVisible({ timeout: 90_000 });
+    });
+    test('bad: the banner stays while something is missing, on every stage', async ({ browser }) => {
+        const page = await missing(browser);
+        for (const name of ['Roster', 'Scouting', 'Draft Board']) {
+            await tab(page, name).click();
+            await expect(banner(page)).toBeVisible({ timeout: 30_000 });
+        }
     });
 });
 

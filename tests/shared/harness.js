@@ -23,7 +23,7 @@ export async function loaded(page, email) {
 }
 
 /** Runs in the page: whether Firebase has put down who is there. */
-const sessionKept = async () => {
+export const sessionKept = async () => {
     const request = r => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
     if (!(await indexedDB.databases()).some(d => d.name === 'firebaseLocalStorageDb')) return false;
     const db = await request(indexedDB.open('firebaseLocalStorageDb'));
