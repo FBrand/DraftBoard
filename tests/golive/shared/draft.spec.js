@@ -853,44 +853,41 @@ test.describe('D12 reset the draft', () => {
 });
 
 test.describe('Draft, connection and two pages', () => {
+    const numbered = names => names.map((name, i) => `${i + 1} ${name}`);
     /** A pick made offline, then the page fetched again while the database is still away. */
-    async function offlineThenReload(browser) {
+    async function offlineThenReload(browser, earlier = 0) {
         const { page } = await lead(browser);
+        const names = await picks(page, earlier);
         await cutOff(page);
-        const name = await nameOf(available(page).nth(1));
+        names.push(await nameOf(available(page).nth(1)));
         await pick(page);
-        await expect(headline(page)).toContainText('#2');
+        await expect(headline(page)).toContainText(`#${earlier + 2}`);
         await expect(unsaved(page)).toBeVisible();
-        expect(await taken()).toEqual([]);
+        expect(await taken()).toHaveLength(earlier);
         await page.context().setOffline(false);
         await page.reload({ waitUntil: 'commit' });
         await expect(unsaved(page)).toContainText('unsaved', { timeout: 60_000 });
-        expect(await taken()).toEqual([]);
+        expect(await taken()).toHaveLength(earlier);
         // The connection returns, with the browser saying so.
         await page.unroute(DB);
         await page.context().setOffline(true);
         await page.context().setOffline(false);
-        return { page, name };
+        return { page, names };
     }
 
-    test('a pick made offline survives a reload and is sent after "Retry"', async ({ browser }) => {
-        const { page, name } = await offlineThenReload(browser);
+    test('the waiting pick is sent once the database can be reached again, without a click', async ({ browser }) => {
+        const { names } = await offlineThenReload(browser);
+        await expect.poll(taken, { timeout: 90_000 }).toEqual(numbered(names));
+    });
+
+    test('after "Retry" and a reload every pick is there, none overwritten', async ({ browser }) => {
+        const { page, names } = await offlineThenReload(browser, 3);
         await page.getByRole('button', { name: /^retry$/i }).click();
-        await stored([`1 ${name}`]);
-        await expect.poll(async () => (await clock()).currentPick, { timeout: 60_000 }).toBe(2);
-        await expect(headline(page)).toContainText('#2', { timeout: 60_000 });
-    });
-
-    test('a pick made offline is there after one more reload', async ({ browser }) => {
-        const { page, name } = await offlineThenReload(browser);
+        await stored(numbered(names));
         await reload(page, LEAD);
-        await stored([`1 ${name}`]);
-        await expect(headline(page)).toContainText('#2', { timeout: 60_000 });
-    });
-
-    test('and it is sent by itself once the connection is back', async ({ browser }) => {
-        const { name } = await offlineThenReload(browser);
-        await expect.poll(taken, { timeout: 90_000 }).toEqual([`1 ${name}`]);
+        await expect(headline(page)).toContainText('#5', { timeout: 60_000 });
+        await stored(numbered(names));
+        expect((await clock()).currentPick).toBe(5);
     });
 
     test('two pages of one lead: both picks are kept', async ({ browser }) => {
@@ -933,8 +930,8 @@ test.describe('Draft, an old season', () => {
         await rollOver(page, LEAD, 2031);
         await openSeasons(page);
         await reloads(page, LEAD, () => page.locator('.season-row', { hasText: '2026' }).locator('.season-open').first().click());
-        // The old season sometimes comes up empty (the next test). Fetched again until it
-        // is there, so that this one is about what can be changed.
+        // Choosing a season sometimes does not take (the next test). Fetched again until it
+        // has, so that this one is about what can be changed.
         await expect(async () => {
             if (!(await headline(page).innerText()).includes('#2')) await reload(page, LEAD);
             await expect(headline(page)).toContainText('#2', { timeout: 5000 });
@@ -942,14 +939,15 @@ test.describe('Draft, an old season', () => {
         await closed(page);
     });
 
-    test('a season one has moved on from still shows its picks', async ({ browser }) => {
+    test('choosing a season one has moved on from opens it, with its picks', async ({ browser }) => {
         test.setTimeout(240_000);
         const { page } = await lead(browser);
         await picks(page, 1);
         await rollOver(page, LEAD, 2031);
         await openSeasons(page);
         await reloads(page, LEAD, () => page.locator('.season-row', { hasText: '2026' }).locator('.season-open').first().click());
-        await expect(headline(page)).toContainText('#2', { timeout: 30_000 });
+        await expect(page.locator('.season-banner')).toContainText('2026 is here to look at', { timeout: 30_000 });
+        await expect(headline(page)).toContainText('#2');
     });
 
     test('once the show moves on, the lead cannot change the old draft', async ({ browser }) => {
