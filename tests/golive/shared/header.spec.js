@@ -363,8 +363,8 @@ test.describe('G7 the reload banner', () => {
         await page.unroute(DB);
         await reloadButton(page).click();
         await loaded(page);
-        // The seeded draft is complete: the board is what shows it came.
-        await expect(page.locator('.board-row .player-card').first()).toBeVisible({ timeout: 60_000 });
+        // The seeded draft is complete: its picks are what shows it came.
+        await expect(page.getByText('Fernando Mendoza').first()).toBeVisible({ timeout: 60_000 });
         await expect(banner(page)).toHaveCount(0);
     });
     test('bad: reloaded while still out of reach, it says so again', async ({ browser }) => {
