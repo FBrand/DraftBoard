@@ -31,3 +31,12 @@ Unit: two players on one number; the same number on three; signings not collidin
 line is left out. One browser test on the review, red first: a file with two players on pick 1 has
 Import off and both lines say so; after leaving one out, Import stores one pick 1. Then lint, unit,
 the pick-loading specs, smoke, phone, push; no merge without the user's word.
+
+## Added 31 Dec: duplicates already stored (not yet signed)
+
+The user's word on the open list: "? Needs fixing". **Read as this item; to be confirmed.**
+
+Where the draft on screen holds one number twice, and it can be changed, the Draft screen says: "Pick
+12 is held by two players. Export Picks, then Load Picks, and leave one out." The export holds every
+line, the signings included, and the review above then marks both. `DraftView.jsx`. Nothing is
+removed by itself. Test, red first: a stored duplicate shows the notice; without one there is none.

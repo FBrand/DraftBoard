@@ -71,3 +71,13 @@ ask for writes that are only on the way.
 Also within the first 55 s (Reviewer): `unsaved()` in `SessionUser.jsx` counts the writes on the way
 too, so `syncState` reports their number while saving. With a connection that lasts a fraction of a
 second.
+
+## Added 31 Dec: the user's "E1 needs fixing" (not yet signed)
+
+This replaces "Not solved".
+
+**E1. After access is confirmed by itself the draft stays locked until Reload.** When the automatic
+check succeeds for a page that could not be checked **at its start**, the page reloads once. Waiting
+changes are kept in the browser and sent after it. Not for a check that failed later, on a page that
+had loaded. Lost with the reload: text typed and not yet saved, and an open window. `auth.js`,
+`App.jsx`. The test of item 9 also asserts that the draft can be changed afterwards.

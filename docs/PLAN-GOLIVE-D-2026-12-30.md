@@ -47,3 +47,21 @@ what the page holds: a pick made while the dialog is open is still caught by the
 - shared (push run): two picks are refused with the reason, nothing changed.
 
 **Turns green:** `tests/golive/shared/merge.spec.js`.
+
+## Added 31 Dec: the user's "D1, 2 need fixing, 3 ok" (not yet signed)
+
+This replaces "Not solved" (condition 3).
+
+**D1. A chart holding both records shows the player twice.** `readChart` (`depthChartStore.js`): where
+two slots come to the same player and one is stored under the folded id, the folded slot is left out
+(an empty spot in a row, gone from Injury Reserve or the Cut Panel). The kept record's slot stays,
+with its arrival; the folded slot's place and arrival are lost. Nothing is written at the merge: each
+chart, own, official or another's, reads right, and is stored that way at its next save. A player
+merely signed twice is not touched.
+
+**D2. A private draft holding both lists the player at two numbers.** It is not removed by itself:
+that would leave a number vacant (SPEC §6). In the pick list both lines are marked "same player
+twice"; the owner swaps one with the swap button that is there. This covers other people's drafts
+too, which cannot be seen at the merge. `RightPanel.jsx`.
+
+Tests, red first: unit, `readChart` with both ids; the pick list with both.
