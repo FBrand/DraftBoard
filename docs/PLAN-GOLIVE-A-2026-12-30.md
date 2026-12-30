@@ -24,8 +24,17 @@ Draft, UDFA, Roster and Free Agency (`PlayerInfoModal`), so all get it.
 **Could break.** Typing then × without a blur must still store (`closeCard` does it). A box cleared
 by hand is typed (empty text), and stores "none" as now.
 
-**Not solved here.** A typed box still writes the whole board entry from what the page holds. The
-entries of the shown board are followed live, so that is current; an offline page is not.
+**Signed with these added (Reviewer):**
+1. `PlayerInfoModal` copies `boards` once when it opens, so the entry goes stale. It takes the
+   active board's entries from the cache as they are now, drawn again with `useStoreChanges` on them.
+   No new listener, no reads.
+2. A box sends only what it changes (round and tier together, tag alone, position alone). It is
+   simple: `applyEntry` already merges partial changes, and the position picker sends one today.
+   `commit` becomes `{ playerId, ...patch, updatedAt }`, with name and position added only where
+   there is no entry yet (they are needed to make one). Nothing needs the full set. Today's full set
+   also writes the caller's position (on Roster: the chart row) into the board; this ends that.
+
+**Not solved here.** An offline page writes over what it has not heard of.
 
 **Turns green:** `tests/golive/shared/cardboxes.spec.js`.
 
@@ -36,6 +45,8 @@ sizes as they stood when the window opened; only team and app team are compared 
 
 **Change.** Each of them is written only where it differs from what the window opened with (the
 line-up compared as text of the whole table); the Athletic Matrix link the same. Cancel unchanged.
+3. (Signed condition) App team has the same fault: `appTeam !== getGlobalTeam()` compares with what
+is stored now. It compares with what the window opened with.
 File: `SettingsModal.jsx`.
 
 **Could break.** "Reset to default" differs from what was opened, so it is still written.
@@ -45,3 +56,13 @@ line-up as a whole table. That needs a per-tick write, which I don't propose.
 
 **Turns green:** `tests/golive/shared/settings.spec.js`, the "changed by another expert while my
 window is open survives" tests.
+
+## Tests (signed condition 4)
+
+`tests/golive` is not in the push run, so lasting tests, red first:
+- one browser test for the card: own board, drag the open player, Tab through, he stays; a round
+  typed on Draft's card keeps a tag set elsewhere meanwhile;
+- Settings: a unit test on what is written; a browser test if that is not possible.
+
+Before a build is handed in: golive `cardboxes` and `settings` green; `scouting`, `scoutplayers`,
+`merge` golive no worse than now.
