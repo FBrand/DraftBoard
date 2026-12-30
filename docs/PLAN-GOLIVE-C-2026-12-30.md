@@ -1,5 +1,7 @@
 # C: Undo takes back only one's own step (findings 3 and 6)
 
+**Declined by the user, 31 Dec. Not to be built.**
+
 **Plan only.** Built after the Reviewer has signed and the user has said so.
 
 ## 3. Undo restores the whole earlier picture

@@ -1,5 +1,7 @@
 # A: a box nobody typed in stores nothing (findings 1 and 7)
 
+**Declined by the user, 31 Dec. Not to be built.**
+
 **Plan only.** The user's words to the Reviewer: "Let implementer plan fixes for all but no 8".
 Built after the Reviewer has signed and the user has said so.
 

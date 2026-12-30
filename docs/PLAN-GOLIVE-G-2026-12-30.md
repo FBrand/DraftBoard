@@ -1,5 +1,7 @@
 # G: the rest (findings 12, 14 to 20; 13 is `PLAN-SAME-PICK`)
 
+**Declined by the user, 31 Dec. Not to be built.**
+
 **Plan only.** Built after the Reviewer has signed and the user has said so. No rule or SPEC wording
 changes. Every item gets a test red first.
 
