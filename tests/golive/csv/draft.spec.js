@@ -327,6 +327,33 @@ test.describe('D9 private draft', () => {
     });
 });
 
+test.describe('D9 private draft, what must not happen', () => {
+    test('bad: a private pick is not shown once back on the official draft', async ({ page }) => {
+        await alone(page);
+        const [first] = await picks(page, 1);
+        await more(page, 'Follow the official draft');
+        await expect(headline(page)).toContainText('#1');
+        await expect(page.locator('.left-panel .player-card.drafted')).toHaveCount(0);
+        await stored(page, [`1 ${first}`]);
+    });
+    test('bad: after a reload it is still following and a click takes nobody', async ({ page }) => {
+        await alone(page);
+        const [first] = await picks(page, 1);
+        await more(page, 'Follow the official draft');
+        await reload(page);
+        await expect(headline(page)).toContainText('#1');
+        await available(page).nth(1).click();
+        await expect(page.getByRole('status').filter({ hasText: 'You are following the official draft' })).toBeVisible();
+        expect(await taken(page)).toEqual([`1 ${first}`]);
+    });
+    test('bad: with no private draft, "continue" is not offered', async ({ page }) => {
+        await fresh(page);
+        await openMore(page);
+        await expect(moreItem(page, 'Run private Draft')).toBeVisible();
+        await expect(moreItem(page, 'Continue official Draft as private')).toHaveCount(0);
+    });
+});
+
 /** A visitor on a board of their own, on the draft screen. */
 async function ownBoardOnDraft(page) {
     await open(page, 'scouting');
@@ -388,6 +415,26 @@ test.describe('D11 full board', () => {
         await expect(page.locator('.left-panel')).toHaveCount(0);
         await page.getByRole('button', { name: /Exit Full Board/ }).click();
         await expect(page.locator('.left-panel')).toBeVisible();
+    });
+});
+
+test.describe('D11 side panels on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+    const rankings = page => page.getByRole('button', { name: 'Toggle Rankings' });
+    test('bad: the tabs still work with a panel open', async ({ page }) => {
+        await fresh(page);
+        await rankings(page).click();
+        await expect(page.locator('.left-sidebar-wrapper.mobile-open')).toBeVisible();
+        await page.locator('.view-tabbar button', { hasText: 'Scouting' }).click();
+        await expect(page.locator('.sg-row').first()).toBeVisible();
+    });
+    test('bad: a card opened from a panel lies over it and closes', async ({ page }) => {
+        await fresh(page);
+        await rankings(page).click();
+        await available(page).first().click({ button: 'right' });
+        await expect(page.locator('.scouting-modal-box')).toBeVisible();
+        await page.locator('.modal-overlay').click({ position: { x: 5, y: 5 } });
+        await expect(page.locator('.scouting-modal-box')).toHaveCount(0);
     });
 });
 

@@ -119,6 +119,19 @@ test.describe('D8 the lead', () => {
     });
 });
 
+test.describe('D8 the lead, a viewer', () => {
+    test('bad: a viewer is offered neither to run nor to stop it', async ({ browser }) => {
+        const { uid } = await lead(browser);
+        const { page } = await open(browser);
+        await expect(headline(page)).toContainText('#1');
+        await openMore(page);
+        await expect(item(page, 'Run private Draft')).toBeVisible();
+        await expect(item(page, 'Run official Draft')).toHaveCount(0);
+        await expect(item(page, 'Stop running official Draft')).toHaveCount(0);
+        expect(await leader()).toBe(uid);
+    });
+});
+
 /** Press, hold past the drag delay, move, lift. */
 async function fingerDrag(page, from, to) {
     const cdp = await page.context().newCDPSession(page);
@@ -179,6 +192,16 @@ test.describe('D10 edit the board', () => {
         await dragDown(page);
         await page.waitForTimeout(3000);
         expect(await entries()).toBe(before);
+    });
+});
+
+test.describe('D10 edit the board, not their own', () => {
+    test('bad: another board is not offered for editing', async ({ browser }) => {
+        const page = await asDan(browser);
+        await pickBoard(page, 'Ryan');
+        await openMore(page);
+        await expect(item(page, 'Export Picks')).toBeVisible();
+        await expect(item(page, /Edit Board/)).toHaveCount(0);
     });
 });
 
