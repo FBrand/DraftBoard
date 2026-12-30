@@ -1,0 +1,38 @@
+# D: a merge that would lose a pick is not offered (finding 4)
+
+**Plan only.** Built after the Reviewer has signed and the user has said so.
+
+**Cause.** `merge` (`playerRegistry.js`) takes over only the facts the kept record lacks and turns
+the other into a pointer, whose pick no longer counts. With two picks the second is gone for good
+(SPEC §6: a pick is never left vacant). Where only the folded one has a pick, the pick has to be
+written onto the kept record: only an expert writes it, and in the show's draft only the lead. For
+everybody else the database refuses with no reason (the rule is right).
+
+**Change.**
+- One function, `mergeRefusal(kept, folded)`, gives the reason or nothing:
+
+| Case | Said |
+|---|---|
+| both have a pick, and year or number differ | "These two hold two different picks (2026 #5 and #12). A player has one, so they cannot be merged." |
+| the folded one has a pick, and it cannot move: it is in the show's draft and one is not the lead, or one's writes are not shared (viewer, CSV build) | the kept one has none: "B has a pick, which you cannot move. Open B's card and fold A into it: the pick stays." Otherwise: "Only the lead can merge these." |
+| anything else | nothing: merge as now |
+
+- `MergeDuplicate.jsx`: a found name with a reason is off, the reason under it. Before the click.
+- Where the pick does move, it moves whole: number, round, year, team and "signed" from the folded
+  record, not only the ones the kept record lacks. Else a kept record with another class year takes
+  the number into that year, and the draft it came from has a hole.
+Files: `playerRegistry.js` (or a small file beside it, for the lead and show-season imports),
+`MergeDuplicate.jsx`.
+
+**Could break.** Two records of a veteran carrying the *same* past pick still merge. Two carrying
+different ones (wrong data) do not until the wrong one is corrected on its card. The check reads
+what the page holds: a pick made while the dialog is open is still caught by the database.
+
+**Not changed.** Rules, SPEC.
+
+## Tests, red first
+
+- unit: `mergeRefusal`, one case per row; the pick moved whole;
+- shared (push run): two picks are refused with the reason, nothing changed.
+
+**Turns green:** `tests/golive/shared/merge.spec.js`.
