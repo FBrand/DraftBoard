@@ -1,0 +1,175 @@
+/** The UDFA screen: rows U1 to U4 of tests/golive/INVENTORY.md. The draft is over; the lead signs. */
+import { readFileSync } from 'node:fs';
+import { collection, put } from '../../shared/emulator.mjs';
+import { test, expect, open, loaded } from '../../shared/harness';
+import { more, openMore, moreItem } from '../../support/header';
+
+const LEAD = 'lead@example.com';
+const season = async () => Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026)[0];
+const board = page => page.locator('.board-row .player-card:not(.drafted)');
+const panel = page => page.locator('.udfa-signed-card');
+const undo = page => page.getByRole('button', { name: 'Undo', exact: true });
+const players = async () => Object.values(await collection('players')).filter(p => p.y === 2026);
+const signed = async () => (await players()).filter(p => p.u === true).map(p => `${p.n} ${p.t ?? '-'}`).sort();
+const picked = async () => (await players()).filter(p => p.k != null).map(p => `${p.k} ${p.n}`).sort();
+
+/** The lead on the UDFA screen; `pick` is where the draft stands. Two players hold picks 1 and 2. */
+async function lead(browser, pick = 258) {
+    const s = await season();
+    await put('settings/show', { s });
+    const all = Object.entries(await collection('players')).filter(([, p]) => p.y === 2026);
+    for (const [id, p] of all) await put(`players/${id}`, Object.fromEntries(Object.entries(p).filter(([k]) => !['k', 't', 'u', 'd'].includes(k))));
+    for (const [n, [id, p]] of all.slice(0, 2).entries()) {
+        const bare = Object.fromEntries(Object.entries(p).filter(([k]) => !['k', 't', 'u', 'd'].includes(k)));
+        await put(`players/${id}`, { ...bare, k: n + 1, d: 1 });
+    }
+    await put(`draft_state/${s}`, { value: { currentPick: pick, ourPicksLeft: [] } });
+    const { page } = await open(browser, { email: LEAD });
+    await page.setViewportSize({ width: 1800, height: 1400 });
+    await more(page, 'Run official Draft');
+    await expect(page.locator('.lead-control')).toHaveText('You are leading', { timeout: 30_000 });
+    await go(page);
+    return page;
+}
+async function go(page) {
+    await page.goto('/?view=udfa');
+    await loaded(page, LEAD);
+    await expect(board(page).first()).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
+}
+async function sign(page, button = 'Sign UDFA', n = 0) {
+    const card = board(page).nth(n);
+    const name = (await card.locator('.player-name').first().innerText()).trim();
+    await card.click();
+    await page.getByRole('button', { name: button }).click();
+    await page.waitForTimeout(3000);
+    return name;
+}
+
+for (const button of ['Sign UDFA', 'Sign · No Team', 'Minicamp Invite']) {
+    test(`U1 happy: ${button} is stored and still there after a reload, the picks untouched`, async ({ browser }) => {
+        const page = await lead(browser);
+        const picks = await picked();
+        const record = async name => (await players()).find(p => p.n === name);
+        const name = (await board(page).first().locator('.player-name').first().innerText()).trim();
+        const was = await record(name);
+        await sign(page, button);
+        const now = await record(name);
+        expect(now).not.toEqual(was);
+        await go(page);
+        expect(await record(name)).toEqual(now);
+        expect(await picked()).toEqual(picks);
+        await expect(board(page).filter({ hasText: name })).toHaveCount(0);
+    });
+}
+test('U1 bad: before the draft is over a click signs nobody', async ({ browser }) => {
+    const page = await lead(browser, 200);
+    await board(page).first().click();
+    await page.waitForTimeout(2000);
+    await expect(page.getByRole('button', { name: 'Sign UDFA' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '+ Sign Unranked Player' })).toBeDisabled();
+    expect(await signed()).toEqual([]);
+});
+test('U1 bad: closing the window signs nobody', async ({ browser }) => {
+    const page = await lead(browser);
+    await board(page).first().click();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(3000);
+    expect(await signed()).toEqual([]);
+});
+test('U1 bad: two clicks on Sign UDFA sign one player', async ({ browser }) => {
+    const page = await lead(browser);
+    await board(page).first().click();
+    await page.getByRole('button', { name: 'Sign UDFA' }).dblclick();
+    await page.waitForTimeout(4000);
+    expect((await signed()).length).toBe(1);
+});
+
+test('U2 happy: Undo takes the signing back', async ({ browser }) => {
+    const page = await lead(browser);
+    const name = await sign(page);
+    expect((await signed()).length).toBe(1);
+    await undo(page).click();
+    await expect.poll(signed, { timeout: 30_000 }).toEqual([]);
+    await expect(board(page).filter({ hasText: name })).toHaveCount(1);
+});
+test('U2 bad: with nothing signed here, Undo takes no pick back', async ({ browser }) => {
+    const page = await lead(browser);
+    const picks = await picked();
+    if (await undo(page).isEnabled()) await undo(page).click();
+    await page.waitForTimeout(4000);
+    expect(await picked()).toEqual(picks);
+});
+
+async function exported(page) {
+    const download = page.waitForEvent('download');
+    await more(page, 'Export Signed UDFAs');
+    return readFileSync(await (await download).path(), 'utf8');
+}
+async function importing(page, text) {
+    await openMore(page);
+    const chooser = page.waitForEvent('filechooser');
+    await moreItem(page, 'Import Signed UDFAs').click();
+    await (await chooser).setFiles({ name: 'u.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+    await page.waitForTimeout(3000);
+}
+const confirm = page => page.locator('.modal-content.add-prospects').getByRole('button', { name: /^Import/ });
+async function reset(page, answer) {
+    await more(page, 'Reset UDFA Signings');
+    const back = page.getByLabel('Back up first');
+    if (answer === 'Reset' && await back.count()) await back.uncheck();
+    await page.getByRole('button', { name: answer, exact: true }).click();
+    await page.waitForTimeout(5000);
+}
+
+test('U3 happy: exported, reset and imported again, the same players are signed', async ({ browser }) => {
+    const page = await lead(browser);
+    await sign(page);
+    await sign(page);
+    const was = await signed();
+    const text = await exported(page);
+    await reset(page, 'Reset');
+    expect(await signed()).toEqual([]);
+    await importing(page, text);
+    await confirm(page).click();
+    await expect.poll(signed, { timeout: 30_000 }).toEqual(was);
+});
+test('U3 bad: the same file imported twice signs nobody twice', async ({ browser }) => {
+    const page = await lead(browser);
+    await sign(page);
+    const was = await signed();
+    const text = await exported(page);
+    await importing(page, text);
+    if (await confirm(page).count() && await confirm(page).isEnabled()) await confirm(page).click();
+    await page.waitForTimeout(4000);
+    expect(await signed()).toEqual(was);
+    await expect(panel(page)).toHaveCount(1);
+});
+for (const [what, text] of [['empty', ''], ['without a name column', 'a,b\n1,2\n'], ['not a list', '{"a":1}']]) {
+    test(`U3 bad: a file that is ${what} signs nobody`, async ({ browser }) => {
+        const page = await lead(browser);
+        const count = (await players()).length;
+        await importing(page, text);
+        if (await confirm(page).count() && await confirm(page).isEnabled()) await confirm(page).click();
+        await page.waitForTimeout(4000);
+        expect(await signed()).toEqual([]);
+        expect((await players()).length).toBe(count);
+    });
+}
+
+test('U4 happy: reset clears every signing and leaves the picks', async ({ browser }) => {
+    const page = await lead(browser);
+    const picks = await picked();
+    await sign(page);
+    await reset(page, 'Reset');
+    expect(await signed()).toEqual([]);
+    expect(await picked()).toEqual(picks);
+    await expect(panel(page)).toHaveCount(0);
+});
+test('U4 bad: Cancel keeps the signings', async ({ browser }) => {
+    const page = await lead(browser);
+    await sign(page);
+    const was = await signed();
+    await reset(page, 'Cancel');
+    expect(await signed()).toEqual(was);
+});
