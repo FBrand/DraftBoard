@@ -395,7 +395,8 @@ test.describe('G8 passing notices', () => {
         await moveShow();
         await expect(toast(page)).toContainText('The show moved to 2027', { timeout: 30_000 });
         await toast(page).getByRole('button', { name: 'Dismiss' }).click();
-        await expect(toast(page)).toHaveCount(0);
+        // It leaves by itself after some seconds: the click has to be quicker.
+        await expect(toast(page)).toHaveCount(0, { timeout: 1500 });
     });
     test('bad: a second notice replaces the first and is read', async ({ browser }) => {
         const { page } = await open(browser);
