@@ -1,0 +1,44 @@
+# E: unsent work is in the file, gets sent, and is called unsaved (findings 5, 9, 10)
+
+**Plan only.** Built after the Reviewer has signed and the user has said so.
+
+## 5. "Save to a file" lacks the unsent changes
+
+**Cause.** The file takes `repository.published()`: refused writes are not in it, and a waiting write
+is only where its collection has been read, which after a reload without connection it has not.
+**Change.** `backupFile()` adds one list, `unsent`: this person's queued writes (waiting, on the way,
+refused) as `{collection, id, doc, op, refused}`, from a new `repository.unsent()`. Both exports get
+it. Somebody else's writes kept in this browser are not in it.
+**What an import does with them.** Nothing with `unsent`: it is a record to read, as the Discard
+dialog says ("importing that file does not send them"). Unchanged: a waiting write of a read
+collection is also in `data`, so an expert's restore can list it as a difference and write it.
+**Green:** golive `header` G6b.
+
+## 9. After a reload without connection the access check is never repeated
+
+**Cause.** `auth.js` marks the sign-in `unconfirmed` and waits for the Retry button. No write is sent
+while unconfirmed, so the bar says "retrying" and nothing happens.
+**Change.** While unconfirmed, `recheckAccess()` runs on the browser's `online` event and every 30 s;
+both stop once it has answered. The queue already retries every 2 s and sends by itself.
+An automatic check that finds the invite gone says so where the Retry button's answer stands today
+(else the reason vanishes with the demotion).
+**Cost.** One read, only when the database answers.
+**Green:** golive `draft` "the waiting pick is sent … without a click"; G5 stays green.
+
+## 10. Browser offline: "Saving…" without end
+
+**Cause.** A write offline neither succeeds nor fails, so it stays "on the way" for good.
+**Change.** A write on the way for 55 s (within the 60 s accepted) turns the bar into
+"N unsaved — waiting for the database" with "Save to a file". No "Try again": it is already sent, and
+the button would do nothing. It goes back by itself when the write lands.
+`repository.js` (a timer per send), `SyncStatus.jsx`. With item 5 the file holds these writes.
+**Green:** golive `header` G6.
+
+**Could break.** A slow but working write over 55 s shows "unsaved" until it lands. Rules and SPEC
+unchanged.
+
+## Tests, red first
+
+Lasting (push run): unit, `unsent` holds a refused and a waiting write and the file carries it; unit
+with a fake clock, the state after 55 s and back; shared, offline pick, reload, connection back, the
+pick is in the database without a click.
