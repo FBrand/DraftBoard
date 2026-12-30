@@ -15,6 +15,8 @@ changes. Every item gets a test red first.
   header keep working.
 - Picks (`sessionSerializer`): a line without a header counts only with a whole number or `UDFA` as
   `overall`. Nothing left: "No picks found in that file." (today nothing is said).
+  Only files without a header: files with one also carry invites (`MCI`) and older labels. Unit test
+  with a real export that has signings and an invite.
 **Could break.** A typed board list without a header whose first column is no tier was misread before
 (the second column as the name) and is now refused. A list with other headings and none of these
 words still gets through; every import but New Board shows it for review first.
@@ -27,13 +29,15 @@ will get the message instead.
 **Change.** Each entry must be a whole number from 1 to the last pick (`lastDraftPick()`), none
 twice. Otherwise the window stays open and names them: "Not a pick: 0, 3.5, 999. Twice: 32."
 An empty box is still allowed.
+golive `draft` D5 (both builds) expects the old dropping; the Reviewer tells the test session.
 
 ## 15. One player twice on a chart (user: not allowed)
 
 **Cause.** The Sign (Roster) and Add (FA) form does not look at who is on the chart.
 **Change.** The form gets the ids on this chart (rows, Injury Reserve, Cut Panel) through the
 `takenIds` it already has for the draft. For such a player the buttons are off and it says:
-"Already on this chart (WR). Move the card instead." (or "Cut Panel", "Injury Reserve").
+"Already on this chart (WR). Move the card instead." (the row's label, or "Cut Panel", "Injury
+Reserve"). A player folded into another counts as the same one (`canonicalId`).
 `UnrankedModal.jsx`, `RosterView.jsx`, `FreeAgencyView.jsx`. Imports already refuse one player
 twice; "Fill gaps from official" and the sync skip who is there.
 **Green:** golive `signing` "signed a second time".
@@ -56,12 +60,11 @@ the id.
 ## 18. Restore tells a non-admin "The database holds everything in this file"
 
 **Cause.** `restorePlan` leaves out what only an admin may write.
-**Change.** It lists those places too, marked admin-only; `RestoreDialog` shows them as a line of
-text without a box: "Consensus board 2026: 1 missing. Only an admin can restore it." The same goes
-for the other places it leaves out for them (seasons, settings, players, season lists, invites,
-official charts, the draft's clock): the same sentence was false for those.
-**Could break.** An expert who is no admin now sees such lines often, as the shared data moves on
-from any file.
+**Change (signed).** `restorePlan` also names the kinds that differ and only an admin may restore
+(shared board, seasons, settings, players, season lists, invites, official charts, draft clock).
+`RestoreDialog` shows "The database holds everything in this file." only where that is true, and
+otherwise **one** sentence: "Only an admin can restore what else differs: shared board, players,
+settings." No counts, no boxes.
 **Green:** golive `restore` "does not claim the database holds everything"; "no admin is not offered
 it" stays green (no box).
 
