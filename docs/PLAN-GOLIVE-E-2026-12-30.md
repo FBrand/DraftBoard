@@ -34,15 +34,24 @@ An automatic check that finds the invite gone says so where the Retry button's a
 ## 10. Browser offline: "Saving…" without end
 
 **Cause.** A write offline neither succeeds nor fails, so it stays "on the way" for good.
-**Change.** A write on the way for 55 s (within the 60 s accepted) turns the bar into
-"N unsaved — waiting for the database" with "Save to a file". No "Try again": it is already sent, and
-the button would do nothing. It goes back by itself when the write lands.
+**Change.** A write on the way for 55 s (within the 60 s accepted) turns the bar into this, with
+"Save to a file":
+> The database isn't answering. 2 changes are not saved yet; they are sent as soon as it does.
+
+(one: "1 change is not saved yet; it is sent as soon as it does.") No "Try again": it is already
+sent, and the button would do nothing. It goes back by itself when the write lands. The "retrying"
+state means the same to a person: the same sentence instead of "N unsaved — retrying", and it keeps
+its "Try again". A used-up daily allowance is no silent database: there the bar says the advice it
+has for that ("The database's daily allowance is used up…").
+The new words hold no "unsaved": tests that look for it in the bar (golive `header` G6, G6b,
+`draft`) change.
 `repository.js` (**one** timer, for the oldest still on the way; when it fires it announces and is set
 for the next: an import sends hundreds at once), `SyncStatus.jsx`. With item 5 the file holds these writes.
 **Green:** golive `header` G6.
 
-**Help (signed condition 2).** `USER_GUIDE.md`, "If saving fails", one new row and no other change:
-"**unsaved — waiting for the database** | Nothing, or press **Save to a file**".
+**Help (signed condition 2).** `USER_GUIDE.md`, "If saving fails", one row changes and no other:
+the row "unsaved — retrying" becomes "**The database isn't answering** | Nothing. The changes are sent
+when it does. **Save to a file** keeps a copy".
 
 **Not solved.** After access is confirmed by itself the page still says something could not be
 loaded, and the draft stays locked until Reload, as after Retry today.
