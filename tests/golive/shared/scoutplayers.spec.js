@@ -129,9 +129,21 @@ test.describe('S10 fold a duplicate', () => {
     }
     const offer = (page, name) => card(page).locator('.scouting-base-edit .ap-link', { hasText: name });
 
-    for (const drafted of [false, true]) {
-        test(`${drafted ? 'bad' : 'happy'}: after confirming, two ${drafted ? 'drafted' : 'undrafted'} records become one`, async ({ browser }) => {
-            if (!drafted) await undrafted();
+    /* docs/PLAN-SAME-PICK: two records that each hold a pick are not folded; the name is off, with the reason. */
+    test('bad: two drafted records are not offered for folding, and both stay', async ({ browser }) => {
+        const it = await own(browser);
+        const { keep, other } = await merging(it);
+        await expect(offer(it.page, other).first()).toBeDisabled();
+        await expect(card(it.page).locator('.scouting-base-edit')).toContainText(/pick/i);
+        await again(it.page);
+        for (const name of [keep, other]) {
+            await search(it.page).fill(name);
+            await expect(rows(it.page)).toHaveCount(1);
+        }
+    });
+    for (const drafted of [false]) {
+        test(`happy: after confirming, two undrafted records become one`, async ({ browser }) => {
+            await undrafted();
             const it = await own(browser);
             const said = [];
             it.page.on('console', m => { if (m.type() === 'error') said.push(m.text().slice(0, 200)); });
