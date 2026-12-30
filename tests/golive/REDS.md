@@ -148,6 +148,7 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/header › G6b the list of what was not sent › bad: after 55 seconds of waiting it is called unsaved, and "Try again" is not offered
 
 ## 21. "Saving…" forever, no "unsaved" without a connection (2)
+Planned wording (plan E, not built, may still change): "The database isn't answering. 2 changes are not saved yet; they are sent as soon as it does." The tests that look for "unsaved" (header G6, G6b, the draft one) change when it is built.
 - shared/header › G6 the connection gone › bad: within a minute the change is called unsaved and a file is offered
 - shared/restore › M12 what a restore must not do › bad: the connection goes in the middle, what is not written is named, the same file finishes
 
@@ -167,7 +168,17 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/chartselector › F1 roster › F1 bad: without a connection another's chart is not shown as empty
 - shared/chartselector › F1 fa › F1 bad: without a connection another's chart is not shown as empty
 
-## 27. Non-admin restore window claims the database holds everything (2)
+## 27. A viewer's own change hides later changes to the same record (8)
+- shared/viewerhides › D1 bad: a player the viewer corrected
+- shared/viewerhides › D4 bad: a pick undone
+- shared/viewerhides › D3 bad: a team traded
+- shared/viewerhides › S8 bad: a player the viewer corrected
+- shared/viewerhides › S9 bad: a player the viewer gave
+- csv/viewerhides › S8 bad: new name
+- csv/viewerhides › S8 bad: new team
+- csv/viewerhides › S9 bad: matrix then new name
+
+## 28. Non-admin restore window claims the database holds everything (2)
 - shared/restore › M12d admin restores published data › bad: somebody who is no admin is not offered it
 - shared/restore › M12d admin restores published data › bad: it does not claim the database holds everything while an entry is gone
 
