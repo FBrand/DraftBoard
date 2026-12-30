@@ -51,9 +51,6 @@ for the next: an import sends hundreds at once), `SyncStatus.jsx`. With item 5 t
 the row "unsaved — retrying" becomes "**DB connection lost** | Nothing. The changes are sent when it
 returns. **Save to a file** keeps a copy".
 
-**Not solved.** After access is confirmed by itself the page still says something could not be
-loaded, and the draft stays locked until Reload, as after Retry today.
-
 **Could break.** A slow but working write over 55 s says the connection is lost until it lands. Rules and SPEC
 unchanged.
 
@@ -71,8 +68,6 @@ too, so `syncState` reports their number while saving. With a connection that la
 second.
 
 ## Added 31 Dec: the user's "E1 needs fixing" (not yet signed)
-
-This replaces "Not solved".
 
 **E1. After access is confirmed the draft stays locked until Reload.** When access is confirmed, by the
 automatic check or by the Retry button, **and something could not be loaded** (`hasUnread()`), the
