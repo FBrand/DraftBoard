@@ -26,7 +26,7 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/cardboxes › S9 bad: on Free Agency, Team typed by somebody else, then click out of that box in the open card, is not stored over
 - shared/scouting › S5 round and tier › bad: after a reload the open card shows the stored round, and leaving its boxes changes nothing
 
-## 2. Drop lands on the overlapping spot, not under the pointer (30)
+## 2. Drop lands on the overlapping spot, not under the pointer (32)
 - shared/chartdrag › Roster: drag and drop › F3g happy: back out of Injury Reserve, kept after a reload, nobody lost
 - shared/chartdrag › Roster: drag and drop › F3h happy: back out of the Cut Panel, kept after a reload, nobody lost
 - shared/chartdrag › Roster: drag and drop › F3i happy: from the middle of a row to the Cut Panel and back into the gap
@@ -57,6 +57,8 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/dropaim › Free Agency: the spot under the pointer › bad: onto the empty spot at the end of a row, held by its middle
 - shared/dropaim › Free Agency: the spot under the pointer › bad: back into the gap between two players, held near its left edge
 - shared/dropaim › Free Agency: the spot under the pointer › bad: into the empty first spot of a row, held near its left edge
+- phone/charts › Roster by finger › F3h happy: and back out of it into the empty first spot, nobody lost
+- phone/charts › Free Agency by finger › F3h happy: and back out of it into the empty first spot, nobody lost
 
 ## 3. Reserve spots cannot be reached or hit at common widths (3)
 - shared/chartwidth › F3 bad: at 1280x720 every reserve spot of the Roster can be reached and takes the drop aimed at it
@@ -178,11 +180,15 @@ Planned wording (plan E, not built, may still change): "The database isn't answe
 - csv/viewerhides › S8 bad: new team
 - csv/viewerhides › S9 bad: matrix then new name
 
-## 28. Add Players takes a wrong file (web page, {"a":1}) as a player, "All clear" (2)
+## 28. On a phone no finger position puts a player into an empty spot that has a filled one after it (2)
+- phone/charts › Roster by finger › F3b happy: a finger moves the second player into the empty spot before them
+- phone/charts › Free Agency by finger › F3b happy: a finger moves the second player into the empty spot before them
+
+## 29. Add Players takes a wrong file (web page, {"a":1}) as a player, "All clear" (2)
 - shared/entry › S13 bad: a file that is not a list adds nobody and says so
 - shared/entry › S13 bad: a web page adds nobody and says so
 
-## 29. Non-admin restore window claims the database holds everything (2)
+## 30. Non-admin restore window claims the database holds everything (2)
 - shared/restore › M12d admin restores published data › bad: somebody who is no admin is not offered it
 - shared/restore › M12d admin restores published data › bad: it does not claim the database holds everything while an entry is gone
 
