@@ -262,7 +262,6 @@ test.describe('G6 the connection gone', () => {
     test('bad: within a minute the change is called unsaved and a file is offered', async ({ browser }) => {
         const { page } = await open(browser, { view: 'scouting', email: ME });
         await openHim(page);
-        await page.route(DB, route => route.abort());
         await page.context().setOffline(true);
         const field = await openRemarks(page);
         await field.fill('Waiting remark');

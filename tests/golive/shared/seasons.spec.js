@@ -266,6 +266,44 @@ test.describe('M9, M10 what is carried over and what goes', () => {
         await expect.poll(async () => Object.keys(await rows('rosterState', sid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
         expect(inSlots(await rows('rosterState', sid))).toEqual([]);
     });
+    /* SPEC §5: "your roster and free agency for the season you leave are wiped". */
+    async function ownCharts(browser) {
+        const a = await expert(browser);
+        const old = await sidOf(2026);
+        await tab(a.page, 'Roster').click();
+        await addSpot(a.page);
+        await expect.poll(async () => inSlots(await rows('rosterState', old, a.uid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+        return { ...a, old, mine: await rows('rosterState', old, a.uid) };
+    }
+    const count = async (stage, sid, who) => Object.keys(await rows(stage, sid, who)).length;
+
+    test('happy: my own roster is carried into my own free agency, my new roster empty', async ({ browser }) => {
+        const { page, uid, mine } = await ownCharts(browser);
+        await rollInto(page, ME, 2031);
+        const sid = await sidOf(2031);
+        await expect.poll(async () => inSlots(await rows('fa_state_v1', sid, uid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(inSlots(await rows('fa_state_v1', sid, uid))).toEqual(inSlots(mine));
+        expect(labels(await rows('rosterState', sid, uid))).toEqual(labels(mine));
+        expect(inSlots(await rows('rosterState', sid, uid))).toEqual([]);
+    });
+    test('bad: rolled back with another expert still there, only my own charts go', async ({ browser }) => {
+        const a = await ownCharts(browser);
+        await rollInto(a.page, ME, 2031);
+        const b = await open(browser, { email: OTHER });
+        await openSeasons(b.page);
+        await reloads(b.page, OTHER, () => b.page.getByRole('button', { name: 'Work in 2031' }).click());
+        const sid = await sidOf(2031);
+        for (const who of [a.uid, b.uid, 'official']) {
+            await expect.poll(() => count('rosterState', sid, who), { timeout: 30_000 }).toBeGreaterThan(0);
+        }
+        const theirs = [await rows('rosterState', sid, b.uid), await rows('rosterState', sid)];
+        await openSeasons(a.page);
+        await rollBack(a.page).click();
+        await reloads(a.page, ME, () => leave(a.page).click());
+        await expect.poll(() => count('rosterState', sid, a.uid), { timeout: 30_000 }).toBe(0);
+        expect(await count('fa_state_v1', sid, a.uid)).toBe(0);
+        expect([await rows('rosterState', sid, b.uid), await rows('rosterState', sid)]).toEqual(theirs);
+    });
 });
 
 /* SPEC §5: a board freezes when its owner leaves its season; the season looked at is read-only. */
@@ -295,37 +333,54 @@ test.describe('M7 the season looked at cannot be changed', () => {
             expect(await rows(stage === 'roster' ? 'rosterState' : 'fa_state_v1', sid, uid)).toEqual({});
         });
     }
-    /* The control for the next one: the same drag does move a row on a board one may edit. */
-    test('happy: on a board of one\x27s own the drag moves the row', async ({ browser }) => {
+    /* A board of one\x27s own, edited in 2026 and then left behind: only the season can be what holds it. */
+    test('bad: a board of one\x27s own takes no drag, tag or round once its season is left', async ({ browser }) => {
         await setup();
-        const { page } = await open(browser, { view: 'scouting', email: ME });
+        const { page, uid } = await open(browser, { view: 'scouting', email: ME });
         await expect(page.locator('.sg-row').first()).toBeVisible({ timeout: 45_000 });
         await more(page, 'Copy this board');
         await page.getByLabel('Board Name').fill('Work');
         await page.getByRole('button', { name: 'Create Board', exact: true }).click();
         await expect(page.locator('.new-board')).toHaveCount(0, { timeout: 30_000 });
         const ranked = page.locator('.scouting-rank-row');
-        await expect(ranked.nth(4)).toBeVisible({ timeout: 45_000 });
-        await page.waitForTimeout(6000);
         const order = () => page.locator('.scouting-rank-card .player-name').allInnerTexts();
-        const shown = await order();
+        const tags = page.locator('button.scouting-tag-btn');
+        const round = page.locator('.scouting-group-field input');
+        const settled = async () => {
+            await expect(ranked.nth(4)).toBeVisible({ timeout: 45_000 });
+            await page.waitForTimeout(6000);
+            return order();
+        };
+        // The control: in its own season the same board takes all three.
+        const first = await settled();
         await dragTo(page, ranked.first(), ranked.nth(3));
-        await expect.poll(async () => JSON.stringify(await order())).not.toBe(JSON.stringify(shown));
-    });
-    test('bad: a board takes no tag or new rank, and nothing is written', async ({ browser }) => {
-        const { page, sid } = await looking(browser);
-        const before = await stored(sid);
+        await expect.poll(async () => JSON.stringify(await order())).not.toBe(JSON.stringify(first));
+        await page.locator('.scouting-rank-card').first().click();
+        await expect(tags.first()).toBeVisible();
+        await expect(round.first()).toBeVisible();
+
+        await rollInto(page, ME, 2031);
+        await page.waitForTimeout(3000);
+        await openSeasons(page);
+        await reloads(page, ME, () => row(page, 2026).locator('.season-open').click());
+        await expect(banner(page)).toContainText('2026 is here to look at', { timeout: 30_000 });
         await tab(page, 'Scouting').click();
-        const ranked = page.locator('.scouting-rank-row');
-        await expect(ranked.nth(4)).toBeVisible({ timeout: 45_000 });
-        const order = () => page.locator('.scouting-rank-card .player-name').allInnerTexts();
-        // The ranking arrives after the first rows: wait for it to stop moving.
-        await page.waitForTimeout(6000);
-        const shown = await order();
+        await expect(page.getByRole('group', { name: 'Board', exact: true }).getByRole('button', { name: /^Work/ })).toBeVisible();
+        const sid = await sidOf(2026);
+        const stored = async () => JSON.stringify(await Promise.all(Object.entries(await collection('boards'))
+            .filter(([, b]) => b.s === sid && b.o === uid).map(async ([id]) => [id, await collection(`boards/${id}/entries`)])));
+        const before = await stored();
+        const shown = await settled();
         await dragTo(page, ranked.first(), ranked.nth(3));
+        // The address still names the player opened before: a click on an open one closes him.
+        const panel = page.locator('.side-panel.right-panel');
+        if (!await panel.count()) await page.locator('.scouting-rank-card').first().click();
+        await expect(panel).toBeVisible();
+        await expect(tags).toHaveCount(0);
+        await expect(round).toHaveCount(0);
         await page.waitForTimeout(3000);
         expect(await order()).toEqual(shown);
-        expect(await stored(sid)).toBe(before);
+        expect(await stored()).toBe(before);
     });
 });
 

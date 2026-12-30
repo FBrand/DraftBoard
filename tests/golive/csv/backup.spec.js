@@ -203,3 +203,36 @@ test.describe('M12a import own work', () => {
         });
     }
 });
+
+test.describe('M12b a stranger\x27s file', () => {
+    /** Somebody else's browser: two picks, saved to a file. */
+    async function theirFile(browser) {
+        const context = await browser.newContext();
+        const other = await context.newPage();
+        await drafted(other, 2);
+        const picks = await taken(other);
+        const file = await saved(other);
+        await context.close();
+        return { file, picks };
+    }
+    test('happy: asked first, then theirs is what is held', async ({ page, browser }) => {
+        const theirs = await theirFile(browser);
+        await drafted(page, 1);
+        const mine = await taken(page);
+        await importing(page, theirs.file);
+        await expect(confirm(page)).toContainText('replaces your current draft');
+        expect(await taken(page)).toEqual(mine);
+        await replace(page).click();
+        await loaded(page);
+        await expect.poll(() => taken(page), { timeout: 30_000 }).toEqual(theirs.picks);
+    });
+    test('bad: cancelled, my own work is all still there', async ({ page, browser }) => {
+        const theirs = await theirFile(browser);
+        await drafted(page, 1);
+        const mine = await taken(page);
+        await importing(page, theirs.file);
+        await confirm(page).getByRole('button', { name: 'Cancel' }).click();
+        await reload(page);
+        expect(await taken(page)).toEqual(mine);
+    });
+});

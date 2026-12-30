@@ -157,6 +157,21 @@ A red test is a finding about the app.
 | F10 maintain/release official | E A | S | D | S§6 | moves | two at once | non-admin release other's |
 | F11 reset FA / Roster | E V | S C | D | official untouched PR | reset | cancel | offline; old season |
 
+## Drag and drop on the depth charts: states covered
+| file | states |
+|---|---|
+| shared/chartdrag.spec.js | each destination, occupied spot, outside, click, offline, second tab, old season, rows, undo, middle of a row out and back (F3i) |
+| shared/chartmatrix.spec.js | every kind of start onto every kind of target, empty and taken; random drags and undos, seeds 1 to 3, with and without the known drop faults |
+| shared/dropaim.spec.js | pointer on a gap, on the empty first spot, on the end of a row; card held by its middle and near its left edge |
+| shared/signing.spec.js | F2a to F2d: placed once, blank, no matching row, twice, closed |
+
+Red while these faults stand: a drop goes to where the card overlaps most, not to the pointer (dropaim, the
+unrestricted matrix runs, F3g, F3h, F3i on the way back); Undo takes back another tab's change (F5); a player
+signed a second time stands twice (signing). Not checked against a broken app yet. Not covered: touch, CSV build,
+signed-out viewer, Draft board and Scouting drags.
+
+The Roster closing gaps in practice squad and reserve is taken from tidy(); SPEC says nothing about it.
+
 ## Missing rows the Reviewer added
 | id action | role | B | dev | expected, source | happy | bad 1 | bad 2 |
 |---|---|---|---|---|---|---|---|

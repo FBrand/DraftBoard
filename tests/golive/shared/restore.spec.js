@@ -1,7 +1,7 @@
 /** Backup import on the shared build: rows M12b, M12d and M13d. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { collection, doc, put, remove } from '../../shared/emulator.mjs';
-import { test, expect, open, loaded } from '../../shared/harness';
+import { test, expect, open, loaded, openSeasons, reloads } from '../../shared/harness';
 import { downloadBackup, importBackup, more } from '../../support/header';
 
 const BOSS = 'boss@example.com';
@@ -100,17 +100,18 @@ test.describe('M12b a stranger\x27s file', () => {
         await remove('boards/b_theirs');
         const it = await open(browser, { email: ME });
         await offered(it.page, file);
-        return it;
+        return { ...it, file };
     }
     test('happy: it is read and listed before anything is written', async ({ browser }) => {
         const { page } = await theirs(browser);
         await expect(list(page)).toContainText('Never restored');
         expect(await doc('boards/b_theirs') ?? null).toBeNull();
     });
-    test('bad: their private board cannot be brought in under another name', async ({ browser }) => {
-        const { page } = await theirs(browser);
-        const line = list(page).getByRole('checkbox', { name: /Theirs/ });
-        for (const box of await line.all()) await expect(box).toBeDisabled();
+    /* The window: "Never restored: other people's private boards". */
+    test('bad: their private board is in the file, and is neither offered nor written', async ({ browser }) => {
+        const { page, file } = await theirs(browser);
+        expect(readFileSync(file, 'utf8')).toContain('b_theirs');
+        await expect(list(page).getByRole('checkbox', { name: /Theirs/ })).toHaveCount(0);
         if (await restore(page).isEnabled()) {
             await restore(page).click();
             await expect(said(page)).toBeVisible({ timeout: 90_000 });
@@ -235,4 +236,79 @@ test.describe('M12a an expert restores their own work', () => {
             expect(await doc(`${path}/${one}`) ?? null).toBeNull();
         });
     }
+});
+
+test.describe('M12 what a restore must not do', () => {
+    test('bad: the connection goes in the middle, what is not written is named, the same file finishes', async ({ browser }) => {
+        const { page } = await signedIn(browser, BOSS);
+        const file = await exported(page);
+        const entry = await sharedEntry();
+        const [id, player] = Object.entries(await collection('players')).find(([, p]) => p.n === 'Fernando Mendoza');
+        await remove(entry.path);
+        await remove(`players/${id}`);
+        await page.reload();
+        await loaded(page, BOSS);
+        await offered(page, file);
+        // The first write goes through, nothing after it.
+        let writes = 0;
+        await page.route(/(Write|commit)/i, route => ((writes += 1) > 1 ? route.abort() : route.continue()));
+        await restore(page).click();
+        await expect(said(page)).toContainText(/Not restored|No answer for/, { timeout: 180_000 });
+        await page.unroute(/(Write|commit)/i);
+        await page.reload();
+        await loaded(page, BOSS);
+        await offered(page, file);
+        if (await restore(page).isEnabled()) {
+            await restore(page).click();
+            await expect(said(page)).toContainText('Restored:', { timeout: 90_000 });
+        }
+        await expect.poll(async () => (await doc(`players/${id}`))?.n).toBe(player.n);
+        await expect.poll(async () => (await doc(entry.path))?.r).toBe(entry.was.r);
+    });
+
+    /* SPEC §6: removing somebody is deliberate; an old file must not undo it unasked. */
+    test('bad: a removed expert is not brought back with the rest', async ({ browser }) => {
+        const email = 'gone@example.com';
+        await put(`email2author/${email}`, { invitedBy: BOSS, invitedAt: new Date().toISOString() });
+        await put(`admins/${email}`, { addedBy: BOSS });
+        const { page } = await signedIn(browser, BOSS);
+        const file = await exported(page);
+        const entry = await sharedEntry();
+        await remove(`email2author/${email}`);
+        await remove(`admins/${email}`);
+        await remove(entry.path);
+        await page.reload();
+        await loaded(page, BOSS);
+        await offered(page, file);
+        await expect(list(page).getByRole('checkbox', { name: `Invite ${email}` })).not.toBeChecked();
+        await expect(list(page).getByRole('checkbox', { name: `Admin rights of ${email}` })).not.toBeChecked();
+        await restore(page).click();
+        await expect(said(page)).toContainText('Restored:', { timeout: 90_000 });
+        await expect.poll(async () => !!await doc(entry.path)).toBe(true);
+        expect(await doc(`email2author/${email}`) ?? null).toBeNull();
+        expect(await doc(`admins/${email}`) ?? null).toBeNull();
+    });
+
+    test('bad: what belongs to a season one has left says "open 2026 first" and is not written', async ({ browser }) => {
+        const { page } = await signedIn(browser, BOSS);
+        const file = await exported(page);
+        const entry = await sharedEntry();
+        await openSeasons(page);
+        await page.locator('#season-year').fill('2031');
+        await reloads(page, BOSS, () => page.getByRole('button', { name: /Roll over/i }).click());
+        await page.waitForTimeout(3000);
+        await remove(entry.path);
+        await page.reload();
+        await loaded(page, BOSS);
+        await offered(page, file);
+        await expect(list(page)).toContainText('open 2026 first');
+        for (const box of await list(page).locator('label', { hasText: 'open 2026 first' }).locator('input').all()) {
+            await expect(box).toBeDisabled();
+        }
+        if (await restore(page).isEnabled()) {
+            await restore(page).click();
+            await expect(said(page)).toBeVisible({ timeout: 90_000 });
+        }
+        expect(await doc(entry.path) ?? null).toBeNull();
+    });
 });
