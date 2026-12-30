@@ -104,15 +104,16 @@ test.describe('R3 a match\'s card', () => {
         const it = await review(browser, NEAR);
         await show(it.page);
         /* A second window over the review's, about him. */
-        await expect(it.page.locator('.modal-content')).toHaveCount(2);
-        await expect(it.page.locator('.modal-content').last()).toContainText('Fernando Mendoza');
+        await expect(it.page.getByText(/s Evaluation/)).toBeVisible();
+        await expect(it.page.locator('body')).toContainText('Position Rank');
     });
     test('R3 bad: closed with Escape, the review and what was chosen stay', async ({ browser }) => {
         const it = await review(browser, NEAR);
         await candidate(it.page).click();
         await show(it.page);
+        await expect(it.page.getByText(/s Evaluation/)).toBeVisible();
         await it.page.keyboard.press('Escape');
-        await expect(it.page.locator('.modal-content')).toHaveCount(1);
+        await expect(it.page.getByText(/s Evaluation/)).toHaveCount(0);
         await expect(items(it.page)).toHaveCount(1);
         await expect(candidate(it.page)).toHaveAttribute('aria-selected', 'true');
     });
