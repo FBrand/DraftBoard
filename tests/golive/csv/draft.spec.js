@@ -1,0 +1,414 @@
+/** Draft on the CSV build: a visitor on a private draft. Rows D1 to D7, D9 to D12. */
+import { readFileSync } from 'node:fs';
+import { test, expect } from '@playwright/test';
+import { example, serve, open, loaded } from '../../csv/helpers';
+import { dragTo } from '../../fast/helpers';
+import { inStore } from '../../support/kept';
+import { ownPicks } from '../../support/ownDraft';
+import { more, moreItem, openMore, ownBoard, pickBoard } from '../../support/header';
+
+const headline = page => page.locator('.pick-info:visible').first();
+const available = page => page.locator('.left-panel .player-card:not(.drafted)');
+const nameOf = async card => (await card.locator('.player-name').first().innerText()).trim();
+const undo = page => page.getByRole('button', { name: 'Undo', exact: true });
+const taken = async page => (await ownPicks(page)).filter(p => p.pickNumber !== 'UDFA')
+    .sort((a, b) => a.pickNumber - b.pickNumber).map(p => `${p.pickNumber} ${p.name}`);
+const stored = (page, list) => expect.poll(() => taken(page), { timeout: 30_000 }).toEqual(list);
+const reload = async page => { await page.reload(); await loaded(page); };
+const file = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+
+/** The folder without its picks: a draft before its first one. */
+async function fresh(page) {
+    const files = example();
+    delete files['2026/picks.csv'];
+    await serve(page, files);
+    await open(page, 'draft');
+    await expect(headline(page)).toContainText('#1');
+}
+async function alone(page) {
+    await fresh(page);
+    await more(page, 'Run private Draft');
+    await expect(page.locator('.lead-control')).toHaveText('Your own draft');
+}
+async function picks(page, n) {
+    const names = [];
+    for (let i = 1; i <= n; i++) {
+        names.push(await nameOf(available(page).nth(1)));
+        await available(page).nth(1).click();
+        await expect(headline(page)).toContainText(`#${i + 1}`);
+    }
+    await stored(page, names.map((name, i) => `${i + 1} ${name}`));
+    return names;
+}
+
+test.describe('D1 pick from the list', () => {
+    test('happy: the pick is kept in this browser, after a reload too', async ({ page }) => {
+        await alone(page);
+        await picks(page, 1);
+        await reload(page);
+        await expect(headline(page)).toContainText('#2');
+    });
+    test('bad: before "Run private Draft" a click takes nobody and says why', async ({ page }) => {
+        await fresh(page);
+        await available(page).nth(1).click();
+        await expect(page.getByRole('status')).toContainText('You are following the official draft');
+        await expect(headline(page)).toContainText('#1');
+        expect(await taken(page)).toEqual([]);
+    });
+    test('bad: a double click takes one player', async ({ page }) => {
+        await alone(page);
+        const name = await nameOf(available(page).nth(1));
+        await available(page).nth(1).dblclick();
+        await page.waitForTimeout(2000);
+        await stored(page, [`1 ${name}`]);
+    });
+});
+
+const unranked = async (page, name) => {
+    await page.getByRole('button', { name: '+ Draft Unranked Player' }).click();
+    await page.getByLabel('Player Name', { exact: true }).fill(name);
+    await page.getByLabel('Position', { exact: true }).fill('QB');
+};
+const submit = page => page.locator('.modal-content').getByRole('button', { name: 'Draft', exact: true });
+
+test.describe('D2 draft an unranked player', () => {
+    test('happy: somebody new gets the pick', async ({ page }) => {
+        await alone(page);
+        await unranked(page, 'Golive Unknown');
+        await submit(page).click();
+        await stored(page, ['1 Golive Unknown']);
+        await reload(page);
+        await expect(headline(page)).toContainText('#2');
+    });
+    test('bad: without a name nothing can be drafted', async ({ page }) => {
+        await alone(page);
+        await unranked(page, '   ');
+        await expect(submit(page)).toBeDisabled();
+        await page.locator('.modal-content').getByRole('button', { name: 'Cancel' }).click();
+        expect(await taken(page)).toEqual([]);
+    });
+    test('bad: somebody already picked is not taken twice', async ({ page }) => {
+        await alone(page);
+        const [name] = await picks(page, 1);
+        await unranked(page, name);
+        await expect(submit(page)).toBeDisabled();
+        await page.getByRole('option', { name: new RegExp(name) }).first().click();
+        await submit(page).click();
+        await page.waitForTimeout(2000);
+        expect(await taken(page)).toEqual([`1 ${name}`]);
+    });
+});
+
+const swap = async (page, name) => {
+    await page.getByRole('button', { name: 'Swap the player at pick 1', exact: true }).click();
+    await page.getByLabel('Player Name', { exact: true }).fill(name);
+    await page.getByLabel('Position', { exact: true }).fill('QB');
+};
+const swapButton = page => page.getByRole('button', { name: 'Swap', exact: true });
+
+test.describe('D3 swap a pick', () => {
+    test('happy: the number stays, the player changes', async ({ page }) => {
+        await alone(page);
+        const [, second] = await picks(page, 2);
+        await swap(page, 'Golive Swapped');
+        await swapButton(page).click();
+        await stored(page, ['1 Golive Swapped', `2 ${second}`]);
+        await reload(page);
+        await expect(headline(page)).toContainText('#3');
+    });
+    test('bad: cancel changes nothing', async ({ page }) => {
+        await alone(page);
+        const [first] = await picks(page, 1);
+        await swap(page, 'Golive Swapped');
+        await page.locator('.modal-content').getByRole('button', { name: 'Cancel' }).click();
+        await page.waitForTimeout(2000);
+        expect(await taken(page)).toEqual([`1 ${first}`]);
+    });
+    test('bad: a player who already has a pick cannot be swapped in', async ({ page }) => {
+        await alone(page);
+        const [first, second] = await picks(page, 2);
+        await swap(page, second);
+        await page.getByRole('option', { name: new RegExp(second) }).first().click();
+        await expect(page.getByText('He already has a pick.')).toBeVisible();
+        await expect(swapButton(page)).toBeDisabled();
+        expect(await taken(page)).toEqual([`1 ${first}`, `2 ${second}`]);
+    });
+});
+
+test.describe('D4 undo', () => {
+    test('happy: the latest pick comes back and stays back', async ({ page }) => {
+        await alone(page);
+        const [first] = await picks(page, 3);
+        await undo(page).click();
+        await undo(page).click();
+        await stored(page, [`1 ${first}`]);
+        await reload(page);
+        await expect(headline(page)).toContainText('#2');
+    });
+    test('bad: with nothing to take back it does nothing', async ({ page }) => {
+        await alone(page);
+        await undo(page).click();
+        await page.waitForTimeout(2000);
+        await expect(headline(page)).toContainText('#1');
+        expect(await taken(page)).toEqual([]);
+    });
+    test('bad: while following, undo is off', async ({ page }) => {
+        await fresh(page);
+        await expect(undo(page)).toBeDisabled();
+    });
+});
+
+const ours = page => page.locator('.our-picks-tracker .pick-pill');
+const ourStored = page => inStore(page, () => JSON.parse(localStorage.getItem('own_draft_s_2026') ?? '{}').ourPicksLeft ?? null);
+const updatePicks = async (page, text) => {
+    await more(page, 'Update Our Picks');
+    await page.locator('.modal-content textarea').fill(text);
+};
+
+test.describe('D5 update our picks', () => {
+    test('happy: the list is shown and kept', async ({ page }) => {
+        await alone(page);
+        await updatePicks(page, '4, 40');
+        await page.getByRole('button', { name: 'Save Changes' }).click();
+        await expect(ours(page)).toHaveText(['#4', '#40']);
+        await reload(page);
+        await expect(ours(page)).toHaveText(['#4', '#40']);
+    });
+    test('bad: cancel keeps the old list', async ({ page }) => {
+        await alone(page);
+        const before = await ours(page).allInnerTexts();
+        await updatePicks(page, '4, 40');
+        await page.locator('.modal-content').getByRole('button', { name: 'Cancel' }).click();
+        await expect(ours(page)).toHaveText(before);
+    });
+    /* sessionSerializer.js: "A pick is 1 or more". */
+    test('bad: only pick numbers that can exist are kept, each once', async ({ page }) => {
+        await alone(page);
+        await updatePicks(page, 'abc, 0, -3, 12, 12, 9999');
+        await page.getByRole('button', { name: 'Save Changes' }).click();
+        await expect.poll(() => ourStored(page)).not.toBe(null);
+        expect(await ourStored(page)).toEqual([12]);
+    });
+});
+
+const exportPicks = async page => {
+    const download = page.waitForEvent('download');
+    await more(page, 'Export Picks');
+    return readFileSync(await (await download).path(), 'utf8');
+};
+const load = async (page, text) => {
+    const chooser = page.waitForEvent('filechooser');
+    await more(page, 'Load Picks');
+    await (await chooser).setFiles(file('picks.csv', text));
+};
+const review = page => page.locator('.modal-content.add-prospects');
+
+test.describe('D6 export and load picks', () => {
+    test('happy: what was exported comes back after an undo', async ({ page }) => {
+        await alone(page);
+        const names = await picks(page, 2);
+        const saved = await exportPicks(page);
+        await undo(page).click();
+        await undo(page).click();
+        await stored(page, []);
+        await load(page, saved);
+        await review(page).getByRole('button', { name: 'Import', exact: true }).click();
+        await stored(page, names.map((n, i) => `${i + 1} ${n}`));
+    });
+    test('bad: a file that is not a picks file writes nothing by itself', async ({ page }) => {
+        await alone(page);
+        const [first] = await picks(page, 1);
+        await load(page, '<html><body>not a csv</body></html>');
+        await expect(review(page)).toContainText('Load these picks?');
+        await page.waitForTimeout(2000);
+        expect(await taken(page)).toEqual([`1 ${first}`]);
+    });
+    /* SPEC §4: "Collisions ... are flagged and block submission". */
+    test('bad: one player twice in the file blocks the import', async ({ page }) => {
+        await alone(page);
+        await load(page, ['name,position,overall,team', 'Fernando Mendoza,QB,1,LV', 'Fernando Mendoza,QB,2,NYJ'].join('\n'));
+        const lists = review(page).getByRole('listbox');
+        await expect(lists).toHaveCount(2);
+        // The man himself for the first line; the second says whose it already is.
+        await lists.nth(0).getByRole('option').nth(1).click();
+        await lists.nth(1).getByRole('option').nth(1).click();
+        await expect(review(page)).toContainText('same as #1');
+        await expect(review(page).getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+        expect(await taken(page)).toEqual([]);
+    });
+
+    test('bad: cancelling the review changes nothing', async ({ page }) => {
+        await alone(page);
+        const [first] = await picks(page, 2);
+        const saved = await exportPicks(page);
+        await undo(page).click();
+        await stored(page, [`1 ${first}`]);
+        await load(page, saved);
+        await review(page).getByRole('button', { name: 'Cancel' }).click();
+        await page.waitForTimeout(2000);
+        expect(await taken(page)).toEqual([`1 ${first}`]);
+    });
+});
+
+const boardSize = page => page.evaluate(() => {
+    document.body.classList.add('export-mode');
+    const el = document.querySelector('.center-board-container');
+    const size = { width: el.scrollWidth * 1.5, height: el.scrollHeight * 1.5 };
+    document.body.classList.remove('export-mode');
+    return size;
+});
+const image = async page => {
+    const download = page.waitForEvent('download', { timeout: 90_000 });
+    await more(page, 'Export Board Image');
+    const bytes = readFileSync(await (await download).path());
+    for (let i = 2; i < bytes.length;) {
+        const marker = bytes[i + 1];
+        if (marker >= 0xc0 && marker <= 0xc3) return { height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7) };
+        i += 2 + bytes.readUInt16BE(i + 2);
+    }
+    throw new Error('no frame in the JPEG');
+};
+
+test.describe('D7 export the board as an image', () => {
+    test('happy: the picture is the whole board', async ({ page }) => {
+        await alone(page);
+        const want = await boardSize(page);
+        const got = await image(page);
+        expect(Math.abs(got.width - want.width)).toBeLessThan(4);
+        expect(Math.abs(got.height - want.height)).toBeLessThan(4);
+    });
+    test('bad: a failed export says so, gives no file and leaves the page as it was', async ({ page }) => {
+        await alone(page);
+        const downloads = [];
+        page.on('download', d => downloads.push(d));
+        await page.route(/html2canvas/, route => route.abort());
+        await more(page, 'Export Board Image');
+        await expect(page.getByRole('status').filter({ hasText: 'Could not generate the board image' })).toBeVisible();
+        expect(downloads).toEqual([]);
+        await expect(page.locator('body')).not.toHaveClass(/export-mode/);
+    });
+    test('bad: scrolled down, the picture cuts nothing off', async ({ page }) => {
+        await alone(page);
+        await page.setViewportSize({ width: 800, height: 500 });
+        await page.locator('.board-row').last().scrollIntoViewIfNeeded();
+        const want = await boardSize(page);
+        const got = await image(page);
+        expect(got.width).toBeGreaterThan(want.width - 4);
+        expect(got.height).toBeGreaterThan(want.height - 4);
+    });
+});
+
+test.describe('D9 private draft', () => {
+    test('happy: run private, follow and run private again keeps the picks', async ({ page }) => {
+        await alone(page);
+        await picks(page, 1);
+        await more(page, 'Follow the official draft');
+        await expect(headline(page)).toContainText('#1');
+        await more(page, 'Run private Draft');
+        await expect(headline(page)).toContainText('#2');
+    });
+    test('happy: continuing the official draft replaces the private one', async ({ page }) => {
+        await alone(page);
+        await picks(page, 1);
+        await more(page, 'Follow the official draft');
+        await more(page, 'Continue official Draft as private');
+        await page.getByRole('button', { name: 'Continue', exact: true }).click();
+        await stored(page, []);
+        await reload(page);
+        await expect(headline(page)).toContainText('#1');
+    });
+    test('bad: cancelling "continue" keeps the private picks', async ({ page }) => {
+        await alone(page);
+        const [first] = await picks(page, 1);
+        await more(page, 'Follow the official draft');
+        await more(page, 'Continue official Draft as private');
+        await page.getByRole('button', { name: 'Cancel' }).click();
+        await stored(page, [`1 ${first}`]);
+    });
+});
+
+/** A visitor on a board of their own, on the draft screen. */
+async function ownBoardOnDraft(page) {
+    await open(page, 'scouting');
+    await ownBoard(page);
+    await page.locator('.view-tabbar button', { hasText: 'Draft Board' }).click();
+    await more(page, 'Run private Draft');
+    // A new board is the one on screen.
+    await expect(page.getByRole('group', { name: 'Board' })).toContainText('Mine');
+}
+/** What this browser holds of the board made here: the CSV build keeps own work apart. */
+const entries = page => inStore(page, () => {
+    const mine = JSON.parse(localStorage.getItem('db_own_csv_v1') ?? '{}').mine ?? {};
+    const [id] = Object.entries(mine.boards ?? {}).find(([, b]) => b.l === 'Mine');
+    return JSON.stringify(mine[`boards/${id}/entries`]);
+});
+/* A row that is on the screen as it is: a drag that has to scroll can land a row further. */
+const drag = page => dragTo(page, page.locator('.board-row .player-card').first(),
+    page.locator('.board-row').nth(1).locator('.slot-cell').first());
+
+test.describe('D10 edit the board on the draft screen', () => {
+    test('happy: a dragged card stays where it was put', async ({ page }) => {
+        await ownBoardOnDraft(page);
+        const before = await entries(page);
+        await more(page, /Edit Board/);
+        await page.getByRole('button', { name: /Full Board/ }).click();
+        const rows = page.locator('.board-row');
+        const name = await nameOf(rows.first().locator('.player-card').first());
+        const beside = await nameOf(rows.nth(1).locator('.player-card').first());
+        await expect(rows.nth(1).locator('.slot-cell').first()).toBeInViewport({ ratio: 0.9 });
+        await drag(page);
+        await expect.poll(() => entries(page)).not.toBe(before);
+        await reload(page);
+        await expect(rows.filter({ hasText: beside }).first()).toContainText(name);
+    });
+    test('bad: without "Edit Board" a drag moves nobody', async ({ page }) => {
+        await ownBoardOnDraft(page);
+        const before = await entries(page);
+        await page.getByRole('button', { name: /Full Board/ }).click();
+        await drag(page);
+        await page.waitForTimeout(2000);
+        expect(await entries(page)).toBe(before);
+    });
+    test('bad: a published board is not offered for editing', async ({ page }) => {
+        await alone(page);
+        await pickBoard(page, 'Dan');
+        await openMore(page);
+        await expect(moreItem(page, 'Export Picks')).toBeVisible();
+        await expect(moreItem(page, /Edit Board/)).toHaveCount(0);
+    });
+});
+
+test.describe('D11 full board', () => {
+    test('happy: it hides the panels, stays after a reload and comes back', async ({ page }) => {
+        await alone(page);
+        await page.getByRole('button', { name: /Full Board/ }).click();
+        await expect(page.locator('.left-panel')).toHaveCount(0);
+        await reload(page);
+        await expect(page.locator('.board-row').first()).toBeVisible();
+        await expect(page.locator('.left-panel')).toHaveCount(0);
+        await page.getByRole('button', { name: /Exit Full Board/ }).click();
+        await expect(page.locator('.left-panel')).toBeVisible();
+    });
+});
+
+test.describe('D12 reset the draft', () => {
+    test('happy: it says how many and clears them', async ({ page }) => {
+        await alone(page);
+        await picks(page, 2);
+        await more(page, 'Reset Draft');
+        await expect(page.locator('.reset-dialog')).toContainText(/clears 2 picks/);
+        await page.getByLabel('Back up first').uncheck();
+        await page.getByRole('button', { name: 'Reset', exact: true }).click();
+        await stored(page, []);
+        await reload(page);
+        await expect(headline(page)).toContainText('#1');
+    });
+    test('bad: cancel keeps every pick', async ({ page }) => {
+        await alone(page);
+        const [a, b] = await picks(page, 2);
+        await more(page, 'Reset Draft');
+        await page.locator('.reset-dialog').getByRole('button', { name: 'Cancel' }).click();
+        await page.waitForTimeout(2000);
+        expect(await taken(page)).toEqual([`1 ${a}`, `2 ${b}`]);
+    });
+});

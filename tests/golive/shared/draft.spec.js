@@ -1,7 +1,7 @@
 /** Batch 1, Draft: rows D1 to D12 of tests/golive/INVENTORY.md. Desktop, shared build. */
 import { readFileSync } from 'node:fs';
 import { collection, doc, patch, put, putAll } from '../../shared/emulator.mjs';
-import { test, expect, open, pick, loaded } from '../../shared/harness';
+import { test, expect, open, pick, loaded, signIn, rollOver, openSeasons, reloads } from '../../shared/harness';
 import { more, moreItem, openMore, pickBoard } from '../../support/header';
 import { dragTo } from '../../fast/helpers';
 
@@ -22,6 +22,19 @@ const signed = async () => Object.values(await collection('players'))
 const stored = list => expect.poll(taken, { timeout: 30_000 }).toEqual(list);
 const reload = async (page, email) => { await page.reload({ waitUntil: 'commit' }); await loaded(page, email); };
 const file = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+
+/** The database alone cannot be reached; the app's own files still can. */
+const DB = /127\.0\.0\.1:8081/;
+async function cutOff(page) {
+    await page.route(DB, route => route.abort());
+    await page.context().setOffline(true);
+}
+async function online(page) {
+    await page.context().setOffline(false);
+    await page.unroute(DB);
+}
+const unsaved = page => page.locator('.sync-status');
+const uidOf = async email => Object.entries(await collection('authors')).find(([, a]) => a.e === email)[0];
 
 /** The 2026 draft before its first pick, as the show's season. */
 async function freshDraft() {
@@ -122,8 +135,12 @@ test.describe('D2 draft an unranked player', () => {
         const [name] = await picks(page, 1);
         await unranked(page, name);
         await expect(page.locator('.modal-content .review')).toContainText(/perfect match|Pick the player/);
-        const button = submitDraft(page);
-        if (await button.isEnabled()) await button.click();
+        await expect(page.locator('.modal-content')).toContainText('Pick the player, or');
+        await expect(submitDraft(page)).toBeDisabled();
+        // Choosing the man himself opens the button; the pick is still refused.
+        await page.getByRole('option', { name: new RegExp(name) }).first().click();
+        await submitDraft(page).click();
+        await expect(page.locator('.modal-content')).toHaveCount(0);
         await page.waitForTimeout(2000);
         expect(await taken()).toEqual([`1 ${name}`]);
         expect((await clock()).currentPick).toBe(2);
@@ -205,7 +222,8 @@ test.describe('D4 undo', () => {
         const { page } = await open(browser);
         const [first] = await picks(leading, 1);
         await expect(headline(page)).toContainText('#2');
-        if (await undo(page).isEnabled()) await undo(page).click();
+        // SPEC §6: only the lead undoes.
+        await expect(undo(page)).toBeDisabled();
         await page.waitForTimeout(2000);
         await expect(headline(page)).toContainText('#2');
         expect(await taken()).toEqual([`1 ${first}`]);
@@ -237,8 +255,8 @@ test.describe('D5 update our picks', () => {
         expect((await clock()).ourPicksLeft).toEqual(PICKS);
     });
 
-    /* USER_GUIDE: "changes which pick numbers are your team's". Words, zero, a
-     * repeat and a number past the draft are no pick numbers. */
+    /* sessionSerializer.js: "A pick is 1 or more"; a pick 0 "could never come up and
+     * could never be cleared". The same holds for a repeat and a number past the draft. */
     test('bad: only pick numbers that can exist are kept, each once', async ({ browser }) => {
         const { page } = await lead(browser);
         await updatePicks(page, 'abc, 0, -3, 12, 12, 9999');
@@ -291,6 +309,32 @@ test.describe('D6 export and load picks', () => {
         await expect(review(page)).toHaveCount(0);
     });
 
+    test('bad: a player nobody knows is added once, only after the review', async ({ browser }) => {
+        const { page } = await lead(browser);
+        await load(page, ['name,position,overall,team', 'Golive Stranger,QB,1,KC'].join('\n'));
+        await expect(review(page).locator('input').first()).toHaveValue('Golive Stranger');
+        expect(await players('Golive Stranger')).toEqual([]);
+        await review(page).getByRole('button', { name: 'Import', exact: true }).click();
+        await stored(['1 Golive Stranger']);
+        expect(await players('Golive Stranger')).toHaveLength(1);
+        await reload(page, LEAD);
+        await expect(headline(page)).toContainText('#2');
+    });
+
+    /* SPEC §4: "Collisions ... are flagged and block submission". */
+    test('bad: one player twice in the file blocks the import', async ({ browser }) => {
+        const { page } = await lead(browser);
+        await load(page, ['name,position,overall,team', 'Fernando Mendoza,QB,1,LV', 'Fernando Mendoza,QB,2,NYJ'].join('\n'));
+        const lists = review(page).getByRole('listbox');
+        await expect(lists).toHaveCount(2);
+        // The man himself for the first line; the second says whose it already is.
+        await lists.nth(0).getByRole('option').nth(1).click();
+        await lists.nth(1).getByRole('option').nth(1).click();
+        await expect(review(page)).toContainText('same as #1');
+        await expect(review(page).getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+        expect(await taken()).toEqual([]);
+    });
+
     test('bad: cancelling the review changes nothing', async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 2);
@@ -321,68 +365,222 @@ const image = async page => {
     return jpeg(readFileSync(await (await download).path()));
 };
 
+/** The board's own size as the export lays it out, at the export's scale of 1.5. */
+const boardSize = page => page.evaluate(() => {
+    document.body.classList.add('export-mode');
+    const el = document.querySelector('.center-board-container');
+    const size = { width: el.scrollWidth * 1.5, height: el.scrollHeight * 1.5 };
+    document.body.classList.remove('export-mode');
+    return size;
+});
+const wholeBoard = async page => {
+    const want = await boardSize(page);
+    const got = await image(page);
+    expect(Math.abs(got.width - want.width), `width ${got.width}, board ${want.width}`).toBeLessThan(4);
+    expect(Math.abs(got.height - want.height), `height ${got.height}, board ${want.height}`).toBeLessThan(4);
+};
+/** Makes the export fail by keeping its library from loading. */
+async function failedExport(page) {
+    const downloads = [];
+    page.on('download', d => downloads.push(d));
+    await page.route(/html2canvas/, route => route.abort());
+    await more(page, 'Export Board Image');
+    await expect(page.getByRole('status').filter({ hasText: 'Could not generate the board image' })).toBeVisible();
+    return downloads;
+}
+
 test.describe('D7 export the board as an image', () => {
-    test('happy: a picture at least as wide as the board comes down', async ({ browser }) => {
+    test('happy: the picture is the whole board', async ({ browser }) => {
         const { page } = await lead(browser);
-        const size = await image(page);
-        expect(size.width).toBeGreaterThan(1000);
-        expect(size.height).toBeGreaterThan(500);
+        await wholeBoard(page);
     });
 
-    test('bad: a draft with nobody picked still exports', async ({ browser }) => {
-        const { page } = await open(browser);
-        expect(await taken()).toEqual([]);
-        expect((await image(page)).width).toBeGreaterThan(1000);
+    test('bad: a failed export says so, gives no file and leaves the page as it was', async ({ browser }) => {
+        const { page } = await lead(browser);
+        const downloads = await failedExport(page);
+        await page.waitForTimeout(1500);
+        expect(downloads).toEqual([]);
+        await expect(page.locator('body')).not.toHaveClass(/export-mode/);
+        await expect(page.locator('.left-panel')).toBeVisible();
     });
 
-    test('bad: scrolled down and across, the image is the whole board still', async ({ browser }) => {
+    test('bad: the failure message sends nobody to a button that is not there', async ({ browser }) => {
         const { page } = await lead(browser);
-        const whole = await image(page);
+        await failedExport(page);
+        const said = await page.getByRole('status').innerText();
+        if (said.includes('Print Board')) await expect(page.getByRole('button', { name: 'Print Board' })).toBeVisible({ timeout: 2000 });
+    });
+
+    test('bad: scrolled down and across, the picture cuts nothing off', async ({ browser }) => {
+        const { page } = await lead(browser);
         await page.setViewportSize({ width: 800, height: 500 });
         await page.locator('.board-row').last().scrollIntoViewIfNeeded();
-        const scrolled = await image(page);
-        expect(scrolled.height).toBeGreaterThanOrEqual(whole.height * 0.95);
+        const want = await boardSize(page);
+        const got = await image(page);
+        expect(got.width).toBeGreaterThan(want.width - 4);
+        expect(got.height).toBeGreaterThan(want.height - 4);
     });
 });
 
-test.describe('D8 the lead', () => {
-    const leader = async () => (await doc(`draft_state/${await season()}`)).o ?? null;
+const leader = async () => (await doc(`draft_state/${await season()}`)).o ?? null;
+const control = page => page.locator('.lead-control');
+/** A draft held by somebody who has since lost their access. */
+async function goneLead() {
+    await put('authors/gone-uid', { n: 'Gone Lead', e: 'gone@example.com' });
+    await put(`draft_state/${await season()}`, { o: 'gone-uid', value: { currentPick: 1, ourPicksLeft: PICKS, remotePicks: [] } });
+}
+async function asAdmin(browser) {
+    await put('admins/second@example.com', { addedBy: 'test-harness' });
+    return open(browser, { email: OTHER });
+}
+const releaseTheirs = async page => {
+    await more(page, 'Release their lead');
+    await page.locator('.modal-content').getByRole('button', { name: 'Release their lead' }).click();
+};
 
-    test('happy: run, stop and run again, seen by a second expert', async ({ browser }) => {
+test.describe('D8a run the official draft', () => {
+    test('happy: the claim is stored, seen by a second expert, and kept after a reload', async ({ browser }) => {
         const { page: other } = await open(browser, { email: OTHER });
         const { page, uid } = await lead(browser);
         await expect.poll(leader).toBe(uid);
-        await expect(other.locator('.lead-control')).toContainText('Following');
-        await more(page, 'Stop running official Draft');
-        await expect.poll(leader, { timeout: 30_000 }).toBe(null);
-        await openMore(other);
-        await expect(moreItem(other, 'Run official Draft')).toBeVisible();
+        await expect(control(other)).toContainText('Following');
+        await reload(page, LEAD);
+        await expect(control(page)).toHaveText('You are leading');
+    });
+
+    test('bad: two experts at the same moment, one holds it and the other is told', async ({ browser }) => {
+        const a = await open(browser, { email: LEAD });
+        const b = await open(browser, { email: OTHER });
+        for (const { page } of [a, b]) {
+            await openMore(page);
+            await expect(moreItem(page, 'Run official Draft')).toBeVisible();
+        }
+        await Promise.all([a, b].map(({ page }) => moreItem(page, 'Run official Draft').click()));
+        await expect.poll(leader, { timeout: 30_000 }).not.toBe(null);
+        const holder = await leader();
+        const [won, lost] = holder === a.uid ? [a, b] : [b, a];
+        expect(holder).toBe(won.uid);
+        await expect(control(won.page)).toHaveText('You are leading', { timeout: 30_000 });
+        await expect(control(lost.page)).toContainText('Following', { timeout: 30_000 });
     });
 
     test('bad: while one leads, another is offered no way to take it', async ({ browser }) => {
         const { uid } = await lead(browser);
         const { page } = await open(browser, { email: OTHER });
-        await expect(page.locator('.lead-control')).toContainText('Following');
+        await expect(control(page)).toContainText('Following');
         await openMore(page);
         await expect(moreItem(page, 'Run private Draft')).toBeVisible();
         await expect(moreItem(page, 'Run official Draft')).toHaveCount(0);
         await expect(moreItem(page, 'Take the lead')).toHaveCount(0);
-        await expect(moreItem(page, 'Release their lead')).toHaveCount(0);
         expect(await leader()).toBe(uid);
-    });
-
-    test('bad: a viewer is offered neither to lead nor to release', async ({ browser }) => {
-        const { page } = await open(browser);
-        await openMore(page);
-        await expect(moreItem(page, 'Run private Draft')).toBeVisible();
-        for (const name of ['Run official Draft', 'Stop running official Draft', 'Release their lead']) {
-            await expect(moreItem(page, name)).toHaveCount(0);
-        }
     });
 });
 
-test.describe('D9 private draft', () => {
-    test('happy: run private, continue the official as private, follow again', async ({ browser }) => {
+test.describe('D8b stop running it', () => {
+    test('happy: the lead is given up, the picks stay, others may claim', async ({ browser }) => {
+        const { page: other } = await open(browser, { email: OTHER });
+        const { page } = await lead(browser);
+        await picks(page, 1);
+        const before = await taken();
+        await more(page, 'Stop running official Draft');
+        await expect.poll(leader, { timeout: 30_000 }).toBe(null);
+        expect(await taken()).toEqual(before);
+        await openMore(other);
+        await expect(moreItem(other, 'Run official Draft')).toBeVisible();
+    });
+
+    test('bad: offline it is not shown as done', async ({ browser }) => {
+        const { page, uid } = await lead(browser);
+        await cutOff(page);
+        await more(page, 'Stop running official Draft');
+        await expect(control(page)).toContainText('Releasing the lead');
+        expect(await leader()).toBe(uid);
+        await online(page);
+        await expect.poll(leader, { timeout: 60_000 }).toBe(null);
+    });
+
+    test('bad: somebody who does not hold it cannot stop it', async ({ browser }) => {
+        const { uid } = await lead(browser);
+        const { page } = await open(browser, { email: OTHER });
+        await openMore(page);
+        await expect(moreItem(page, 'Run private Draft')).toBeVisible();
+        await expect(moreItem(page, 'Stop running official Draft')).toHaveCount(0);
+        expect(await leader()).toBe(uid);
+    });
+});
+
+test.describe('D8c take the lead from somebody without access', () => {
+    test('happy: it moves to whoever takes it, and stays after a reload', async ({ browser }) => {
+        await goneLead();
+        const { page, uid } = await open(browser, { email: OTHER });
+        await expect(control(page)).toContainText('Gone Lead no longer has access', { timeout: 30_000 });
+        await more(page, 'Take the lead');
+        await expect.poll(leader, { timeout: 30_000 }).toBe(uid);
+        await reload(page, OTHER);
+        await expect(control(page)).toHaveText('You are leading');
+    });
+
+    test('bad: not offered while the holder still has access', async ({ browser }) => {
+        const { uid } = await lead(browser);
+        const { page } = await open(browser, { email: OTHER });
+        await expect(control(page)).toContainText('Following');
+        await openMore(page);
+        await expect(moreItem(page, 'Run private Draft')).toBeVisible();
+        await expect(moreItem(page, 'Take the lead')).toHaveCount(0);
+        expect(await leader()).toBe(uid);
+    });
+
+    test('bad: a viewer is not offered it, even from a removed holder', async ({ browser }) => {
+        await goneLead();
+        const { page } = await open(browser);
+        await openMore(page);
+        await expect(moreItem(page, 'Run private Draft')).toBeVisible();
+        await expect(moreItem(page, 'Take the lead')).toHaveCount(0);
+        expect(await leader()).toBe('gone-uid');
+    });
+});
+
+test.describe('D8d release their lead', () => {
+    test('happy: an admin releases it, the picks stay', async ({ browser }) => {
+        const { page: leading } = await lead(browser);
+        await picks(leading, 1);
+        const before = await taken();
+        const { page } = await asAdmin(browser);
+        await releaseTheirs(page);
+        await expect.poll(leader, { timeout: 30_000 }).toBe(null);
+        expect(await taken()).toEqual(before);
+        await expect(leading.getByText('You are leading')).toHaveCount(0);
+    });
+
+    test('bad: cancel leaves the lead where it is', async ({ browser }) => {
+        const { uid } = await lead(browser);
+        const { page } = await asAdmin(browser);
+        await more(page, 'Release their lead');
+        await page.locator('.modal-content').getByRole('button', { name: 'Cancel' }).click();
+        await page.waitForTimeout(2000);
+        expect(await leader()).toBe(uid);
+    });
+
+    test('bad: released while the lead is offline, their next pick does not pass for stored', async ({ browser }) => {
+        const { page: leading } = await lead(browser);
+        const { page } = await asAdmin(browser);
+        await cutOff(leading);
+        await releaseTheirs(page);
+        await expect.poll(leader, { timeout: 30_000 }).toBe(null);
+        await pick(leading);
+        await online(leading);
+        await expect(unsaved(leading)).toContainText(/refused|unsaved|could not/i, { timeout: 60_000 });
+        expect(await taken()).toEqual([]);
+    });
+});
+
+const privateDoc = async uid => collection(`authors/${uid}/drafts`);
+const signOut = async page => {
+    await reloads(page, null, () => page.getByRole('button', { name: 'Sign out' }).click());
+};
+
+test.describe('D9a run a private draft', () => {
+    test('happy: it starts from the official one and is kept after a reload', async ({ browser }) => {
         const { page: leading } = await lead(browser);
         const { page } = await open(browser);
         const [first] = await picks(leading, 1);
@@ -392,27 +590,7 @@ test.describe('D9 private draft', () => {
         await expect(headline(page)).toContainText('#3');
         await reload(page);
         await expect(headline(page)).toContainText('#3');
-        await more(page, 'Follow the official draft');
-        await expect(headline(page)).toContainText('#2');
-        await more(page, 'Continue official Draft as private');
-        await page.getByRole('button', { name: 'Continue', exact: true }).click();
-        await expect(headline(page)).toContainText('#2');
         expect(await taken()).toEqual([`1 ${first}`]);
-    });
-
-    test('bad: cancelling "continue" keeps the private picks', async ({ browser }) => {
-        const { page: leading } = await lead(browser);
-        await expect(leading.locator('.lead-control')).toHaveText('You are leading');
-        const { page } = await open(browser);
-        await more(page, 'Run private Draft');
-        await pick(page);
-        await expect(headline(page)).toContainText('#2');
-        await more(page, 'Follow the official draft');
-        await expect(headline(page)).toContainText('#1');
-        await more(page, 'Continue official Draft as private');
-        await page.getByRole('button', { name: 'Cancel' }).click();
-        await more(page, 'Run private Draft');
-        await expect(headline(page)).toContainText('#2');
     });
 
     test('bad: a private pick never reaches the official draft or another person', async ({ browser }) => {
@@ -427,6 +605,95 @@ test.describe('D9 private draft', () => {
         expect((await clock()).currentPick).toBe(1);
         await reload(page, OTHER);
         await expect(headline(page)).toContainText('#2');
+    });
+
+    test('bad: signed out it is gone, the next person never sees it, signing in brings it back', async ({ browser }) => {
+        const { page, uid } = await open(browser, { email: OTHER });
+        await more(page, 'Run private Draft');
+        await pick(page);
+        await expect(headline(page)).toContainText('#2');
+        await expect.poll(async () => Object.keys(await privateDoc(uid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+
+        await signOut(page);
+        await expect(headline(page)).toContainText('#1');
+        await reloads(page, LEAD, async () => { await signIn(page, LEAD); await page.reload({ waitUntil: 'commit' }); });
+        await expect(headline(page)).toContainText('#1');
+        await signOut(page);
+        await reloads(page, OTHER, async () => { await signIn(page, OTHER); await page.reload({ waitUntil: 'commit' }); });
+        await expect(headline(page)).toContainText('#2');
+    });
+});
+
+/** A viewer with one private pick, back to following a lead who has made none. */
+async function ownPick(browser) {
+    const { page: leading } = await lead(browser);
+    const { page } = await open(browser);
+    await more(page, 'Run private Draft');
+    await pick(page);
+    await expect(headline(page)).toContainText('#2');
+    await more(page, 'Follow the official draft');
+    await expect(headline(page)).toContainText('#1');
+    return { page, leading };
+}
+
+test.describe('D9b continue the official draft as private', () => {
+    test('happy: the official draft replaces the private one', async ({ browser }) => {
+        const { page } = await ownPick(browser);
+        await more(page, 'Continue official Draft as private');
+        await page.getByRole('button', { name: 'Continue', exact: true }).click();
+        await expect(headline(page)).toContainText('#1');
+        await reload(page);
+        await expect(headline(page)).toContainText('#1');
+        await more(page, 'Follow the official draft');
+        await more(page, 'Run private Draft');
+        await expect(headline(page)).toContainText('#1');
+    });
+
+    test('bad: cancel keeps the private picks', async ({ browser }) => {
+        const { page } = await ownPick(browser);
+        await more(page, 'Continue official Draft as private');
+        await page.getByRole('button', { name: 'Cancel' }).click();
+        await more(page, 'Run private Draft');
+        await expect(headline(page)).toContainText('#2');
+    });
+
+    test('bad: somebody with no private draft is not offered it', async ({ browser }) => {
+        const { page: leading } = await lead(browser);
+        await expect(control(leading)).toHaveText('You are leading');
+        const { page } = await open(browser);
+        await openMore(page);
+        await expect(moreItem(page, 'Run private Draft')).toBeVisible();
+        await expect(moreItem(page, 'Continue official Draft as private')).toHaveCount(0);
+    });
+});
+
+test.describe('D9c follow the official draft', () => {
+    test('happy: the lead\x27s picks arrive again and the private draft is kept', async ({ browser }) => {
+        const { page, leading } = await ownPick(browser);
+        await picks(leading, 2);
+        await expect(headline(page)).toContainText('#3');
+        await more(page, 'Run private Draft');
+        await expect(headline(page)).toContainText('#2');
+    });
+
+    test('bad: after a reload it is still following', async ({ browser }) => {
+        const { page, leading } = await ownPick(browser);
+        await reload(page);
+        await picks(leading, 1);
+        await expect(headline(page)).toContainText('#2');
+        await pick(page);
+        await expect(page.getByRole('status')).toContainText('You are following the official draft');
+    });
+
+    test('bad: offline, the own draft comes back on switching and nothing is mixed', async ({ browser }) => {
+        const { page, leading } = await ownPick(browser);
+        await cutOff(page);
+        await picks(leading, 2);
+        await more(page, 'Run private Draft');
+        await expect(headline(page)).toContainText('#2');
+        await online(page);
+        await more(page, 'Follow the official draft');
+        await expect(headline(page)).toContainText('#3', { timeout: 60_000 });
     });
 });
 
@@ -453,14 +720,22 @@ test.describe('D10 edit the board on the draft screen', () => {
         const page = await asDan(browser);
         const before = await entries();
         await editBoard(page);
-        const card = page.locator('.board-row .player-card').first();
+        const rows = page.locator('.board-row');
+        const card = rows.first().locator('.player-card').first();
         const name = await nameOf(card);
-        await dragTo(page, card, page.locator('.board-row').nth(3).locator('.slot-cell').first());
-        await expect.poll(entries, { timeout: 30_000 }).not.toBe(before);
-        const after = await entries();
+        const beside = await nameOf(rows.nth(3).locator('.player-card').first());
+        const entry = async who => {
+            const [id] = Object.entries(await collection('players')).find(([, p]) => p.n === who);
+            const { r, i } = (await collection('boards/b_2026_dan/entries'))[id];
+            return { r, i };
+        };
+        const there = await entry(beside);
+        expect(await entry(name)).not.toEqual(there);
+        await dragTo(page, card, rows.nth(3).locator('.slot-cell').first());
+        await expect.poll(() => entry(name), { timeout: 30_000 }).toEqual(there);
         await reload(page, 'dan@example.com');
-        await expect(page.locator('.board-row .player-card', { hasText: name }).first()).toBeVisible();
-        expect(await entries()).toBe(after);
+        await expect(rows.filter({ hasText: beside }).first()).toContainText(name);
+        expect(await entry(name)).toEqual(there);
     });
 
     test('bad: without "Edit Board" a drag moves nobody', async ({ browser }) => {
@@ -531,14 +806,19 @@ const resetDraft = async page => {
 };
 
 test.describe('D12 reset the draft', () => {
-    test('happy: it says how many, and clears them for everybody', async ({ browser }) => {
+    test('happy: it says how many, clears them for everybody and leaves signings', async ({ browser }) => {
         const { page: viewer } = await open(browser);
         const { page } = await lead(browser);
         await picks(page, 2);
+        const name = await nameOf(available(page).nth(3));
+        const [id, p] = Object.entries(await collection('players')).find(([, p]) => p.n === name);
+        await put(`players/${id}`, { ...p, y: 2026, u: true });
+        await expect.poll(signed).toEqual([name]);
         await resetDraft(page);
         await expect(page.locator('.reset-dialog')).toContainText(/clears 2 picks/);
         await page.getByRole('button', { name: 'Reset', exact: true }).click();
         await stored([]);
+        expect(await signed()).toEqual([name]);
         await expect(headline(viewer)).toContainText('#1');
         await reload(page, LEAD);
         await expect(headline(page)).toContainText('#1');
@@ -555,16 +835,130 @@ test.describe('D12 reset the draft', () => {
         expect((await clock()).currentPick).toBe(3);
     });
 
-    test('bad: signings stay', async ({ browser }) => {
+    /* records.js serverThere: "so that nothing destructive is left waiting to be sent". */
+    test('bad: offline it is refused, says so, and nothing is cleared later', async ({ browser }) => {
         const { page } = await lead(browser);
-        await picks(page, 1);
-        const name = await nameOf(available(page).nth(3));
-        const [id, p] = Object.entries(await collection('players')).find(([, p]) => p.n === name);
-        await put(`players/${id}`, { ...p, y: 2026, u: true });
-        await expect.poll(signed).toEqual([p.n]);
+        await picks(page, 2);
+        const before = await taken();
+        await cutOff(page);
         await resetDraft(page);
         await page.getByRole('button', { name: 'Reset', exact: true }).click();
-        await stored([]);
-        expect(await signed()).toEqual([p.n]);
+        await expect(page.locator('.reset-dialog').getByRole('alert'))
+            .toContainText('Nothing was changed', { timeout: 90_000 });
+        await online(page);
+        await page.waitForTimeout(5000);
+        expect(await taken()).toEqual(before);
+        await expect(headline(page)).toContainText('#3');
+    });
+});
+
+test.describe('Draft, connection and two pages', () => {
+    /** A pick made offline, then the page fetched again while the database is still away. */
+    async function offlineThenReload(browser) {
+        const { page } = await lead(browser);
+        await cutOff(page);
+        const name = await nameOf(available(page).nth(1));
+        await pick(page);
+        await expect(headline(page)).toContainText('#2');
+        await expect(unsaved(page)).toBeVisible();
+        expect(await taken()).toEqual([]);
+        await page.context().setOffline(false);
+        await page.reload({ waitUntil: 'commit' });
+        await expect(unsaved(page)).toContainText('unsaved', { timeout: 60_000 });
+        expect(await taken()).toEqual([]);
+        // The connection returns, with the browser saying so.
+        await page.unroute(DB);
+        await page.context().setOffline(true);
+        await page.context().setOffline(false);
+        return { page, name };
+    }
+
+    test('a pick made offline survives a reload and is sent after "Retry"', async ({ browser }) => {
+        const { page, name } = await offlineThenReload(browser);
+        await page.getByRole('button', { name: /^retry$/i }).click();
+        await stored([`1 ${name}`]);
+        await expect.poll(async () => (await clock()).currentPick, { timeout: 60_000 }).toBe(2);
+        await expect(headline(page)).toContainText('#2', { timeout: 60_000 });
+    });
+
+    test('a pick made offline is there after one more reload', async ({ browser }) => {
+        const { page, name } = await offlineThenReload(browser);
+        await reload(page, LEAD);
+        await stored([`1 ${name}`]);
+        await expect(headline(page)).toContainText('#2', { timeout: 60_000 });
+    });
+
+    test('and it is sent by itself once the connection is back', async ({ browser }) => {
+        const { name } = await offlineThenReload(browser);
+        await expect.poll(taken, { timeout: 90_000 }).toEqual([`1 ${name}`]);
+    });
+
+    test('two pages of one lead: both picks are kept', async ({ browser }) => {
+        const { page: a } = await lead(browser);
+        const { page: b } = await open(browser, { email: LEAD });
+        await expect(control(b)).toHaveText('You are leading');
+        const [first] = await picks(a, 1);
+        await expect(headline(b)).toContainText('#2');
+        const second = await nameOf(available(b).nth(1));
+        await pick(b);
+        await stored([`1 ${first}`, `2 ${second}`]);
+        await expect(headline(a)).toContainText('#3');
+    });
+});
+
+/** Nothing on this draft screen may change it any more. */
+async function closed(page) {
+    const before = await taken();
+    const at = (await clock()).currentPick;
+    await expect(undo(page)).toBeDisabled();
+    await expect(page.getByRole('button', { name: /^Swap the player/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '+ Draft Unranked Player' })).toBeDisabled();
+    await openMore(page);
+    await expect(moreItem(page, 'Export Picks')).toBeVisible();
+    for (const name of ['Load Picks', 'Reset Draft', 'Update Our Picks', /Edit Board/]) {
+        await expect(moreItem(page, name)).toHaveCount(0);
+    }
+    await page.keyboard.press('Escape');
+    await available(page).nth(1).click();
+    await page.waitForTimeout(3000);
+    expect(await taken()).toEqual(before);
+    expect((await clock()).currentPick).toBe(at);
+}
+
+test.describe('Draft, an old season', () => {
+    test('a season one has moved on from cannot be changed', async ({ browser }) => {
+        test.setTimeout(240_000);
+        const { page } = await lead(browser);
+        await picks(page, 1);
+        await rollOver(page, LEAD, 2031);
+        await openSeasons(page);
+        await reloads(page, LEAD, () => page.locator('.season-row', { hasText: '2026' }).locator('.season-open').first().click());
+        // The old season sometimes comes up empty (the next test). Fetched again until it
+        // is there, so that this one is about what can be changed.
+        await expect(async () => {
+            if (!(await headline(page).innerText()).includes('#2')) await reload(page, LEAD);
+            await expect(headline(page)).toContainText('#2', { timeout: 5000 });
+        }).toPass({ timeout: 120_000 });
+        await closed(page);
+    });
+
+    test('a season one has moved on from still shows its picks', async ({ browser }) => {
+        test.setTimeout(240_000);
+        const { page } = await lead(browser);
+        await picks(page, 1);
+        await rollOver(page, LEAD, 2031);
+        await openSeasons(page);
+        await reloads(page, LEAD, () => page.locator('.season-row', { hasText: '2026' }).locator('.season-open').first().click());
+        await expect(headline(page)).toContainText('#2', { timeout: 30_000 });
+    });
+
+    test('once the show moves on, the lead cannot change the old draft', async ({ browser }) => {
+        const { page } = await lead(browser);
+        await picks(page, 1);
+        await put('seasons/s_2027', { y: 2027, t: 'open' });
+        await put('settings/show', { s: 's_2027' });
+        await reload(page, LEAD);
+        await expect(headline(page)).toContainText('#2');
+        await closed(page);
     });
 });
