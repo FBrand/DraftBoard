@@ -163,7 +163,11 @@ From the full run of 30 Dec. Without a finding: none.
 ## 25. A viewer who saved one setting no longer sees experts' later ones (1)
 - shared/viewer › viewer, Settings › S23a bad: an expert changing another setting later still reaches the viewer
 
-## 26. Non-admin restore window claims the database holds everything (2)
+## 26. Another's chart reads "Nothing here yet" without a connection (2)
+- shared/chartselector › F1 roster › F1 bad: without a connection another's chart is not shown as empty
+- shared/chartselector › F1 fa › F1 bad: without a connection another's chart is not shown as empty
+
+## 27. Non-admin restore window claims the database holds everything (2)
 - shared/restore › M12d admin restores published data › bad: somebody who is no admin is not offered it
 - shared/restore › M12d admin restores published data › bad: it does not claim the database holds everything while an entry is gone
 
