@@ -1,8 +1,9 @@
 /** Manage menu: rows M5 (New Consensus Board), M11 (backup download) and M14 (Reset Season). */
 import { readFileSync } from 'node:fs';
-import { collection, put, remove } from '../../shared/emulator.mjs';
+import { collection, doc, put, remove } from '../../shared/emulator.mjs';
 import { test, expect, open, loaded, openSeasons, reloads } from '../../shared/harness';
 import { more, openBackup } from '../../support/header';
+import { addSpot } from '../../support/fileExtras';
 
 const ME = 'second@example.com';
 const OTHER = 'other@example.com';
@@ -150,6 +151,73 @@ test.describe('M14 Reset Season', () => {
         await manage(page);
         await expect(item(page, 'Seasons')).toBeVisible();
         await expect(item(page, 'Reset Season')).toHaveCount(0);
+    });
+});
+
+/* PLAN-RESET: free agency back to official; roster empty with its rows kept; draft without
+   the picks, signings stay; signings without the signings, picks stay. Official work stays. */
+test.describe('M14 Reset Season, stage by stage', () => {
+    const rows = (stage, s, who) => collection(`seasons/${s}/charts/${stage}/scopes/${who}/rows`);
+    const PICK = { playerId: 'p_pick', name: 'A Pick', position: 'QB', school: 'X', pickNumber: 5, team: null, draftedByUs: true, drafted: true };
+    const SIGNED = { ...PICK, playerId: 'p_signed', name: 'A Signing', pickNumber: 'UDFA' };
+
+    /** An expert with something of their own in every stage but scouting. */
+    async function withAll(browser) {
+        const it = await expert(browser, { view: 'fa' });
+        const s = await season();
+        await addSpot(it.page);
+        await it.page.locator('.view-tabbar button', { hasText: 'Roster' }).click();
+        await addSpot(it.page);
+        const draft = `authors/${it.uid}/drafts/${s}`;
+        await put(draft, { on: false, draftedPlayers: [PICK, SIGNED], ourPicksLeft: [], currentPick: 6 });
+        for (const stage of ['fa_state_v1', 'rosterState']) {
+            await expect.poll(async () => Object.keys(await rows(stage, s, it.uid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+        }
+        await it.page.reload();
+        await loaded(it.page, ME);
+        const official = async () => JSON.stringify([await rows('fa_state_v1', s, 'official'), await rows('rosterState', s, 'official')]);
+        return { ...it, s, draft, official };
+    }
+    async function only(page, name) {
+        await openReset(page);
+        await expect(box(page, name)).toBeEnabled({ timeout: 30_000 });
+        for (const c of await reset(page).locator('.reset-line:not(.reset-none) input').all()) await c.uncheck();
+        await box(page, name).check();
+        await go(page).click();
+        await expect(reset(page).getByRole('status')).toContainText('Reset:', { timeout: 60_000 });
+        await expect(reset(page).getByRole('status')).not.toContainText('Not reset');
+    }
+    const names = async draft => (await doc(draft)).draftedPlayers.map(p => p.name);
+
+    test('happy: free agency goes back to official, the rest stays', async ({ browser }) => {
+        const { page, uid, s, draft, official } = await withAll(browser);
+        const before = await official();
+        const roster = JSON.stringify(await rows('rosterState', s, uid));
+        await only(page, /^Free agency/);
+        await expect.poll(async () => Object.keys(await rows('fa_state_v1', s, uid)).length).toBe(0);
+        expect(JSON.stringify(await rows('rosterState', s, uid))).toBe(roster);
+        expect(await names(draft)).toEqual(['A Pick', 'A Signing']);
+        expect(await official()).toBe(before);
+    });
+    test('happy: the roster is emptied with its rows kept, the official one stays', async ({ browser }) => {
+        const { page, uid, s, official } = await withAll(browser);
+        const before = await official();
+        const had = Object.keys(await rows('rosterState', s, uid)).sort();
+        expect(JSON.stringify(await rows('rosterState', s, uid))).toMatch(/"p_[a-z0-9]+"/);
+        await only(page, /^Roster/);
+        await expect.poll(async () => JSON.stringify(await rows('rosterState', s, uid))).not.toMatch(/"p_[a-z0-9]+"/);
+        expect(Object.keys(await rows('rosterState', s, uid)).sort()).toEqual(had);
+        expect(await official()).toBe(before);
+    });
+    test('happy: the draft loses its picks and keeps the signings', async ({ browser }) => {
+        const { page, draft } = await withAll(browser);
+        await only(page, /^Draft/);
+        await expect.poll(() => names(draft)).toEqual(['A Signing']);
+    });
+    test('happy: the signings go and the picks stay', async ({ browser }) => {
+        const { page, draft } = await withAll(browser);
+        await only(page, /^UDFA signings/);
+        await expect.poll(() => names(draft)).toEqual(['A Pick']);
     });
 });
 

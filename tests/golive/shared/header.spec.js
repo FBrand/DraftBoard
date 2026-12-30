@@ -1,6 +1,6 @@
 /** Header and everywhere, rows G1 to G8. */
 import { readFileSync } from 'node:fs';
-import { collectionGroup, doc, inviteExpert, put, remove } from '../../shared/emulator.mjs';
+import { collection, collectionGroup, doc, inviteExpert, put, remove } from '../../shared/emulator.mjs';
 import { test, expect, open, loaded, signIn, sessionKept } from '../../shared/harness';
 import { openHim, openRemarks } from '../../support/fileExtras';
 import { inStore } from '../../support/kept';
@@ -157,6 +157,20 @@ test.describe('G4 sign out', () => {
         expect(await queued(page)).toContain('Refused remark');
         expect(await stored()).not.toContain('Refused remark');
     });
+    test('bad: with a change still waiting for the connection, it asks too', async ({ browser }) => {
+        const { page } = await open(browser, { view: 'scouting', email: ME });
+        await openHim(page);
+        await page.route(DB, route => route.abort());
+        const field = await openRemarks(page);
+        await field.fill('Waiting remark');
+        await field.press('Enter');
+        await expect(bar(page)).toContainText(/Saving|unsaved/, { timeout: 30_000 });
+        await signOut(page).click();
+        await expect(page.locator('.modal-content')).toContainText('has not reached the database', { timeout: 30_000 });
+        await page.locator('.modal-content').getByRole('button', { name: 'Cancel' }).click();
+        await expect(header(page)).toHaveText('second');
+        expect(await queued(page)).toContain('Waiting remark');
+    });
     /* The question's own text: "It stays in this browser for when you sign in here again." */
     test('bad: signed out all the same, the change is kept for the next sign-in and sent nowhere', async ({ browser }) => {
         const { page } = await refused(browser);
@@ -238,6 +252,21 @@ const fileOf = async (page) => {
     await save(page).click();
     return readFileSync(await (await download).path(), 'utf8');
 };
+
+/* SPEC §9: "A failed save is visible, never silent"; the help says to do nothing at "Saving…". */
+test.describe('G6 the connection gone', () => {
+    test('bad: within a minute the change is called unsaved and a file is offered', async ({ browser }) => {
+        const { page } = await open(browser, { view: 'scouting', email: ME });
+        await openHim(page);
+        await page.route(DB, route => route.abort());
+        await page.context().setOffline(true);
+        const field = await openRemarks(page);
+        await field.fill('Waiting remark');
+        await field.press('Enter');
+        await expect(bar(page)).toContainText('unsaved', { timeout: 60_000 });
+        await expect(bar(page).getByRole('button', { name: 'Save to a file' })).toBeVisible();
+    });
+});
 
 test.describe('G6a try again', () => {
     test('happy: once allowed again the change is sent', async ({ browser }) => {
@@ -380,6 +409,47 @@ test.describe('G7 the reload banner', () => {
             await tab(page, name).click();
             await expect(banner(page)).toBeVisible({ timeout: 30_000 });
         }
+    });
+});
+
+/* Records no save writes: a roster row's name stops the Roster screen, a player's name the whole app. */
+test.describe('G7 the error screen', () => {
+    const stopped = page => page.locator('.season-banner[role="alert"]', { hasText: 'stopped working' });
+    async function screen(browser) {
+        const [s] = Object.entries(await collection('seasons')).find(([, x]) => x.y === 2026);
+        const rows = `seasons/${s}/charts/rosterState/scopes/official/rows`;
+        const all = Object.entries(await collection(rows));
+        for (const [id, row] of all) {
+            await put(`${rows}/${id}`, { ...row, l: { broken: 1 } });
+        }
+        const { page } = await open(browser);
+        await tab(page, 'Roster').click();
+        await expect(stopped(page)).toContainText('This screen stopped working', { timeout: 30_000 });
+        return page;
+    }
+    test('happy: the other tabs still work', async ({ browser }) => {
+        const page = await screen(browser);
+        await tab(page, 'UDFA').click();
+        await expect(page.locator('.udfa-body')).toBeVisible();
+        await expect(stopped(page)).toHaveCount(0);
+    });
+    test('bad: "Save to a file" gives a whole file from there', async ({ browser }) => {
+        const page = await screen(browser);
+        const d = page.waitForEvent('download', { timeout: 60_000 });
+        await stopped(page).getByRole('button', { name: 'Save to a file' }).click();
+        const file = JSON.parse(readFileSync(await (await d).path(), 'utf8'));
+        expect(file.format).toBe('draftboard-session');
+        expect(Object.keys(file.data.players ?? {}).length).toBeGreaterThan(0);
+    });
+    test('bad: a fault every screen draws says so and offers a reload', async ({ browser }) => {
+        const { page } = await open(browser);
+        const [id, player] = Object.entries(await collection('players')).find(([, p]) => p.n === 'Fernando Mendoza');
+        await put(`players/${id}`, { ...player, n: { first: 'x' }, m: Date.now() });
+        await expect(stopped(page)).toBeVisible({ timeout: 30_000 });
+        await page.evaluate(() => { window.__same = true; });
+        await stopped(page).getByRole('button', { name: 'Reload' }).click();
+        await page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
+        await expect(stopped(page)).toBeVisible({ timeout: 60_000 });
     });
 });
 
