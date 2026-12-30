@@ -216,7 +216,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await undo.click();
             await expect.poll(() => chart(it.uid), { timeout: 30_000 }).toEqual(was);
         });
-        test('F7 bad: a file cut off halfway does not quietly drop the rest', async ({ browser }) => {
+        test('F7 bad: a file cut off halfway is named for what it holds, and nothing changes unconfirmed', async ({ browser }) => {
             const it = await mine(browser);
             await cut(it);
             const was = await chart(it.uid);
@@ -230,8 +230,8 @@ for (const [stage, view, resetName, exportName, importName] of [
             await (await chooser).setFiles({ name: 'in.csv', mimeType: 'text/csv', buffer: Buffer.from(half) });
             const window_ = it.page.locator('.modal-content.add-prospects');
             await expect(window_).toBeVisible();
-            /* Valid, but half the team: the window has to say how many will go. */
-            await expect.soft(window_).toContainText(/\d+ (players? )?(will )?(go|move|be removed|not in)/i, { timeout: 3000 });
+            /* SPEC §7: a file is taken as correct within itself. The window says how many and that it replaces. */
+            await expect(window_).toContainText(/\d+ players in this file\. It replaces the current depth chart/);
             expect(await chart(it.uid)).toEqual(was);
         });
         for (const [what, text] of [['empty', ''], ['not a chart', '{"a":1}'], ['a header only', 'position,name\n'],
