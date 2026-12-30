@@ -1,30 +1,35 @@
-# F: choosing a season waits for the write (finding 11)
+# F: a chosen season is saved before the reload (finding 11)
 
-**Plan only.** Built after the Reviewer has signed and the user has said so.
+**Plan only.** Signed by the Reviewer with the two changes below, written in. Built after the user
+has said so.
 
 **Cause.** For an expert the chosen season is `viewed` (`v`) on their author record, and the record
-wins over the browser's copy (`seasons.viewedSeason`). `SeasonModal`'s `view()` and the "Back to
-<year>" button (`App.jsx`) write it and reload at once; the new page can read the record as it was.
+wins over the browser's copy (`seasons.viewedSeason`). The write is queued and the page reloads at
+once, so the new page can read the record as it was.
 
-**Change.** One function in `seasons.js`, `chooseSeason(id)`, used by both:
-- it writes as `setViewedSeason` does, and waits with the existing `landed([AUTHORS], …)`;
-- it does **not** drop the season the page has settled on, so nothing on the open page moves to the
-  new season while it still holds the old one's data;
-- then the caller reloads.
-While waiting the button is off ("Opening…") and the Seasons window stays open; "Back to" the same.
-Where the database does not answer in 20 s: "Your choice could not be saved yet. It opens once it
-is." and no reload. The write stays queued.
-A visitor has no write; nothing changes for them.
-Files: `seasons.js`, `SeasonModal.jsx`, `App.jsx`.
+**Change 1: choosing a season, and "Back to <year>".** One function in `seasons.js`,
+`chooseSeason(id)`, used by `SeasonModal`'s `view()` and the button in `App.jsx`:
+- an expert's choice is written with `commitNow`: done or not done, nothing queued, no timer of our
+  own. It shows in the page only once the database has it, and the page's settled season is not
+  dropped, so nothing moves before the reload;
+- on success: the browser's copy is set and the page reloads;
+- on failure: the message `now()` already gives ("The database could not be reached. Nothing was
+  changed."), and the page stays where it is;
+- while waiting the button is off ("Opening…").
+A visitor has no record; nothing changes for them.
 
-**Could break.** Choosing a season takes as long as the write (usually not to be seen). Without
-connection it now says so instead of reloading into the old season.
+**Change 2: starting a season.** The same race: the Reviewer saw it 3 of 3 (writes held 1.5 s) for
+an expert whose record already has `v`; after Roll over the old season opens. `move()` in
+`records.js` writes `viewed` together with `season`, so it is part of the write `startSeason` and
+`leaveSeason` already wait for. The `setViewedSeason` after it then only keeps the browser's copy.
 
-**Not in the finding.** Rolling back waits for its writes already. Starting a season also writes and
-reloads without waiting (`startSeason`: `moveToSeason`, then `setViewedSeason`), so it may have the
-same race; not tried, not changed here.
+Files: `seasons.js`, `records.js`, `SeasonModal.jsx`, `App.jsx`.
 
-## Tests
+**Could break.** Without connection, choosing a season now says so instead of reloading.
+Rules and SPEC unchanged.
 
-The two golive tests in `draft` ("Draft, an old season", "though the write is slow") are the red
-ones; one of them goes into the push run.
+## Tests, red first
+
+The two golive tests in `draft` ("Draft, an old season", "though the write is slow"), and one new:
+Roll over, writes slow, by an expert whose record already has `v`. The push run gets that one or
+"Back to".
