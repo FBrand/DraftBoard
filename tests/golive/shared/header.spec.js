@@ -38,6 +38,7 @@ test.describe('G1 phase tabs', () => {
         for (const [name, id, shown] of [['Free Agency', 'fa', '.roster-view'], ['Scouting', 'scouting', '.scouting-layout'],
             ['UDFA', 'udfa', '.udfa-body'], ['Roster', 'roster', '.roster-view'], ['Draft Board', 'draft', '.main-layout']]) {
             await tab(page, name).click();
+            await expect(page.locator('.view-tab.active')).toContainText(name);
             await expect(page.locator(shown).first()).toBeVisible();
             expect(view(page)).toBe(id);
         }
@@ -55,11 +56,14 @@ test.describe('G1 phase tabs', () => {
         await tab(page, 'Scouting').click();
         await tab(page, 'Roster').click();
         await page.goBack();
+        await expect(page.locator('.view-tab.active')).toContainText('Scouting');
         await expect(page.locator('.scouting-layout')).toBeVisible();
         await page.goForward();
+        await expect(page.locator('.view-tab.active')).toContainText('Roster');
         await expect(page.locator('.roster-view')).toBeVisible();
         await page.reload();
         await loaded(page);
+        await expect(page.locator('.view-tab.active')).toContainText('Roster');
         await expect(page.locator('.roster-view')).toBeVisible();
     });
 });
