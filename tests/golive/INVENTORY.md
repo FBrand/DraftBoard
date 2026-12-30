@@ -5,6 +5,10 @@ Dev: D desktop, P phone. Source: S§n SPEC, PR/PB/PO/PF/PH = PLAN RESET/BOARD-CO
 R firestore.rules, H in-app help, "?" none found (to report, not to choose). Checks per action: screen, stored,
 after reload, and a second person's screen for shared work. "none:" = no realistic second bad path (for the user).
 
+## By hand before going live
+
+- **G3 Sign in**: the Google window itself needs Google's servers, which the suite does not reach. Sign in once by hand. The suite covers the button up to that window and what follows a sign-in.
+
 ## Running it
 `scripts/full-suite.sh` stops after 8 minutes, which is shorter than this suite: run it in parts. A word
 after the config is matched against the whole path, so select with `--project` and `-g` only.

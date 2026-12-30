@@ -279,6 +279,22 @@ test.describe('G6b save to a file', () => {
         await expect(bar(page)).toContainText('the database refused');
         expect(await stored()).not.toContain('Refused remark');
     });
+    /* Without a reload the bar stays on "Saving…", which offers no file; after one the
+       change is queued and the bar says "unsaved — retrying". */
+    test('happy: while the change is only waiting, the file holds it', async ({ browser }) => {
+        const { page } = await open(browser, { view: 'scouting', email: ME });
+        await openHim(page);
+        await page.route(DB, route => route.abort());
+        const field = await openRemarks(page);
+        await field.fill('Waiting remark');
+        await field.press('Enter');
+        await expect(bar(page)).toContainText('Saving', { timeout: 30_000 });
+        await page.waitForTimeout(2000);
+        await page.reload();
+        await expect(bar(page)).toContainText('unsaved', { timeout: 90_000 });
+        expect(await queued(page)).toContain('Waiting remark');
+        expect(await fileOf(page)).toContain('Waiting remark');
+    });
     test('bad: saved twice, both are whole files and nothing changes', async ({ browser }) => {
         const { page } = await refused(browser);
         for (let i = 0; i < 2; i += 1) expect(JSON.parse(await fileOf(page)).format).toBe('draftboard-session');
