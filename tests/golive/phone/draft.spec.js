@@ -174,17 +174,26 @@ async function dragDown(page) {
         return row < 0 ? null : { card, row };
     });
     expect(found, 'no card and second row on screen').toBeTruthy();
+    const who = await nameOf(page.locator('.board-row .player-card').nth(found.card));
+    const beside = await nameOf(page.locator('.board-row').nth(found.row).locator('.player-card').first());
     await fingerDrag(page, page.locator('.board-row .player-card').nth(found.card),
         page.locator('.board-row').nth(found.row).locator('.slot-cell').first());
+    return { who, beside };
 }
+/** Round and tier of a player on Dan's board. */
+const entry = async who => {
+    const [id] = Object.entries(await collection('players')).find(([, p]) => p.n === who);
+    const { r, i } = (await collection('boards/b_2026_dan/entries'))[id];
+    return { r, i };
+};
 
 test.describe('D10 edit the board', () => {
     test('happy: a finger drags a card to another row', async ({ browser }) => {
         const page = await asDan(browser);
-        const before = await entries();
         await more(page, /Edit Board/);
-        await dragDown(page);
-        await expect.poll(entries, { timeout: 30_000 }).not.toBe(before);
+        const { who, beside } = await dragDown(page);
+        const there = await entry(beside);
+        await expect.poll(() => entry(who), { timeout: 30_000 }).toEqual(there);
     });
     test('bad: without "Edit Board" the same gesture moves nobody', async ({ browser }) => {
         const page = await asDan(browser);

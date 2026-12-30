@@ -64,6 +64,50 @@ test.describe('D1 pick from the list', () => {
     });
 });
 
+const search = page => page.getByLabel('Search players by name or position');
+/** Name and position of every card in the list. */
+const listed = page => available(page).evaluateAll(cards => cards.map(c => ({
+    name: c.querySelector('.player-name').textContent.trim(),
+    text: c.textContent,
+})));
+
+test.describe('D1 search the list', () => {
+    test('happy: by name, and a pick made while searching takes that player', async ({ page }) => {
+        await alone(page);
+        const name = await nameOf(available(page).nth(3));
+        await search(page).fill(name.toUpperCase());
+        await expect(available(page)).toHaveCount(1);
+        await available(page).first().click();
+        await stored(page, [`1 ${name}`]);
+    });
+    test('happy: by position, only that position is listed', async ({ page }) => {
+        await alone(page);
+        const all = await available(page).count();
+        await search(page).fill('qb');
+        await expect.poll(() => available(page).count()).toBeLessThan(all);
+        const found = await listed(page);
+        expect(found.length).toBeGreaterThan(0);
+        for (const one of found) expect(one.text.replace(one.name, ''), one.name).toContain('QB');
+    });
+    test('bad: a search that matches nobody says so and takes nobody', async ({ page }) => {
+        await alone(page);
+        await search(page).fill('zzzz nobody');
+        await expect(page.locator('.left-panel .no-results')).toContainText('No players matching "zzzz nobody"');
+        await expect(available(page)).toHaveCount(0);
+        expect(await taken(page)).toEqual([]);
+        await search(page).fill('');
+        await expect(available(page).first()).toBeVisible();
+    });
+    test('bad: somebody already taken is not listed by a search', async ({ page }) => {
+        await alone(page);
+        const name = await nameOf(available(page).nth(1));
+        await available(page).nth(1).click();
+        await stored(page, [`1 ${name}`]);
+        await search(page).fill(name);
+        await expect(page.locator('.left-panel .player-card')).toHaveCount(0, { timeout: 30_000 });
+    });
+});
+
 const unranked = async (page, name) => {
     await page.getByRole('button', { name: '+ Draft Unranked Player' }).click();
     await page.getByLabel('Player Name', { exact: true }).fill(name);
@@ -233,6 +277,18 @@ test.describe('D6 export and load picks', () => {
         await lists.nth(0).getByRole('option').nth(1).click();
         await lists.nth(1).getByRole('option').nth(1).click();
         await expect(review(page)).toContainText('same as #1');
+        await expect(review(page).getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+        expect(await taken(page)).toEqual([]);
+    });
+
+    /* The user, 30 Dec: a file with two different players on one pick number is to be blocked. */
+    test('bad: two players on one pick number block the import', async ({ page }) => {
+        await alone(page);
+        await load(page, ['name,position,overall,team', 'Fernando Mendoza,QB,1,LV', 'Arvell Reese,EDGE,1,NYJ'].join('\n'));
+        const lists = review(page).getByRole('listbox');
+        await expect(lists).toHaveCount(2);
+        await lists.nth(0).getByRole('option').nth(1).click();
+        await lists.nth(1).getByRole('option').nth(1).click();
         await expect(review(page).getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
         expect(await taken(page)).toEqual([]);
     });

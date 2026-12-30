@@ -5,7 +5,7 @@ import { more, openMore, moreItem } from '../../support/header';
 
 const ADMIN = 'boss@example.com';
 const OTHER = 'other@example.com';
-const DB = /127\.0\.0\.1:8081/;
+const DB = /127\.0\.0\.1:808\d/;
 const invited = async () => Object.keys(await collection('email2author'));
 const admins = async () => Object.keys(await collection('admins'));
 async function cutOff(page) {
@@ -74,6 +74,20 @@ test.describe('M1 Your Name', () => {
         await expect(header(page)).toHaveText('The Boss');
         await other.page.reload();
         await loaded(other.page, OTHER);
+        await expect(other.page.locator('.lead-control')).toHaveText('Following The Boss', { timeout: 30_000 });
+    });
+    /* SPEC "Working together": "What an expert changes reaches everybody else's screen
+       without anyone reloading". */
+    test('happy: another person\x27s open page shows the new name without a reload', async ({ browser }) => {
+        await setup();
+        const other = await open(browser, { email: OTHER });
+        const { page } = await open(browser, { email: ADMIN });
+        await more(page, 'Run official Draft');
+        await expect(other.page.locator('.lead-control')).toHaveText('Following boss', { timeout: 30_000 });
+        await manage(page, 'Your Name');
+        await box(page).locator('input').fill('The Boss');
+        await save(page).click();
+        await expect(header(page)).toHaveText('The Boss');
         await expect(other.page.locator('.lead-control')).toHaveText('Following The Boss', { timeout: 30_000 });
     });
     test('bad: a blank name cannot be saved', async ({ browser }) => {

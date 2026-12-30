@@ -24,7 +24,7 @@ const reload = async (page, email) => { await page.reload({ waitUntil: 'commit' 
 const file = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 
 /** The database alone cannot be reached; the app's own files still can. */
-const DB = /127\.0\.0\.1:8081/;
+const DB = /127\.0\.0\.1:808\d/;
 async function cutOff(page) {
     await page.route(DB, route => route.abort());
     await page.context().setOffline(true);
@@ -96,6 +96,50 @@ test.describe('D1 pick from the list', () => {
         await page.waitForTimeout(2000);
         await stored([`1 ${name}`]);
         expect((await clock()).currentPick).toBe(2);
+    });
+});
+
+const search = page => page.getByLabel('Search players by name or position');
+/** Name and position of every card in the list. */
+const listed = page => available(page).evaluateAll(cards => cards.map(c => ({
+    name: c.querySelector('.player-name').textContent.trim(),
+    text: c.textContent,
+})));
+
+test.describe('D1 search the list', () => {
+    test('happy: by name, and a pick made while searching takes that player', async ({ browser }) => {
+        const { page } = await lead(browser);
+        const name = await nameOf(available(page).nth(3));
+        await search(page).fill(name.toUpperCase());
+        await expect(available(page)).toHaveCount(1);
+        await available(page).first().click();
+        await stored([`1 ${name}`]);
+    });
+    test('happy: by position, only that position is listed', async ({ browser }) => {
+        const { page } = await lead(browser);
+        const all = await available(page).count();
+        await search(page).fill('qb');
+        await expect.poll(() => available(page).count()).toBeLessThan(all);
+        const found = await listed(page);
+        expect(found.length).toBeGreaterThan(0);
+        for (const one of found) expect(one.text.replace(one.name, ''), one.name).toContain('QB');
+    });
+    test('bad: a search that matches nobody says so and takes nobody', async ({ browser }) => {
+        const { page } = await lead(browser);
+        await search(page).fill('zzzz nobody');
+        await expect(page.locator('.left-panel .no-results')).toContainText('No players matching "zzzz nobody"');
+        await expect(available(page)).toHaveCount(0);
+        expect(await taken()).toEqual([]);
+        await search(page).fill('');
+        await expect(available(page).first()).toBeVisible();
+    });
+    test('bad: somebody already taken is not listed by a search', async ({ browser }) => {
+        const { page } = await lead(browser);
+        const name = await nameOf(available(page).nth(1));
+        await available(page).nth(1).click();
+        await stored([`1 ${name}`]);
+        await search(page).fill(name);
+        await expect(page.locator('.left-panel .player-card')).toHaveCount(0, { timeout: 30_000 });
     });
 });
 
@@ -281,16 +325,23 @@ const review = page => page.locator('.modal-content.add-prospects');
 test.describe('D6 export and load picks', () => {
     test('happy: what was exported comes back after an undo', async ({ browser }) => {
         const { page } = await lead(browser);
+        // The first pick is one of ours, so "our picks left" has something to come back.
+        await put(`draft_state/${await season()}`, { o: (await doc(`draft_state/${await season()}`)).o,
+            value: { currentPick: 1, ourPicksLeft: [1, 29], remotePicks: [] } });
+        await expect(page.locator('.our-picks-tracker .pick-pill')).toHaveText(['#1', '#29']);
         await picks(page, 2);
         const before = await taken();
+        await expect.poll(async () => (await clock()).ourPicksLeft).toEqual([29]);
         const saved = await exportPicks(page);
         await undo(page).click();
         await undo(page).click();
         await stored([]);
+        await expect.poll(async () => (await clock()).ourPicksLeft).toEqual([1, 29]);
         await load(page, saved);
         await review(page).getByRole('button', { name: 'Import', exact: true }).click();
         await stored(before);
         await expect(headline(page)).toContainText('#3');
+        await expect.poll(async () => (await clock()).ourPicksLeft).toEqual([29]);
     });
 
     /* SPEC §7: an import is a proposal. A file that is not a picks file is read
@@ -301,7 +352,6 @@ test.describe('D6 export and load picks', () => {
         const before = await taken();
         await load(page, '<html><body>not a csv</body></html>');
         await expect(review(page)).toContainText('Load these picks?');
-        console.log('OFFERED', await review(page).locator('input').first().inputValue());
         await page.waitForTimeout(3000);
         expect(await taken()).toEqual(before);
         expect(await clock()).toMatchObject({ currentPick: 2, ourPicksLeft: PICKS });
@@ -331,6 +381,18 @@ test.describe('D6 export and load picks', () => {
         await lists.nth(0).getByRole('option').nth(1).click();
         await lists.nth(1).getByRole('option').nth(1).click();
         await expect(review(page)).toContainText('same as #1');
+        await expect(review(page).getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+        expect(await taken()).toEqual([]);
+    });
+
+    /* The user, 30 Dec: a file with two different players on one pick number is to be blocked. */
+    test('bad: two players on one pick number block the import', async ({ browser }) => {
+        const { page } = await lead(browser);
+        await load(page, ['name,position,overall,team', 'Fernando Mendoza,QB,1,LV', 'Arvell Reese,EDGE,1,NYJ'].join('\n'));
+        const lists = review(page).getByRole('listbox');
+        await expect(lists).toHaveCount(2);
+        await lists.nth(0).getByRole('option').nth(1).click();
+        await lists.nth(1).getByRole('option').nth(1).click();
         await expect(review(page).getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
         expect(await taken()).toEqual([]);
     });
@@ -718,7 +780,6 @@ async function asDan(browser) {
 test.describe('D10 edit the board on the draft screen', () => {
     test('happy: a dragged card stays where it was put', async ({ browser }) => {
         const page = await asDan(browser);
-        const before = await entries();
         await editBoard(page);
         const rows = page.locator('.board-row');
         const card = rows.first().locator('.player-card').first();
@@ -939,15 +1000,50 @@ test.describe('Draft, an old season', () => {
         await closed(page);
     });
 
-    test('choosing a season one has moved on from opens it, with its picks', async ({ browser }) => {
-        test.setTimeout(240_000);
+    const WRITES = /(Write|commit)/i;
+    /** The database takes a write a moment longer; reads are as quick as ever. */
+    const slowWrites = page => page.route(WRITES, async (route) => {
+        await new Promise(r => setTimeout(r, 1500));
+        await route.continue().catch(() => {});
+    });
+    const chooseOld = page => reloads(page, LEAD, () => page.locator('.season-row', { hasText: '2026' })
+        .locator('.season-open').first().click());
+    async function movedOn(browser) {
         const { page } = await lead(browser);
         await picks(page, 1);
         await rollOver(page, LEAD, 2031);
+        // Everything of the roll over is written before anything is held back.
+        await page.waitForTimeout(3000);
+        return page;
+    }
+
+    test('choosing a season one has moved on from opens it, though the write is slow', async ({ browser }) => {
+        test.setTimeout(240_000);
+        const page = await movedOn(browser);
         await openSeasons(page);
-        await reloads(page, LEAD, () => page.locator('.season-row', { hasText: '2026' }).locator('.season-open').first().click());
-        await expect(page.locator('.season-banner')).toContainText('2026 is here to look at', { timeout: 30_000 });
+        await slowWrites(page);
+        await chooseOld(page);
+        await page.waitForTimeout(5000);
+        await expect(page.locator('.season-banner')).toContainText('2026 is here to look at', { timeout: 15_000 });
         await expect(headline(page)).toContainText('#2');
+    });
+
+    test('"Back to" the season worked in goes there, though the write is slow', async ({ browser }) => {
+        test.setTimeout(240_000);
+        const page = await movedOn(browser);
+        await openSeasons(page);
+        await chooseOld(page);
+        const banner = page.locator('.season-banner', { hasText: 'is here to look at' });
+        await expect(async () => {
+            if (!await banner.count()) await reload(page, LEAD);
+            await expect(banner).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 120_000 });
+        await page.waitForTimeout(3000);
+        await slowWrites(page);
+        await reloads(page, LEAD, () => page.getByRole('button', { name: 'Back to 2031' }).click());
+        await page.waitForTimeout(5000);
+        await expect(banner).toHaveCount(0);
+        await expect(headline(page)).toContainText('#1');
     });
 
     test('once the show moves on, the lead cannot change the old draft', async ({ browser }) => {
