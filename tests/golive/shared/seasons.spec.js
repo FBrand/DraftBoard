@@ -2,11 +2,14 @@
 import { collection, doc, put } from '../../shared/emulator.mjs';
 import { test, expect, open, loaded, openSeasons, reloads } from '../../shared/harness';
 import { more } from '../../support/header';
+import { dragTo } from '../../fast/helpers';
+import { addSpot, spots } from '../../support/fileExtras';
 
 const ME = 'second@example.com';
 const OTHER = 'other@example.com';
 const BOSS = 'boss@example.com';
 const DB = /127\.0\.0\.1:808\d/;
+const tab = (page, name) => page.locator('.view-tabbar button', { hasText: name });
 const headline = page => page.locator('.pick-info:visible').first();
 const year = page => page.locator('#season-year');
 const modal = page => page.locator('.season-modal');
@@ -212,6 +215,117 @@ test.describe('M10 roll back', () => {
         await expect(modal(page).locator('.ap-error')).toContainText('only an admin can remove it', { timeout: 30_000 });
         expect(await years()).toContain(2031);
         expect(await workingYear(uid)).toBe(2031);
+    });
+});
+
+const rows = (stage, sid, who = 'official') => collection(`seasons/${sid}/charts/${stage}/scopes/${who}/rows`);
+/** The player ids standing in a chart's slots. */
+const inSlots = chart => Object.values(chart).flatMap(r => (r.s ?? []).filter(Boolean).map(s => s.i)).sort();
+const labels = chart => Object.values(chart).map(r => r.l).sort();
+const sidOf = async y => (await seasons()).find(s => s.y === y).id;
+
+test.describe('M9, M10 what is carried over and what goes', () => {
+    /* SPEC §5: free agency starts from the closing roster; the new roster has the same
+       rows and nobody on it; the board is empty. */
+    test('happy: the roster becomes free agency, the new roster and board are empty', async ({ browser }) => {
+        const { page, uid } = await expert(browser);
+        const old = await sidOf(2026);
+        const before = await rows('rosterState', old);
+        expect(inSlots(before).length).toBeGreaterThan(0);
+        await rollInto(page, ME, 2031);
+        const sid = await sidOf(2031);
+        await expect.poll(async () => inSlots(await rows('fa_state_v1', sid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(inSlots(await rows('fa_state_v1', sid))).toEqual(inSlots(before));
+        const roster = await rows('rosterState', sid);
+        expect(labels(roster)).toEqual(labels(before));
+        expect(inSlots(roster)).toEqual([]);
+        for (const board of await boardsOf(sid)) expect(await collection(`boards/${board.id}/entries`)).toEqual({});
+        expect(await rows('rosterState', old)).toEqual(before);
+    });
+    test('happy: rolled back, its charts are gone, players and boards are not, the year starts fresh again', async ({ browser }) => {
+        const { page, uid } = await expert(browser);
+        const players = Object.keys(await collection('players')).length;
+        await rollInto(page, ME, 2031);
+        const sid = await sidOf(2031);
+        await expect.poll(async () => Object.keys(await rows('rosterState', sid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+        const boards = Object.keys(await collection('boards')).length;
+        await page.waitForTimeout(3000);
+        await openSeasons(page);
+        await rollBack(page).click();
+        await reloads(page, ME, () => leave(page).click());
+        await expect.poll(async () => Object.keys(await rows('rosterState', sid)).length, { timeout: 30_000 }).toBe(0);
+        expect(await rows('fa_state_v1', sid)).toEqual({});
+        expect(Object.keys(await collection('players'))).toHaveLength(players);
+        expect(Object.keys(await collection('boards'))).toHaveLength(boards);
+        // Editable again: a spot more on one's own free agency chart is stored.
+        const old = await sidOf(2026);
+        await tab(page, 'Free Agency').click();
+        await addSpot(page);
+        await expect.poll(async () => Object.keys(await rows('fa_state_v1', old, uid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+        await rollInto(page, ME, 2031);
+        await expect.poll(async () => Object.keys(await rows('rosterState', sid)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(inSlots(await rows('rosterState', sid))).toEqual([]);
+    });
+});
+
+/* SPEC §5: a board freezes when its owner leaves its season; the season looked at is read-only. */
+test.describe('M7 the season looked at cannot be changed', () => {
+    async function looking(browser) {
+        const it = await expert(browser);
+        await rollInto(it.page, ME, 2031);
+        await it.page.waitForTimeout(3000);
+        await openSeasons(it.page);
+        await reloads(it.page, ME, () => row(it.page, 2026).locator('.season-open').click());
+        await expect(banner(it.page)).toContainText('2026 is here to look at', { timeout: 30_000 });
+        return { ...it, sid: await sidOf(2026) };
+    }
+    const stored = async sid => JSON.stringify([
+        await rows('fa_state_v1', sid), await rows('rosterState', sid),
+        await Promise.all((await boardsOf(sid)).map(async b => [b.id, await collection(`boards/${b.id}/entries`)])),
+    ]);
+    for (const [stage, name] of [['free agency', 'Free Agency'], ['roster', 'Roster']]) {
+        test(`bad: ${stage} offers no way to change a row, and nothing is written`, async ({ browser }) => {
+            const { page, uid, sid } = await looking(browser);
+            const before = await stored(sid);
+            await tab(page, name).click();
+            await expect(spots(page).first()).toBeVisible();
+            await expect(page.locator('.rv-pos-ctrl').getByRole('button', { name: '+' })).toHaveCount(0);
+            await page.waitForTimeout(3000);
+            expect(await stored(sid)).toBe(before);
+            expect(await rows(stage === 'roster' ? 'rosterState' : 'fa_state_v1', sid, uid)).toEqual({});
+        });
+    }
+    /* The control for the next one: the same drag does move a row on a board one may edit. */
+    test('happy: on a board of one\x27s own the drag moves the row', async ({ browser }) => {
+        await setup();
+        const { page } = await open(browser, { view: 'scouting', email: ME });
+        await expect(page.locator('.sg-row').first()).toBeVisible({ timeout: 45_000 });
+        await more(page, 'Copy this board');
+        await page.getByLabel('Board Name').fill('Work');
+        await page.getByRole('button', { name: 'Create Board', exact: true }).click();
+        await expect(page.locator('.new-board')).toHaveCount(0, { timeout: 30_000 });
+        const ranked = page.locator('.scouting-rank-row');
+        await expect(ranked.nth(4)).toBeVisible({ timeout: 45_000 });
+        await page.waitForTimeout(6000);
+        const order = () => page.locator('.scouting-rank-card .player-name').allInnerTexts();
+        const shown = await order();
+        await dragTo(page, ranked.first(), ranked.nth(3));
+        await expect.poll(async () => JSON.stringify(await order())).not.toBe(JSON.stringify(shown));
+    });
+    test('bad: a board takes no tag or new rank, and nothing is written', async ({ browser }) => {
+        const { page, sid } = await looking(browser);
+        const before = await stored(sid);
+        await tab(page, 'Scouting').click();
+        const ranked = page.locator('.scouting-rank-row');
+        await expect(ranked.nth(4)).toBeVisible({ timeout: 45_000 });
+        const order = () => page.locator('.scouting-rank-card .player-name').allInnerTexts();
+        // The ranking arrives after the first rows: wait for it to stop moving.
+        await page.waitForTimeout(6000);
+        const shown = await order();
+        await dragTo(page, ranked.first(), ranked.nth(3));
+        await page.waitForTimeout(3000);
+        expect(await order()).toEqual(shown);
+        expect(await stored(sid)).toBe(before);
     });
 });
 
