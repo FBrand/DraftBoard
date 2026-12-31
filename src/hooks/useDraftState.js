@@ -139,6 +139,15 @@ export const useDraftState = () => {
     // What could not be read must not be written over: saving an empty draft
     // clears the picks of everybody it does not list.
     const unreadable = useRef(false);
+    // Counted up to run the start again, where it could not read the draft.
+    const [attempt, setAttempt] = useState(0);
+    const restart = useCallback(() => {
+        if (!unreadable.current) return;
+        unreadable.current = false;
+        setRefusal(null);
+        setAttempt(n => n + 1);
+    }, []);
+    const stuck = useCallback(() => unreadable.current, []);
     const unread = useCallback((error) => {
         console.error('Could not read the draft:', error);
         unreadable.current = true;
@@ -214,7 +223,8 @@ export const useDraftState = () => {
         };
 
         loadInitialData();
-    }, []);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [attempt]);
 
     // Following the lead: a pick reaches every open board within about a
     // second, the same way ScoutingView already follows a board's entries.
@@ -237,7 +247,8 @@ export const useDraftState = () => {
         const stopPlayers = repository.follow(PLAYERS, adopt);
         const stopDraft = repository.follow(DRAFT_STATE, adopt);
         return () => { stopPlayers(); stopDraft(); };
-    }, [loading, seasonId, alone]);
+        // The season is known only once the start has run: `attempt` follows it anew.
+    }, [loading, seasonId, alone, attempt]);
 
     // An expert's own draft is the database's: read it once they are known.
     useEffect(() => {
@@ -257,7 +268,7 @@ export const useDraftState = () => {
             setDraft(shown ? fromSaved(shown) : moves.NEW_DRAFT);
         }).catch(unread);
         return () => { left = true; };
-    }, [loading, person, seasonId, unread]);
+    }, [loading, person, seasonId, unread, attempt]);
 
     // The same expert's other pages draft on the same draft.
     useEffect(() => {
@@ -268,7 +279,7 @@ export const useDraftState = () => {
             // What was just done here is not written yet, and must not be taken back.
             if (own && acted.current === null) setDraft(held => fromSaved(own, held));
         });
-    }, [loading, alone, person, seasonId]);
+    }, [loading, alone, person, seasonId, attempt]);
 
     // Persist State
     useEffect(() => {
@@ -374,6 +385,13 @@ export const useDraftState = () => {
         act(state);
     }, [draft, act, saveHistory, privatePick, alreadyTaken, editable, tooLate, idOf, alone]);
 
+    /** A number two players hold: one keeps it. */
+    const keepPick = useCallback((pickNumber, playerId) => {
+        if (!editable()) return;
+        saveHistory();
+        act(moves.keepPick(draft, pickNumber, playerId));
+    }, [draft, act, saveHistory, editable]);
+
     const undoAction = useCallback(() => {
         if (!history || !editable()) return;
         act(history);
@@ -462,6 +480,9 @@ export const useDraftState = () => {
         columnOrder: getColumnOrder(),
         draftPlayer,
         swapPick,
+        keepPick,
+        restartDraft: restart,
+        draftStuck: stuck,
         signUndrafted,
         undoAction,
         undoDraft,

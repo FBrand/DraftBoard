@@ -145,9 +145,7 @@ function patchOf(changed) {
     return playerFields.lean({ ...changed, updatedAt: Date.parse(changed.updatedAt) });
 }
 
-function writeOne(record, opts) {
-    repository.set(PLAYERS, record.id, lean(record), opts);
-}
+const changeOne = (id, changed) => repository.commit(PLAYERS, [{ id, doc: patchOf(changed), merge: true }]);
 
 function writeMany(records) {
     repository.commit(PLAYERS, records.map(r => ({ id: r.id, doc: lean(r) })));
@@ -428,9 +426,9 @@ export function rename(id, patch) {
     if (!aliases.some(known)) {
         aliases.push({ name: before.name, position: before.position, school: before.school });
     }
-    next.aliases = aliases;
 
-    writeOne(next);
+    // Only what changed: this page may not have heard of somebody else's change.
+    changeOne(before.id, { name: next.name, position: next.position, school: next.school, aliases, updatedAt: next.updatedAt });
     return true;
 }
 
@@ -607,7 +605,7 @@ export function fillMany(updates) {
 export function setHidden(id, hidden) {
     const record = byId(id);
     if (!record) return false;
-    writeOne({ ...record, hidden: !!hidden });
+    changeOne(record.id, { hidden: !!hidden, updatedAt: new Date().toISOString() });
     return true;
 }
 

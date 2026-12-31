@@ -19,7 +19,7 @@ import { boardFields, playerFields, seasonFields } from '../data/fieldNames';
 import { entriesPath, putEntries } from '../data/boardEntries';
 import { accessPath, askAccess, putChart, setChartVisibility, visibilitySaid } from '../data/depthChartStore';
 import { landed } from '../data/landed';
-import { createStoredBoard, holdBoard, invitePerson, makeAdmin, putSeasons, putSettings, unremoveBoard } from './records';
+import { createStoredBoard, holdBoard, invitePerson, makeAdmin, mergeStored, putSeasons, putSettings, unremoveBoard } from './records';
 import { putPlayers } from './playerRegistry';
 import { addToSeasons } from './seasonPlayers';
 import { correctPlayers, inWords } from './oldBackup';
@@ -113,6 +113,7 @@ export async function restorePlan(parsed) {
     // Their own unsent changes. A removal is not something a restore does.
     const unsent = parsed.owner?.id === repository.identity() ? (parsed.unsent ?? []).filter(w => w.doc) : [];
     unsent.forEach(w => collections({ [w.collection]: { [w.id]: w.doc } }));
+    const sent = new Map(unsent.map(w => [`${w.collection}/${w.id}`, w]));
     const { data: live, copy, missing: unread } = await readLive([...new Set([...Object.keys(file), ...unsent.map(w => w.collection)])]);
     const { data, waiting } = mapped(file, live);
     unsent.forEach(({ collection: path, id, doc, merge }) => {
@@ -135,19 +136,52 @@ export async function restorePlan(parsed) {
     }
     const me = repository.identity();
     const admin = await amAdmin();
+    const year = id => seasonFields.fat(data.seasons?.[id] ?? live.seasons?.[id] ?? {}).year ?? id;
+    // A pick is restored only onto a number nobody holds.
+    const { draftPick: PICK, draftYear: YEAR, mergedInto: MERGED } = playerFields.map;
+    const takenPicks = [];
+    unsent.filter(w => w.collection === 'players' && w.doc[PICK] != null).forEach(({ id, doc }) => {
+        const of = doc[YEAR] ?? live.players?.[id]?.[YEAR];
+        const held = Object.entries(live.players ?? {}).some(([other, p]) => other !== id && !p[MERGED] && p[PICK] === doc[PICK] && p[YEAR] === of);
+        if (!held) return;
+        takenPicks.push({ id, pick: doc[PICK], name: live.players?.[id]?.[playerFields.map.name] ?? id });
+        delete data.players?.[id];
+    });
+    /**
+     * Their unsent ones by themselves, one refused again not taking the rest with
+     * it; and of a shared record that is there, only the fields of the change.
+     */
+    const restoreTo = async (path, docs, put) => {
+        const own = Object.keys(docs).filter(id => sent.has(`${path}/${id}`));
+        await step(path, Object.fromEntries(Object.entries(docs).filter(([id]) => !own.includes(id))), put);
+        const refused = [];
+        for (const id of own) {
+            const { doc, merge } = sent.get(`${path}/${id}`);
+            const changesOnly = merge && SHARED.has(path) && live[path]?.[id];
+            const { session_team_v1: _team, ...rest } = doc;
+            try {
+                await step(path, { [id]: docs[id] }, changesOnly
+                    ? () => mergeStored(path, id, path === 'settings' ? rest : doc)
+                    : put);
+            } catch (err) {
+                if (err.unanswered) throw err;
+                refused.push(err.message);
+            }
+        }
+        if (refused.length) throw new Error(refused.join('; '));
+    };
     if (data.draft_state) data.draft_state = clock(data.draft_state);
     if (live.draft_state) live.draft_state = clock(live.draft_state);
     // None in a project that holds no season yet: then the database takes any.
     const working = workingSeason()?.id;
     const name = uid => data.authors?.[uid]?.n ?? live.authors?.[uid]?.n ?? 'somebody';
-    const year = id => seasonFields.fat(data.seasons?.[id] ?? live.seasons?.[id] ?? {}).year ?? id;
     const closed = season => (working && season !== working ? `open ${year(season)} first` : undefined);
     const unreadable = paths => (paths.some(p => unread.includes(p)) ? 'could not be read from the database' : undefined);
 
     /** What of `path` the database lacks, and what it holds otherwise. */
-    const diff = (path) => {
+    const diff = (path, of = data[path]) => {
         const gone = {}, other = {};
-        Object.entries(data[path] ?? {}).forEach(([id, doc]) => {
+        Object.entries(of ?? {}).forEach(([id, doc]) => {
             const now = live[path]?.[id];
             if (!now) gone[id] = doc;
             else if (!equal(now, doc)) other[id] = doc;
@@ -171,13 +205,13 @@ export async function restorePlan(parsed) {
     });
 
     if (admin) {
-        both('seasons', 'Seasons', diff('seasons'), docs => step('seasons', docs, putSeasons), unreadable(['seasons']));
+        both('seasons', 'Seasons', diff('seasons'), docs => restoreTo('seasons', docs, putSeasons), unreadable(['seasons']));
         if (parsed.oldLocal) places.filter(p => p.key === 'seasons:missing').forEach((p) => { p.on = false; });
-        both('settings', 'Settings', diff('settings'), docs => step('settings', docs, putSettings), unreadable(['settings']));
+        both('settings', 'Settings', diff('settings'), docs => restoreTo('settings', docs, putSettings), unreadable(['settings']));
         // A pick in the show's draft is the draft lead's to write.
         const show = live.settings?.show?.s ?? data.settings?.show?.s;
         both('players', 'Players', diff('players'), (docs) => {
-            const write = () => step('players', docs, all => putPlayers(all, live.players));
+            const write = () => restoreTo('players', docs, all => putPlayers(all, live.players));
             const picked = Object.values(docs).some(p => p[playerFields.map.draftPick] != null && p[playerFields.map.draftYear] === year(show));
             return picked ? holding(DRAFT_STATE, show, 'leads the draft', write) : write();
         }, unreadable(['players']));
@@ -193,7 +227,7 @@ export async function restorePlan(parsed) {
             const unticked = list === 'prospect_hidden' && !!live.seasons?.[season];
             for (const kind of ['missing', 'different']) {
                 const docs = change[kind];
-                place(path, `${label} ${year(season)}`, kind, Object.keys(docs).length, () => step(path, docs, async (all) => {
+                place(path, `${label} ${year(season)}`, kind, Object.keys(docs).length, () => restoreTo(path, docs, async (all) => {
                     for (const [id, doc] of Object.entries(all)) await write(season, id, doc);
                 }), unreadable([path]), unticked);
             }
@@ -212,10 +246,23 @@ export async function restorePlan(parsed) {
         }
     }
 
+    takenPicks.forEach(({ id, pick, name }) => place(`pick:${id}`, name, 'different', 1, undefined, `pick ${pick} is taken`));
+
+    if (!admin) {
+        // Of what any expert writes, their own unsent changes and nothing else of the file's.
+        const own = (path, but = []) => Object.fromEntries(Object.entries(data[path] ?? {})
+            .filter(([id]) => sent.has(`${path}/${id}`) && !but.includes(id)));
+        const offer = (path, label, docs, put) => both(path, label, diff(path, docs), change => restoreTo(path, change, put), unreadable([path]));
+        offer('players', 'Players', own('players'), all => putPlayers(all, live.players));
+        offer('settings', 'Settings', own('settings', ['show']), putSettings);
+        const show = live.settings?.show?.s;
+        if (show && holderOf(DRAFT_STATE, show) === me) offer('draft_state', 'The official draft\'s clock', own('draft_state'), putDraftState);
+    }
+
     // Players they added in the old app: any expert may create one, and their board names him.
     if (!admin && parsed.oldLocal) {
         const added = diff('players').missing;
-        place('players', 'Players you added', 'missing', Object.keys(added).length, () => step('players', added, putPlayers), unreadable(['players']));
+        place('players', 'Players you added', 'missing', Object.keys(added).length, () => restoreTo('players', added, putPlayers), unreadable(['players']));
     }
     // Corrections made to players in the old app: any expert may write a player.
     const fixes = parsed.corrections ?? [];
@@ -248,7 +295,7 @@ export async function restorePlan(parsed) {
         const why = unreadable(['boards', path]) ?? unknownSeason(board.seasonId) ?? closed(board.seasonId);
         const create = holder => landed(['boards'], () => createStoredBoard(id, stored, holder));
         const hold = holder => landed(['boards'], () => holdBoard(id, holder));
-        const rank = docs => step(path, docs, all => putEntries(id, all));
+        const rank = docs => restoreTo(path, docs, all => putEntries(id, all));
 
         // Deleted since the file was written: brought back whole, by whoever held it.
         if (now?.removed) {
@@ -348,7 +395,7 @@ export async function restorePlan(parsed) {
             const count = parts.reduce((n, [, c]) => n + Object.keys(c[which]).length, 0);
             const all = async () => {
                 if (seen) await landed([accessPath(season)], () => setChartVisibility(stage, season, seen));
-                for (const [path, c] of parts) await step(path, c[which], docs => putChart(path, docs));
+                for (const [path, c] of parts) await restoreTo(path, c[which], docs => putChart(path, docs));
             };
             // The old app had no private charts, so there is nothing to bring back into view.
             if (scope === me) place(key, `Your ${kind}${seen ? `, ${SEEN[seen]}` : ''}`, which, count, all, why ?? hidden, silent && !parsed.oldLocal);
@@ -371,7 +418,7 @@ export async function restorePlan(parsed) {
         for (const [path, doc] of remarks[kind]) await landed([path], () => putRemarks(path, me, doc));
     }, unreadable(paths)));
 
-    if (admin) both('draft_state', 'The official draft\'s clock', diff('draft_state'), docs => step('draft_state', docs, putDraftState), unreadable(['draft_state']));
+    if (admin) both('draft_state', 'The official draft\'s clock', diff('draft_state'), docs => restoreTo('draft_state', docs, putDraftState), unreadable(['draft_state']));
 
     // Their own file also holds what only their browser had. Ticked only where this one has nothing of it.
     const drafts = Object.entries(parsed.drafts ?? {});

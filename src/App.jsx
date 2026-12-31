@@ -13,6 +13,7 @@ import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import { followSignedInSeason } from './utils/playerRegistry';
 import { takeUpTeam } from './utils/team';
+import { hasUnread, rereadUnread } from './utils/sync';
 import { currentSeason, joinSeasonList, viewedSeason, setViewedSeason, chooseSeason } from './utils/seasons';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
@@ -52,6 +53,9 @@ function App() {
     setIndependent,
     draftPlayer,
     swapPick,
+    keepPick,
+    restartDraft,
+    draftStuck,
     updateOurPicks,
     resetDraft,
     resetSignings,
@@ -153,6 +157,30 @@ function App() {
     onError: message => setToast({ message, tone: 'error' }),
   });
 
+  // What could not be read while the database was away is read again once it answers, and
+  // the stage is drawn anew, as on arrival. No reload: the rest of the page stays.
+  const [recovered, setRecovered] = useState(0);
+  const recover = React.useCallback(async () => {
+    if (!hasUnread() && !draftStuck()) return;
+    if (!await rereadUnread()) return;
+    restartDraft();
+    setRecovered(n => n + 1);
+  }, [restartDraft, draftStuck]);
+  const wasUnconfirmed = React.useRef(false);
+  React.useEffect(() => {
+    if (authUser?.unconfirmed) wasUnconfirmed.current = true;
+    else if (wasUnconfirmed.current && authUser?.isAllowed) {
+      wasUnconfirmed.current = false;
+      recover();
+    }
+  }, [authUser, recover]);
+  // A viewer has no access to be confirmed: the connection coming back is what there is.
+  React.useEffect(() => {
+    const back = () => { if (!wasUnconfirmed.current) recover(); };
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, [recover]);
+
   const stageRefusal = editRefusal({ kind: 'stage' });
 
   return (
@@ -200,7 +228,7 @@ function App() {
       </div>
 
       {/* Keyed by stage, so leaving a broken one clears the message. */}
-      <ErrorBoundary key={view} onExport={downloadHere}>
+      <ErrorBoundary key={`${view}-${recovered}`} onExport={downloadHere}>
       {/* Like Roster, doesn't gate on Draft's loading state — masterPlayers/
           draftedPlayers are only used for name-display metadata, same as
           RosterView, and work fine with whatever's available so far. */}
@@ -225,6 +253,7 @@ function App() {
               resetDraft={resetDraft}
               undoAction={undoDraft}
               swapPick={swapPick}
+              keepPick={keepPick}
               independent={independent}
               following={following}
               setIndependent={setIndependent}

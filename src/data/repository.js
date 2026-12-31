@@ -803,6 +803,12 @@ export function createRepository(adapter, { device = browser } = {}) {
         return unread.size > 0;
     }
 
+    /** Reads again what could not be read, and tells whoever listens. True once nothing is missing. */
+    async function rereadUnread() {
+        await Promise.all([...unread].map(collection => reread(collection).then(() => notify(collection), () => {})));
+        return !unread.size;
+    }
+
     /** Whether a write to this document is still waiting to be sent again. */
     function isQueued(collection, id) {
         return pending.has(keyOf(collection, id));
@@ -1313,7 +1319,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         refusedWrites, discardRefused, unsent, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, commitNow, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
-        identity, isExpert, isQueued, isLanded, isSending, hasUnread, whoChanged,
+        identity, isExpert, isQueued, isLanded, isSending, hasUnread, rereadUnread, whoChanged,
     };
 }
 

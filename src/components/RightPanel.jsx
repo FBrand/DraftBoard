@@ -3,7 +3,7 @@ import PlayerCard from './PlayerCard';
 import { getSessionTeam } from '../utils/appSettings';
 import { isDraftPick, lastDraftPick } from '../utils/draftPhase';
 
-const RightPanel = ({ draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
+const RightPanel = ({ draftedPlayers, currentPick, onInfoOpen, onSwap, onKeep }) => {
     const scrollRef = useRef(null);
     const currentPickRef = useRef(null);
 
@@ -28,6 +28,32 @@ const RightPanel = ({ draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
 
     const renderPickCard = (p) => {
         const isCurrent = p.overall === currentPick;
+        // Two players on one number are both shown, and one of them is kept. No swap
+        // while it lasts: it would put one player there twice.
+        const holders = draftedPlayers.filter(dp => dp.pickNumber === p.overall && isDraftPick(dp));
+        if (holders.length > 1) {
+            return (
+                <div key={p.overall} className="tracker-twice" ref={isCurrent ? currentPickRef : null}>
+                    {holders.map(holder => (
+                        <div key={holder.playerId ?? holder.name} className="tracker-pick">
+                            <PlayerCard
+                                player={holder}
+                                team={holder.team || '-'}
+                                displayPick={p.overall}
+                                isBest={false}
+                                noStrikethrough={true}
+                                onClick={onInfoOpen}
+                                onInfoOpen={onInfoOpen}
+                                alwaysClickable
+                            />
+                            {onKeep && (
+                                <button type="button" className="ap-link" onClick={() => onKeep(p.overall, holder.playerId)}>Keep this one</button>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            );
+        }
         let player = draftedPlayers.find(dp => dp.pickNumber === p.overall);
         if (!player) {
             player = { name: "", position: "", overallRank: "", drafted: false };

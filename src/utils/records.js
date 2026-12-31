@@ -202,6 +202,9 @@ export const holdBoard = (id, holder) => patch(BOARDS_COLLECTION, boardFields, i
 
 export const setSetting = (id, doc, { merge } = {}) => repository.commit(SETTINGS, [{ id, doc, merge }]);
 
+/** Fields of one document as stored, from a file: the rest of it stays. */
+export const mergeStored = (collection, id, doc) => repository.commit(collection, [{ id, doc, merge: true }]);
+
 /** Settings as stored, from a file. */
 export const putSettings = docs => repository.commit(SETTINGS, Object.entries(docs)
     .filter(([id]) => id === 'app' || id === 'show')

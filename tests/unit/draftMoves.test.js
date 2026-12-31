@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    NEW_DRAFT, isTaken, makePick, swapPick, sign, undoLatest, resetPicks, resetSignings, importPicks,
+    NEW_DRAFT, isTaken, makePick, swapPick, sign, undoLatest, resetPicks, resetSignings, importPicks, keepPick,
 } from '../../src/utils/draftMoves';
 
 const al = { id: 'p_al', name: 'Al Ray', position: 'QB', school: 'X' };
@@ -71,5 +71,18 @@ describe('a file of picks', () => {
         expect(seen(state)).toEqual([['p_al', 5, 'KC', true], ['p_zz', 7, 'LV', false]]);
         expect(state.drafted[0]).toMatchObject({ school: 'X', name: 'Al Ray' });
         expect(state).toMatchObject({ ourPicksLeft: [30], currentPick: 8 });
+    });
+});
+
+describe('one number held twice', () => {
+    it('is settled by keeping one: the other leaves the draft, nothing else moves', () => {
+        const twice = at({ currentPick: 3, drafted: [
+            { playerId: 'p_al', pickNumber: 1, team: 'KC' }, { playerId: 'p_bo', pickNumber: 1, team: 'LV' },
+            { playerId: 'p_cy', pickNumber: 2, team: 'NYJ' }] });
+        const kept = keepPick(twice, 1, 'p_bo');
+        expect(kept.drafted.map(p => p.playerId)).toEqual(['p_bo', 'p_cy']);
+        expect(kept.currentPick).toBe(3);
+        expect(keepPick(twice, 2, 'p_cy')).toBe(twice);
+        expect(keepPick(twice, 1, 'p_nobody')).toBe(twice);
     });
 });

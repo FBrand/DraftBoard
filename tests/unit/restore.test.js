@@ -422,3 +422,50 @@ describe('unsent changes in one\'s own file', () => {
         expect(offered['remarks:missing']).toBeUndefined();
     });
 });
+
+describe('one\'s own unsent changes, for an expert who is no admin', () => {
+    const unsent = (collection, id, doc, more = {}) => ({ collection, id, doc, op: 'set', merge: true, ...more });
+    beforeEach(async () => { await repository.remove('admins', 'a@x'); });
+
+    it('are offered for players and settings, and nothing else of the file', async () => {
+        await repository.set('players', 'p_1', { n: 'One', t: 'LV' });
+        await repository.set('players', 'p_2', { n: 'Two' });
+        await repository.set('settings', 'app', { session_team_v1: 'KC', position_value_v1: 'now' });
+        const offered = await places(file(
+            { players: { p_1: { n: 'One' }, p_2: { n: 'Older' } } },
+            { unsent: [unsent('players', 'p_1', { s: 'Ohio State' }), unsent('settings', 'app', { athletic_matrix_url: '3', session_team_v1: 'LV' }),
+                unsent('settings', 'show', { s: 's_9' })] },
+        ));
+        expect(offered['players:different'].count).toBe(1);
+        await offered['players:different'].apply();
+        expect(repository.get('players', 'p_1')).toMatchObject({ s: 'Ohio State', t: 'LV' });
+        expect(repository.get('players', 'p_2')).toEqual({ n: 'Two' });
+        await offered['settings:different'].apply();
+        expect(repository.get('settings', 'app')).toMatchObject({ session_team_v1: 'KC', position_value_v1: 'now' });
+        expect(repository.get('settings', 'show')).toBeNull();
+    });
+
+    it('do not take a pick number somebody else holds', async () => {
+        await repository.set('players', 'p_1', { n: 'One' });
+        await repository.set('players', 'p_2', { n: 'Two', y: 2026, k: 12 });
+        const offered = await places(file({}, { unsent: [unsent('players', 'p_1', { y: 2026, k: 12 })] }));
+        expect(offered['players:different']).toBeUndefined();
+        expect(offered['pick:p_1:different']).toMatchObject({ blocked: 'pick 12 is taken', on: false });
+    });
+
+    it('are written one by one, so that one refused does not take the others down', async () => {
+        await repository.set('players', 'p_1', { n: 'One' });
+        await repository.set('players', 'p_2', { n: 'Two' });
+        const offered = await places(file({}, { unsent: [unsent('players', 'p_1', { s: 'A' }), unsent('players', 'p_2', { s: 'B' })] }));
+        const commit = repository.adapter.commit;
+        repository.adapter.commit = (path, changes, opts) => (changes.some(c => c.id === 'p_1')
+            ? Promise.reject(Object.assign(new Error('no'), { code: 'permission-denied' }))
+            : commit(path, changes, opts));
+        try {
+            await expect(offered['players:different'].apply()).rejects.toThrow();
+        } finally {
+            repository.adapter.commit = commit;
+        }
+        expect(repository.get('players', 'p_2')).toMatchObject({ s: 'B' });
+    });
+});

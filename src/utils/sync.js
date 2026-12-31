@@ -5,5 +5,6 @@ export const syncState = () => repository.syncState();
 export const followSync = fn => repository.onSyncChange(fn);
 export const followWriteErrors = fn => repository.onWriteError(fn);
 export const hasUnread = () => repository.hasUnread();
+export const rereadUnread = () => repository.rereadUnread();
 export const retryNow = () => repository.retryNow();
 export const discardRefused = () => repository.discardRefused();

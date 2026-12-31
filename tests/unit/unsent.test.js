@@ -87,3 +87,27 @@ describe('a write nobody answers', () => {
         expect(repo.syncState()).toMatchObject({ state: 'failed', refused: 1 });
     });
 });
+
+describe('what could not be read', () => {
+    it('is read again when asked, and whoever listens is told', async () => {
+        let up = false;
+        const repo = createRepository({
+            ...database(() => undefined),
+            async load() { return up ? { a: { n: 1 } } : {}; },
+            readFailed: () => !up,
+            readError: () => (up ? undefined : away()),
+            reread() {},
+        });
+        await repo.ready('boards');
+        expect(repo.hasUnread()).toBe(true);
+        expect(await repo.rereadUnread()).toBe(false);
+        expect(repo.hasUnread()).toBe(true);
+
+        const heard = vi.fn();
+        repo.subscribe('boards', heard);
+        up = true;
+        expect(await repo.rereadUnread()).toBe(true);
+        expect(repo.hasUnread()).toBe(false);
+        expect(heard).toHaveBeenLastCalledWith({ a: { n: 1 } });
+    });
+});

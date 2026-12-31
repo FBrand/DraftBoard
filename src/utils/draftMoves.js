@@ -38,6 +38,13 @@ export function makePick(state, player, playerId, team) {
     };
 }
 
+/** One number held twice: the player kept has it, the others leave the draft. */
+export function keepPick(state, pickNumber, playerId) {
+    const held = state.drafted.filter(p => pickNumberOf(p) === pickNumber);
+    if (held.length < 2 || !held.some(p => p.playerId === playerId)) return state;
+    return { ...state, drafted: state.drafted.filter(p => pickNumberOf(p) !== pickNumber || p.playerId === playerId) };
+}
+
 export const pickAt = (drafted, pickNumber) => drafted.find(p => isDraftPick(p) && pickNumberOf(p) === pickNumber);
 
 /** The same pick, a different player. The number, club and whose pick it was stay. */
