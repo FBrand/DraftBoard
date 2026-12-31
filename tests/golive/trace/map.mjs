@@ -64,7 +64,7 @@ export const TAGS = {
     'chart-drag': {
         spec: ['Free Agency', 'Roster (cutdown)', '12.4 Free Agency is the extended offseason roster', '8. Positions'], guide: ['fa', 'roster'],
         src: [...c('DepthChartGrid FreeAgencyView RosterView SettingsModal LineupMatrix'), ...u('chartState chartEdits faState rosterState positionTaxonomy'), ...h('useUndoableState'), ...d('depthChartStore stageStore')],
-        other: [...fast('columnOrder irActivation noRowToCuts touchDrag lineupMatrix'), ...unit('activateFromReserve chartEdits fullRowFamily lineup ownRowsFirst positionNeed rosterRows slotArrival slotIdentity specialistSpot')],
+        other: [...fast('columnOrder dropAim irActivation noRowToCuts touchDrag lineupMatrix'), ...unit('activateFromReserve chartEdits fullRowFamily lineup ownRowsFirst positionNeed rosterRows slotArrival slotIdentity specialistSpot')],
     },
     'chart-rows': {
         spec: ['Roster (cutdown)'], guide: ['fa', 'roster'],
@@ -99,7 +99,7 @@ export const TAGS = {
     seasons: {
         spec: ['5. Seasons'], guide: ['seasons'],
         src: [...c('SeasonModal'), ...u('seasons seasonChange seasonInit sharedSettings'), ...d('setupStore adoptWork')],
-        other: [...fast('newSeason2027 rolloverYear seasonYear'), ...shared('seasonTwoExperts viewerSeason'), ...rules('seasonMembers'), ...unit('seasonInit seasonModel seasonYearAndSettings viewedSeason setupMarkers setupShared'.replace(' setupShared', ''))],
+        other: [...fast('newSeason2027 rolloverYear seasonYear'), ...shared('seasonChoice seasonTwoExperts viewerSeason'), ...rules('seasonMembers'), ...unit('seasonInit seasonModel seasonYearAndSettings viewedSeason setupMarkers setupShared'.replace(' setupShared', ''))],
     },
     backup: {
         spec: ['7. Data in and out'], guide: ['work', 'old-app'],
