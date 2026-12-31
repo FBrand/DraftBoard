@@ -1,6 +1,6 @@
 /** S15 to S18 and S21: making, copying, renaming, deleting and exporting a board. */
 import { readFileSync } from 'node:fs';
-import { collection } from '../../shared/emulator.mjs';
+import { collection, put } from '../../shared/emulator.mjs';
 import { test, expect, open } from '../../shared/harness';
 import { more, moreItem, openMore, pickBoard } from '../../support/header';
 
@@ -216,6 +216,17 @@ test.describe('S21 Export Board CSV', () => {
         });
     }
 
+    test('bad: a name a spreadsheet would run as a formula is not left as one', async ({ browser }) => {
+        const [id, p] = Object.entries(await collection('players')).find(([, p]) => p.n === 'Fernando Mendoza');
+        await put(`players/${id}`, { ...p, n: '=1+1' });
+        const { page } = await expert(browser);
+        await pickBoard(page, 'Dan');
+        await expect(page.locator('.sg-row', { hasText: '=1+1' }).first()).toBeVisible({ timeout: 30_000 });
+        const lines = await exported(page);
+        const line = lines.find(l => l.includes('1+1'));
+        expect(line).toBeTruthy();
+        expect(line).not.toMatch(/(^|,)"?=/);
+    });
     test('bad: a board with nobody ranked still exports a readable file', async ({ browser }) => {
         const { page } = await expert(browser);
         await make(page, 'Bare');
