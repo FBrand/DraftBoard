@@ -46,6 +46,13 @@ changes. No "Try again" for a write already sent: it would do nothing. It goes b
 the write lands. The "retrying" state says the same and keeps its "Try again". A used-up daily
 allowance is no lost connection: there the bar says the advice it has for that ("The database's daily
 allowance is used up…").
+**Signed with these (Reviewer, 31 Dec):**
+1. Offline with changes: "DB connection lost, 2 unsaved changes" **at once**, without the 55 s, or the
+   bar would go to "Saving…" and back. The timer is only for a connection the browser believes is up.
+2. The CSV build has no database: the bar never says this there. Tested.
+3. Refused changes and "Changes are not being kept" go first, offline too: neither gets better when
+   the connection returns.
+
 `repository.js` (**one** timer, for the oldest still on the way; when it fires it announces and is set
 for the next: an import sends hundreds at once), `SyncStatus.jsx`. With item 5 the file holds these writes.
 **Green:** golive `header` G6.
