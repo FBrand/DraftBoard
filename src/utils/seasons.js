@@ -3,7 +3,7 @@
  * Starting and leaving one is seasonChange.js, so that everybody who only asks
  * does not load what changing needs.
  */
-import { AUTHORS, SEASONS, SETTINGS, allOf, joinMembers, patch, readMembers, setSetting } from './records';
+import { AUTHORS, SEASONS, SETTINGS, allOf, joinMembers, patch, readMembers, setSetting, saveViewed } from './records';
 import { authorFields, seasonFields } from '../data/fieldNames';
 import { repository } from '../data/repository';
 import { setSeasonSource } from './appSettings';
@@ -125,11 +125,28 @@ let settled = null;
 
 const myRecord = () => (repository.isExpert() ? repository.get(AUTHORS, repository.identity()) : null);
 
-export function setViewedSeason(seasonId) {
+const keepViewed = (seasonId) => {
     try {
         if (!seasonId) localStorage.removeItem(VIEWED_KEY);
         else localStorage.setItem(VIEWED_KEY, seasonId);
     } catch { /* ignore */ }
+};
+
+/**
+ * The choice made in the app, before the reload that shows it: an expert's is in
+ * their record first, or the next page reads the one from before. Nothing on the
+ * open page moves. Throws where the database does not take it.
+ */
+export async function chooseSeason(seasonId) {
+    const record = myRecord();
+    if (record && (authorFields.fat(record).viewed ?? null) !== seasonId) {
+        await saveViewed(repository.identity(), seasonId);
+    }
+    keepViewed(seasonId);
+}
+
+export function setViewedSeason(seasonId) {
+    keepViewed(seasonId);
     const record = myRecord();
     if (record && (authorFields.fat(record).viewed ?? null) !== (seasonId ?? null)) {
         patch(AUTHORS, authorFields, repository.identity(), { viewed: seasonId ?? null });

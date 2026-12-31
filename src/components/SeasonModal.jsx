@@ -2,7 +2,7 @@ import { ConfirmDialog } from './Dialogs';
 import { isExpert } from '../utils/permissions';
 import React, { useEffect, useState } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
-import { listSeasons, currentSeason, viewedSeason, setViewedSeason, showSeason, moveShow } from '../utils/seasons';
+import { listSeasons, currentSeason, viewedSeason, chooseSeason, showSeason, moveShow } from '../utils/seasons';
 import { startSeason, scrapSeason, othersWorkingIn } from '../utils/seasonChange';
 import { listBoards } from '../utils/boardRegistry';
 import { followAdmins, isAdminEmail } from '../utils/people';
@@ -34,6 +34,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
     // Null until typed in: the next year is what rolling over almost always means.
     const [typed, setYear] = useState(null);
     const [busy, setBusy] = useState(false);
+    const [opening, setOpening] = useState(null);
     const [error, setError] = useState(null);
 
     useEscapeKey(onClose, isOpen);
@@ -54,9 +55,19 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
     // time somebody adds a stage. Clean slate already works this way.
     const done = () => { onChanged?.(); window.location.reload(); };
 
-    const view = (season) => {
-        setViewedSeason(season.id);
-        done();
+    const view = async (season) => {
+        if (busy) return;
+        setError(null);
+        setBusy(true);
+        setOpening(season.id);
+        try {
+            await chooseSeason(season.id);
+            done();
+        } catch (err) {
+            setError(err.message);
+            setBusy(false);
+            setOpening(null);
+        }
     };
 
     const create = (e) => {
@@ -138,7 +149,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                         type="button"
                                         className="season-open"
                                         onClick={() => view(s)}
-                                        disabled={isViewing}
+                                        disabled={isViewing || busy}
                                         title={isCurrent ? 'The season you are working in' : 'Look at this season'}
                                     >
                                         <span className="season-year">{s.year}</span>
@@ -150,6 +161,7 @@ export default function SeasonModal({ isOpen, onClose, onChanged }) {
                                             {listBoards(s.id, { all: true }).length} board{listBoards(s.id, { all: true }).length === 1 ? '' : 's'}
                                         </span>
                                         {isViewing && <span className="season-viewing">open</span>}
+                                        {opening === s.id && <span className="season-viewing">Opening…</span>}
                                     </button>
                                     {current && s.year > current.year && (
                                         <button type="button" className="ap-link" disabled={busy}

@@ -13,7 +13,7 @@ import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import { followSignedInSeason } from './utils/playerRegistry';
 import { takeUpTeam } from './utils/team';
-import { currentSeason, joinSeasonList, viewedSeason, setViewedSeason } from './utils/seasons';
+import { currentSeason, joinSeasonList, viewedSeason, setViewedSeason, chooseSeason } from './utils/seasons';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
 import { dataReport } from './utils/session';
@@ -117,6 +117,7 @@ function App() {
   const [infoPlayer, setInfoPlayer] = useState(null);
 
   const [toast, setToast] = useState(null);
+  const [goingBack, setGoingBack] = useState(false);
   React.useEffect(() => {
     if (draftRefusal) setToast({ message: draftRefusal.message, tone: 'error' });
   }, [draftRefusal]);
@@ -302,8 +303,18 @@ function App() {
           <button
             type="button"
             className="action-pill"
-            onClick={() => { setViewedSeason(currentSeason()?.id); window.location.reload(); }}
-          >Back to {currentSeason()?.year}</button>
+            disabled={goingBack}
+            onClick={async () => {
+              setGoingBack(true);
+              try {
+                await chooseSeason(currentSeason()?.id);
+                window.location.reload();
+              } catch (err) {
+                setToast({ message: err.message, tone: 'error' });
+                setGoingBack(false);
+              }
+            }}
+          >{goingBack ? 'Opening…' : `Back to ${currentSeason()?.year}`}</button>
         </div>
       )}
 

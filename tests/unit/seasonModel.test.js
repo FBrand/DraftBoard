@@ -344,7 +344,7 @@ describe('who is in a season', () => {
         await settle();
         const move = fake.sent.find(items => items.some(i => i.path === 'authors'));
         expect(move.map(i => [i.path, i.doc])).toEqual([
-            ['authors', { w: 's_2027' }],
+            ['authors', { w: 's_2027', v: 's_2027' }],
             ['seasons/s_2026/members', { me: false }],
             ['seasons/s_2027/members', { me: true }],
         ]);
@@ -453,6 +453,35 @@ describe('moving the show', () => {
         await settle();
         fake.who = 'me';
         expect((await pageLoad()).workingSeason().id).toBe('s_2026');
+    });
+});
+
+describe('choosing a season to look at', () => {
+    const page = async () => {
+        fake.db.seasons.s_2027 = { y: 2027, t: 'open' };
+        fake.db.authors.me = { n: 'Me', w: 's_2027', v: 's_2027' };
+        const app = await pageLoad();
+        await settle();
+        return app;
+    };
+
+    it('is stored before the reload, and nothing on the open page moves', async () => {
+        const app = await page();
+        await app.chooseSeason('s_2026');
+        expect(fake.db.authors.me.v).toBe('s_2026');
+        expect(app.viewedSeason().id).toBe('s_2027');
+        expect((await pageLoad()).viewedSeason().id).toBe('s_2026');
+    });
+
+    it('that the database does not take is said, and nothing is kept to be sent later', async () => {
+        const app = await page();
+        fake.refuse = Object.assign(new Error('offline'), { code: 'unavailable' });
+        await expect(app.chooseSeason('s_2026')).rejects.toThrow('could not be reached');
+        fake.refuse = null;
+        await settle();
+        expect(fake.db.authors.me.v).toBe('s_2027');
+        expect((await pageLoad()).viewedSeason().id).toBe('s_2027');
+        expect(localStorage.getItem('viewed_season_v1')).not.toBe('s_2026');
     });
 });
 
