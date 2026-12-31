@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createRow, choose, edit, repeats, statusOf, submittedPlayer, NEW } from '../../src/utils/reviewRow';
+import { createRow, choose, edit, repeats, sharedPicks, statusOf, submittedPlayer, unresolved, NEW } from '../../src/utils/reviewRow';
 import { repository } from '../../src/data/repository';
 import { playerFields } from '../../src/data/fieldNames';
 import { PLAYERS } from '../../src/utils/playerRegistry';
@@ -125,5 +125,25 @@ describe('what a submitted player form says', () => {
 
     it('says a signing with no club has none, in the UDFA stage', () => {
         expect(said({ name: 'D', position: 'WR', team: '' }, { mode: 'postdraft' }, 'udfa').team).toBe('');
+    });
+});
+
+describe('one pick number for two lines of a picks file', () => {
+    const rows = (...numbers) => numbers.map(pickNumber => ({ pickNumber }));
+
+    it('is found on every line that holds it, as text or number', () => {
+        expect(sharedPicks(rows(1, '1', 2))).toEqual([1, 1, null]);
+        expect(sharedPicks(rows(7, 7, 7))).toEqual([7, 7, 7]);
+    });
+
+    it('is not found between signings, which hold no number of the draft', () => {
+        expect(sharedPicks(rows('UDFA', 'UDFA', 'MCI', 'MCI', 9999, 9999))).toEqual([null, null, null, null, null, null]);
+    });
+
+    it('is gone once one of the two lines is left out, and holds the import back until then', () => {
+        const file = rows(1, 1);
+        const line = prospect({ name: 'Jeremiyah Love', position: 'RB', school: 'Notre Dame' });
+        expect(unresolved(line, -1, sharedPicks(file)[0])).toBe(true);
+        expect(unresolved(line, -1, sharedPicks(file.slice(1))[0])).toBe(false);
     });
 });
