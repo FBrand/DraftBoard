@@ -15,11 +15,11 @@ import { repository } from '../data/repository';
 import { readLive } from '../data/everything';
 import { MAINTAINERS, claim, holderOf, release, roleId } from '../data/holding';
 import { DRAFT_STATE, putDraftState } from '../data/draftStore';
-import { boardFields, playerFields, seasonFields } from '../data/fieldNames';
+import { boardFields, only, playerFields, seasonFields } from '../data/fieldNames';
 import { entriesPath, putEntries } from '../data/boardEntries';
 import { accessPath, askAccess, putChart, setChartVisibility, visibilitySaid } from '../data/depthChartStore';
 import { landed } from '../data/landed';
-import { createStoredBoard, holdBoard, invitePerson, makeAdmin, mergeStored, putSeasons, putSettings, unremoveBoard } from './records';
+import { createStoredBoard, holdBoard, invitePerson, makeAdmin, mergeStored, putSeasons, putSettings, settingFields, unremoveBoard } from './records';
 import { putPlayers } from './playerRegistry';
 import { addToSeasons } from './seasonPlayers';
 import { correctPlayers, inWords } from './oldBackup';
@@ -80,6 +80,18 @@ const step = async (path, docs, put) => {
 
 // Written by many: a file may not put a whole one of these over what is held.
 const SHARED = new Set(['players', 'settings', 'draft_state']);
+const PLAYER_FIELDS = new Set(Object.values(playerFields.map));
+
+/** What a restore may write of one unsent change. The team is an admin's to say. */
+function writable(path, id, doc, admin) {
+    if (path === 'players') return only(doc, PLAYER_FIELDS);
+    // Never who leads.
+    if (path === 'draft_state') return only(doc, new Set(['value']));
+    if (path !== 'settings') return doc;
+    const kept = settingFields(id, doc);
+    if (!admin) delete kept.session_team_v1;
+    return kept;
+}
 
 const SEEN = { private: 'private', expert: 'visible to experts', public: 'visible to everybody' };
 
@@ -111,11 +123,15 @@ const inRole = (season, key, act) => holding(MAINTAINERS, roleId(season, key), '
 export async function restorePlan(parsed) {
     const file = collections(parsed.data ?? {});
     // Their own unsent changes. A removal is not something a restore does.
-    const unsent = parsed.owner?.id === repository.identity() ? (parsed.unsent ?? []).filter(w => w.doc) : [];
-    unsent.forEach(w => collections({ [w.collection]: { [w.id]: w.doc } }));
-    const sent = new Map(unsent.map(w => [`${w.collection}/${w.id}`, w]));
-    const { data: live, copy, missing: unread } = await readLive([...new Set([...Object.keys(file), ...unsent.map(w => w.collection)])]);
+    const asked = parsed.owner?.id === repository.identity() ? (parsed.unsent ?? []).filter(w => w.doc) : [];
+    asked.forEach(w => collections({ [w.collection]: { [w.id]: w.doc } }));
+    const { data: live, copy, missing: unread } = await readLive([...new Set([...Object.keys(file), ...asked.map(w => w.collection)])]);
     const { data, waiting } = mapped(file, live);
+    const me = repository.identity();
+    const admin = await amAdmin();
+    // Of each change only what a restore may write: nothing else is compared or called restored.
+    const unsent = asked.map(w => ({ ...w, doc: writable(w.collection, w.id, w.doc, admin) })).filter(w => Object.keys(w.doc).length);
+    const sent = new Map(unsent.map(w => [`${w.collection}/${w.id}`, w]));
     unsent.forEach(({ collection: path, id, doc, merge }) => {
         const now = live[path]?.[id];
         const docs = (data[path] ??= {});
@@ -134,19 +150,22 @@ export async function restorePlan(parsed) {
             else live[path] = repository.published(path);
         }));
     }
-    const me = repository.identity();
-    const admin = await amAdmin();
     const year = id => seasonFields.fat(data.seasons?.[id] ?? live.seasons?.[id] ?? {}).year ?? id;
-    // A pick is restored only onto a number nobody holds.
+    // A pick is restored only onto a number nobody holds, once the other unsent changes are made:
+    // a swap takes it from one and gives it to the other.
     const { draftPick: PICK, draftYear: YEAR, mergedInto: MERGED } = playerFields.map;
+    const picks = unsent.filter(w => w.collection === 'players' && PICK in w.doc);
+    const after = { ...live.players };
+    unsent.filter(w => w.collection === 'players').forEach(({ id, doc }) => { after[id] = { ...after[id], ...doc }; });
     const takenPicks = [];
-    unsent.filter(w => w.collection === 'players' && w.doc[PICK] != null).forEach(({ id, doc }) => {
-        const of = doc[YEAR] ?? live.players?.[id]?.[YEAR];
-        const held = Object.entries(live.players ?? {}).some(([other, p]) => other !== id && !p[MERGED] && p[PICK] === doc[PICK] && p[YEAR] === of);
+    picks.filter(w => w.doc[PICK] != null).forEach(({ id, doc }) => {
+        const of = after[id]?.[YEAR];
+        const held = Object.entries(after).some(([other, p]) => other !== id && !p[MERGED] && p[PICK] === doc[PICK] && p[YEAR] === of);
         if (!held) return;
         takenPicks.push({ id, pick: doc[PICK], name: live.players?.[id]?.[playerFields.map.name] ?? id });
         delete data.players?.[id];
     });
+    const clears = id => sent.get(`players/${id}`)?.doc[PICK] === null;
     /**
      * Their unsent ones by themselves, one refused again not taking the rest with
      * it; and of a shared record that is there, only the fields of the change.
@@ -155,16 +174,21 @@ export async function restorePlan(parsed) {
         const own = Object.keys(docs).filter(id => sent.has(`${path}/${id}`));
         await step(path, Object.fromEntries(Object.entries(docs).filter(([id]) => !own.includes(id))), put);
         const refused = [];
+        // A pick is cleared before it is given to another, and not given where that failed.
+        if (path === 'players') own.sort((a, b) => clears(b) - clears(a));
+        const stayed = new Set();
         for (const id of own) {
             const { doc, merge } = sent.get(`${path}/${id}`);
+            if (path === 'players' && stayed.has(doc[PICK])) {
+                refused.push(`pick ${doc[PICK]} is taken`);
+                continue;
+            }
             const changesOnly = merge && SHARED.has(path) && live[path]?.[id];
-            const { session_team_v1: _team, ...rest } = doc;
             try {
-                await step(path, { [id]: docs[id] }, changesOnly
-                    ? () => mergeStored(path, id, path === 'settings' ? rest : doc)
-                    : put);
+                await step(path, { [id]: docs[id] }, changesOnly ? () => mergeStored(path, id, doc) : put);
             } catch (err) {
                 if (err.unanswered) throw err;
+                if (path === 'players' && clears(id)) stayed.add(live.players?.[id]?.[PICK]);
                 refused.push(err.message);
             }
         }

@@ -9,6 +9,7 @@ import { openDepthCharts } from '../data/depthChartStore';
 import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE } from '../data/draftStore';
 import { repository } from '../data/repository';
 import { readOwnDraft, writeOwnDraft, openOwnDraft, followOwnDraft, ownDraftRead } from '../data/ownDraft';
+import { hasUnread } from '../utils/sync';
 import { onAuthChange, whenSignInChecked } from '../utils/auth';
 import { canEdit } from '../utils/permissions';
 import { PLAYERS } from '../utils/playerRegistry';
@@ -138,27 +139,24 @@ export const useDraftState = () => {
 
     // What could not be read must not be written over: saving an empty draft
     // clears the picks of everybody it does not list.
-    const unreadable = useRef(false);
+    // State, so that it opens in the same drawing that shows what was read.
+    const [unreadable, setUnreadable] = useState(false);
     // Counted up to run the start again, where it could not read the draft.
     const [attempt, setAttempt] = useState(0);
-    const restart = useCallback(() => {
-        if (!unreadable.current) return;
-        unreadable.current = false;
-        setRefusal(null);
-        setAttempt(n => n + 1);
-    }, []);
-    const stuck = useCallback(() => unreadable.current, []);
+    // Stays locked until the start has read everything.
+    const restart = useCallback(() => { if (unreadable) setAttempt(n => n + 1); }, [unreadable]);
+    const stuck = useCallback(() => unreadable, [unreadable]);
     const unread = useCallback((error) => {
         console.error('Could not read the draft:', error);
-        unreadable.current = true;
+        setUnreadable(true);
         setRefusal({ message: 'The draft could not be read, so it cannot be changed. Reload to try again.' });
     }, []);
 
     // A season you are only looking at is a record. The lead's draft is shared,
     // so it also closes when the season viewers see has moved past it. Somebody
     // following has nothing of his own to change.
-    const editable = useCallback(() => !unreadable.current && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
-        && (iAmLead(seasonId()) || (alone && ownReady)), [seasonId, alone, ownReady]);
+    const editable = useCallback(() => !unreadable && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
+        && (iAmLead(seasonId()) || (alone && ownReady)), [unreadable, seasonId, alone, ownReady]);
 
     /** Makes a move of this person's own: only those are written. */
     const act = useCallback((next) => {
@@ -214,6 +212,12 @@ export const useDraftState = () => {
                         ourPicksLeft: Array.isArray(savedState.ourPicksLeft) ? savedState.ourPicksLeft : [],
                         currentPick: typeof savedState.currentPick === 'number' ? savedState.currentPick : 1,
                     });
+                }
+                // A read the database did not answer leaves no error, only a draft short of picks.
+                if (hasUnread()) unread(new Error('not everything could be read'));
+                else {
+                    setUnreadable(false);
+                    setRefusal(null);
                 }
             } catch (error) {
                 unread(error);

@@ -469,3 +469,43 @@ describe('one\'s own unsent changes, for an expert who is no admin', () => {
         expect(repository.get('players', 'p_2')).toMatchObject({ s: 'B' });
     });
 });
+
+describe('unsent changes, as far as they may be written', () => {
+    const unsent = (collection, id, doc) => ({ collection, id, doc, op: 'set', merge: true });
+
+    it('take a swapped pick from one and give it to the other, together', async () => {
+        await repository.set('players', 'p_1', { n: 'One', y: 2026, k: 12 });
+        await repository.set('players', 'p_2', { n: 'Two' });
+        const offered = await places(file({}, { unsent: [unsent('players', 'p_2', { y: 2026, k: 12 }), unsent('players', 'p_1', { k: null })] }));
+        expect(offered['pick:p_2:different']).toBeUndefined();
+        expect(offered['players:different'].count).toBe(2);
+        await offered['players:different'].apply();
+        expect([repository.get('players', 'p_1').k, repository.get('players', 'p_2').k]).toEqual([null, 12]);
+    });
+
+    it('write only the fields a restore knows, and of the clock only its value', async () => {
+        await repository.set('players', 'p_1', { n: 'One' });
+        await repository.set('settings', 'show', { s: 's_1' });
+        await repository.set('draft_state', 's_1', { value: { currentPick: 1 }, o: me() });
+        const offered = await places(file({}, { unsent: [
+            unsent('players', 'p_1', { s: 'Ohio', junk: 1 }),
+            unsent('draft_state', 's_1', { value: { currentPick: 5 }, o: 'somebody' }),
+        ] }));
+        await offered['players:different'].apply();
+        await offered['draft_state:different'].apply();
+        expect(repository.get('players', 'p_1')).toEqual({ n: 'One', s: 'Ohio' });
+        expect(repository.get('draft_state', 's_1')).toEqual({ value: { currentPick: 5 }, o: me() });
+    });
+
+    it('bring an admin\'s own team change back, and offer nobody else a change of the team', async () => {
+        const changes = () => ({ unsent: [unsent('settings', 'app', { session_team_v1: 'LV' })] });
+        await repository.set('settings', 'app', { session_team_v1: 'KC' });
+        const admins = await places(file({}, changes()));
+        await admins['settings:different'].apply();
+        expect(repository.get('settings', 'app').session_team_v1).toBe('LV');
+
+        await repository.set('settings', 'app', { session_team_v1: 'KC' });
+        await repository.remove('admins', 'a@x');
+        expect((await places(file({}, changes())))['settings:different']).toBeUndefined();
+    });
+});

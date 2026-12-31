@@ -178,8 +178,13 @@ function App() {
   React.useEffect(() => {
     const back = () => { if (!wasUnconfirmed.current) recover(); };
     window.addEventListener('online', back);
-    return () => window.removeEventListener('online', back);
-  }, [recover]);
+    // The first read after it can fail too: asked again while something is missing.
+    const again = unread ? setInterval(back, 30_000) : null;
+    return () => {
+      window.removeEventListener('online', back);
+      clearInterval(again);
+    };
+  }, [recover, unread]);
 
   const stageRefusal = editRefusal({ kind: 'stage' });
 

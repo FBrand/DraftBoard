@@ -84,5 +84,8 @@ describe('one number held twice', () => {
         expect(kept.currentPick).toBe(3);
         expect(keepPick(twice, 2, 'p_cy')).toBe(twice);
         expect(keepPick(twice, 1, 'p_nobody')).toBe(twice);
+        // Both lines one player, as a swap on a doubled number left them: one stays.
+        const same = at({ drafted: [{ playerId: 'p_al', pickNumber: 1 }, { playerId: 'p_al', pickNumber: 1 }] });
+        expect(keepPick(same, 1, 'p_al').drafted).toHaveLength(1);
     });
 });

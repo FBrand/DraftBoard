@@ -34,8 +34,8 @@ const RightPanel = ({ draftedPlayers, currentPick, onInfoOpen, onSwap, onKeep })
         if (holders.length > 1) {
             return (
                 <div key={p.overall} className="tracker-twice" ref={isCurrent ? currentPickRef : null}>
-                    {holders.map(holder => (
-                        <div key={holder.playerId ?? holder.name} className="tracker-pick">
+                    {holders.map((holder, nth) => (
+                        <div key={`${holder.playerId ?? holder.name}-${nth}`} className="tracker-pick">
                             <PlayerCard
                                 player={holder}
                                 team={holder.team || '-'}

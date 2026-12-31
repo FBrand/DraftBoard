@@ -42,7 +42,9 @@ export function makePick(state, player, playerId, team) {
 export function keepPick(state, pickNumber, playerId) {
     const held = state.drafted.filter(p => pickNumberOf(p) === pickNumber);
     if (held.length < 2 || !held.some(p => p.playerId === playerId)) return state;
-    return { ...state, drafted: state.drafted.filter(p => pickNumberOf(p) !== pickNumber || p.playerId === playerId) };
+    // One line stays, also where both lines are the same player.
+    const kept = held.find(p => p.playerId === playerId);
+    return { ...state, drafted: state.drafted.filter(p => pickNumberOf(p) !== pickNumber || p === kept) };
 }
 
 export const pickAt = (drafted, pickNumber) => drafted.find(p => isDraftPick(p) && pickNumberOf(p) === pickNumber);
