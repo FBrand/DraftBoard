@@ -102,5 +102,8 @@ test('full size: the season rolls over, with the roster carried and the new boar
     await expect.poll(async () => Object.values(await collection('seasons')).map(s => s.y).sort(), { timeout: 60_000 }).toEqual([2026, 2027]);
     const next = Object.entries(await collection('seasons')).find(([, s]) => s.y === 2027)[0];
     await expect.poll(async () => Object.keys(await collection(`seasons/${next}/charts/rosterState/scopes/official/rows`)).length, { timeout: 60_000 }).toBeGreaterThan(10);
+    /* The roster carries into free agency (SPEC §12.3): the new official roster has the rows and no players. */
+    await expect.poll(async () => Object.values(await collection(`seasons/${next}/charts/fa_state_v1/scopes/official/rows`))
+        .flatMap(r => r.s ?? []).filter(s => s?.i).length, { timeout: 60_000 }).toBeGreaterThan(40);
     await expect(page.locator('.left-panel .player-card')).toHaveCount(0, { timeout: 60_000 });
 });

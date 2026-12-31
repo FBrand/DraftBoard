@@ -19,7 +19,7 @@
 | D9a | 1 | 2 | 0 | 0 | shared desktop | draft: yes |
 | D9b | 1 | 2 | 0 | 0 | shared desktop | draft: yes |
 | D9c | 1 | 2 | 0 | 0 | shared desktop | draft: yes |
-| D10 | 3 | 7 | 0 | 0 | CSV desktop, phone (shared), shared desktop | draft: yes, dragaim: no |
+| D10 | 3 | 7 | 0 | 0 | CSV desktop, phone (shared), shared desktop | draft: yes, dragaim: yes |
 | D11 | 3 | 6 | 0 | 0 | CSV desktop, phone (shared), shared desktop | draft: yes |
 | D12 | 2 | 5 | 0 | 0 | CSV desktop, shared desktop | draft: yes, draftend: partly |
 | F1 | 4 | 6 | 0 | 2 | shared desktop | chartselector: partly |
@@ -94,7 +94,7 @@
 | S1 | 1 | 2 | 0 | 0 | shared desktop | scoutnav: partly |
 | S2 | 1 | 2 | 0 | 0 | shared desktop | scoutplayers: partly |
 | S3 | 2 | 2 | 0 | 0 | shared desktop | scoutnav: partly |
-| S4 | 4 | 6 | 0 | 0 | CSV desktop, phone (shared), shared desktop | charts: partly, dragaim: no, scouting: partly, viewer: yes |
+| S4 | 4 | 6 | 0 | 0 | CSV desktop, phone (shared), shared desktop | charts: partly, dragaim: yes, scouting: partly, viewer: yes |
 | S5 | 1 | 12 | 0 | 10 | shared desktop | cardboxes: red on the app, scouting: partly |
 | S6 | 4 | 4 | 0 | 0 | CSV desktop, phone (shared), shared desktop | charts: partly, scouting: partly, viewer: yes |
 | S7 | 4 | 2 | 0 | 0 | CSV desktop, shared desktop | scouting: partly, viewer: yes |
@@ -133,6 +133,6 @@
 | U3 | 1 | 4 | 0 | 2 | shared desktop | udfa: yes |
 | U4 | 1 | 2 | 0 | 0 | shared desktop | udfa: yes |
 | D (connection, pages) | 0 | 0 | 7 | 3 | shared desktop | draft: yes |
-| load | 0 | 0 | 8 | 0 | shared desktop | fullsize: no |
+| load | 0 | 0 | 8 | 0 | shared desktop | fullsize: partly |
 
 Rows of the inventory with no test carrying their id: 
