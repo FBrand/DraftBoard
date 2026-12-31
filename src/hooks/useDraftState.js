@@ -213,11 +213,15 @@ export const useDraftState = () => {
                     });
                 }
                 // A read the database did not answer leaves no error, only a draft short of picks.
-                if (draftUnread()) unread(new Error('not everything could be read'));
-                else {
+                // The season was taken early: its read may have failed then and come back since.
+                const now = viewedSeason();
+                if (!draftUnread() && loadedSeason.current && loadedSeason.current.id === now?.id) {
                     setUnreadable(false);
                     setRefusal(null);
-                }
+                } else if (!draftUnread() && now) {
+                    setUnreadable(true);
+                    setAttempt(n => n + 1);
+                } else unread(new Error('not everything could be read'));
             } catch (error) {
                 unread(error);
             } finally {

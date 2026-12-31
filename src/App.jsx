@@ -179,12 +179,12 @@ function App() {
     const back = () => { if (!wasUnconfirmed.current) recover(); };
     window.addEventListener('online', back);
     // The first read after it can fail too: asked again while something is missing.
-    const again = unread ? setInterval(back, 30_000) : null;
+    const again = unread || draftStuck() ? setInterval(back, 30_000) : null;
     return () => {
       window.removeEventListener('online', back);
       clearInterval(again);
     };
-  }, [recover, unread]);
+  }, [recover, unread, draftStuck]);
 
   const stageRefusal = editRefusal({ kind: 'stage' });
 
