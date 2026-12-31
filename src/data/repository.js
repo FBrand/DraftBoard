@@ -256,13 +256,19 @@ export function createRepository(adapter, { device = browser } = {}) {
         elsewhere.delete(key);
         elsewhere.delete(storedKey({ collection, id }, true));
         const seq = supersede(collection, id, doc, merge);
-        let write = { collection, id, doc, op, merge, seq, by };
         // A patch adds to one still unanswered, or the saved queue would hold
         // only the newer one's fields.
         const held = sending.get(key);
+        let write = { collection, id, doc, op, merge, seq, by };
         if (merge && doc && held?.doc && held.by === by) write = { ...write, doc: { ...held.doc, ...doc }, merge: held.merge };
         sending.set(key, write);
-        const done = () => { if (sending.get(key) === write) sending.delete(key); };
+        if (!since.has(key)) since.set(key, Date.now());
+        watchLate();
+        const done = () => {
+            if (sending.get(key) !== write) return;
+            sending.delete(key);
+            since.delete(key);
+        };
         done.seq = seq;
         done.by = by;
         return done;
@@ -739,6 +745,29 @@ export function createRepository(adapter, { device = browser } = {}) {
         announce();
     });
 
+    // A write made without a connection neither lands nor fails: time is the only sign there is.
+    const LATE_MS = 55_000;
+    // Beside the writes, not in them: a write is stored as it is, and compared between tabs.
+    const since = new Map();   // key -> when this document went on its way
+    const late = at => Date.now() - at >= LATE_MS;
+    let lateTimer = null;
+    /** One timer, for the oldest still on the way that is not late yet. */
+    function watchLate() {
+        if (lateTimer) return;
+        const oldest = Math.min(...[...since.values()].filter(at => !late(at)));
+        if (!Number.isFinite(oldest)) return;
+        lateTimer = setTimeout(() => { lateTimer = null; announce(); watchLate(); }, oldest + LATE_MS - Date.now());
+    }
+    globalThis.addEventListener?.('online', () => announce());
+    globalThis.addEventListener?.('offline', () => announce());
+
+    /** This person's writes the database does not hold, waiting or refused: for a backup file. */
+    function unsent() {
+        return unlanded().filter(w => !others(w)).map(({ collection, id, doc, op, merge, refused: no }) => ({
+            collection, id, doc, op, ...(merge ? { merge } : {}), ...(no ? { refused: true } : {}),
+        }));
+    }
+
     /** What the UI shows: are we saved, saving, behind, or beaten. */
     function syncState() {
         if (unkept) {
@@ -752,8 +781,20 @@ export function createRepository(adapter, { device = browser } = {}) {
             };
         }
         if (gaveUp) return { state: 'failed', pending: pending.size, refused: 0, error: lastError, advice: lastAdvice };
-        if (pending.size) return { state: 'retrying', pending: pending.size, refused: 0, error: lastError, advice: lastAdvice };
-        if (inFlight) return { state: 'saving', pending: 0, refused: 0, error: null, advice: null };
+        // Where there is no database, none of what follows is about one.
+        const database = canSignIn();
+        const offline = database && globalThis.navigator?.onLine === false;
+        if (pending.size) {
+            return {
+                state: 'retrying', pending: new Set([...pending.keys(), ...sending.keys()]).size, refused: 0, error: lastError, advice: lastAdvice,
+                database, quota: [...pending.values()].every(w => w.patient),
+            };
+        }
+        if (database && sending.size && (offline || [...since.values()].some(late))) {
+            return { state: 'waiting', pending: sending.size, refused: 0, error: null, advice: null };
+        }
+        if (offline) return { state: 'offline', pending: 0, refused: 0, error: null, advice: null };
+        if (inFlight) return { state: 'saving', pending: 0, sending: sending.size, refused: 0, error: null, advice: null };
         return { state: 'saved', pending: 0, refused: 0, error: null, advice: null };
     }
 
@@ -1269,7 +1310,7 @@ export function createRepository(adapter, { device = browser } = {}) {
 
     return {
         ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, published, readAt, collections, loadFailed, isLive, canSignIn, follow, get, all,
-        refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
+        refusedWrites, discardRefused, unsent, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, commitNow, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
         identity, isExpert, isQueued, isLanded, isSending, hasUnread, whoChanged,

@@ -460,7 +460,7 @@ A message appears beside the Manage menu:
 | Message | What to do |
 |---|---|
 | **Saving…** | Nothing |
-| **unsaved — retrying** | Wait. The app keeps trying |
+| **DB connection lost** | Nothing. The changes are sent when it returns. **Save to a file** keeps a copy |
 | **unsaved — could not save** | Press **Try again** or **Save to a file** |
 | **changes the database refused** | Press **Save to a file** to keep a copy |
 | **Changes are not being kept** | Press **Save to a file** now. The browser refuses to store your work |

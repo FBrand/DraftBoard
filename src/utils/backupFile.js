@@ -66,6 +66,8 @@ export async function backupFile({ here = false } = {}) {
         owner: { id: repository.identity(), expert: repository.isExpert() },
         ...(repository.isExpert() ? { note: 'Other experts’ private boards are not in this file: each backs up their own.' } : {}),
         missing, read, data, own, drafts, settings,
+        // What the database does not hold: see utils/restore.
+        unsent: repository.unsent(),
     }, null, 1);
 }
 

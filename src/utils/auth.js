@@ -429,6 +429,7 @@ export async function startAuth() {
                 console.warn(`Could not confirm ${user.email} against email2author; keeping the session as not-yet-confirmed.`, err?.code ?? err);
                 current = shape(user, current?.isAllowed ?? false, true);
                 announce();
+                recheckWhileUnconfirmed();
                 return;
             }
             if (!invited) {
@@ -506,6 +507,7 @@ export async function startAuth() {
 export async function signInExpert() {
     const fb = await import('firebase/auth');
     if (!auth) await startAuth();
+    said = null;
     const provider = new fb.GoogleAuthProvider();
     const result = await fb.signInWithPopup(auth, provider);
     const user = result.user;
@@ -540,6 +542,34 @@ export async function signInExpert() {
     return current;
 }
 
+const RECHECK_MS = 30_000;
+let stopRechecking = null;
+let said = null;
+/** Why somebody was made a viewer by a check, for whoever draws that. */
+export const refusalSaid = () => said;
+
+/**
+ * While the invite could not be asked about it is asked again, every half minute
+ * and when the connection is back: nothing is sent until there is an answer.
+ */
+function recheckWhileUnconfirmed() {
+    if (stopRechecking) return;
+    const check = () => {
+        if (!current?.unconfirmed) { stopRechecking?.(); return; }
+        recheckAccess().then(
+            () => { if (!current?.unconfirmed) stopRechecking?.(); },
+            () => { /* unreachable still, or refused: the next look says which */ },
+        );
+    };
+    const timer = setInterval(check, RECHECK_MS);
+    globalThis.window?.addEventListener?.('online', check);
+    stopRechecking = () => {
+        clearInterval(timer);
+        globalThis.window?.removeEventListener?.('online', check);
+        stopRechecking = null;
+    };
+}
+
 /**
  * Re-runs the invite check for whoever Firebase already has signed
  * in, without a popup — the recovery action for `unconfirmed` (a real Google
@@ -557,8 +587,10 @@ export async function recheckAccess() {
     }
     const fb = await import('firebase/auth');
     if (!invited) {
+        // Before the demotion, whose announcement is what draws it.
+        said = `Access restricted: "${user.email}" has not been invited as an expert.`;
         await demoteToViewer(fb);
-        throw new Error(`Access restricted: "${user.email}" has not been invited as an expert.`);
+        throw new Error(said);
     }
 
     current = shape(user, true);

@@ -389,3 +389,36 @@ describe('a file of the old app, restored a second time', () => {
         }
     });
 });
+
+describe('unsent changes in one\'s own file', () => {
+    const unsent = (collection, id, doc, more = {}) => ({ collection, id, doc, op: 'set', ...more });
+
+    it('are offered as changes to what the database holds now, field by field', async () => {
+        await repository.set('players', 'p_1', { n: 'One', t: 'LV' });
+        const offered = await places(file(
+            { players: { p_1: { n: 'One', t: 'KC', s: 'Old' } } },
+            { unsent: [unsent('players', 'p_1', { s: 'Ohio State' }, { merge: true, refused: true })] },
+        ));
+        expect(offered['players:different'].count).toBe(1);
+        await offered['players:different'].apply();
+        expect(repository.get('players', 'p_1')).toMatchObject({ n: 'One', t: 'LV', s: 'Ohio State' });
+    });
+
+    it('bring back what was never stored', async () => {
+        const offered = await places(file({}, { unsent: [unsent('evaluations/p_1/remarks', me(), { s_1: { s: [{ t: 'refused' }] } }, { refused: true })] }));
+        expect(offered['remarks:missing'].count).toBe(1);
+        await offered['remarks:missing'].apply();
+        expect(repository.get('evaluations/p_1/remarks', me())).toEqual({ s_1: { s: [{ t: 'refused' }] } });
+    });
+
+    it('do not write a whole shared record over one the database holds', async () => {
+        await repository.set('players', 'p_1', { n: 'Now' });
+        const offered = await places(file({ players: { p_1: { n: 'Then' } } }, { unsent: [unsent('players', 'p_1', { n: 'Then' })] }));
+        expect(offered['players:different']).toBeUndefined();
+    });
+
+    it('are not taken from somebody else\'s file', async () => {
+        const offered = await places(file({}, { owner: { id: 'them' }, unsent: [unsent('evaluations/p_1/remarks', me(), { s_1: {} })] }));
+        expect(offered['remarks:missing']).toBeUndefined();
+    });
+});

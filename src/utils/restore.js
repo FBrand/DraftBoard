@@ -78,6 +78,9 @@ const step = async (path, docs, put) => {
     if (Object.keys(docs).length) await landed([path], () => put(docs));
 };
 
+// Written by many: a file may not put a whole one of these over what is held.
+const SHARED = new Set(['players', 'settings', 'draft_state']);
+
 const SEEN = { private: 'private', expert: 'visible to experts', public: 'visible to everybody' };
 
 /** Who leads the draft is never taken from a file, only its clock. */
@@ -107,8 +110,19 @@ const inRole = (season, key, act) => holding(MAINTAINERS, roleId(season, key), '
  */
 export async function restorePlan(parsed) {
     const file = collections(parsed.data ?? {});
-    const { data: live, copy, missing: unread } = await readLive(Object.keys(file));
+    // Their own unsent changes. A removal is not something a restore does.
+    const unsent = parsed.owner?.id === repository.identity() ? (parsed.unsent ?? []).filter(w => w.doc) : [];
+    unsent.forEach(w => collections({ [w.collection]: { [w.id]: w.doc } }));
+    const { data: live, copy, missing: unread } = await readLive([...new Set([...Object.keys(file), ...unsent.map(w => w.collection)])]);
     const { data, waiting } = mapped(file, live);
+    unsent.forEach(({ collection: path, id, doc, merge }) => {
+        const now = live[path]?.[id];
+        const docs = (data[path] ??= {});
+        // A change is laid on what the database holds now, never on the file's copy. A whole
+        // record of a shared kind cannot be told apart from older fields: only where there is none.
+        if (merge) docs[id] = { ...now, ...doc };
+        else docs[id] = now && SHARED.has(path) ? now : doc;
+    });
     // Entries, charts and remarks were looked for under what is there now. What
     // lies under something deleted is still stored, and must not pass for gone.
     const under = Object.keys(data).filter(path => !(path in copy) && path.includes('/'));
