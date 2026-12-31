@@ -156,3 +156,60 @@ test('bad: a line-up tick set by another expert while my window is open survives
     await reread(theirs.page, OTHER);
     expect(await tick(theirs.page).isChecked()).toBe(!was);
 });
+
+test('S23b happy: the administrator sets the app team and an expert who chose none starts with it', async ({ browser }) => {
+    await put('admins/boss@example.com', { addedBy: 'test-harness' });
+    const boss = await expert(browser, 'boss@example.com');
+    await settings(boss.page);
+    await field(boss.page, 'App team').fill('DEN');
+    await save(boss.page);
+    const other = await expert(browser, OTHER);
+    await settings(other.page);
+    await expect(field(other.page, 'Team')).toHaveValue('DEN', { timeout: 30_000 });
+});
+test('S23b bad: an expert who is no administrator is offered no app team', async ({ browser }) => {
+    const { page } = await expert(browser);
+    await settings(page);
+    await expect(window_(page).locator('.app-team')).toHaveCount(0);
+});
+test('S23b bad: cancelled, the app team stays', async ({ browser }) => {
+    await put('admins/boss@example.com', { addedBy: 'test-harness' });
+    const { page } = await expert(browser, 'boss@example.com');
+    await settings(page);
+    const was = await field(page, 'App team').inputValue();
+    await field(page, 'App team').fill('DEN');
+    await window_(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await reread(page, 'boss@example.com');
+    await expect(field(page, 'App team')).toHaveValue(was);
+});
+
+for (const [title, typed, button, nth] of [
+    ['Who can fill whose slot', 'QB/WR', 'Reset to the shipped pairs', 0],
+    ['Positional value', 'WR, QB, EDGE', 'Reset to the shipped order', 0],
+    ['Draft board columns', 'WR, QB, RB', 'Reset to the shipped order', 1],
+]) {
+    test(`S23i happy: ${title} reset to what was shipped, saved and kept`, async ({ browser }) => {
+        const { page } = await expert(browser);
+        await settings(page);
+        const shipped = flat(await field(page, title).inputValue());
+        await field(page, title).fill(typed);
+        await save(page);
+        await reread(page);
+        await window_(page).getByRole('button', { name: button }).nth(nth).click();
+        await save(page);
+        await reread(page);
+        expect(flat(await field(page, title).inputValue())).toBe(shipped);
+    });
+    test(`S23i bad: ${title} reset and then cancelled stays as it was`, async ({ browser }) => {
+        const { page } = await expert(browser);
+        await settings(page);
+        await field(page, title).fill(typed);
+        await save(page);
+        await reread(page);
+        const mine = await field(page, title).inputValue();
+        await window_(page).getByRole('button', { name: button }).nth(nth).click();
+        await window_(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+        await reread(page);
+        await expect(field(page, title)).toHaveValue(mine);
+    });
+}

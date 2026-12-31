@@ -115,12 +115,14 @@
 | S22 | 1 | 2 | 0 | 0 | shared desktop | ownership: partly |
 | S23 | 9 | 20 | 0 | 6 | shared desktop | settings: yes |
 | S23a | 4 | 4 | 0 | 1 | CSV desktop, shared desktop | settings: yes, viewer: yes |
+| S23b | 1 | 2 | 0 | 0 | shared desktop | settings: yes |
 | S23c | 1 | 4 | 0 | 1 | shared desktop | settings: yes |
-| S23d | 1 | 3 | 0 | 1 | shared desktop | settings: yes |
+| S23d | 2 | 4 | 0 | 1 | shared desktop | settings: yes |
 | S23e | 1 | 3 | 0 | 1 | shared desktop | settings: yes |
-| S23f | 2 | 3 | 0 | 1 | shared desktop | settings: yes |
-| S23g | 2 | 3 | 0 | 1 | shared desktop | settings: yes |
+| S23f | 3 | 4 | 0 | 1 | shared desktop | settings: yes |
+| S23g | 3 | 4 | 0 | 1 | shared desktop | settings: yes |
 | S23h | 1 | 3 | 0 | 1 | shared desktop | settings: yes |
+| S23i | 3 | 3 | 0 | 0 | shared desktop | settings: yes |
 | T1 | 3 | 2 | 0 | 0 | shared desktop | entry: not yet |
 | T2 | 2 | 2 | 0 | 0 | shared desktop | entry: not yet |
 | U1 | 3 | 3 | 0 | 0 | shared desktop | udfa: yes |
@@ -133,4 +135,4 @@
 | D (connection, pages) | 0 | 0 | 7 | 3 | shared desktop | draft: yes |
 | load | 0 | 0 | 8 | 0 | shared desktop | fullsize: no |
 
-Rows of the inventory with no test carrying their id: S23b App team, S23i each reset to default
+Rows of the inventory with no test carrying their id: 
