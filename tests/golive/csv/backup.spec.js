@@ -56,7 +56,7 @@ async function importing(page, text) {
 const replace = page => confirm(page).getByRole('button', { name: 'Replace everything' });
 
 test.describe('M13a Back up', () => {
-    test('happy: the reminder opens the window, the file is made and the line goes', async ({ page }) => {
+    test('happy: the reminder opens the window, the file is made and the line goes', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         await drafted(page);
         await expect(reminder(page)).toHaveCount(0);
         await twoDaysOn(page);
@@ -68,7 +68,7 @@ test.describe('M13a Back up', () => {
         await reload(page);
         await expect(reminder(page)).toHaveCount(0);
     });
-    test('bad: opened and closed without a download, the line stays', async ({ page }) => {
+    test('bad: opened and closed without a download, the line stays', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         await drafted(page);
         await twoDaysOn(page);
         await reminder(page).getByRole('button', { name: 'Back up' }).click();
@@ -77,7 +77,7 @@ test.describe('M13a Back up', () => {
         await expect(dialog(page)).toHaveCount(0);
         await expect(reminder(page)).toBeVisible();
     });
-    test('bad: with the network gone the file is still made and holds the work', async ({ page }) => {
+    test('bad: with the network gone the file is still made and holds the work', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         await drafted(page, 2);
         const picks = await ownPicks(page);
         await page.context().setOffline(true);
@@ -89,7 +89,7 @@ test.describe('M13a Back up', () => {
 
 test.describe('M13b Not now', () => {
     const hush = page => reminder(page).getByRole('button', { name: 'Not now' }).click();
-    test('happy: the line goes and stays gone after a reload', async ({ page }) => {
+    test('happy: the line goes and stays gone after a reload', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         await drafted(page);
         await twoDaysOn(page);
         await hush(page);
@@ -97,7 +97,7 @@ test.describe('M13b Not now', () => {
         await reload(page);
         await expect(reminder(page)).toHaveCount(0);
     });
-    test('bad: it takes nothing away, and no download is claimed', async ({ page }) => {
+    test('bad: it takes nothing away, and no download is claimed', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         await drafted(page);
         await twoDaysOn(page);
         await hush(page);
@@ -105,7 +105,7 @@ test.describe('M13b Not now', () => {
         await expect(dialog(page)).toContainText('No backup downloaded yet.');
         expect(await taken(page)).toHaveLength(1);
     });
-    test('bad: a week later with something new the line is back', async ({ page }) => {
+    test('bad: a week later with something new the line is back', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         await drafted(page);
         await twoDaysOn(page);
         await hush(page);
@@ -132,7 +132,7 @@ const storage = (page, answer) => page.addInitScript((grant) => {
 const allow = page => dialog(page).getByRole('button', { name: 'Allow permanent storage' });
 
 test.describe('M13c Allow permanent storage', () => {
-    test('happy: allowed, it says so and offers it no more, after a reload too', async ({ page }) => {
+    test('happy: allowed, it says so and offers it no more, after a reload too', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         await storage(page, true);
         await drafted(page, 0);
         await openBackup(page);
@@ -144,7 +144,7 @@ test.describe('M13c Allow permanent storage', () => {
         await expect(dialog(page)).toContainText('Permanent storage is allowed.');
         await expect(allow(page)).toHaveCount(0);
     });
-    test('bad: refused by the browser, it says so and can be asked again', async ({ page }) => {
+    test('bad: refused by the browser, it says so and can be asked again', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         await storage(page, false);
         await drafted(page, 0);
         await openBackup(page);
@@ -152,7 +152,7 @@ test.describe('M13c Allow permanent storage', () => {
         await expect(dialog(page)).toContainText('The browser said no.');
         await expect(allow(page)).toBeEnabled();
     });
-    test('bad: a browser without the feature is offered nothing', async ({ page }) => {
+    test('bad: a browser without the feature is offered nothing', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         await page.addInitScript(() => { Object.defineProperty(navigator, 'storage', { value: undefined }); });
         await drafted(page, 0);
         await openBackup(page);
@@ -172,7 +172,7 @@ test.describe('M12a import own work', () => {
         await expect.poll(async () => (await taken(page)).length).toBe(2);
         return { file, then, now: await taken(page) };
     }
-    test('happy: replaced by the file, after a reload too', async ({ page }) => {
+    test('happy: replaced by the file, after a reload too', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         const { file, then } = await withFile(page);
         await importing(page, file);
         await replace(page).click();
@@ -181,7 +181,7 @@ test.describe('M12a import own work', () => {
         await reload(page);
         await expect(headline(page)).toContainText('#2');
     });
-    test('bad: cancel changes nothing', async ({ page }) => {
+    test('bad: cancel changes nothing', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         const { file, now } = await withFile(page);
         await importing(page, file);
         await confirm(page).getByRole('button', { name: 'Cancel' }).click();
@@ -194,7 +194,7 @@ test.describe('M12a import own work', () => {
         ['a file of a newer version', text => JSON.stringify({ ...JSON.parse(text), version: 99 }), /newer/i],
         ['a file that is something else', () => '{"hello":1}', /Not a DraftBoard/i],
     ]) {
-        test(`bad: ${what} is refused and says why, nothing changed`, async ({ page }) => {
+        test(`bad: ${what} is refused and says why, nothing changed`, { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup', '@SPECS:files', '@GUIDE:files'] }, async ({ page }) => {
             const { file, now } = await withFile(page);
             await importing(page, damage(file));
             await replace(page).click();
@@ -215,7 +215,7 @@ test.describe('M12b a stranger\x27s file', () => {
         await context.close();
         return { file, picks };
     }
-    test('happy: asked first, then theirs is what is held', async ({ page, browser }) => {
+    test('happy: asked first, then theirs is what is held', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page, browser }) => {
         const theirs = await theirFile(browser);
         await drafted(page, 1);
         const mine = await taken(page);
@@ -226,7 +226,7 @@ test.describe('M12b a stranger\x27s file', () => {
         await loaded(page);
         await expect.poll(() => taken(page), { timeout: 30_000 }).toEqual(theirs.picks);
     });
-    test('bad: cancelled, my own work is all still there', async ({ page, browser }) => {
+    test('bad: cancelled, my own work is all still there', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page, browser }) => {
         const theirs = await theirFile(browser);
         await drafted(page, 1);
         const mine = await taken(page);

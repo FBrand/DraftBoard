@@ -40,7 +40,7 @@ for (const [id, button, view, stage, opener] of ACTIONS) {
             return { ...it, called, places, modal, act, fill };
         }
 
-        test('happy: placed on the chart, once, and still there after a reload', async ({ browser }) => {
+        test('happy: placed on the chart, once, and still there after a reload', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
             const it = await form(browser);
             await it.fill('Gary Gunner', 'WR');
             await it.act().click();
@@ -52,7 +52,7 @@ for (const [id, button, view, stage, opener] of ACTIONS) {
             expect(await it.places('Gary Gunner')).toBe(1);
             expect((await it.called('Gary Gunner')).length).toBe(1);
         });
-        test('bad: with no name or no position it cannot be pressed', async ({ browser }) => {
+        test('bad: with no name or no position it cannot be pressed', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
             const it = await form(browser);
             await expect(it.act()).toBeDisabled();
             await it.fill('Gary Gunner', '');
@@ -60,7 +60,7 @@ for (const [id, button, view, stage, opener] of ACTIONS) {
             await it.fill('', 'WR');
             await expect(it.act()).toBeDisabled();
         });
-        test('bad: a position no row takes goes to the Cut Panel and says why', async ({ browser }) => {
+        test('bad: a position no row takes goes to the Cut Panel and says why', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
             const it = await form(browser);
             await it.fill('Gary Gunner', 'GUNNER');
             await it.act().click();
@@ -70,7 +70,7 @@ for (const [id, button, view, stage, opener] of ACTIONS) {
         });
        
         /* The user decided: one player is never signed twice. */
-        test('bad: signed a second time, they stand on the chart once', async ({ browser }) => {
+        test('bad: signed a second time, they stand on the chart once', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
             const it = await form(browser);
             await it.fill('Gary Gunner', 'WR');
             await it.act().click();
@@ -84,7 +84,7 @@ for (const [id, button, view, stage, opener] of ACTIONS) {
             await it.page.waitForTimeout(3000);
             expect({ people: (await it.called('Gary Gunner')).length, places: await it.places('Gary Gunner') }).toEqual({ people: 1, places: 1 });
         });
-        test('bad: closed without pressing it, nobody is added', async ({ browser }) => {
+        test('bad: closed without pressing it, nobody is added', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
             const it = await form(browser);
             await it.fill('Gary Gunner', 'WR');
             await it.page.keyboard.press('Escape');

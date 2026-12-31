@@ -151,7 +151,7 @@ for (const [stage, view, title, PS] of [['rosterState', 'roster', 'Roster', 3], 
             expect(await it.places(), label).toEqual(at);
         }
 
-        for (const clear of [false, true]) test(`every kind of start onto every kind of target, empty and taken${clear ? ', clear of the known drop faults' : ''}`, async ({ browser }) => {
+        for (const clear of [false, true]) test(`every kind of start onto every kind of target, empty and taken${clear ? ', clear of the known drop faults' : ''}`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             const rnd = random(SEEDS[0]);
             let at = await it.places();
@@ -180,7 +180,7 @@ for (const [stage, view, title, PS] of [['rosterState', 'roster', 'Roster', 3], 
         });
 
         for (const clear of [false, true]) for (const seed of SEEDS) {
-            test(`a random run of drags and undos (seed ${seed}${clear ? ', clear of the known drop faults' : ''})`, async ({ browser }) => {
+            test(`a random run of drags and undos (seed ${seed}${clear ? ', clear of the known drop faults' : ''})`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 const rnd = random(seed);
                 let at = await it.places();

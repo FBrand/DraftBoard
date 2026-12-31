@@ -73,12 +73,12 @@ for (const [view, title, resetName, opener, act] of [
             await other.context().close();
         }
 
-        test('F3 happy: a drag to the Cut Panel is kept and is one\'s own', async ({ page, browser }) => {
+        test('F3 happy: a drag to the Cut Panel is kept and is one\'s own', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ page, browser }) => {
             const was = await chart(page);
             await cutOne(page);
             await ownOnly(page, browser, was);
         });
-        test('F4 happy: a spot added to a row is kept', async ({ page }) => {
+        test('F4 happy: a spot added to a row is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ page }) => {
             await chart(page);
             const spots = () => grid(page).locator('.rv-slot').count();
             const before = await spots();
@@ -88,7 +88,7 @@ for (const [view, title, resetName, opener, act] of [
             await again(page);
             expect(await spots()).toBe(now);
         });
-        test('F2 happy: a signed player is kept and is one\'s own', async ({ page, browser }) => {
+        test('F2 happy: a signed player is kept and is one\'s own', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv'] }, async ({ page, browser }) => {
             const was = await chart(page);
             await page.locator('button', { hasText: opener }).first().click();
             const modal = page.locator('.modal-content');
@@ -99,7 +99,7 @@ for (const [view, title, resetName, opener, act] of [
             await page.waitForTimeout(2000);
             await ownOnly(page, browser, was);
         });
-        test('F5 happy: Undo takes a drag back, kept after a reload', async ({ page }) => {
+        test('F5 happy: Undo takes a drag back, kept after a reload', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:undo', '@GUIDE:undo'] }, async ({ page }) => {
             const was = await chart(page);
             await cutOne(page);
             await undo(page).click();
@@ -107,14 +107,14 @@ for (const [view, title, resetName, opener, act] of [
             await again(page);
             expect(await onScreen(page)).toBe(was);
         });
-        test('F5 bad: with nothing done there is nothing to undo, also after a reload', async ({ page }) => {
+        test('F5 bad: with nothing done there is nothing to undo, also after a reload', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:undo', '@GUIDE:undo'] }, async ({ page }) => {
             await chart(page);
             await expect(undo(page)).toBeDisabled();
             await cutOne(page);
             await again(page);
             await expect(undo(page)).toBeDisabled();
         });
-        test('F11 bad: cancelling the reset keeps the changes', async ({ page }) => {
+        test('F11 bad: cancelling the reset keeps the changes', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:undo', '@GUIDE:undo'] }, async ({ page }) => {
             await chart(page);
             await cutOne(page);
             const now = await onScreen(page);
@@ -123,7 +123,7 @@ for (const [view, title, resetName, opener, act] of [
             await page.waitForTimeout(2000);
             expect(await onScreen(page)).toBe(now);
         });
-        test('F3 bad: after one\'s own change, a player renamed in the files is renamed here too', async ({ page }) => {
+        test('F3 bad: after one\'s own change, a player renamed in the files is renamed here too', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:boards', '@GUIDE:boards', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ page }) => {
             await chart(page);
             await cutOne(page);
             const name = await slotName(page, 1);
@@ -163,20 +163,20 @@ test.describe('visitor, Scouting', () => {
         await card(page).getByRole('button', { name: 'Save', exact: true }).click();
     };
 
-    test('S4 bad: on the published board a drag changes nothing', async ({ page }) => {
+    test('S4 bad: on the published board a drag changes nothing', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
         await published(page);
         const before = await names(page);
         await dragTo(page, rows(page).nth(2), rows(page).nth(0));
         await page.waitForTimeout(3000);
         expect(await names(page)).toEqual(before);
     });
-    test('S6 bad: on the published board no tag is offered', async ({ page }) => {
+    test('S6 bad: on the published board no tag is offered', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
         await published(page);
         const [first] = await names(page, 1);
         await open1(page, first);
         await expect(tags(page)).toHaveCount(0);
     });
-    test('S16 happy: a copy is there after a reload and nobody else has it', async ({ page, browser }) => {
+    test('S16 happy: a copy is there after a reload and nobody else has it', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:boards', '@GUIDE:boards'] }, async ({ page, browser }) => {
         await mine(page);
         const before = await names(page);
         await again(page);
@@ -186,7 +186,7 @@ test.describe('visitor, Scouting', () => {
         await expect(other.getByRole('group', { name: 'Board', exact: true })).not.toContainText('Mine');
         await other.context().close();
     });
-    test('S4 happy: a ranking on one\'s copy is kept', async ({ page }) => {
+    test('S4 happy: a ranking on one\'s copy is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
         await mine(page);
         const before = await names(page);
         await dragTo(page, rows(page).nth(2), rows(page).nth(0));
@@ -197,7 +197,7 @@ test.describe('visitor, Scouting', () => {
         await onMine(page);
         expect(await names(page)).toEqual(want);
     });
-    test('S6 happy: a tag on one\'s copy is kept', async ({ page }) => {
+    test('S6 happy: a tag on one\'s copy is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
         await mine(page);
         const [first] = await names(page, 1);
         await open1(page, first);
@@ -208,7 +208,7 @@ test.describe('visitor, Scouting', () => {
         await open1(page, first);
         await expect(active(page)).toHaveText(label);
     });
-    test('S7 happy: a note on the published board is kept', async ({ page }) => {
+    test('S7 happy: a note on the published board is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
         await published(page);
         const [first] = await names(page, 1);
         await open1(page, first);
@@ -221,7 +221,7 @@ test.describe('visitor, Scouting', () => {
         await open1(page, first);
         await expect(card(page)).toContainText('Seen by a visitor');
     });
-    test('S8 happy: a corrected name on one\'s copy is kept', async ({ page }) => {
+    test('S8 happy: a corrected name on one\'s copy is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ page }) => {
         await mine(page);
         const [first] = await names(page, 1);
         await open1(page, first);
@@ -231,7 +231,7 @@ test.describe('visitor, Scouting', () => {
         await again(page);
         await expect(rows(page).first()).toContainText('Spelling');
     });
-    test('S8 bad: after one\'s own correction, a later rename in the files of another player arrives', async ({ page }) => {
+    test('S8 bad: after one\'s own correction, a later rename in the files of another player arrives', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:boards', '@GUIDE:boards'] }, async ({ page }) => {
         await mine(page);
         const [first, second] = await names(page, 2);
         await open1(page, first);
@@ -243,7 +243,7 @@ test.describe('visitor, Scouting', () => {
         await expect(rows(page).nth(1)).toContainText('Byfiles', { timeout: 30_000 });
         await expect(rows(page).first()).toContainText('Spelling');
     });
-    test('S14 happy: Undo takes a ranking back', async ({ page }) => {
+    test('S14 happy: Undo takes a ranking back', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ page }) => {
         await mine(page);
         const before = await names(page);
         await dragTo(page, rows(page).nth(2), rows(page).nth(0));
@@ -272,7 +272,7 @@ test.describe('visitor, Settings', () => {
         return found;
     };
 
-    test('S23a happy: a saved team is kept', async ({ page }) => {
+    test('S23a happy: a saved team is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:settings', '@GUIDE:settings'] }, async ({ page }) => {
         await visit(page, 'scouting');
         await settings(page);
         await field(page, 'Team').fill('DEN');
@@ -280,7 +280,7 @@ test.describe('visitor, Settings', () => {
         await again(page);
         expect(await value(page, 'Team')).toBe('DEN');
     });
-    test('S23a bad: cancelled, the team stays', async ({ page }) => {
+    test('S23a bad: cancelled, the team stays', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:settings', '@GUIDE:settings'] }, async ({ page }) => {
         await visit(page, 'scouting');
         const was = await value(page, 'Team');
         await settings(page);

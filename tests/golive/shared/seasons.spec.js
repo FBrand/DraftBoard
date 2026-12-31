@@ -58,7 +58,7 @@ async function storesInto(page, uid) {
 }
 
 test.describe('M9 roll over', () => {
-    test('happy: the new season is there with its boards, and one works in it', async ({ browser }) => {
+    test('happy: the new season is there with its boards, and one works in it', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await rollInto(page, ME, 2031);
         await expect(headline(page)).toContainText('#1');
@@ -70,7 +70,7 @@ test.describe('M9 roll over', () => {
         expect(boards.filter(b => b.o === uid)).toHaveLength(1);
         expect((await doc('settings/show')).s).not.toBe(made.id);
     });
-    test('happy: though the write is slow, the page is in the new season and stores into it', async ({ browser }) => {
+    test('happy: though the write is slow, the page is in the new season and stores into it', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await openSeasons(page);
         await year(page).fill('2031');
@@ -81,7 +81,7 @@ test.describe('M9 roll over', () => {
         await expect(headline(page)).toContainText('#1');
         expect(await storesInto(page, uid)).toEqual([2031]);
     });
-    test('bad: the year one is in, or none, is refused', async ({ browser }) => {
+    test('bad: the year one is in, or none, is refused', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         const before = await years();
         await openSeasons(page);
@@ -93,7 +93,7 @@ test.describe('M9 roll over', () => {
         expect(await years()).toEqual(before);
     });
     /* The dialog's own words: "Start a new season", and a year "not ahead of the season you are in" is refused. */
-    test('bad: an earlier year that was never there is not started', async ({ browser }) => {
+    test('bad: an earlier year that was never there is not started', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await openSeasons(page);
         await year(page).fill('2020');
@@ -102,7 +102,7 @@ test.describe('M9 roll over', () => {
         expect(await years()).not.toContain(2020);
         expect(await workingYear(uid)).toBe(2026);
     });
-    test('bad: a double click makes one season and one board each', async ({ browser }) => {
+    test('bad: a double click makes one season and one board each', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await openSeasons(page);
         await year(page).fill('2031');
@@ -113,7 +113,7 @@ test.describe('M9 roll over', () => {
         expect(await boardsOf(made.id)).toHaveLength(2);
         expect(await workingYear(uid)).toBe(2031);
     });
-    test('bad: two experts at once make one season with one shared board', async ({ browser }) => {
+    test('bad: two experts at once make one season with one shared board', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const a = await expert(browser);
         const b = await open(browser, { email: OTHER });
         for (const it of [a, b]) {
@@ -131,7 +131,7 @@ test.describe('M9 roll over', () => {
         expect(boards.filter(x => !x.o)).toHaveLength(1);
         expect(boards.map(x => x.o).filter(Boolean).sort()).toEqual([a.uid, b.uid].sort());
     });
-    test('bad: offline nothing is made, then or later', async ({ browser }) => {
+    test('bad: offline nothing is made, then or later', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         const before = await years();
         await openSeasons(page);
@@ -151,7 +151,7 @@ const rollBack = page => page.getByRole('button', { name: /^Roll back to/ });
 const leave = page => page.getByRole('button', { name: /^Leave \d{4}$/ });
 
 test.describe('M10 roll back', () => {
-    test('happy: back a season, the last one out hides it', async ({ browser }) => {
+    test('happy: back a season, the last one out hides it', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await rollInto(page, ME, 2031);
         await openSeasons(page);
@@ -161,7 +161,7 @@ test.describe('M10 roll back', () => {
         await expect.poll(years).not.toContain(2031);
         await expect(banner(page)).toHaveCount(0);
     });
-    test('happy: though the write is slow, the page is back and stores there', async ({ browser }) => {
+    test('happy: though the write is slow, the page is back and stores there', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await rollInto(page, ME, 2031);
         await page.waitForTimeout(3000);
@@ -176,7 +176,7 @@ test.describe('M10 roll back', () => {
         await expect(banner(page)).toHaveCount(0);
         expect(await storesInto(page, uid)).toEqual([2026]);
     });
-    test('bad: "Stay" changes nothing', async ({ browser }) => {
+    test('bad: "Stay" changes nothing', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await rollInto(page, ME, 2031);
         const before = await years();
@@ -188,7 +188,7 @@ test.describe('M10 roll back', () => {
         expect(await years()).toEqual(before);
         expect(await workingYear(uid)).toBe(2031);
     });
-    test('bad: with somebody else still in it, the season and their work stay', async ({ browser }) => {
+    test('bad: with somebody else still in it, the season and their work stay', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const a = await expert(browser);
         await rollInto(a.page, ME, 2031);
         const b = await open(browser, { email: OTHER });
@@ -204,7 +204,7 @@ test.describe('M10 roll back', () => {
         const made = (await seasons()).find(s => s.y === 2031);
         expect((await boardsOf(made.id)).some(x => x.o === b.uid)).toBe(true);
     });
-    test('bad: the show\x27s season is not removed by somebody who is no admin', async ({ browser }) => {
+    test('bad: the show\x27s season is not removed by somebody who is no admin', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await rollInto(page, ME, 2031);
         const made = (await seasons()).find(s => s.y === 2031);
@@ -229,7 +229,7 @@ const sidOf = async y => (await seasons()).find(s => s.y === y).id;
 test.describe('M9, M10 what is carried over and what goes', () => {
     /* SPEC §5: free agency starts from the closing roster; the new roster has the same
        rows and nobody on it; the board is empty. */
-    test('happy: the roster becomes free agency, the new roster and board are empty', async ({ browser }) => {
+    test('happy: the roster becomes free agency, the new roster and board are empty', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         const old = await sidOf(2026);
         const before = await rows('rosterState', old);
@@ -244,7 +244,7 @@ test.describe('M9, M10 what is carried over and what goes', () => {
         for (const board of await boardsOf(sid)) expect(await collection(`boards/${board.id}/entries`)).toEqual({});
         expect(await rows('rosterState', old)).toEqual(before);
     });
-    test('happy: rolled back, its charts are gone, players and boards are not, the year starts fresh again', async ({ browser }) => {
+    test('happy: rolled back, its charts are gone, players and boards are not, the year starts fresh again', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         const players = Object.keys(await collection('players')).length;
         await rollInto(page, ME, 2031);
@@ -279,7 +279,7 @@ test.describe('M9, M10 what is carried over and what goes', () => {
     }
     const count = async (stage, sid, who) => Object.keys(await rows(stage, sid, who)).length;
 
-    test('happy: my own roster is carried into my own free agency, my new roster empty', async ({ browser }) => {
+    test('happy: my own roster is carried into my own free agency, my new roster empty', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid, mine } = await ownCharts(browser);
         await rollInto(page, ME, 2031);
         const sid = await sidOf(2031);
@@ -288,7 +288,7 @@ test.describe('M9, M10 what is carried over and what goes', () => {
         expect(labels(await rows('rosterState', sid, uid))).toEqual(labels(mine));
         expect(inSlots(await rows('rosterState', sid, uid))).toEqual([]);
     });
-    test('bad: rolled back with another expert still there, only my own charts go', async ({ browser }) => {
+    test('bad: rolled back with another expert still there, only my own charts go', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const a = await ownCharts(browser);
         await rollInto(a.page, ME, 2031);
         const b = await open(browser, { email: OTHER });
@@ -324,7 +324,7 @@ test.describe('M7 the season looked at cannot be changed', () => {
         await Promise.all((await boardsOf(sid)).map(async b => [b.id, await collection(`boards/${b.id}/entries`)])),
     ]);
     for (const [stage, name] of [['free agency', 'Free Agency'], ['roster', 'Roster']]) {
-        test(`bad: ${stage} offers no way to change a row, and nothing is written`, async ({ browser }) => {
+        test(`bad: ${stage} offers no way to change a row, and nothing is written`, { tag: ['@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
             const { page, uid, sid } = await looking(browser);
             const before = await stored(sid);
             await tab(page, name).click();
@@ -336,7 +336,7 @@ test.describe('M7 the season looked at cannot be changed', () => {
         });
     }
     /* A board of one\x27s own, edited in 2026 and then left behind: only the season can be what holds it. */
-    test('bad: a board of one\x27s own takes no drag, tag or round once its season is left', async ({ browser }) => {
+    test('bad: a board of one\x27s own takes no drag, tag or round once its season is left', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         await setup();
         const { page, uid } = await open(browser, { view: 'scouting', email: ME });
         await expect(page.locator('.sg-row').first()).toBeVisible({ timeout: 45_000 });
@@ -395,7 +395,7 @@ test.describe('M8 work in a year, make it the show\x27s', () => {
         await put(`admins/${BOSS}`, { addedBy: 'test-harness' });
         return a;
     }
-    test('happy: an admin moves the show and a viewer\x27s open page is told', async ({ browser }) => {
+    test('happy: an admin moves the show and a viewer\x27s open page is told', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         await twoSeasons(browser);
         const boss = await open(browser, { email: BOSS });
         const viewer = await open(browser);
@@ -406,13 +406,13 @@ test.describe('M8 work in a year, make it the show\x27s', () => {
         await expect.poll(async () => (await doc('settings/show')).s).toBe(made.id);
         await expect(viewer.page.locator('.app-toast')).toContainText('The show moved to 2031', { timeout: 30_000 });
     });
-    test('bad: a non-admin is not offered to move the show', async ({ browser }) => {
+    test('bad: a non-admin is not offered to move the show', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page } = await twoSeasons(browser);
         await openSeasons(page);
         await expect(row(page, 2026)).toBeVisible();
         await expect(showMoves(page)).toHaveCount(0);
     });
-    test('bad: cancel leaves the show where it is', async ({ browser }) => {
+    test('bad: cancel leaves the show where it is', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         await twoSeasons(browser);
         const boss = await open(browser, { email: BOSS });
         const before = (await doc('settings/show')).s;
@@ -425,7 +425,7 @@ test.describe('M8 work in a year, make it the show\x27s', () => {
 });
 
 test.describe('M7 look at another season', () => {
-    test('happy: it opens read-only and says so, also after a reload', async ({ browser }) => {
+    test('happy: it opens read-only and says so, also after a reload', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await rollInto(page, ME, 2031);
         await page.waitForTimeout(3000);
@@ -437,12 +437,12 @@ test.describe('M7 look at another season', () => {
         await expect(banner(page)).toContainText('2026 is here to look at', { timeout: 30_000 });
         expect(await workingYear(uid)).toBe(2031);
     });
-    test('bad: the season already open cannot be opened again', async ({ browser }) => {
+    test('bad: the season already open cannot be opened again', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await openSeasons(page);
         await expect(row(page, 2026).locator('.season-open')).toBeDisabled();
     });
-    test('bad: with only one season there is nothing to roll back to', async ({ browser }) => {
+    test('bad: with only one season there is nothing to roll back to', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await openSeasons(page);
         await expect(rollBack(page)).toBeDisabled();

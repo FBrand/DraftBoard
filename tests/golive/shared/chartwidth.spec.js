@@ -9,7 +9,7 @@ const ME = 'second@example.com';
 const season = async () => Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026)[0];
 
 for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
-    test(`F3 bad: at ${width}x${height} every reserve spot of the Roster can be reached and takes the drop aimed at it`, async ({ browser }) => {
+    test(`F3 bad: at ${width}x${height} every reserve spot of the Roster can be reached and takes the drop aimed at it`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
         test.setTimeout(10 * 60_000);
         await put('settings/show', { s: await season() });
         const { page } = await open(browser, { view: 'roster', email: ME });

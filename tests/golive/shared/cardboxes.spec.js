@@ -67,7 +67,7 @@ const typed = async (page, label, text) => {
 };
 
 for (const how of ['Tab', 'click']) {
-    test(`S5 bad: the open player is dragged down the ranking, then ${how} through the boxes leaves him there`, async ({ browser }) => {
+    test(`S5 bad: the open player is dragged down the ranking, then ${how} through the boxes leaves him there`, { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         await dragTo(it.page, rows(it.page).nth(0), rows(it.page).nth(12));
         await it.page.waitForTimeout(4000);
@@ -75,7 +75,7 @@ for (const how of ['Tab', 'click']) {
         await through(it.page, how);
         expect(await it.entry()).toBe(was);
     });
-    test(`S5 bad: round and tier set at another screen, then ${how} through the boxes keeps them`, async ({ browser }) => {
+    test(`S5 bad: round and tier set at another screen, then ${how} through the boxes keeps them`, { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const second = await elsewhere(it);
         await typed(second, 'Round', '5');
@@ -88,7 +88,7 @@ for (const how of ['Tab', 'click']) {
         expect.soft(shown).toEqual(['5', '1']);
         expect(await it.entry()).toBe(was);
     });
-    test(`S5 bad: after a reload, ${how} through the boxes changes nothing`, async ({ browser }) => {
+    test(`S5 bad: after a reload, ${how} through the boxes changes nothing`, { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const was = await it.entry();
         await it.page.reload();
@@ -100,7 +100,7 @@ for (const how of ['Tab', 'click']) {
     });
 }
 
-test('S5 bad: a matrix score somebody else types while the card is open survives a Tab through it', async ({ browser }) => {
+test('S5 bad: a matrix score somebody else types while the card is open survives a Tab through it', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
     const it = await own(browser);
     const second = await elsewhere(it);
     await typed(second, 'Athletic Matrix (Total)', '55');
@@ -131,7 +131,7 @@ async function rosterCard(browser, context, view = 'roster') {
 /* Each fact as the first box touched: a box further down is read anew by the ones left before it. */
 for (const [label, value] of [['Draft Year', '2001'], ['Round', '6'], ['Pick', '199'], ['Team', 'XYZ'], ['Previous Team', 'ABC']]) {
     for (const how of ['Tab', 'click']) {
-        test(`S9 bad: ${label} typed by somebody else, then ${how} out of that box in the open card, is not stored over`, async ({ browser }) => {
+        test(`S9 bad: ${label} typed by somebody else, then ${how} out of that box in the open card, is not stored over`, { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
             await put('settings/show', { s: await season() });
             const it = await rosterCard(browser);
             const second = await rosterCard(browser, it.page.context());
@@ -157,7 +157,7 @@ for (const [label, value] of [['Draft Year', '2001'], ['Round', '6'], ['Pick', '
 }
 
 for (const [screen, view, at, cards] of [['Draft', 'draft', 1, '.left-panel .player-card:not(.drafted)'], ['UDFA', 'udfa', 258, '.player-card:not(.drafted):visible']]) {
-test(`S5 bad: on the ${screen} screen too, a Tab through the card keeps what was set elsewhere`, async ({ browser }) => {
+test(`S5 bad: on the ${screen} screen too, a Tab through the card keeps what was set elsewhere`, { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
     /* A draft that has not begun: the left panel lists those still to be had. */
     for (const [id, p] of Object.entries(await collection('players')).filter(([, p]) => p.y === 2026)) {
         await put(`players/${id}`, Object.fromEntries(Object.entries(p).filter(([k]) => !['k', 't', 'u', 'd'].includes(k))));
@@ -193,7 +193,7 @@ test(`S5 bad: on the ${screen} screen too, a Tab through the card keeps what was
 }
 
 for (const how of ['Tab', 'click']) {
-    test(`S9 bad: on Free Agency, Team typed by somebody else, then ${how} out of that box in the open card, is not stored over`, async ({ browser }) => {
+    test(`S9 bad: on Free Agency, Team typed by somebody else, then ${how} out of that box in the open card, is not stored over`, { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         await put('settings/show', { s: await season() });
         const it = await rosterCard(browser, null, 'fa');
         const second = await rosterCard(browser, it.page.context(), 'fa');
@@ -216,7 +216,7 @@ for (const how of ['Tab', 'click']) {
 }
 
 for (const [label, value] of [['Draft Year', '2001'], ['Round', '6'], ['Pick', '199'], ['Team', 'XYZ'], ['Previous Team', 'ABC']]) {
-    test(`S9 happy: ${label} typed in the card and left with Tab is stored and shown after a reload`, async ({ browser }) => {
+    test(`S9 happy: ${label} typed in the card and left with Tab is stored and shown after a reload`, { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         await put('settings/show', { s: await season() });
         const it = await rosterCard(browser);
         await typed(it.page, label, value);

@@ -41,7 +41,7 @@ for (const [view, ready, least] of [
     ['roster', '.roster-grid .rv-slot.filled', 60],
     ['fa', '.roster-grid .rv-slot.filled', 60],
 ]) {
-    test(`full size: ${view} comes up within a minute, with everything and no error`, async ({ browser }) => {
+    test(`full size: ${view} comes up within a minute, with everything and no error`, { tag: ['@SPECS:navigation', '@GUIDE:navigation', '@SPECS:draft', '@GUIDE:draft', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
         test.setTimeout(5 * 60_000);
         const { page } = await boss(browser, view);
         const errors = [];
@@ -56,7 +56,7 @@ for (const [view, ready, least] of [
     });
 }
 
-test('full size: a pick reaches a follower within ten seconds', async ({ browser }) => {
+test('full size: a pick reaches a follower within ten seconds', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
     test.setTimeout(5 * 60_000);
     const { page: viewer } = await open(browser);
     const { page } = await boss(browser, 'draft');
@@ -67,7 +67,7 @@ test('full size: a pick reaches a follower within ten seconds', async ({ browser
     await expect.poll(taken).toBe(1);
 });
 
-test('full size: a backup is written, a lost entry is restored from it, the draft is reset', async ({ browser }) => {
+test('full size: a backup is written, a lost entry is restored from it, the draft is reset', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:backup', '@GUIDE:backup', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     test.setTimeout(15 * 60_000);
     const { page } = await boss(browser, 'draft');
     await more(page, 'Run official Draft');
@@ -93,7 +93,7 @@ test('full size: a backup is written, a lost entry is restored from it, the draf
     await expect.poll(taken, { timeout: 90_000 }).toBe(0);
 });
 
-test('full size: the season rolls over, with the roster carried and the new board empty', async ({ browser }) => {
+test('full size: the season rolls over, with the roster carried and the new board empty', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
     test.setTimeout(10 * 60_000);
     const { page } = await boss(browser, 'draft');
     await openSeasons(page);

@@ -71,14 +71,14 @@ for (const [stage, view, resetName, exportName, importName] of [
             await it.page.waitForTimeout(5000);
         }
 
-        test('F10 happy: maintaining is taken on and given up', async ({ browser }) => {
+        test('F10 happy: maintaining is taken on and given up', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const { page } = await mine(browser);
             await page.getByRole('button', { name: 'Maintain it' }).click();
             await expect(page.getByText(/You maintain the official/)).toBeVisible({ timeout: 30_000 });
             await control(page).getByRole('button', { name: 'Release' }).click();
             await expect(page.getByRole('button', { name: 'Maintain it' })).toBeVisible({ timeout: 30_000 });
         });
-        test('F10 bad: taken on by two at once, one of them maintains it', async ({ browser }) => {
+        test('F10 bad: taken on by two at once, one of them maintains it', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const a = await mine(browser);
             const b = await mine(browser, OTHER);
             await Promise.all([a, b].map(it => it.page.getByRole('button', { name: 'Maintain it' }).click()));
@@ -86,11 +86,11 @@ for (const [stage, view, resetName, exportName, importName] of [
             const told = await Promise.all([a, b].map(it => it.page.getByText(/You maintain the official/).count()));
             expect(told.filter(Boolean).length).toBe(1);
         });
-        test('F9 bad: without maintaining it, "Make official" is not offered', async ({ browser }) => {
+        test('F9 bad: without maintaining it, "Make official" is not offered', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const { page } = await mine(browser);
             await expect(bar(page).getByRole('button', { name: 'Make official' })).toHaveCount(0);
         });
-        test('F9c bad: Cancel on "Make official" publishes nothing', async ({ browser }) => {
+        test('F9c bad: Cancel on "Make official" publishes nothing', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const it = await mine(browser);
             await cut(it);
             await maintain(it);
@@ -100,7 +100,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await it.page.waitForTimeout(4000);
             expect(await chart(await official())).toEqual(was);
         });
-        test('F9c happy: published, then taken by another expert, nobody is lost', async ({ browser }) => {
+        test('F9c happy: published, then taken by another expert, nobody is lost', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const a = await mine(browser);
             await cut(a);
             await maintain(a);
@@ -121,7 +121,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             expect(new Set(who(after)).size).toBe(after.length);
             expect(await chart(await official())).toEqual(published);
         });
-        test('F9a bad: Cancel on "Take official" keeps my chart', async ({ browser }) => {
+        test('F9a bad: Cancel on "Take official" keeps my chart', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const a = await mine(browser);
             await maintain(a);
             await cut(a);
@@ -135,7 +135,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await b.page.waitForTimeout(5000);
             expect(await chart(b.uid)).toEqual(was);
         });
-        test('F9a bad: in a season only looked at, "Take official" is not offered', async ({ browser }) => {
+        test('F9a bad: in a season only looked at, "Take official" is not offered', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
             const it = await mine(browser);
             await cut(it);
             await openSeasons(it.page);
@@ -150,7 +150,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await expect(it.page.getByRole('button', { name: 'Take official' })).toHaveCount(0);
         });
         /* Emptied by Reset: "Fill gaps" keeps what I cut cut, so a cut leaves it nothing to fill. Free agency's reset does not empty. */
-        if (view === 'roster') test('F9b happy: my emptied roster is filled from the official one', async ({ browser }) => {
+        if (view === 'roster') test('F9b happy: my emptied roster is filled from the official one', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const a = await mine(browser);
             await maintain(a);
             await cut(a);
@@ -167,7 +167,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await bar(b.page).getByRole('button', { name: 'Fill gaps from official' }).click();
             await expect.poll(() => filled(b.page).count(), { timeout: 30_000 }).toBeGreaterThan(20);
         });
-        test('F9b bad: "Fill gaps" removes nobody, moves nobody and doubles nobody', async ({ browser }) => {
+        test('F9b bad: "Fill gaps" removes nobody, moves nobody and doubles nobody', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const a = await mine(browser);
             await maintain(a);
             await cut(a);
@@ -184,7 +184,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             expect.soft(who(before).filter(id => !who(after).includes(id))).toEqual([]);
             expect(new Set(who(after)).size).toBe(after.length);
         });
-        test('F11 bad: Cancel on reset keeps my chart', async ({ browser }) => {
+        test('F11 bad: Cancel on reset keeps my chart', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await mine(browser);
             await cut(it);
             const was = await chart(it.uid);
@@ -193,7 +193,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await it.page.waitForTimeout(4000);
             expect(await chart(it.uid)).toEqual(was);
         });
-        test(`F11 happy: reset leaves the official chart alone and mine is ${view === 'fa' ? 'as it is' : 'empty'}`, async ({ browser }) => {
+        test(`F11 happy: reset leaves the official chart alone and mine is ${view === 'fa' ? 'as it is' : 'empty'}`, { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const a = await mine(browser);
             await maintain(a);
             await cut(a);
@@ -220,7 +220,7 @@ for (const [stage, view, resetName, exportName, importName] of [
                 await expect(filled(b.page).first()).toBeVisible();
             }
         });
-        test('F7 happy: exported and imported again, everybody stands where they stood', async ({ browser }) => {
+        test('F7 happy: exported and imported again, everybody stands where they stood', { tag: ['@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
             const it = await mine(browser);
             await cut(it);
             const was = await chart(it.uid);
@@ -237,7 +237,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await it.page.waitForTimeout(6000);
             expect(closed(await chart(it.uid))).toEqual(closed(was));
         });
-        test('F9 happy: "Make official" reaches another person\'s open page', async ({ browser }) => {
+        test('F9 happy: "Make official" reaches another person\'s open page', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const a = await mine(browser);
             const b = await mine(browser, OTHER);
             await bar(b.page).waitFor();
@@ -249,7 +249,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await expect(b.page.locator('.roster-grid').first()).toBeVisible({ timeout: 30_000 });
             await expect(b.page.locator('.roster-grid').first().getByText(gone, { exact: true })).toHaveCount(0, { timeout: 30_000 });
         });
-        test('F7 bad: after a junk file is confirmed, Undo brings the chart back', async ({ browser }) => {
+        test('F7 bad: after a junk file is confirmed, Undo brings the chart back', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await mine(browser);
             await cut(it);
             const was = await chart(it.uid);
@@ -264,7 +264,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await undo.click();
             await expect.poll(() => chart(it.uid), { timeout: 30_000 }).toEqual(was);
         });
-        test('F7 bad: a file cut off halfway is named for what it holds, and nothing changes unconfirmed', async ({ browser }) => {
+        test('F7 bad: a file cut off halfway is named for what it holds, and nothing changes unconfirmed', { tag: ['@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
             const it = await mine(browser);
             await cut(it);
             const was = await chart(it.uid);
@@ -284,7 +284,7 @@ for (const [stage, view, resetName, exportName, importName] of [
         });
         for (const [what, text] of [['empty', ''], ['not a chart', '{"a":1}'], ['a header only', 'position,name\n'],
             ['a picks file', 'pick,name,position,school,team\n1,Ansel Quimby,QB,Nowhere,KC\n']]) {
-            test(`F7 bad: a file that is ${what} changes nothing and says so`, async ({ browser }) => {
+            test(`F7 bad: a file that is ${what} changes nothing and says so`, { tag: ['@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
                 const it = await mine(browser);
                 await cut(it);
                 const was = await chart(it.uid);

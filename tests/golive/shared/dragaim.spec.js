@@ -50,7 +50,7 @@ async function sweep(page, source, targets, lit) {
 }
 
 /* The board is dragged on the draft screen, by its owner, on a draft of their own. */
-test('D10 bad: on the draft board, every cell and card pointed at is the one that lights up', async ({ browser }) => {
+test('D10 bad: on the draft board, every cell and card pointed at is the one that lights up', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
     test.setTimeout(10 * 60_000);
     await put('settings/show', { s: await season() });
     const { page, uid } = await open(browser, { email: 'dan@example.com' });
@@ -68,7 +68,7 @@ test('D10 bad: on the draft board, every cell and card pointed at is the one tha
     expect(found.missed.slice(0, 15), `${found.missed.length} of ${found.visited}`).toEqual([]);
 });
 
-test('S4 bad: in the ranking list, every row pointed at is the one that lights up', async ({ browser }) => {
+test('S4 bad: in the ranking list, every row pointed at is the one that lights up', { tag: ['@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
     test.setTimeout(10 * 60_000);
     const { page } = await board(browser);
     const rows = page.locator('.scouting-rank-list .scouting-rank-row');

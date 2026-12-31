@@ -54,12 +54,12 @@ async function arrived(it, y) {
 
 for (const slow of [false, true]) {
     const how = slow ? 'though the write is slow' : 'at usual speed';
-    test(`M9 happy: a used account rolls over and is in the new season, ${how}`, async ({ browser }) => {
+    test(`M9 happy: a used account rolls over and is in the new season, ${how}`, { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
         const it = await used(browser);
         await rollInto(it.page, ME, 2031, slow);
         await arrived(it, 2031);
     });
-    test(`M8 happy: a used account chooses "Work in 2031" and is there, ${how}`, async ({ browser }) => {
+    test(`M8 happy: a used account chooses "Work in 2031" and is there, ${how}`, { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
         const first = await used(browser, OTHER);
         await rollInto(first.page, OTHER, 2031);
         const it = await used(browser);
@@ -69,7 +69,7 @@ for (const slow of [false, true]) {
         await it.page.waitForTimeout(5000);
         await arrived(it, 2031);
     });
-    test(`M10 happy: a used account rolls back and is in the old season, ${how}`, async ({ browser }) => {
+    test(`M10 happy: a used account rolls back and is in the old season, ${how}`, { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
         const it = await used(browser);
         await rollInto(it.page, ME, 2031);
         await openSeasons(it.page);

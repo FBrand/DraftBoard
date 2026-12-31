@@ -34,7 +34,7 @@ for (const [where, view, pickTarget] of [
     ['the board', 'draft', page => page.locator('.main-layout .player-card:visible').filter({ hasNot: page.locator('x') }).first()],
     ['the signed list', 'udfa', page => page.locator('.udfa-body .player-card:visible').first()],
 ]) {
-    test(`C1 happy: a right-click in ${where} opens that player's card, and it closes`, async ({ browser }) => {
+    test(`C1 happy: a right-click in ${where} opens that player's card, and it closes`, { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
         const { page } = await visit(browser, view);
         const target = pickTarget(page);
         const name = await nameOf(target);
@@ -44,21 +44,21 @@ for (const [where, view, pickTarget] of [
         await expect(shown(page)).toHaveCount(0);
     });
 }
-test('C1 happy: a click on a taken pick opens the card', async ({ browser }) => {
+test('C1 happy: a click on a taken pick opens the card', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await visit(browser, 'draft');
     const target = page.locator('.right-panel .player-card:visible').first();
     const name = await nameOf(target);
     await target.click();
     await aboutHim(page, name);
 });
-test('C1 happy: a long press opens the card', async ({ browser }) => {
+test('C1 happy: a long press opens the card', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await visit(browser, 'draft');
     const target = page.locator('.right-panel .player-card:visible').first();
     const name = await nameOf(target);
     await hold(page, target);
     await aboutHim(page, name);
 });
-test('C1 bad: opening and closing a card writes nothing', async ({ browser }) => {
+test('C1 bad: opening and closing a card writes nothing', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await visit(browser, 'draft', ME);
     const before = await players();
     await page.locator('.right-panel .player-card:visible').first().click();
@@ -67,7 +67,7 @@ test('C1 bad: opening and closing a card writes nothing', async ({ browser }) =>
     await page.waitForTimeout(4000);
     expect(await players()).toBe(before);
 });
-test('C1 bad: a player removed by somebody else is not offered a broken card', async ({ browser }) => {
+test('C1 bad: a player removed by somebody else is not offered a broken card', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await visit(browser, 'draft', ME);
     const broken = [];
     page.on('pageerror', e => broken.push(String(e).slice(0, 200)));
@@ -94,7 +94,7 @@ const edit = page => page.locator('.scouting-edit-btn:visible').last();
 const note = page => page.getByPlaceholder(/^Add notes/).last();
 const remarks = async () => JSON.stringify(await collectionGroup('remarks'));
 
-test('C2 happy: a school corrected from the Roster\'s card is stored and there after a reload', async ({ browser }) => {
+test('C2 happy: a school corrected from the Roster\'s card is stored and there after a reload', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await rosterCard(browser, ME);
     await edit(page).click();
     await page.getByLabel('School', { exact: true }).last().fill('Card State');
@@ -107,7 +107,7 @@ test('C2 happy: a school corrected from the Roster\'s card is stored and there a
     if (!await shown(page).count()) await slot.click({ button: 'right' });
     await expect(page.locator('body')).toContainText('Card State', { timeout: 30_000 });
 });
-test('C2 happy: a note written on the card is stored', async ({ browser }) => {
+test('C2 happy: a note written on the card is stored', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await rosterCard(browser, ME);
     /* The card opens to be read; the pencil opens it to be written. */
     await edit(page).click();
@@ -115,7 +115,7 @@ test('C2 happy: a note written on the card is stored', async ({ browser }) => {
     await note(page).press('Enter');
     await expect.poll(remarks, { timeout: 30_000 }).toContain('Noted from the roster');
 });
-test('C2 bad: cancelled, a correction is not stored', async ({ browser }) => {
+test('C2 bad: cancelled, a correction is not stored', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await rosterCard(browser, ME);
     const before = await players();
     await edit(page).click();
@@ -124,12 +124,12 @@ test('C2 bad: cancelled, a correction is not stored', async ({ browser }) => {
     await page.waitForTimeout(4000);
     expect(await players()).toBe(before);
 });
-test('C2 bad: from a depth chart no round, tier or tag of a board can be set', async ({ browser }) => {
+test('C2 bad: from a depth chart no round, tier or tag of a board can be set', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await rosterCard(browser, ME);
     await expect(page.locator('.scouting-tag-btn:visible')).toHaveCount(0);
     await expect(page.locator('.scouting-group-fields input:visible')).toHaveCount(0);
 });
-test('C2 bad: a blank note is not stored', async ({ browser }) => {
+test('C2 bad: a blank note is not stored', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await rosterCard(browser, ME);
     const before = await remarks();
     await edit(page).click();
@@ -159,7 +159,7 @@ async function draftCard(browser) {
 const tag = page => page.locator('.scouting-tag-btn:visible').nth(1);
 const entries = async () => JSON.stringify(await collection('boards/b_card_mine/entries'));
 
-test('C2 happy: on the draft screen a tag set on the card goes to one\'s own board and stays', async ({ browser }) => {
+test('C2 happy: on the draft screen a tag set on the card goes to one\'s own board and stays', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
     const { page } = await draftCard(browser);
     await edit(page).click();
     const label = await tag(page).innerText();
@@ -172,7 +172,7 @@ test('C2 happy: on the draft screen a tag set on the card goes to one\'s own boa
     if (!await shown(page).count()) await page.locator('.right-panel .player-card:visible').first().click();
     await expect(page.locator('.scouting-tag-btn.active:visible').first()).toHaveText(label, { timeout: 30_000 });
 });
-test('C2 bad: on a board that is another\'s, the card offers no tag to set', async ({ browser }) => {
+test('C2 bad: on a board that is another\'s, the card offers no tag to set', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
     const { page } = await visit(browser, 'draft', ME);
     await page.goto('/?view=draft&board=b_2026_dan');
     await loaded(page, ME);

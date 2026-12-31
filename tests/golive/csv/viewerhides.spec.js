@@ -43,7 +43,7 @@ async function correct(page) {
 
 for (const own of [true, false]) {
     test(own ? 'S8 bad: a corrected player takes the new name a newer file gives him'
-        : 'S8 happy: with no change of their own, the same is shown to them (a 1)', async ({ page }) => {
+        : 'S8 happy: with no change of their own, the same is shown to them (a 1)', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ page }) => {
         await start(page);
         if (own) await correct(page);
         await newer(page, { name: 'Renamed Byfiles' });
@@ -53,7 +53,7 @@ for (const own of [true, false]) {
 }
 for (const own of [true, false]) {
     test(own ? 'S8 bad: a corrected player takes the new team a newer file gives him'
-        : 'S8 happy: with no change of their own, the same is shown to them (a 2)', async ({ page }) => {
+        : 'S8 happy: with no change of their own, the same is shown to them (a 2)', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ page }) => {
         await start(page);
         if (own) await correct(page);
         await newer(page, { team: 'KC' });
@@ -64,7 +64,7 @@ for (const own of [true, false]) {
 }
 for (const own of [true, false]) {
     test(own ? 'S9 bad: a player given a matrix score takes the new name a newer file gives him'
-        : 'S9 happy: with no change of their own, the same is shown to them (a 3)', async ({ page }) => {
+        : 'S9 happy: with no change of their own, the same is shown to them (a 3)', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ page }) => {
         await start(page);
         if (own) {
             await more(page, 'Copy this board');

@@ -90,7 +90,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             ['F3f', 'to the Cut Panel', it => cuts(it.page), () => /^cuts:\d+$/],
         ];
         for (const [row, what, target, pattern] of MOVES) {
-            test(`${row} happy: ${what}, kept after a reload, nobody lost`, async ({ browser }) => {
+            test(`${row} happy: ${what}, kept after a reload, nobody lost`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 const all = await it.everybody();
                 await aimTo(it.page, source(it), target(it));
@@ -99,7 +99,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
         }
 
         for (const [row, what, zone] of [...(ps ? [['F3g', 'back out of Injury Reserve', ir]] : []), ['F3h', 'back out of the Cut Panel', cuts]]) {
-            test(`${row} happy: ${what}, kept after a reload, nobody lost`, async ({ browser }) => {
+            test(`${row} happy: ${what}, kept after a reload, nobody lost`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 const all = await it.everybody();
                 await aimTo(it.page, source(it), zone(it.page));
@@ -110,21 +110,21 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             });
         }
 
-        test('F3 bad: onto an occupied spot, neither is lost or doubled', async ({ browser }) => {
+        test('F3 bad: onto an occupied spot, neither is lost or doubled', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             const all = await it.everybody();
             await aimTo(it.page, source(it), card(it.page, it.to.n, 0, it.to.c));
             await stands(it, new RegExp(`^${it.to.id}:0$`));
             expect(await it.everybody()).toEqual(all);
         });
-        test('F3 bad: dropped outside every target, nothing changes', async ({ browser }) => {
+        test('F3 bad: dropped outside every target, nothing changes', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             const at = await it.places();
             await dragTo(it.page, source(it), it.page.locator('.view-tabbar'));
             await it.page.waitForTimeout(3000);
             expect(await it.places()).toEqual(at);
         });
-        test('F3 bad: a click opens the card and moves nobody', async ({ browser }) => {
+        test('F3 bad: a click opens the card and moves nobody', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             const at = await it.places();
             await source(it).click();
@@ -132,7 +132,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await it.page.waitForTimeout(3000);
             expect(await it.places()).toEqual(at);
         });
-        test('F3 bad: dropped with the connection gone, it arrives once it is back', async ({ browser }) => {
+        test('F3 bad: dropped with the connection gone, it arrives once it is back', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             const all = await it.everybody();
             await it.page.route(DB, route => route.abort());
@@ -145,7 +145,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             expect(await it.everybody()).toEqual(all);
         });
         /* A second tab of the same person moves somebody else first: neither move may undo the other. */
-        test('F3 bad: a change arriving from elsewhere is not undone by the next drag', async ({ browser }) => {
+        test('F3 bad: a change arriving from elsewhere is not undone by the next drag', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await chart(browser);
             const all = await it.everybody();
             const second = await it.page.context().newPage();
@@ -163,7 +163,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             expect((await it.places())[other]).toEqual(gone);
             expect(await it.everybody()).toEqual(all);
         });
-        test('F3 bad: in a season only looked at, no drag moves anybody', async ({ browser }) => {
+        test('F3 bad: in a season only looked at, no drag moves anybody', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
             const it = await chart(browser);
             await openSeasons(it.page);
             await it.page.locator('#season-year').fill('2031');
@@ -207,7 +207,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             return { other, gone };
         }
         for (const [row, what, target, pattern] of MOVES) {
-            test(`${row} bad: ${what} in a season only looked at, nothing moves`, async ({ browser }) => {
+            test(`${row} bad: ${what} in a season only looked at, nothing moves`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 await lookBack(it);
                 await expect(source(it)).toBeVisible({ timeout: 30_000 });
@@ -216,7 +216,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
                 await it.page.waitForTimeout(3000);
                 expect(await it.places()).toEqual(at);
             });
-            test(`${row} bad: ${what} after a change from elsewhere, both are kept`, async ({ browser }) => {
+            test(`${row} bad: ${what} after a change from elsewhere, both are kept`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 const all = await it.everybody();
                 /* The other row is the destination of a move to it: that one takes the row the other tab emptied. */
@@ -237,7 +237,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
                 return (await collection('players'))[it.who].n;
             }
             const back = (it, name) => aimTo(it.page, zone(it.page).locator('.rv-slot.filled', { hasText: name }).first(), card(it.page, it.from.n, 0, it.from.c));
-            test(`${row} bad: ${what} in a season only looked at, nothing moves`, async ({ browser }) => {
+            test(`${row} bad: ${what} in a season only looked at, nothing moves`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 const name = await putAway(it);
                 await lookBack(it);
@@ -247,7 +247,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
                 await it.page.waitForTimeout(3000);
                 expect(await it.places()).toEqual(at);
             });
-            test(`${row} bad: ${what} after a change from elsewhere, both are kept`, async ({ browser }) => {
+            test(`${row} bad: ${what} after a change from elsewhere, both are kept`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 const all = await it.everybody();
                 const name = await putAway(it);
@@ -264,7 +264,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
 
         const labels = page => grid(page).locator('.rv-pos-label').allInnerTexts();
         const order = async it => (await it.rows()).map(r => r.l);
-        test('F4c happy: a row dragged down stays there after a reload, its players with it', async ({ browser }) => {
+        test('F4c happy: a row dragged down stays there after a reload, its players with it', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
             const it = await chart(browser);
             const all = await it.everybody();
             const before = await order(it);
@@ -275,7 +275,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await loaded(it.page, ME);
             await expect.poll(async () => (await labels(it.page))[2]).toBe(before[0]);
         });
-        test('F4c bad: a row dropped on a player, or outside, moves nothing', async ({ browser }) => {
+        test('F4c bad: a row dropped on a player, or outside, moves nothing', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
             const it = await chart(browser);
             const before = await order(it);
             const at = await it.places();
@@ -294,7 +294,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
         const undoButton = page => page.getByRole('button', { name: 'Undo', exact: true });
         const spotsOf = async (it, id) => (await it.rows()).find(r => r.id === id)?.c;
 
-        test('F4a happy: a row is added at the end with two spots, and stays', async ({ browser }) => {
+        test('F4a happy: a row is added at the end with two spots, and stays', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
             const it = await chart(browser);
             const had = await order(it);
             await addRowButton(it.page).click();
@@ -306,7 +306,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await expect.poll(async () => (await labels(it.page)).includes('WR.Z')).toBe(true);
             expect((await it.rows()).at(-1).c).toBe(2);
         });
-        test('F4a bad: cancelled, or with no name, no row is added', async ({ browser }) => {
+        test('F4a bad: cancelled, or with no name, no row is added', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
             const it = await chart(browser);
             const had = await order(it);
             await addRowButton(it.page).click();
@@ -319,7 +319,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await it.page.waitForTimeout(3000);
             expect(await order(it)).toEqual(had);
         });
-        test('F4b happy: a deleted row sends its players to the Cut Panel, none lost', async ({ browser }) => {
+        test('F4b happy: a deleted row sends its players to the Cut Panel, none lost', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
             const it = await chart(browser);
             const all = await it.everybody();
             await firstRow(it.page).locator('.rv-delete-pos').click();
@@ -327,7 +327,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await expect.poll(async () => (await it.places())[it.who]?.join()).toMatch(/cut/i);
             expect(await it.everybody()).toEqual(all);
         });
-        test('F4b bad: Undo brings the row back with its players where they stood', async ({ browser }) => {
+        test('F4b bad: Undo brings the row back with its players where they stood', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await chart(browser);
             const at = await it.places();
             const had = await order(it);
@@ -337,7 +337,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await expect.poll(async () => (await order(it)).join(), { timeout: 30_000 }).toBe(had.join());
             await expect.poll(it.places, { timeout: 30_000 }).toEqual(at);
         });
-        test('F4d, F4e happy: minus and plus change the spots, kept after a reload', async ({ browser }) => {
+        test('F4d, F4e happy: minus and plus change the spots, kept after a reload', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
             const it = await chart(browser);
             const all = await it.everybody();
             const minus = firstRow(it.page).locator('.rv-pos-ctrl button', { hasText: '-' });
@@ -347,7 +347,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await expect.poll(() => spotsOf(it, it.from.id), { timeout: 30_000 }).toBe(it.from.c);
             expect(await it.everybody()).toEqual(all);
         });
-        test('F4d, F4e bad: the spots stop at none and at six, nobody lost', async ({ browser }) => {
+        test('F4d, F4e bad: the spots stop at none and at six, nobody lost', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
             const it = await chart(browser);
             const all = await it.everybody();
             const count = firstRow(it.page).locator('.rv-pos-count');
@@ -359,7 +359,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await it.page.waitForTimeout(3000);
             expect(await it.everybody()).toEqual(all);
         });
-        test('F5 happy: Undo takes a drag back, kept after a reload', async ({ browser }) => {
+        test('F5 happy: Undo takes a drag back, kept after a reload', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await chart(browser);
             const at = await it.places();
             await aimTo(it.page, source(it), away(it.page));
@@ -371,14 +371,14 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await it.page.waitForTimeout(3000);
             expect(await it.places()).toEqual(at);
         });
-        test('F5 bad: a reload leaves nothing to undo', async ({ browser }) => {
+        test('F5 bad: a reload leaves nothing to undo', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await chart(browser);
             await it.page.reload();
             await loaded(it.page, ME);
             await expect(grid(it.page).locator('.rv-slot.filled').first()).toBeVisible({ timeout: 45_000 });
             await expect(undoButton(it.page)).toBeDisabled();
         });
-        test('F5 bad: Undo does not take back what another tab did since', async ({ browser }) => {
+        test('F5 bad: Undo does not take back what another tab did since', { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await chart(browser);
             const all = await it.everybody();
             await aimTo(it.page, source(it), away(it.page));
@@ -410,7 +410,7 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             ['another row', (it, row, other) => empty(it.page, other.n, reserveColumn)],
         ];
         for (const [where, target] of AWAY) {
-            test(`F3i happy: from the middle of a row to ${where} and back into the gap`, async ({ browser }) => {
+            test(`F3i happy: from the middle of a row to ${where} and back into the gap`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 const all = (await it.rows()).map((r, n) => ({ ...r, n }));
                 const row = all.find(r => r.c >= 3 && [0, 1, 2].every(k => r.s?.[k]?.i));

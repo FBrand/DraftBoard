@@ -46,7 +46,7 @@ async function tapPick(page) {
 }
 
 test.describe('D1 pick', () => {
-    test('happy: a tap takes the player, kept after a reload', async ({ browser }) => {
+    test('happy: a tap takes the player, kept after a reload', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         const name = await tapPick(page);
         await expect.poll(taken).toEqual([`1 ${name}`]);
@@ -54,7 +54,7 @@ test.describe('D1 pick', () => {
         await loaded(page, LEAD);
         await expect(headline(page)).toContainText('#2');
     });
-    test('bad: a follower\x27s tap takes nobody', async ({ browser }) => {
+    test('bad: a follower\x27s tap takes nobody', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: leading } = await lead(browser);
         await expect(leading.locator('.lead-control')).toHaveText('You are leading');
         const { page } = await open(browser);
@@ -62,7 +62,7 @@ test.describe('D1 pick', () => {
         await expect(page.getByRole('status')).toContainText('You are following the official draft');
         expect(await taken()).toEqual([]);
     });
-    test('bad: a long press opens the card and takes nobody', async ({ browser }) => {
+    test('bad: a long press opens the card and takes nobody', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await rankings(page).tap();
         await expect(page.locator('.left-sidebar-wrapper.mobile-open')).toBeVisible();
@@ -80,7 +80,7 @@ test.describe('D1 pick', () => {
 });
 
 test.describe('D4 undo', () => {
-    test('happy: a tap on Undo takes the pick back', async ({ browser }) => {
+    test('happy: a tap on Undo takes the pick back', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await tapPick(page);
         await expect(headline(page)).toContainText('#2');
@@ -88,14 +88,14 @@ test.describe('D4 undo', () => {
         await expect.poll(taken).toEqual([]);
         await expect(headline(page)).toContainText('#1');
     });
-    test('bad: with nothing to take back it does nothing', async ({ browser }) => {
+    test('bad: with nothing to take back it does nothing', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await undo(page).tap();
         await page.waitForTimeout(2000);
         await expect(headline(page)).toContainText('#1');
         expect(await taken()).toEqual([]);
     });
-    test('bad: a follower\x27s Undo is off', async ({ browser }) => {
+    test('bad: a follower\x27s Undo is off', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page: leading } = await lead(browser);
         await expect(leading.locator('.lead-control')).toHaveText('You are leading');
         const { page } = await open(browser);
@@ -104,12 +104,12 @@ test.describe('D4 undo', () => {
 });
 
 test.describe('D8 the lead', () => {
-    test('happy: run and stop by finger', async ({ browser }) => {
+    test('happy: run and stop by finger', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await more(page, 'Stop running official Draft');
         await expect.poll(leader, { timeout: 30_000 }).toBe(null);
     });
-    test('bad: another expert is offered no way to take it', async ({ browser }) => {
+    test('bad: another expert is offered no way to take it', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { uid } = await lead(browser);
         const { page } = await open(browser, { email: 'second@example.com' });
         await openMore(page);
@@ -120,7 +120,7 @@ test.describe('D8 the lead', () => {
 });
 
 test.describe('D8 the lead, a viewer', () => {
-    test('bad: a viewer is offered neither to run nor to stop it', async ({ browser }) => {
+    test('bad: a viewer is offered neither to run nor to stop it', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { uid } = await lead(browser);
         const { page } = await open(browser);
         await expect(headline(page)).toContainText('#1');
@@ -188,14 +188,14 @@ const entry = async who => {
 };
 
 test.describe('D10 edit the board', () => {
-    test('happy: a finger drags a card to another row', async ({ browser }) => {
+    test('happy: a finger drags a card to another row', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const page = await asDan(browser);
         await more(page, /Edit Board/);
         const { who, beside } = await dragDown(page);
         const there = await entry(beside);
         await expect.poll(() => entry(who), { timeout: 30_000 }).toEqual(there);
     });
-    test('bad: without "Edit Board" the same gesture moves nobody', async ({ browser }) => {
+    test('bad: without "Edit Board" the same gesture moves nobody', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const page = await asDan(browser);
         const before = await entries();
         await dragDown(page);
@@ -205,7 +205,7 @@ test.describe('D10 edit the board', () => {
 });
 
 test.describe('D10 edit the board, not their own', () => {
-    test('bad: another board is not offered for editing', async ({ browser }) => {
+    test('bad: another board is not offered for editing', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const page = await asDan(browser);
         await pickBoard(page, 'Ryan');
         await openMore(page);
@@ -215,7 +215,7 @@ test.describe('D10 edit the board, not their own', () => {
 });
 
 test.describe('D11 panels, full board', () => {
-    test('happy: the panels open and close by finger', async ({ browser }) => {
+    test('happy: the panels open and close by finger', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await open(browser);
         await rankings(page).tap();
         await expect(page.locator('.left-sidebar-wrapper.mobile-open')).toBeVisible();
@@ -224,7 +224,7 @@ test.describe('D11 panels, full board', () => {
         await page.getByRole('button', { name: 'Toggle Picks' }).tap();
         await expect(page.locator('.right-sidebar-wrapper.mobile-open')).toBeVisible();
     });
-    test('bad: the tabs still work with a panel open', async ({ browser }) => {
+    test('bad: the tabs still work with a panel open', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await open(browser);
         await rankings(page).tap();
         await page.getByRole('button', { name: /Scouting/ }).tap();
@@ -232,7 +232,7 @@ test.describe('D11 panels, full board', () => {
         await page.getByRole('button', { name: /Draft Board/ }).tap();
         await expect(headline(page)).toBeVisible();
     });
-    test('bad: a card opened from a panel lies over it and closes', async ({ browser }) => {
+    test('bad: a card opened from a panel lies over it and closes', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await open(browser);
         await rankings(page).tap();
         await available(page).first().click({ button: 'right' });

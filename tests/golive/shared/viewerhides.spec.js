@@ -72,7 +72,7 @@ test.beforeEach(freshDraft);
 
 for (const own of [true, false]) {
     test(own ? 'D1 bad: a player the viewer corrected is still picked for them when the lead takes him'
-        : 'D1 happy: with no change of their own, the same is shown to them (a 1)', async ({ browser }) => {
+        : 'D1 happy: with no change of their own, the same is shown to them (a 1)', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const v = await viewer(browser);
         const name = await first(v.page);
         if (own) await correct(v.page, name);
@@ -89,7 +89,7 @@ for (const own of [true, false]) {
 }
 for (const own of [true, false]) {
     test(own ? 'D4 bad: a pick undone after the viewer\'s correction is undone for them too'
-        : 'D4 happy: with no change of their own, the same is shown to them (a 2)', async ({ browser }) => {
+        : 'D4 happy: with no change of their own, the same is shown to them (a 2)', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const l = await lead(browser);
         const v = await viewer(browser);
         const name = await first(v.page);
@@ -109,7 +109,7 @@ for (const own of [true, false]) {
 }
 for (const own of [true, false]) {
     test(own ? 'D3 bad: a team traded after the viewer\'s correction shows for them'
-        : 'D3 happy: with no change of their own, the same is shown to them (a 3)', async ({ browser }) => {
+        : 'D3 happy: with no change of their own, the same is shown to them (a 3)', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const v = await viewer(browser);
         const name = await first(v.page);
         const id = await idOf(name);
@@ -125,7 +125,7 @@ for (const own of [true, false]) {
 }
 for (const own of [true, false]) {
     test(own ? 'S8 bad: a player the viewer corrected takes the new name an expert gives him'
-        : 'S8 happy: with no change of their own, the same is shown to them (a 4)', async ({ browser }) => {
+        : 'S8 happy: with no change of their own, the same is shown to them (a 4)', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
         const v = await viewer(browser);
         const name = await first(v.page);
         const id = await idOf(name);
@@ -137,7 +137,7 @@ for (const own of [true, false]) {
 }
 for (const own of [true, false]) {
     test(own ? 'S9 bad: a player the viewer gave a matrix score takes the new name an expert gives him'
-        : 'S9 happy: with no change of their own, the same is shown to them (a 5)', async ({ browser }) => {
+        : 'S9 happy: with no change of their own, the same is shown to them (a 5)', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
         const v = await viewer(browser);
         const name = await first(v.page);
         const id = await idOf(name);

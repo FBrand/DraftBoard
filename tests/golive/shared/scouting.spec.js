@@ -50,7 +50,7 @@ const show = async (it, name) => {
 };
 
 test.describe('S4 drag in the ranking', () => {
-    test('happy: the third goes first, nobody lost, ranks once each, kept after a reload', async ({ browser }) => {
+    test('happy: the third goes first, nobody lost, ranks once each, kept after a reload', { tag: ['@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const before = await names(it.page);
         const size = Object.keys(await it.entries()).length;
@@ -64,7 +64,7 @@ test.describe('S4 drag in the ranking', () => {
         expect(Object.keys(await it.entries()).length).toBe(size);
         expect(await it.others()).toBe(others);
     });
-    test('bad: dropped outside the list, nobody moves', async ({ browser }) => {
+    test('bad: dropped outside the list, nobody moves', { tag: ['@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const before = await names(it.page);
         const was = JSON.stringify(await it.entries());
@@ -73,7 +73,7 @@ test.describe('S4 drag in the ranking', () => {
         expect(await names(it.page)).toEqual(before);
         expect(JSON.stringify(await it.entries())).toBe(was);
     });
-    test('bad: on a board that is not mine, a drag changes nothing', async ({ browser }) => {
+    test('bad: on a board that is not mine, a drag changes nothing', { tag: ['@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         await it.page.goto('/?view=scouting&board=b_2026_dan');
         await loaded(it.page, ME);
@@ -90,7 +90,7 @@ test.describe('S4 drag in the ranking', () => {
 
 test.describe('S6 tags', () => {
     const tags = page => card(page).locator('.scouting-tag-btn');
-    test('happy: set, kept after a reload, and taken off again', async ({ browser }) => {
+    test('happy: set, kept after a reload, and taken off again', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         await tags(it.page).nth(1).click();
         const label = await tags(it.page).nth(1).innerText();
@@ -102,13 +102,13 @@ test.describe('S6 tags', () => {
         await tags(it.page).nth(1).click();
         await expect(active(it.page)).toHaveCount(0);
     });
-    test('bad: a second tag replaces the first, never both', async ({ browser }) => {
+    test('bad: a second tag replaces the first, never both', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         await tags(it.page).nth(0).click();
         await tags(it.page).nth(1).click();
         await expect(active(it.page)).toHaveCount(1);
     });
-    test('bad: a reload straight after the click keeps it', async ({ browser }) => {
+    test('bad: a reload straight after the click keeps it', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const label = await tags(it.page).nth(2).innerText();
         await tags(it.page).nth(2).click();
@@ -120,7 +120,7 @@ test.describe('S6 tags', () => {
 
 test.describe('S5 round and tier', () => {
     const type = async (page, text) => { await roundBox(page).fill(text); await roundBox(page).blur(); await page.waitForTimeout(3000); };
-    test('happy: a new round moves him and is kept', async ({ browser }) => {
+    test('happy: a new round moves him and is kept', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const was = await it.mine();
         await type(it.page, '3');
@@ -132,7 +132,7 @@ test.describe('S5 round and tier', () => {
         await rows(it.page).filter({ hasText: it.who }).first().locator('.scouting-rank-card').click();
         await expect(roundBox(it.page)).toHaveValue('3');
     });
-    test('bad: after a reload the open card shows the stored round, and leaving its boxes changes nothing', async ({ browser }) => {
+    test('bad: after a reload the open card shows the stored round, and leaving its boxes changes nothing', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const stored = await it.mine();
         await again(it);
@@ -148,7 +148,7 @@ test.describe('S5 round and tier', () => {
         expect(await it.mine()).toBe(stored);
     });
     for (const [what, value] of [['zero', '0'], ['a negative number', '-2']]) {
-        test(`bad: ${what} is not stored as a round`, async ({ browser }) => {
+        test(`bad: ${what} is not stored as a round`, { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
             const it = await own(browser);
             await type(it.page, value);
             await again(it);
@@ -161,7 +161,7 @@ test.describe('S5 round and tier', () => {
 
 test.describe('S7 remarks', () => {
     const add = async (page, text) => { await strength(page).fill(text); await strength(page).press('Enter'); };
-    test('happy: added under my name, kept after a reload, and removed', async ({ browser }) => {
+    test('happy: added under my name, kept after a reload, and removed', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         await add(it.page, 'Quick first step');
         await expect.poll(it.remarks, { timeout: 30_000 }).toContain('Quick first step');
@@ -171,14 +171,14 @@ test.describe('S7 remarks', () => {
         await card(it.page).locator('li', { hasText: 'Quick first step' }).getByRole('button', { name: /^Remove / }).click();
         await expect.poll(it.remarks, { timeout: 30_000 }).not.toContain('Quick first step');
     });
-    test('bad: blank is not added', async ({ browser }) => {
+    test('bad: blank is not added', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const was = await it.remarks();
         await add(it.page, '    ');
         await it.page.waitForTimeout(3000);
         expect(await it.remarks()).toBe(was);
     });
-    test('bad: markup is shown as written', async ({ browser }) => {
+    test('bad: markup is shown as written', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const text = '<b>bold</b> "quoted" =1+1';
         await add(it.page, text);
@@ -195,7 +195,7 @@ test.describe('S8 edit name', () => {
         await card(page).getByLabel('Name', { exact: true }).fill(name);
     };
     const stored = async it => (await collection('players'))[it.pid].n;
-    test('happy: renamed, in the list too, and kept after a reload', async ({ browser }) => {
+    test('happy: renamed, in the list too, and kept after a reload', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const it = await own(browser);
         await edit(it.page, 'Golive Renamed');
         await card(it.page).getByRole('button', { name: 'Save', exact: true }).click();
@@ -204,14 +204,14 @@ test.describe('S8 edit name', () => {
         await expect(rows(it.page).filter({ hasText: 'Golive Renamed' })).toHaveCount(1);
         await expect(rows(it.page).filter({ hasText: it.who })).toHaveCount(0);
     });
-    test('bad: a blank name is not stored', async ({ browser }) => {
+    test('bad: a blank name is not stored', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
         const it = await own(browser);
         await edit(it.page, '   ');
         await card(it.page).getByRole('button', { name: 'Save', exact: true }).click();
         await it.page.waitForTimeout(3000);
         expect(await stored(it)).toBe(it.who);
     });
-    test('bad: Cancel keeps the old name', async ({ browser }) => {
+    test('bad: Cancel keeps the old name', { tag: ['@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
         const it = await own(browser);
         await edit(it.page, 'Golive Renamed');
         await card(it.page).getByRole('button', { name: 'Cancel' }).click();
@@ -222,7 +222,7 @@ test.describe('S8 edit name', () => {
 
 test.describe('S11 clear the evaluations', () => {
     const clear = page => card(page).getByRole('button', { name: 'Clear evaluations' });
-    test('happy: ranking, tag and remarks go, on this board only', async ({ browser }) => {
+    test('happy: ranking, tag and remarks go, on this board only', { tag: ['@SPECS:merge', '@GUIDE:merge', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const others = await it.others();
         const was = await it.mine();
@@ -231,7 +231,7 @@ test.describe('S11 clear the evaluations', () => {
         await expect.poll(it.mine, { timeout: 30_000 }).not.toBe(was);
         expect(await it.others()).toBe(others);
     });
-    test('bad: Keep changes nothing', async ({ browser }) => {
+    test('bad: Keep changes nothing', { tag: ['@SPECS:merge', '@GUIDE:merge', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await own(browser);
         const was = await it.mine();
         await clear(it.page).click();
@@ -239,7 +239,7 @@ test.describe('S11 clear the evaluations', () => {
         await it.page.waitForTimeout(3000);
         expect(await it.mine()).toBe(was);
     });
-    test('bad: Undo brings the cleared ranking back', async ({ browser }) => {
+    test('bad: Undo brings the cleared ranking back', { tag: ['@SPECS:merge', '@GUIDE:merge', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const it = await own(browser);
         const before = await names(it.page);
         await clear(it.page).click();
@@ -252,7 +252,7 @@ test.describe('S11 clear the evaluations', () => {
 
 test.describe('S14 undo', () => {
     const undo = page => page.getByRole('button', { name: 'Undo', exact: true });
-    test('happy: a drag is taken back, kept after a reload', async ({ browser }) => {
+    test('happy: a drag is taken back, kept after a reload', { tag: ['@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const it = await own(browser);
         const before = await names(it.page);
         await dragTo(it.page, rows(it.page).nth(2), rows(it.page).nth(0));
@@ -263,12 +263,12 @@ test.describe('S14 undo', () => {
         await again(it);
         expect(await names(it.page)).toEqual(before);
     });
-    test('bad: nothing to undo after a reload', async ({ browser }) => {
+    test('bad: nothing to undo after a reload', { tag: ['@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const it = await own(browser);
         await again(it);
         if (await undo(it.page).count()) await expect(undo(it.page)).toBeDisabled();
     });
-    test('bad: it does not take back what another tab did since', async ({ browser }) => {
+    test('bad: it does not take back what another tab did since', { tag: ['@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const it = await own(browser);
         const before = await names(it.page);
         await dragTo(it.page, rows(it.page).nth(2), rows(it.page).nth(0));

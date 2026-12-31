@@ -68,7 +68,7 @@ async function picks(page, n) {
 test.beforeEach(freshDraft);
 
 test.describe('D1 pick from the list', () => {
-    test('happy: the lead\x27s click takes the player, for a follower too and after a reload', async ({ browser }) => {
+    test('happy: the lead\x27s click takes the player, for a follower too and after a reload', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: viewer } = await open(browser);
         const { page } = await lead(browser);
         const [name] = await picks(page, 1);
@@ -78,7 +78,7 @@ test.describe('D1 pick from the list', () => {
         await expect(available(page).filter({ hasText: name })).toHaveCount(0);
     });
 
-    test('bad: a follower\x27s click takes nobody and says why', async ({ browser }) => {
+    test('bad: a follower\x27s click takes nobody and says why', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: leading } = await lead(browser);
         await expect(leading.locator('.lead-control')).toHaveText('You are leading');
         const { page } = await open(browser);
@@ -88,7 +88,7 @@ test.describe('D1 pick from the list', () => {
         expect(await taken()).toEqual([]);
     });
 
-    test('bad: a double click takes one player, not the one below him too', async ({ browser }) => {
+    test('bad: a double click takes one player, not the one below him too', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         const name = await nameOf(available(page).nth(1));
         await available(page).nth(1).dblclick();
@@ -107,7 +107,7 @@ const listed = page => available(page).evaluateAll(cards => cards.map(c => ({
 })));
 
 test.describe('D1 search the list', () => {
-    test('happy: by name, and a pick made while searching takes that player', async ({ browser }) => {
+    test('happy: by name, and a pick made while searching takes that player', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         const name = await nameOf(available(page).nth(3));
         await search(page).fill(name.toUpperCase());
@@ -115,7 +115,7 @@ test.describe('D1 search the list', () => {
         await available(page).first().click();
         await stored([`1 ${name}`]);
     });
-    test('happy: by position, only that position is listed', async ({ browser }) => {
+    test('happy: by position, only that position is listed', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         const all = await available(page).count();
         await search(page).fill('qb');
@@ -124,7 +124,7 @@ test.describe('D1 search the list', () => {
         expect(found.length).toBeGreaterThan(0);
         for (const one of found) expect(one.text.replace(one.name, ''), one.name).toContain('QB');
     });
-    test('bad: a search that matches nobody says so and takes nobody', async ({ browser }) => {
+    test('bad: a search that matches nobody says so and takes nobody', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await search(page).fill('zzzz nobody');
         await expect(page.locator('.left-panel .no-results')).toContainText('No players matching "zzzz nobody"');
@@ -133,7 +133,7 @@ test.describe('D1 search the list', () => {
         await search(page).fill('');
         await expect(available(page).first()).toBeVisible();
     });
-    test('bad: somebody already taken is not listed by a search', async ({ browser }) => {
+    test('bad: somebody already taken is not listed by a search', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         const name = await nameOf(available(page).nth(1));
         await available(page).nth(1).click();
@@ -152,7 +152,7 @@ const submitDraft = page => page.locator('.modal-content').getByRole('button', {
 const players = async name => Object.values(await collection('players')).filter(p => p.n === name);
 
 test.describe('D2 draft an unranked player', () => {
-    test('happy: somebody new is recorded once, with the pick', async ({ browser }) => {
+    test('happy: somebody new is recorded once, with the pick', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await unranked(page, 'Golive Unknown');
         await submitDraft(page).click();
@@ -162,7 +162,7 @@ test.describe('D2 draft an unranked player', () => {
         await expect(headline(page)).toContainText('#2');
     });
 
-    test('bad: without a name or a position nothing can be drafted', async ({ browser }) => {
+    test('bad: without a name or a position nothing can be drafted', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await unranked(page, '   ');
         await expect(submitDraft(page)).toBeDisabled();
@@ -174,7 +174,7 @@ test.describe('D2 draft an unranked player', () => {
         expect(await taken()).toEqual([]);
     });
 
-    test('bad: the name of somebody already picked does not take him twice', async ({ browser }) => {
+    test('bad: the name of somebody already picked does not take him twice', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         const [name] = await picks(page, 1);
         await unranked(page, name);
@@ -198,7 +198,7 @@ const openSwap = async (page, n) => {
 const swapButton = page => page.getByRole('button', { name: 'Swap', exact: true });
 
 test.describe('D3 swap a pick', () => {
-    test('happy: the number stays, the player changes', async ({ browser }) => {
+    test('happy: the number stays, the player changes', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 2);
         const second = (await taken())[1];
@@ -212,7 +212,7 @@ test.describe('D3 swap a pick', () => {
         expect(await taken()).toEqual(['1 Golive Swapped', second]);
     });
 
-    test('bad: cancel changes nothing', async ({ browser }) => {
+    test('bad: cancel changes nothing', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 1);
         const before = await taken();
@@ -225,7 +225,7 @@ test.describe('D3 swap a pick', () => {
         expect(await players('Golive Swapped')).toEqual([]);
     });
 
-    test('bad: a player who already has a pick cannot be swapped in', async ({ browser }) => {
+    test('bad: a player who already has a pick cannot be swapped in', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         const [, second] = await picks(page, 2);
         const before = await taken();
@@ -240,7 +240,7 @@ test.describe('D3 swap a pick', () => {
 });
 
 test.describe('D4 undo', () => {
-    test('happy: the latest pick comes back, again and again, and stays back', async ({ browser }) => {
+    test('happy: the latest pick comes back, again and again, and stays back', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         const [first] = await picks(page, 3);
         await undo(page).click();
@@ -252,7 +252,7 @@ test.describe('D4 undo', () => {
         await expect(headline(page)).toContainText('#2');
     });
 
-    test('bad: with nothing to take back it does nothing', async ({ browser }) => {
+    test('bad: with nothing to take back it does nothing', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await undo(page).click();
         await page.waitForTimeout(2000);
@@ -261,7 +261,7 @@ test.describe('D4 undo', () => {
         expect(await taken()).toEqual([]);
     });
 
-    test('bad: a follower cannot take back the lead\x27s pick', async ({ browser }) => {
+    test('bad: a follower cannot take back the lead\x27s pick', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page: leading } = await lead(browser);
         const { page } = await open(browser);
         const [first] = await picks(leading, 1);
@@ -281,7 +281,7 @@ const updatePicks = async (page, text) => {
 const ours = page => page.locator('.our-picks-tracker .pick-pill');
 
 test.describe('D5 update our picks', () => {
-    test('happy: the list is stored and shown, after a reload too', async ({ browser }) => {
+    test('happy: the list is stored and shown, after a reload too', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await updatePicks(page, '4, 40');
         await page.getByRole('button', { name: 'Save Changes' }).click();
@@ -291,7 +291,7 @@ test.describe('D5 update our picks', () => {
         await expect(ours(page)).toHaveText(['#4', '#40']);
     });
 
-    test('bad: cancel keeps the old list', async ({ browser }) => {
+    test('bad: cancel keeps the old list', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await updatePicks(page, '4, 40');
         await page.locator('.modal-content').getByRole('button', { name: 'Cancel' }).click();
@@ -301,7 +301,7 @@ test.describe('D5 update our picks', () => {
 
     /* sessionSerializer.js: "A pick is 1 or more"; a pick 0 "could never come up and
      * could never be cleared". The same holds for a repeat and a number past the draft. */
-    test('bad: only pick numbers that can exist are kept, each once', async ({ browser }) => {
+    test('bad: only pick numbers that can exist are kept, each once', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await updatePicks(page, 'abc, 0, -3, 12, 12, 9999');
         await page.getByRole('button', { name: 'Save Changes' }).click();
@@ -329,7 +329,7 @@ const load = async (page, text) => {
 const review = page => page.locator('.modal-content.add-prospects');
 
 test.describe('D6 export and load picks', () => {
-    test('happy: what was exported comes back after an undo', async ({ browser }) => {
+    test('happy: what was exported comes back after an undo', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         // The first pick is one of ours, so "our picks left" has something to come back.
         await put(`draft_state/${await season()}`, { o: (await doc(`draft_state/${await season()}`)).o,
@@ -350,7 +350,7 @@ test.describe('D6 export and load picks', () => {
         await expect.poll(async () => (await clock()).ourPicksLeft).toEqual([29]);
     });
 
-    test('bad: a file that is not a picks file writes nothing by itself', async ({ browser }) => {
+    test('bad: a file that is not a picks file writes nothing by itself', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 1);
         const before = await taken();
@@ -362,7 +362,7 @@ test.describe('D6 export and load picks', () => {
         expect(await clock()).toMatchObject({ currentPick: 2, ourPicksLeft: PICKS });
     });
 
-    test('bad: a player nobody knows is added once, only after the review', async ({ browser }) => {
+    test('bad: a player nobody knows is added once, only after the review', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await load(page, ['name,position,overall,team', 'Golive Stranger,QB,1,KC'].join('\n'));
         await expect(review(page).locator('input').first()).toHaveValue('Golive Stranger');
@@ -375,7 +375,7 @@ test.describe('D6 export and load picks', () => {
     });
 
     /* SPEC §4: "Collisions ... are flagged and block submission". */
-    test('bad: one player twice in the file blocks the import', async ({ browser }) => {
+    test('bad: one player twice in the file blocks the import', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await load(page, ['name,position,overall,team', 'Fernando Mendoza,QB,1,LV', 'Fernando Mendoza,QB,2,NYJ'].join('\n'));
         const lists = review(page).getByRole('listbox');
@@ -389,7 +389,7 @@ test.describe('D6 export and load picks', () => {
     });
 
     /* The user, 30 Dec: a file with two different players on one pick number is to be blocked. */
-    test('bad: two players on one pick number block the import', async ({ browser }) => {
+    test('bad: two players on one pick number block the import', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await load(page, ['name,position,overall,team', 'Fernando Mendoza,QB,1,LV', 'Arvell Reese,EDGE,1,NYJ'].join('\n'));
         const lists = review(page).getByRole('listbox');
@@ -400,7 +400,7 @@ test.describe('D6 export and load picks', () => {
         expect(await taken()).toEqual([]);
     });
 
-    test('bad: cancelling the review changes nothing', async ({ browser }) => {
+    test('bad: cancelling the review changes nothing', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 2);
         const before = await taken();
@@ -455,12 +455,12 @@ async function failedExport(page) {
 }
 
 test.describe('D7 export the board as an image', () => {
-    test('happy: the picture is the whole board', async ({ browser }) => {
+    test('happy: the picture is the whole board', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await wholeBoard(page);
     });
 
-    test('bad: a failed export says so, gives no file and leaves the page as it was', async ({ browser }) => {
+    test('bad: a failed export says so, gives no file and leaves the page as it was', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         const downloads = await failedExport(page);
         await page.waitForTimeout(1500);
@@ -469,14 +469,14 @@ test.describe('D7 export the board as an image', () => {
         await expect(page.locator('.left-panel')).toBeVisible();
     });
 
-    test('bad: the failure message sends nobody to a button that is not there', async ({ browser }) => {
+    test('bad: the failure message sends nobody to a button that is not there', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await failedExport(page);
         const said = await page.getByRole('status').innerText();
         if (said.includes('Print Board')) await expect(page.getByRole('button', { name: 'Print Board' })).toBeVisible({ timeout: 2000 });
     });
 
-    test('bad: scrolled down and across, the picture cuts nothing off', async ({ browser }) => {
+    test('bad: scrolled down and across, the picture cuts nothing off', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await page.setViewportSize({ width: 800, height: 500 });
         await page.locator('.board-row').last().scrollIntoViewIfNeeded();
@@ -504,7 +504,7 @@ const releaseTheirs = async page => {
 };
 
 test.describe('D8a run the official draft', () => {
-    test('happy: the claim is stored, seen by a second expert, and kept after a reload', async ({ browser }) => {
+    test('happy: the claim is stored, seen by a second expert, and kept after a reload', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: other } = await open(browser, { email: OTHER });
         const { page, uid } = await lead(browser);
         await expect.poll(leader).toBe(uid);
@@ -513,7 +513,7 @@ test.describe('D8a run the official draft', () => {
         await expect(control(page)).toHaveText('You are leading');
     });
 
-    test('bad: two experts at the same moment, one holds it and the other is told', async ({ browser }) => {
+    test('bad: two experts at the same moment, one holds it and the other is told', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const a = await open(browser, { email: LEAD });
         const b = await open(browser, { email: OTHER });
         for (const { page } of [a, b]) {
@@ -529,7 +529,7 @@ test.describe('D8a run the official draft', () => {
         await expect(control(lost.page)).toContainText('Following', { timeout: 30_000 });
     });
 
-    test('bad: while one leads, another is offered no way to take it', async ({ browser }) => {
+    test('bad: while one leads, another is offered no way to take it', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { uid } = await lead(browser);
         const { page } = await open(browser, { email: OTHER });
         await expect(control(page)).toContainText('Following');
@@ -542,7 +542,7 @@ test.describe('D8a run the official draft', () => {
 });
 
 test.describe('D8b stop running it', () => {
-    test('happy: the lead is given up, the picks stay, others may claim', async ({ browser }) => {
+    test('happy: the lead is given up, the picks stay, others may claim', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: other } = await open(browser, { email: OTHER });
         const { page } = await lead(browser);
         await picks(page, 1);
@@ -554,7 +554,7 @@ test.describe('D8b stop running it', () => {
         await expect(moreItem(other, 'Run official Draft')).toBeVisible();
     });
 
-    test('bad: offline it is not shown as done', async ({ browser }) => {
+    test('bad: offline it is not shown as done', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page, uid } = await lead(browser);
         await cutOff(page);
         await more(page, 'Stop running official Draft');
@@ -564,7 +564,7 @@ test.describe('D8b stop running it', () => {
         await expect.poll(leader, { timeout: 60_000 }).toBe(null);
     });
 
-    test('bad: somebody who does not hold it cannot stop it', async ({ browser }) => {
+    test('bad: somebody who does not hold it cannot stop it', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { uid } = await lead(browser);
         const { page } = await open(browser, { email: OTHER });
         await openMore(page);
@@ -575,7 +575,7 @@ test.describe('D8b stop running it', () => {
 });
 
 test.describe('D8c take the lead from somebody without access', () => {
-    test('happy: it moves to whoever takes it, and stays after a reload', async ({ browser }) => {
+    test('happy: it moves to whoever takes it, and stays after a reload', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         await goneLead();
         const { page, uid } = await open(browser, { email: OTHER });
         await expect(control(page)).toContainText('Gone Lead no longer has access', { timeout: 30_000 });
@@ -585,7 +585,7 @@ test.describe('D8c take the lead from somebody without access', () => {
         await expect(control(page)).toHaveText('You are leading');
     });
 
-    test('bad: not offered while the holder still has access', async ({ browser }) => {
+    test('bad: not offered while the holder still has access', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { uid } = await lead(browser);
         const { page } = await open(browser, { email: OTHER });
         await expect(control(page)).toContainText('Following');
@@ -595,7 +595,7 @@ test.describe('D8c take the lead from somebody without access', () => {
         expect(await leader()).toBe(uid);
     });
 
-    test('bad: a viewer is not offered it, even from a removed holder', async ({ browser }) => {
+    test('bad: a viewer is not offered it, even from a removed holder', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         await goneLead();
         const { page } = await open(browser);
         await openMore(page);
@@ -606,7 +606,7 @@ test.describe('D8c take the lead from somebody without access', () => {
 });
 
 test.describe('D8d release their lead', () => {
-    test('happy: an admin releases it, the picks stay', async ({ browser }) => {
+    test('happy: an admin releases it, the picks stay', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: leading } = await lead(browser);
         await picks(leading, 1);
         const before = await taken();
@@ -617,7 +617,7 @@ test.describe('D8d release their lead', () => {
         await expect(leading.getByText('You are leading')).toHaveCount(0);
     });
 
-    test('bad: cancel leaves the lead where it is', async ({ browser }) => {
+    test('bad: cancel leaves the lead where it is', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { uid } = await lead(browser);
         const { page } = await asAdmin(browser);
         await more(page, 'Release their lead');
@@ -626,7 +626,7 @@ test.describe('D8d release their lead', () => {
         expect(await leader()).toBe(uid);
     });
 
-    test('bad: released while the lead is offline, their next pick does not pass for stored', async ({ browser }) => {
+    test('bad: released while the lead is offline, their next pick does not pass for stored', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: leading } = await lead(browser);
         const { page } = await asAdmin(browser);
         await cutOff(leading);
@@ -645,7 +645,7 @@ const signOut = async page => {
 };
 
 test.describe('D9a run a private draft', () => {
-    test('happy: it starts from the official one and is kept after a reload', async ({ browser }) => {
+    test('happy: it starts from the official one and is kept after a reload', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: leading } = await lead(browser);
         const { page } = await open(browser);
         const [first] = await picks(leading, 1);
@@ -658,7 +658,7 @@ test.describe('D9a run a private draft', () => {
         expect(await taken()).toEqual([`1 ${first}`]);
     });
 
-    test('bad: a private pick never reaches the official draft or another person', async ({ browser }) => {
+    test('bad: a private pick never reaches the official draft or another person', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: other } = await open(browser);
         const { page } = await open(browser, { email: OTHER });
         await more(page, 'Run private Draft');
@@ -672,7 +672,7 @@ test.describe('D9a run a private draft', () => {
         await expect(headline(page)).toContainText('#2');
     });
 
-    test('bad: signed out it is gone, the next person never sees it, signing in brings it back', async ({ browser }) => {
+    test('bad: signed out it is gone, the next person never sees it, signing in brings it back', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
         const { page, uid } = await open(browser, { email: OTHER });
         await more(page, 'Run private Draft');
         await pick(page);
@@ -702,7 +702,7 @@ async function ownPick(browser) {
 }
 
 test.describe('D9b continue the official draft as private', () => {
-    test('happy: the official draft replaces the private one', async ({ browser }) => {
+    test('happy: the official draft replaces the private one', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page } = await ownPick(browser);
         await more(page, 'Continue official Draft as private');
         await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -714,7 +714,7 @@ test.describe('D9b continue the official draft as private', () => {
         await expect(headline(page)).toContainText('#1');
     });
 
-    test('bad: cancel keeps the private picks', async ({ browser }) => {
+    test('bad: cancel keeps the private picks', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page } = await ownPick(browser);
         await more(page, 'Continue official Draft as private');
         await page.getByRole('button', { name: 'Cancel' }).click();
@@ -722,7 +722,7 @@ test.describe('D9b continue the official draft as private', () => {
         await expect(headline(page)).toContainText('#2');
     });
 
-    test('bad: somebody with no private draft is not offered it', async ({ browser }) => {
+    test('bad: somebody with no private draft is not offered it', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: leading } = await lead(browser);
         await expect(control(leading)).toHaveText('You are leading');
         const { page } = await open(browser);
@@ -733,7 +733,7 @@ test.describe('D9b continue the official draft as private', () => {
 });
 
 test.describe('D9c follow the official draft', () => {
-    test('happy: the lead\x27s picks arrive again and the private draft is kept', async ({ browser }) => {
+    test('happy: the lead\x27s picks arrive again and the private draft is kept', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page, leading } = await ownPick(browser);
         await picks(leading, 2);
         await expect(headline(page)).toContainText('#3');
@@ -741,7 +741,7 @@ test.describe('D9c follow the official draft', () => {
         await expect(headline(page)).toContainText('#2');
     });
 
-    test('bad: after a reload it is still following', async ({ browser }) => {
+    test('bad: after a reload it is still following', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page, leading } = await ownPick(browser);
         await reload(page);
         await picks(leading, 1);
@@ -750,7 +750,7 @@ test.describe('D9c follow the official draft', () => {
         await expect(page.getByRole('status')).toContainText('You are following the official draft');
     });
 
-    test('bad: offline, the own draft comes back on switching and nothing is mixed', async ({ browser }) => {
+    test('bad: offline, the own draft comes back on switching and nothing is mixed', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page, leading } = await ownPick(browser);
         await cutOff(page);
         await picks(leading, 2);
@@ -781,7 +781,7 @@ async function asDan(browser) {
 }
 
 test.describe('D10 edit the board on the draft screen', () => {
-    test('happy: a dragged card stays where it was put', async ({ browser }) => {
+    test('happy: a dragged card stays where it was put', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const page = await asDan(browser);
         await editBoard(page);
         const rows = page.locator('.board-row');
@@ -802,7 +802,7 @@ test.describe('D10 edit the board on the draft screen', () => {
         expect(await entry(name)).toEqual(there);
     });
 
-    test('bad: without "Edit Board" a drag moves nobody', async ({ browser }) => {
+    test('bad: without "Edit Board" a drag moves nobody', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const page = await asDan(browser);
         const before = await entries();
         await page.getByRole('button', { name: /Full Board/ }).click();
@@ -812,7 +812,7 @@ test.describe('D10 edit the board on the draft screen', () => {
         expect(await entries()).toBe(before);
     });
 
-    test('bad: somebody else\x27s board is not offered for editing', async ({ browser }) => {
+    test('bad: somebody else\x27s board is not offered for editing', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await open(browser);
         await more(page, 'Run private Draft');
         await pickBoard(page, 'Dan');
@@ -823,7 +823,7 @@ test.describe('D10 edit the board on the draft screen', () => {
 });
 
 test.describe('D11 side panels, full board, card', () => {
-    test('happy: full board hides the panels and comes back', async ({ browser }) => {
+    test('happy: full board hides the panels and comes back', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page } = await open(browser);
         await expect(page.locator('.left-panel')).toBeVisible();
         await page.getByRole('button', { name: /Full Board/ }).click();
@@ -844,7 +844,7 @@ test.describe('D11 side panels, full board, card', () => {
         return page;
     }
 
-    test('bad: on a phone, the tabs still work with a side panel open', async ({ browser }) => {
+    test('bad: on a phone, the tabs still work with a side panel open', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const page = await phonePanel(browser);
         await page.getByRole('button', { name: /Scouting/ }).click();
         await expect(page.locator('.sg-row').first()).toBeVisible();
@@ -853,7 +853,7 @@ test.describe('D11 side panels, full board, card', () => {
         await expect(page.locator('.right-sidebar-wrapper.mobile-open')).toBeVisible();
     });
 
-    test('bad: on a phone, a card opened from a side panel lies over it and closes', async ({ browser }) => {
+    test('bad: on a phone, a card opened from a side panel lies over it and closes', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const page = await phonePanel(browser);
         await available(page).first().click({ button: 'right' });
         await expect(page.locator('.scouting-modal-box')).toBeVisible();
@@ -870,7 +870,7 @@ const resetDraft = async page => {
 };
 
 test.describe('D12 reset the draft', () => {
-    test('happy: it says how many, clears them for everybody and leaves signings', async ({ browser }) => {
+    test('happy: it says how many, clears them for everybody and leaves signings', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page: viewer } = await open(browser);
         const { page } = await lead(browser);
         await picks(page, 2);
@@ -888,7 +888,7 @@ test.describe('D12 reset the draft', () => {
         await expect(headline(page)).toContainText('#1');
     });
 
-    test('bad: cancel keeps every pick', async ({ browser }) => {
+    test('bad: cancel keeps every pick', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 2);
         const before = await taken();
@@ -900,7 +900,7 @@ test.describe('D12 reset the draft', () => {
     });
 
     /* records.js serverThere: "so that nothing destructive is left waiting to be sent". */
-    test('bad: offline it is refused, says so, and nothing is cleared later', async ({ browser }) => {
+    test('bad: offline it is refused, says so, and nothing is cleared later', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 2);
         const before = await taken();
@@ -939,12 +939,12 @@ test.describe('Draft, connection and two pages', () => {
         return { page, names };
     }
 
-    test('the waiting pick is sent once the database can be reached again, without a click', async ({ browser }) => {
+    test('the waiting pick is sent once the database can be reached again, without a click', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { names } = await offlineThenReload(browser);
         await expect.poll(taken, { timeout: 90_000 }).toEqual(numbered(names));
     });
 
-    test('after "Retry" and a reload every pick is there, none overwritten', async ({ browser }) => {
+    test('after "Retry" and a reload every pick is there, none overwritten', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
         const { page, names } = await offlineThenReload(browser, 3);
         await page.getByRole('button', { name: /^retry$/i }).click();
         await stored(numbered(names));
@@ -954,7 +954,7 @@ test.describe('Draft, connection and two pages', () => {
         expect((await clock()).currentPick).toBe(5);
     });
 
-    test('two pages of one lead: both picks are kept', async ({ browser }) => {
+    test('two pages of one lead: both picks are kept', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const { page: a } = await lead(browser);
         const { page: b } = await open(browser, { email: LEAD });
         await expect(control(b)).toHaveText('You are leading');
@@ -987,7 +987,7 @@ async function closed(page) {
 }
 
 test.describe('Draft, an old season', () => {
-    test('a season one has moved on from cannot be changed', async ({ browser }) => {
+    test('a season one has moved on from cannot be changed', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         test.setTimeout(240_000);
         const { page } = await lead(browser);
         await picks(page, 1);
@@ -1020,7 +1020,7 @@ test.describe('Draft, an old season', () => {
         return page;
     }
 
-    test('choosing a season one has moved on from opens it, though the write is slow', async ({ browser }) => {
+    test('choosing a season one has moved on from opens it, though the write is slow', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:draft', '@GUIDE:draft', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         test.setTimeout(240_000);
         const page = await movedOn(browser);
         await openSeasons(page);
@@ -1031,7 +1031,7 @@ test.describe('Draft, an old season', () => {
         await expect(headline(page)).toContainText('#2');
     });
 
-    test('"Back to" the season worked in goes there, though the write is slow', async ({ browser }) => {
+    test('"Back to" the season worked in goes there, though the write is slow', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:draft', '@GUIDE:draft', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         test.setTimeout(240_000);
         const page = await movedOn(browser);
         await openSeasons(page);
@@ -1049,7 +1049,7 @@ test.describe('Draft, an old season', () => {
         await expect(headline(page)).toContainText('#1');
     });
 
-    test('once the show moves on, the lead cannot change the old draft', async ({ browser }) => {
+    test('once the show moves on, the lead cannot change the old draft', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 1);
         await put('seasons/s_2027', { y: 2027, t: 'open' });

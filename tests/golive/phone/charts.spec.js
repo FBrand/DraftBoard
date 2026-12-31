@@ -86,7 +86,7 @@ for (const [view, stage, title] of [['roster', 'rosterState', 'Roster'], ['fa', 
             return name;
         }
 
-        test('F3f happy: a finger takes a player to the Cut Panel below the chart, kept after a reload', async ({ browser }) => {
+        test('F3f happy: a finger takes a player to the Cut Panel below the chart, kept after a reload', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             const name = await cutFirst(it);
             await it.page.reload();
@@ -95,14 +95,14 @@ for (const [view, stage, title] of [['roster', 'rosterState', 'Roster'], ['fa', 
         });
         /* Red: the empty spot is narrower than the carried card, and the row's label beside it takes the drop.
            Swept with the card held, no finger position lights the empty spot. */
-        test('F3b happy: a finger moves the second player into the empty spot before them', async ({ browser }) => {
+        test('F3b happy: a finger moves the second player into the empty spot before them', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             await cutFirst(it);
             const name = await it.nameIn(1);
             await fingerDrag(it.page, it.spot(1), it.spot(0));
             await expect.poll(() => it.nameIn(0).catch(() => ''), { timeout: 15_000 }).toBe(name);
         });
-        test('F3h happy: and back out of it into the empty first spot, nobody lost', async ({ browser }) => {
+        test('F3h happy: and back out of it into the empty first spot, nobody lost', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             const name = await cutFirst(it);
             const all = it.who(await it.places());
@@ -111,28 +111,28 @@ for (const [view, stage, title] of [['roster', 'rosterState', 'Roster'], ['fa', 
             await it.page.waitForTimeout(3000);
             expect(it.who(await it.places())).toEqual(all);
         });
-        test('F3a happy: a finger swaps two players of a row', async ({ browser }) => {
+        test('F3a happy: a finger swaps two players of a row', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
             const it = await chart(browser);
             const [a, b] = [await it.nameIn(0), await it.nameIn(1)];
             await fingerDrag(it.page, it.spot(0), it.spot(1));
             await expect.poll(() => it.nameIn(0), { timeout: 30_000 }).toBe(b);
             await expect.poll(() => it.nameIn(1)).toBe(a);
         });
-        test('F3a bad: a quick swipe scrolls and carries nobody off', async ({ browser }) => {
+        test('F3a bad: a quick swipe scrolls and carries nobody off', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             const before = await grid(it.page).locator('.rv-slot-name').allInnerTexts();
             await fingerDrag(it.page, it.spot(0), it.spot(1), { hold: 30 });
             await it.page.waitForTimeout(3000);
             expect(await grid(it.page).locator('.rv-slot-name').allInnerTexts()).toEqual(before);
         });
-        test('F3 bad: held and lifted where it was, nothing changes', async ({ browser }) => {
+        test('F3 bad: held and lifted where it was, nothing changes', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             const before = await grid(it.page).locator('.rv-slot-name').allInnerTexts();
             await fingerDrag(it.page, it.spot(0), it.spot(0));
             await it.page.waitForTimeout(3000);
             expect(await grid(it.page).locator('.rv-slot-name').allInnerTexts()).toEqual(before);
         });
-        test('F2 happy: signing by finger, the last button of the window reached', async ({ browser }) => {
+        test('F2 happy: signing by finger, the last button of the window reached', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
             const it = await chart(browser);
             const opener = view === 'roster' ? '+ Sign Player' : '+ Add Candidate';
             await it.page.locator('button', { hasText: opener }).first().tap();
@@ -163,20 +163,20 @@ test.describe('Scouting by finger, tablet', () => {
         await expect(rows(it.page).first()).toBeVisible({ timeout: 45_000 });
         return it;
     }
-    test('S4 happy: a finger moves the third player to the top of the ranking', async ({ browser }) => {
+    test('S4 happy: a finger moves the third player to the top of the ranking', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
         const { page } = await mine(browser);
         const before = await names(page);
         await fingerDrag(page, rows(page).nth(2), rows(page).nth(0));
         await expect.poll(() => names(page), { timeout: 30_000 }).toEqual([before[2], before[0], before[1], before[3]]);
     });
-    test('S4 bad: a quick swipe scrolls the ranking and moves nobody', async ({ browser }) => {
+    test('S4 bad: a quick swipe scrolls the ranking and moves nobody', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
         const { page } = await mine(browser);
         const before = await names(page);
         await fingerDrag(page, rows(page).nth(2), rows(page).nth(0), { hold: 30 });
         await page.waitForTimeout(3000);
         expect(await names(page)).toEqual(before);
     });
-    test('S6 happy: a tap opens the card and a tap sets a tag', async ({ browser }) => {
+    test('S6 happy: a tap opens the card and a tap sets a tag', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
         const { page } = await mine(browser);
         await rows(page).first().locator('.scouting-rank-card').tap();
         const tag = page.locator('.scouting-tag-btn:visible').nth(1);

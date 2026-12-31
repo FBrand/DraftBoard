@@ -27,7 +27,7 @@ test.describe('M5 New Consensus Board', () => {
         for (const { id } of await sharedBoards()) await remove(`boards/${id}`);
         return expert(browser);
     }
-    test('happy: offered when the season has none, and makes one', async ({ browser }) => {
+    test('happy: offered when the season has none, and makes one', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         const { page } = await none(browser);
         await manage(page);
         await item(page, 'New Consensus Board').click();
@@ -36,7 +36,7 @@ test.describe('M5 New Consensus Board', () => {
         await expect(item(page, 'Seasons')).toBeVisible();
         await expect(item(page, 'New Consensus Board')).toHaveCount(0);
     });
-    test('bad: not offered where there is one, nor to a viewer', async ({ browser }) => {
+    test('bad: not offered where there is one, nor to a viewer', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         const { page: viewer } = await open(browser);
         for (const p of [page, viewer]) {
@@ -45,7 +45,7 @@ test.describe('M5 New Consensus Board', () => {
             await expect(item(p, 'New Consensus Board')).toHaveCount(0);
         }
     });
-    test('bad: two experts at once make one board', async ({ browser }) => {
+    test('bad: two experts at once make one board', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const a = await none(browser);
         const b = await open(browser, { email: OTHER });
         for (const { page } of [a, b]) {
@@ -90,7 +90,7 @@ test.describe('M14 Reset Season', () => {
     }
     const snapshot = async uid => JSON.stringify([(await mine(uid)).map(b => b.id).sort(), (await sharedBoards()).map(b => b.id)]);
 
-    test('happy: with a backup first, my boards become one empty one and nobody else\x27s change', async ({ browser }) => {
+    test('happy: with a backup first, my boards become one empty one and nobody else\x27s change', { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:backup', '@GUIDE:backup', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, uid } = await withWork(browser);
         const others = (await boards()).filter(b => b.o !== uid).map(b => b.id).sort();
         await openReset(page);
@@ -105,7 +105,7 @@ test.describe('M14 Reset Season', () => {
         expect(await entries((await mine(uid))[0].id)).toBe(0);
         expect((await boards()).filter(b => b.o !== uid).map(b => b.id).sort()).toEqual(others);
     });
-    test('bad: cancel changes nothing', async ({ browser }) => {
+    test('bad: cancel changes nothing', { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, uid } = await withWork(browser);
         const before = await snapshot(uid);
         await openReset(page);
@@ -115,7 +115,7 @@ test.describe('M14 Reset Season', () => {
         await page.waitForTimeout(3000);
         expect(await snapshot(uid)).toBe(before);
     });
-    test('bad: with nothing ticked there is nothing to press', async ({ browser }) => {
+    test('bad: with nothing ticked there is nothing to press', { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await withWork(browser);
         await openReset(page);
         for (const c of await reset(page).locator('.reset-line:not(.reset-none) input').all()) {
@@ -124,7 +124,7 @@ test.describe('M14 Reset Season', () => {
         }
         await expect(go(page)).toBeDisabled();
     });
-    test('bad: offline nothing is reset, then or later', async ({ browser }) => {
+    test('bad: offline nothing is reset, then or later', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, uid } = await withWork(browser);
         const before = await snapshot(uid);
         await openReset(page);
@@ -139,7 +139,7 @@ test.describe('M14 Reset Season', () => {
         await page.waitForTimeout(8000);
         expect(await snapshot(uid)).toBe(before);
     });
-    test('bad: a season only looked at is not offered for reset', async ({ browser }) => {
+    test('bad: a season only looked at is not offered for reset', { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await openSeasons(page);
         await page.locator('#season-year').fill('2031');
@@ -189,7 +189,7 @@ test.describe('M14 Reset Season, stage by stage', () => {
     }
     const names = async draft => (await doc(draft)).draftedPlayers.map(p => p.name);
 
-    test('happy: free agency goes back to official, the rest stays', async ({ browser }) => {
+    test('happy: free agency goes back to official, the rest stays', { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, uid, s, draft, official } = await withAll(browser);
         const before = await official();
         const roster = JSON.stringify(await rows('rosterState', s, uid));
@@ -199,7 +199,7 @@ test.describe('M14 Reset Season, stage by stage', () => {
         expect(await names(draft)).toEqual(['A Pick', 'A Signing']);
         expect(await official()).toBe(before);
     });
-    test('happy: the roster is emptied with its rows kept, the official one stays', async ({ browser }) => {
+    test('happy: the roster is emptied with its rows kept, the official one stays', { tag: ['@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, uid, s, official } = await withAll(browser);
         const before = await official();
         const had = Object.keys(await rows('rosterState', s, uid)).sort();
@@ -209,12 +209,12 @@ test.describe('M14 Reset Season, stage by stage', () => {
         expect(Object.keys(await rows('rosterState', s, uid)).sort()).toEqual(had);
         expect(await official()).toBe(before);
     });
-    test('happy: the draft loses its picks and keeps the signings', async ({ browser }) => {
+    test('happy: the draft loses its picks and keeps the signings', { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, draft } = await withAll(browser);
         await only(page, /^Draft/);
         await expect.poll(() => names(draft)).toEqual(['A Signing']);
     });
-    test('happy: the signings go and the picks stay', async ({ browser }) => {
+    test('happy: the signings go and the picks stay', { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, draft } = await withAll(browser);
         await only(page, /^UDFA signings/);
         await expect.poll(() => names(draft)).toEqual(['A Pick']);
@@ -230,7 +230,7 @@ const download = async (page) => {
 };
 
 test.describe('M11 backup download', () => {
-    test('happy: the file holds every player and board in the database', async ({ browser }) => {
+    test('happy: the file holds every player and board in the database', { tag: ['@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         const file = await download(page);
         expect(file.format).toBe('draftboard-session');
@@ -238,7 +238,7 @@ test.describe('M11 backup download', () => {
         expect(Object.keys(file.data.players).sort()).toEqual(Object.keys(await collection('players')).sort());
         expect(Object.keys(file.data.boards)).toEqual(expect.arrayContaining((await boards()).map(b => b.id)));
     });
-    test('bad: offline the file says what it lacks, or none is made', async ({ browser }) => {
+    test('bad: offline the file says what it lacks, or none is made', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await page.route(DB, route => route.abort());
         await page.context().setOffline(true);
@@ -253,7 +253,7 @@ test.describe('M11 backup download', () => {
             if (!whole) await expect(dialog(page)).toContainText(/incomplete|not complete|missing|could not/i);
         } else await expect(dialog(page)).toContainText(/incomplete|not complete|missing|could not/i);
     });
-    test('bad: another expert\x27s private board is not in the file', async ({ browser }) => {
+    test('bad: another expert\x27s private board is not in the file', { tag: ['@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
         const other = await open(browser, { email: OTHER });
         const id = 'b_theirs';
         const [{ id: _from, ...fields }] = await sharedBoards();

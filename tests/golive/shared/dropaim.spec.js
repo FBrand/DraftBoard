@@ -38,7 +38,7 @@ for (const [stage, view, title] of [['rosterState', 'roster', 'Roster'], ['fa_st
         const drop = async (page) => { await page.mouse.up(); await page.waitForTimeout(1500); };
 
         for (const [grip, held] of [['by its middle', 0.5], ['near its left edge', 0.05]]) {
-            test(`bad: back into the gap between two players, held ${grip}`, async ({ browser }) => {
+            test(`bad: back into the gap between two players, held ${grip}`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 const before = await it.names();
                 expect(before.slice(0, 3).every(Boolean), 'the row has three players').toBe(true);
@@ -55,7 +55,7 @@ for (const [stage, view, title] of [['rosterState', 'roster', 'Roster'], ['fa_st
             });
 
             /* The first spot borders the position label, which takes whole rows and no player. */
-            test(`bad: into the empty first spot of a row, held ${grip}`, async ({ browser }) => {
+            test(`bad: into the empty first spot of a row, held ${grip}`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 const before = await it.names();
                 await hold(it.page, it.cells.nth(0), it.cuts, 0.5);
@@ -69,7 +69,7 @@ for (const [stage, view, title] of [['rosterState', 'roster', 'Roster'], ['fa_st
                 await expect.poll(it.names).toEqual(before);
             });
 
-            test(`bad: onto the empty spot at the end of a row, held ${grip}`, async ({ browser }) => {
+            test(`bad: onto the empty spot at the end of a row, held ${grip}`, { tag: ['@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
                 const it = await chart(browser);
                 await it.grid.locator('.rv-pos-cell').nth(it.n).locator('.rv-pos-ctrl button', { hasText: '+' }).click();
                 const count = (await it.names()).length;

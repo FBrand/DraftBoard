@@ -47,7 +47,7 @@ async function sign(page, button = 'Sign UDFA', n = 0) {
 }
 
 for (const button of ['Sign UDFA', 'Sign · No Team', 'Minicamp Invite']) {
-    test(`U1 happy: ${button} is stored and still there after a reload, the picks untouched`, async ({ browser }) => {
+    test(`U1 happy: ${button} is stored and still there after a reload, the picks untouched`, { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const page = await lead(browser);
         const picks = await picked();
         const record = async name => (await players()).find(p => p.n === name);
@@ -62,7 +62,7 @@ for (const button of ['Sign UDFA', 'Sign · No Team', 'Minicamp Invite']) {
         await expect(board(page).filter({ hasText: name })).toHaveCount(0);
     });
 }
-test('U1 bad: before the draft is over a click signs nobody', async ({ browser }) => {
+test('U1 bad: before the draft is over a click signs nobody', { tag: ['@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
     const page = await lead(browser, 200);
     await board(page).first().click();
     await page.waitForTimeout(2000);
@@ -70,14 +70,14 @@ test('U1 bad: before the draft is over a click signs nobody', async ({ browser }
     await expect(page.getByRole('button', { name: '+ Sign Unranked Player' })).toBeDisabled();
     expect(await signed()).toEqual([]);
 });
-test('U1 bad: closing the window signs nobody', async ({ browser }) => {
+test('U1 bad: closing the window signs nobody', { tag: ['@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
     const page = await lead(browser);
     await board(page).first().click();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(3000);
     expect(await signed()).toEqual([]);
 });
-test('U1 bad: two clicks on Sign UDFA sign one player', async ({ browser }) => {
+test('U1 bad: two clicks on Sign UDFA sign one player', { tag: ['@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
     const page = await lead(browser);
     await board(page).first().click();
     await page.getByRole('button', { name: 'Sign UDFA' }).dblclick();
@@ -85,7 +85,7 @@ test('U1 bad: two clicks on Sign UDFA sign one player', async ({ browser }) => {
     expect((await signed()).length).toBe(1);
 });
 
-test('U2 happy: Undo takes the signing back', async ({ browser }) => {
+test('U2 happy: Undo takes the signing back', { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const page = await lead(browser);
     const name = await sign(page);
     expect((await signed()).length).toBe(1);
@@ -93,7 +93,7 @@ test('U2 happy: Undo takes the signing back', async ({ browser }) => {
     await expect.poll(signed, { timeout: 30_000 }).toEqual([]);
     await expect(board(page).filter({ hasText: name })).toHaveCount(1);
 });
-test('U2 bad: with nothing signed here, Undo takes no pick back', async ({ browser }) => {
+test('U2 bad: with nothing signed here, Undo takes no pick back', { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const page = await lead(browser);
     const picks = await picked();
     if (await undo(page).isEnabled()) await undo(page).click();
@@ -122,7 +122,7 @@ async function reset(page, answer) {
     await page.waitForTimeout(5000);
 }
 
-test('U3 happy: exported, reset and imported again, the same players are signed', async ({ browser }) => {
+test('U3 happy: exported, reset and imported again, the same players are signed', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const page = await lead(browser);
     await sign(page);
     await sign(page);
@@ -134,7 +134,7 @@ test('U3 happy: exported, reset and imported again, the same players are signed'
     await confirm(page).click();
     await expect.poll(signed, { timeout: 30_000 }).toEqual(was);
 });
-test('U3 bad: the same file imported twice signs nobody twice', async ({ browser }) => {
+test('U3 bad: the same file imported twice signs nobody twice', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
     const page = await lead(browser);
     await sign(page);
     const was = await signed();
@@ -146,7 +146,7 @@ test('U3 bad: the same file imported twice signs nobody twice', async ({ browser
     await expect(panel(page)).toHaveCount(1);
 });
 for (const [what, text] of [['empty', ''], ['without a name column', 'a,b\n1,2\n'], ['not a list', '{"a":1}']]) {
-    test(`U3 bad: a file that is ${what} signs nobody`, async ({ browser }) => {
+    test(`U3 bad: a file that is ${what} signs nobody`, { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
         const page = await lead(browser);
         const count = (await players()).length;
         await importing(page, text);
@@ -157,7 +157,7 @@ for (const [what, text] of [['empty', ''], ['without a name column', 'a,b\n1,2\n
     });
 }
 
-test('U4 happy: reset clears every signing and leaves the picks', async ({ browser }) => {
+test('U4 happy: reset clears every signing and leaves the picks', { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const page = await lead(browser);
     const picks = await picked();
     await sign(page);
@@ -166,7 +166,7 @@ test('U4 happy: reset clears every signing and leaves the picks', async ({ brows
     expect(await picked()).toEqual(picks);
     await expect(panel(page)).toHaveCount(0);
 });
-test('U4 bad: Cancel keeps the signings', async ({ browser }) => {
+test('U4 bad: Cancel keeps the signings', { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const page = await lead(browser);
     await sign(page);
     const was = await signed();
@@ -174,7 +174,7 @@ test('U4 bad: Cancel keeps the signings', async ({ browser }) => {
     expect(await signed()).toEqual(was);
 });
 
-test('U2 bad: another expert\x27s page does not take the signing back with its Undo', async ({ browser }) => {
+test('U2 bad: another expert\x27s page does not take the signing back with its Undo', { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const page = await lead(browser);
     await sign(page);
     const was = await signed();
@@ -184,7 +184,7 @@ test('U2 bad: another expert\x27s page does not take the signing back with its U
     await other.page.waitForTimeout(5000);
     expect(await signed()).toEqual(was);
 });
-test('U4 bad: a visitor\x27s page offers no reset that reaches the signings', async ({ browser }) => {
+test('U4 bad: a visitor\x27s page offers no reset that reaches the signings', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const page = await lead(browser);
     await sign(page);
     const was = await signed();

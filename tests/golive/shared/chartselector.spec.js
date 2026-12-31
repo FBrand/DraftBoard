@@ -32,7 +32,7 @@ for (const [view, stage, noun] of [['roster', 'rosterState', /^Whose roster/i], 
             await expect.poll(() => access(it.uid), { timeout: 30_000 }).toBe(value);
         };
 
-        test('F1 happy: another expert looks at it, read-only, and goes back to theirs', async ({ browser }) => {
+        test('F1 happy: another expert looks at it, read-only, and goes back to theirs', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             await owner(browser);
             const other = await open(browser, { view, email: SECOND });
             await expect(choices(other.page)).toHaveCount(3, { timeout: 30_000 });
@@ -43,7 +43,7 @@ for (const [view, stage, noun] of [['roster', 'rosterState', /^Whose roster/i], 
             await choices(other.page).nth(0).click();
             await expect(other.page.locator('.rv-pos-ctrl').first()).toBeVisible({ timeout: 30_000 });
         });
-        test('F1 happy: "Everyone" shows it to a visitor, and the choice is kept after a reload', async ({ browser }) => {
+        test('F1 happy: "Everyone" shows it to a visitor, and the choice is kept after a reload', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const it = await owner(browser);
             const visitor = await open(browser, { view });
             await expect(choices(visitor.page)).toHaveCount(2, { timeout: 30_000 });
@@ -55,7 +55,7 @@ for (const [view, stage, noun] of [['roster', 'rosterState', /^Whose roster/i], 
             await loaded(it.page, FIRST);
             await expect(who(it.page)).toHaveValue('public', { timeout: 30_000 });
         });
-        test('F1 bad: "Just you" is offered to nobody else, expert or visitor', async ({ browser }) => {
+        test('F1 bad: "Just you" is offered to nobody else, expert or visitor', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const it = await owner(browser);
             await choose(it, 'private');
             const other = await open(browser, { view, email: SECOND });
@@ -64,7 +64,7 @@ for (const [view, stage, noun] of [['roster', 'rosterState', /^Whose roster/i], 
             await expect(choices(other.page)).toHaveCount(2);
             await expect(choices(visitor.page)).toHaveCount(2);
         });
-        test('F1 bad: made private while somebody is looking, they are back on their own without an error', async ({ browser }) => {
+        test('F1 bad: made private while somebody is looking, they are back on their own without an error', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const it = await owner(browser);
             const other = await open(browser, { view, email: SECOND });
             await expect(choices(other.page)).toHaveCount(3, { timeout: 30_000 });
@@ -75,7 +75,7 @@ for (const [view, stage, noun] of [['roster', 'rosterState', /^Whose roster/i], 
             await expect(choices(other.page)).toHaveCount(2);
             await expect(other.page.locator('.app-toast')).toHaveCount(0);
         });
-        test('F1 bad: without a connection another\'s chart is not shown as empty', async ({ browser }) => {
+        test('F1 bad: without a connection another\'s chart is not shown as empty', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             await owner(browser);
             const other = await open(browser, { view, email: SECOND });
             await expect(choices(other.page)).toHaveCount(3, { timeout: 30_000 });

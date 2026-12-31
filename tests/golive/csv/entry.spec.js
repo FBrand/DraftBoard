@@ -21,7 +21,7 @@ const paste = async (page, text) => {
     await page.getByRole('button', { name: 'Process' }).click();
 };
 
-test('F8 happy: a pasted chart is reviewed, imported and kept', async ({ page }) => {
+test('F8 happy: a pasted chart is reviewed, imported and kept', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:files', '@GUIDE:files'] }, async ({ page }) => {
     await roster(page);
     await paste(page, SOURCE);
     await modal(page).getByRole('button', { name: 'Import', exact: true }).click();
@@ -29,21 +29,21 @@ test('F8 happy: a pasted chart is reviewed, imported and kept', async ({ page })
     await reload(page);
     await expect(chart(page)).toContainText('Aldo Quimby', { timeout: 30_000 });
 });
-test('F8 bad: words that are no chart change nothing and say so', async ({ page }) => {
+test('F8 bad: words that are no chart change nothing and say so', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:files', '@GUIDE:files'] }, async ({ page }) => {
     await roster(page);
     const before = await page.locator('.rv-slot-name').allInnerTexts();
     await paste(page, 'just words');
     await expect(page.locator('body')).toContainText('Could not parse');
     expect(await page.locator('.rv-slot-name').allInnerTexts()).toEqual(before);
 });
-test('C1 happy: a right-click opens the card, and it closes', async ({ page }) => {
+test('C1 happy: a right-click opens the card, and it closes', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ page }) => {
     await roster(page);
     await page.locator('.roster-grid .rv-slot.filled').first().click({ button: 'right' });
     await expect(shown(page)).toBeVisible();
     await page.locator('.close-btn:visible').last().click();
     await expect(shown(page)).toHaveCount(0);
 });
-test('C2 happy: a note written on the card is kept after a reload', async ({ page }) => {
+test('C2 happy: a note written on the card is kept after a reload', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ page }) => {
     await roster(page);
     const open_ = () => page.locator('.roster-grid .rv-slot.filled').first().click({ button: 'right' });
     await open_();
@@ -56,14 +56,14 @@ test('C2 happy: a note written on the card is kept after a reload', async ({ pag
     if (!await shown(page).count()) await open_();
     await expect(page.locator('body')).toContainText('Kept in this browser', { timeout: 15_000 });
 });
-test('S3 happy: a click on a name opens the card, and it is open after a reload', async ({ page }) => {
+test('S3 happy: a click on a name opens the card, and it is open after a reload', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
     await open(page, 'scouting');
     await page.locator('.sg-row').first().click();
     await expect(shown(page)).toBeVisible({ timeout: 30_000 });
     await reload(page);
     await expect(shown(page)).toBeVisible({ timeout: 30_000 });
 });
-test('S13 happy: a file of players is reviewed, added to one\x27s own board and kept', async ({ page }) => {
+test('S13 happy: a file of players is reviewed, added to one\x27s own board and kept', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:add-players', '@GUIDE:add-players', '@SPECS:boards', '@GUIDE:boards', '@SPECS:files', '@GUIDE:files'] }, async ({ page }) => {
     await open(page, 'scouting');
     await more(page, 'New Board');
     await page.getByLabel('Board Name').fill('Mine');

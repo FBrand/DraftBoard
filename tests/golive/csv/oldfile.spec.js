@@ -23,7 +23,7 @@ const again = async (page) => {
     await page.waitForTimeout(3000);
 };
 
-test('M12c happy: accepted, the old roster is here and still here after a reload', async ({ page }) => {
+test('M12c happy: accepted, the old roster is here and still here after a reload', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
     await picking(page);
     await answerReview(page);
     await page.evaluate(() => { window.__same = true; });
@@ -34,14 +34,14 @@ test('M12c happy: accepted, the old roster is here and still here after a reload
     await again(page);
     await expect(ir(page)).toContainText('Tyquan Thornton');
 });
-test('M12c bad: cancelled at the review, nothing changes', async ({ page }) => {
+test('M12c bad: cancelled at the review, nothing changes', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
     const before = await picking(page);
     const modal = await review(page);
     await modal.getByRole('button', { name: 'Cancel' }).click();
     await again(page);
     expect(await names(page)).toEqual(before);
 });
-test('M12c bad: said no to "Replace everything", nothing changes', async ({ page }) => {
+test('M12c bad: said no to "Replace everything", nothing changes', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
     const before = await picking(page);
     await answerReview(page);
     await page.locator('.modal-content', { has: page.getByRole('button', { name: 'Replace everything' }) })
@@ -51,7 +51,7 @@ test('M12c bad: said no to "Replace everything", nothing changes', async ({ page
 });
 /* The window asks before it reads the file; the refusal comes after the yes. */
 for (const [what, text] of [['half a file', () => master().slice(0, 5000)], ['another app\x27s file', () => '{}']]) {
-    test(`M12c bad: ${what} is refused, said so, and nothing changes`, async ({ page }) => {
+    test(`M12c bad: ${what} is refused, said so, and nothing changes`, { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page }) => {
         const before = await picking(page, text());
         await page.getByRole('button', { name: 'Replace everything' }).click();
         await expect(page.locator('body')).toContainText(/Not a (valid session|DraftBoard session) file/);

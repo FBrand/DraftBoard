@@ -45,7 +45,7 @@ async function restored(page) {
     await expect(said(page)).toBeVisible({ timeout: 180_000 });
 }
 
-test('M12 happy: the database lost everything, the admin and then the expert restore it', async ({ browser }) => {
+test('M12 happy: the database lost everything, the admin and then the expert restore it', { tag: ['@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
     test.setTimeout(15 * 60_000);
     await put('settings/show', { s: await season() });
     await put(`admins/${BOSS}`, { addedBy: 'test-harness' });

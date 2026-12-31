@@ -90,12 +90,12 @@ async function offOfferedWithReason(it) {
 }
 
 for (const [who, email, lead] of [['the lead', LEAD, true], ['another expert', OTHER, false]]) {
-    test(`S10 happy: ${who} folds two that neither has a pick`, async ({ browser }) => {
+    test(`S10 happy: ${who} folds two that neither has a pick`, { tag: ['@SPECS:merge', '@GUIDE:merge', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const it = await ready(browser, email, [null, null], { lead });
         await fold(it);
         expect(await foldedAway(it)).toBe(true);
     });
-    test(`S10 happy: ${who} folds where only the kept one has a pick, which stays`, async ({ browser }) => {
+    test(`S10 happy: ${who} folds where only the kept one has a pick, which stays`, { tag: ['@SPECS:merge', '@GUIDE:merge', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const it = await ready(browser, email, [1, null], { lead });
         const was = await held();
         const state = await clock(it);
@@ -104,7 +104,7 @@ for (const [who, email, lead] of [['the lead', LEAD, true], ['another expert', O
         expect(await held()).toEqual(was);
         expect(await clock(it)).toEqual(state);
     });
-    test(`S10 bad: ${who} folding two picks into one is refused and told why`, async ({ browser }) => {
+    test(`S10 bad: ${who} folding two picks into one is refused and told why`, { tag: ['@SPECS:merge', '@GUIDE:merge', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const it = await ready(browser, email, [1, 2], { lead });
         const was = await held();
         const state = await clock(it);
@@ -114,7 +114,7 @@ for (const [who, email, lead] of [['the lead', LEAD, true], ['another expert', O
     });
 }
 
-test('S10 happy: the lead folds where only the folded one has a pick, and the pick moves over', async ({ browser }) => {
+test('S10 happy: the lead folds where only the folded one has a pick, and the pick moves over', { tag: ['@SPECS:merge', '@GUIDE:merge', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
     const it = await ready(browser, LEAD, [null, 2], { lead: true });
     const was = await held();
     const state = await clock(it);
@@ -122,13 +122,13 @@ test('S10 happy: the lead folds where only the folded one has a pick, and the pi
     expect(await held()).toEqual(was.map(line => line.replace(it.fold, it.keep)));
     expect(await clock(it)).toEqual(state);
 });
-test('S10 bad: another expert, where only the folded one has a pick, is refused and told why', async ({ browser }) => {
+test('S10 bad: another expert, where only the folded one has a pick, is refused and told why', { tag: ['@SPECS:merge', '@GUIDE:merge'] }, async ({ browser }) => {
     const it = await ready(browser, OTHER, [null, 2]);
     const was = await held();
     await offOfferedWithReason(it);
     expect(await held()).toEqual(was);
 });
-test('S10 happy: another expert folds the one without a pick into the one with it, and the pick stays', async ({ browser }) => {
+test('S10 happy: another expert folds the one without a pick into the one with it, and the pick stays', { tag: ['@SPECS:merge', '@GUIDE:merge'] }, async ({ browser }) => {
     const it = await ready(browser, OTHER, [1, null]);
     const was = await held();
     await fold(it);
@@ -136,7 +136,7 @@ test('S10 happy: another expert folds the one without a pick into the one with i
     expect(await held()).toEqual(was);
 });
 for (const [who, email, lead] of [['the lead', LEAD, true], ['another expert', OTHER, false]]) {
-    test(`S10 bad: ${who} is refused where one has a pick and the other signed undrafted that year`, async ({ browser }) => {
+    test(`S10 bad: ${who} is refused where one has a pick and the other signed undrafted that year`, { tag: ['@SPECS:merge', '@GUIDE:merge', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
         const it = await ready(browser, email, [1, null], { lead });
         const [id, p] = Object.entries(await players()).find(([, x]) => x.n === it.fold);
         await put(`players/${id}`, { ...p, u: true, t: 'KC' });
@@ -148,7 +148,7 @@ for (const [who, email, lead] of [['the lead', LEAD, true], ['another expert', O
         expect(await held()).toEqual(was);
     });
 }
-test('S10 happy: what was written about the folded one shows on the kept one', async ({ browser }) => {
+test('S10 happy: what was written about the folded one shows on the kept one', { tag: ['@SPECS:merge', '@GUIDE:merge'] }, async ({ browser }) => {
     const it = await ready(browser, OTHER, [null, null]);
     await openCard(it, it.fold);
     const box = card(it.page).getByPlaceholder(/^Add /).first();

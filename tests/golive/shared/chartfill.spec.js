@@ -63,7 +63,7 @@ test.describe('F6 sync from FA, draft and UDFA', () => {
         return it;
     }
 
-    test('F6 happy: the candidate arrives on the roster, once, and is there after a reload', async ({ browser }) => {
+    test('F6 happy: the candidate arrives on the roster, once, and is there after a reload', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
         const it = await ready(browser);
         await expect(shown(it.page)).not.toContainText('Gunner');
         await sync(it.page);
@@ -73,7 +73,7 @@ test.describe('F6 sync from FA, draft and UDFA', () => {
         await loaded(it.page, ME);
         await expect(shown(it.page)).toContainText('Gunner', { timeout: 45_000 });
     });
-    test('F6 bad: nobody who stood on the roster is moved, removed or doubled', async ({ browser }) => {
+    test('F6 bad: nobody who stood on the roster is moved, removed or doubled', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
         const it = await ready(browser);
         /* The first change makes the chart one's own, so that there is a "before" to compare with. */
         await it.page.locator('.rv-pos-ctrl button', { hasText: '+' }).first().click();
@@ -86,7 +86,7 @@ test.describe('F6 sync from FA, draft and UDFA', () => {
         const who = after.map(p => p.split('=')[1]);
         expect(who.filter((id, n) => who.indexOf(id) !== n)).toEqual([]);
     });
-    test('F6 bad: run a second time it adds nobody and says so', async ({ browser }) => {
+    test('F6 bad: run a second time it adds nobody and says so', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
         const it = await ready(browser);
         await sync(it.page);
         const once = await it.places('rosterState');
@@ -95,7 +95,7 @@ test.describe('F6 sync from FA, draft and UDFA', () => {
         await it.page.waitForTimeout(3000);
         expect(await it.places('rosterState')).toEqual(once);
     });
-    test('F6 bad: cut on purpose, a player is not brought back by a sync', async ({ browser }) => {
+    test('F6 bad: cut on purpose, a player is not brought back by a sync', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
         const it = await ready(browser);
         await sync(it.page);
         const card = it.page.locator('.roster-grid .rv-slot.filled', { hasText: 'Gunner' }).first();
@@ -120,7 +120,7 @@ test.describe('F6 import positions from the roster', () => {
     const names = page => page.locator('.roster-grid .rv-pos-cell').allInnerTexts();
     const has = async page => (await names(page)).filter(t => t.includes('WR.Q')).length;
 
-    test('F6 happy: the row the roster has is added, players stay, and it is there after a reload', async ({ browser }) => {
+    test('F6 happy: the row the roster has is added, players stay, and it is there after a reload', { tag: ['@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
         const it = await ready(browser);
         expect(await has(it.page)).toBe(0);
         const cards = await it.page.locator('.roster-grid .rv-slot.filled').allInnerTexts();
@@ -132,7 +132,7 @@ test.describe('F6 import positions from the roster', () => {
         await expect.poll(() => has(it.page), { timeout: 45_000 }).toBe(1);
         expect((await it.page.locator('.roster-grid .rv-slot.filled').allInnerTexts()).sort()).toEqual(cards.sort());
     });
-    test('F6 bad: run twice, the row is there once', async ({ browser }) => {
+    test('F6 bad: run twice, the row is there once', { tag: ['@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
         const it = await ready(browser);
         await more(it.page, 'Import Positions from Roster');
         await expect.poll(() => has(it.page)).toBe(1);
@@ -142,7 +142,7 @@ test.describe('F6 import positions from the roster', () => {
         await it.page.waitForTimeout(3000);
         expect(await names(it.page)).toEqual(rows);
     });
-    test('F6 bad: with nothing to take, the chart is unchanged', async ({ browser }) => {
+    test('F6 bad: with nothing to take, the chart is unchanged', { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
         const it = await expert(browser, 'fa');
         await more(it.page, 'Import Positions from Roster');
         await it.page.waitForTimeout(2000);

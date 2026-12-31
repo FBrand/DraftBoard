@@ -62,7 +62,7 @@ test.describe('M1 Your Name', () => {
     const names = async uid => [(await collection('authors'))[uid].n, (await collection('author_names'))[uid].n];
 
     /* PLAN-DISPLAY-NAME: the header follows at once; everybody else is shown the name. */
-    test('happy: the header follows at once, and another sees the name', async ({ browser }) => {
+    test('happy: the header follows at once, and another sees the name', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         await setup();
         const other = await open(browser, { email: OTHER });
         const { page } = await open(browser, { email: ADMIN });
@@ -78,7 +78,7 @@ test.describe('M1 Your Name', () => {
     });
     /* SPEC "Working together": "What an expert changes reaches everybody else's screen
        without anyone reloading". */
-    test('happy: another person\x27s open page shows the new name without a reload', async ({ browser }) => {
+    test('happy: another person\x27s open page shows the new name without a reload', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         await setup();
         const other = await open(browser, { email: OTHER });
         const { page } = await open(browser, { email: ADMIN });
@@ -90,7 +90,7 @@ test.describe('M1 Your Name', () => {
         await expect(header(page)).toHaveText('The Boss');
         await expect(other.page.locator('.lead-control')).toHaveText('Following The Boss', { timeout: 30_000 });
     });
-    test('bad: a blank name cannot be saved', async ({ browser }) => {
+    test('bad: a blank name cannot be saved', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const { page, uid } = await open(browser, { email: OTHER });
         const before = await names(uid);
         await manage(page, 'Your Name');
@@ -100,7 +100,7 @@ test.describe('M1 Your Name', () => {
         await page.waitForTimeout(1500);
         expect(await names(uid)).toEqual(before);
     });
-    test('bad: no more than 40 characters are taken', async ({ browser }) => {
+    test('bad: no more than 40 characters are taken', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const { page, uid } = await open(browser, { email: OTHER });
         await manage(page, 'Your Name');
         await box(page).locator('input').fill('');
@@ -109,7 +109,7 @@ test.describe('M1 Your Name', () => {
         await expect.poll(() => names(uid)).toEqual(['x'.repeat(40), 'x'.repeat(40)]);
     });
     /* PLAN-DISPLAY-NAME: "a failure keeps the window open with what was typed". */
-    test('bad: offline it says so, keeps the window, and nothing changes later', async ({ browser }) => {
+    test('bad: offline it says so, keeps the window, and nothing changes later', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
         const { page, uid } = await open(browser, { email: OTHER });
         const before = await names(uid);
         await manage(page, 'Your Name');
@@ -125,7 +125,7 @@ test.describe('M1 Your Name', () => {
 });
 
 test.describe('M2 invite an expert', () => {
-    test('happy: the invited address can sign in and is an expert', async ({ browser }) => {
+    test('happy: the invited address can sign in and is an expert', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         await setup();
         const { page } = await admin(browser);
         await invite(page, 'New@Example.com');
@@ -138,7 +138,7 @@ test.describe('M2 invite an expert', () => {
         await fresh.page.evaluate(() => globalThis.__testSignIn({ email: 'new@example.com' }));
         await expect(fresh.page.locator('.session-user-name')).toHaveText('new', { timeout: 60_000 });
     });
-    test('bad: an expert who is no admin is offered nothing to invite or remove with', async ({ browser }) => {
+    test('bad: an expert who is no admin is offered nothing to invite or remove with', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         await setup();
         const { page } = await open(browser, { email: OTHER });
         await manage(page, /Manage Experts/);
@@ -146,7 +146,7 @@ test.describe('M2 invite an expert', () => {
         await expect(page.getByPlaceholder('expert@example.com')).toHaveCount(0);
         await expect(experts(page).getByRole('button', { name: /Revoke|Reinstate|admin/i })).toHaveCount(0);
     });
-    test('bad: something that is no address is not invited', async ({ browser }) => {
+    test('bad: something that is no address is not invited', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         await setup();
         const { page } = await admin(browser);
         const before = await invited();
@@ -154,7 +154,7 @@ test.describe('M2 invite an expert', () => {
         await page.waitForTimeout(2000);
         expect(await invited()).toEqual(before);
     });
-    test('bad: inviting twice keeps the first invite', async ({ browser }) => {
+    test('bad: inviting twice keeps the first invite', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         await setup();
         const { page } = await admin(browser);
         await invite(page, 'new@example.com');
@@ -166,7 +166,7 @@ test.describe('M2 invite an expert', () => {
         await expect(row(page, 'new@example.com')).toHaveCount(1);
     });
     /* records.js: "Admin acts ... done now or not at all, never left to be sent later." */
-    test('bad: offline it is refused and nobody is invited later', async ({ browser }) => {
+    test('bad: offline it is refused and nobody is invited later', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
         await setup();
         const { page } = await admin(browser);
         await cutOff(page);
@@ -176,7 +176,7 @@ test.describe('M2 invite an expert', () => {
         await page.waitForTimeout(5000);
         expect(await invited()).not.toContain('late@example.com');
     });
-    test('bad: an admin who loses the role with the window open loses the buttons', async ({ browser }) => {
+    test('bad: an admin who loses the role with the window open loses the buttons', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         await setup();
         const { page } = await admin(browser);
         await expect(page.getByPlaceholder('expert@example.com')).toBeVisible();
@@ -188,7 +188,7 @@ test.describe('M2 invite an expert', () => {
 
 test.describe('M3 revoke and reinstate', () => {
     /* "Revoking takes effect on their next action" (the window's own text). */
-    test('happy: their next action is refused, and works again once reinstated', async ({ browser }) => {
+    test('happy: their next action is refused, and works again once reinstated', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const { boss, other } = await both(browser);
         const holder = async () => Object.values(await collection('draft_state')).map(d => d.o).filter(Boolean);
         await button(boss.page, OTHER, 'Revoke').click();
@@ -205,13 +205,13 @@ test.describe('M3 revoke and reinstate', () => {
         await more(other.page, 'Run official Draft');
         await expect.poll(holder, { timeout: 30_000 }).toEqual([other.uid]);
     });
-    test('bad: nobody can revoke their own access', async ({ browser }) => {
+    test('bad: nobody can revoke their own access', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         await setup();
         const { page } = await admin(browser);
         await expect(button(page, ADMIN, 'Revoke')).toHaveCount(0);
         await expect(button(page, ADMIN, 'Remove admin')).toHaveCount(0);
     });
-    test('bad: somebody revoked while leading writes no more picks', async ({ browser }) => {
+    test('bad: somebody revoked while leading writes no more picks', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const { boss, other } = await both(browser);
         await experts(boss.page).getByRole('button', { name: 'Done' }).click();
         await more(other.page, 'Run official Draft');
@@ -225,7 +225,7 @@ test.describe('M3 revoke and reinstate', () => {
         await expect(other.page.locator('.sync-status:not(.backup-due)')).toContainText(/refused|unsaved/, { timeout: 30_000 });
         expect(await picked()).toBe(before);
     });
-    test('bad: offline nothing is revoked, then or later', async ({ browser }) => {
+    test('bad: offline nothing is revoked, then or later', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
         const { boss } = await both(browser);
         await cutOff(boss.page);
         await button(boss.page, OTHER, 'Revoke').click();
@@ -238,7 +238,7 @@ test.describe('M3 revoke and reinstate', () => {
 
 test.describe('M4 make and remove an admin', () => {
     const form = page => page.getByPlaceholder('expert@example.com');
-    test('happy: the rights follow on the other one\x27s open window, both ways', async ({ browser }) => {
+    test('happy: the rights follow on the other one\x27s open window, both ways', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const { boss, other } = await both(browser);
         await manage(other.page, /Manage Experts/);
         await expect(experts(other.page)).toContainText('Only an admin', { timeout: 30_000 });
@@ -249,7 +249,7 @@ test.describe('M4 make and remove an admin', () => {
         await expect.poll(admins).not.toContain(OTHER);
         await expect(form(other.page)).toHaveCount(0, { timeout: 30_000 });
     });
-    test('bad: who has only been invited can not be made an admin by a non-admin', async ({ browser }) => {
+    test('bad: who has only been invited can not be made an admin by a non-admin', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         await setup();
         await inviteExpert('third@example.com');
         const { page } = await open(browser, { email: OTHER });
@@ -257,7 +257,7 @@ test.describe('M4 make and remove an admin', () => {
         await expect(row(page, 'third@example.com')).toContainText('Invited', { timeout: 30_000 });
         await expect(experts(page).getByRole('button', { name: /admin/i })).toHaveCount(0);
     });
-    test('bad: removing an expert takes the admin role too, and reinstating does not bring it back', async ({ browser }) => {
+    test('bad: removing an expert takes the admin role too, and reinstating does not bring it back', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const { boss } = await both(browser);
         await button(boss.page, OTHER, 'Make admin').click();
         await expect.poll(admins).toContain(OTHER);
@@ -268,7 +268,7 @@ test.describe('M4 make and remove an admin', () => {
         await boss.page.waitForTimeout(2000);
         expect(await admins()).not.toContain(OTHER);
     });
-    test('bad: offline nobody becomes admin, then or later', async ({ browser }) => {
+    test('bad: offline nobody becomes admin, then or later', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
         const { boss } = await both(browser);
         await cutOff(boss.page);
         await button(boss.page, OTHER, 'Make admin').click();
@@ -306,12 +306,12 @@ test.describe('M3, M4 two admins at the same moment', () => {
     /** Admins who are still invited: the ones who can still act. */
     const working = async () => { const who = await invited(); return (await admins()).filter(a => who.includes(a)); };
 
-    test('bad: both remove the other as admin, one admin is left', async ({ browser }) => {
+    test('bad: both remove the other as admin, one admin is left', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const { boss, other } = await twoAdmins(browser);
         await atOnce(boss, other, 'Remove admin');
         expect(await working()).toHaveLength(1);
     });
-    test('bad: both revoke the other, one admin is left', async ({ browser }) => {
+    test('bad: both revoke the other, one admin is left', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const { boss, other } = await twoAdmins(browser);
         await atOnce(boss, other, 'Revoke');
         expect(await working()).toHaveLength(1);

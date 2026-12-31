@@ -27,14 +27,14 @@ async function make(page, label, start) {
 }
 
 test.describe('S15 New Board', () => {
-    test('happy: an empty board is one\'s own, for experts, with nobody ranked', async ({ browser }) => {
+    test('happy: an empty board is one\'s own, for experts, with nobody ranked', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         const [id, record] = await make(page, 'Fresh');
         expect(record).toMatchObject({ a: uid, o: uid, v: 'expert' });
         expect(await ranked(id)).toBe(0);
     });
 
-    test('bad: no name, a blank name or a CSV with no file cannot be created', async ({ browser }) => {
+    test('bad: no name, a blank name or a CSV with no file cannot be created', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         const before = await count();
         await more(page, 'New Board');
@@ -48,7 +48,7 @@ test.describe('S15 New Board', () => {
     });
 
     for (const [what, text] of [['without a name column', 'round,tier\n1,1\n'], ['that is empty', ''], ['that is not a table', '{"a":1}']]) {
-        test(`bad: a file ${what} is refused and no board is made`, async ({ browser }) => {
+        test(`bad: a file ${what} is refused and no board is made`, { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
             const { page } = await expert(browser);
             const before = await count();
             await more(page, 'New Board');
@@ -66,7 +66,7 @@ test.describe('S15 New Board', () => {
         ['Escape', page => page.keyboard.press('Escape')],
         ['the cross', page => form(page).locator('.close-button').click()],
     ]) {
-        test(`bad: leaving with ${how} makes nothing`, async ({ browser }) => {
+        test(`bad: leaving with ${how} makes nothing`, { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
             const { page } = await expert(browser);
             const before = await count();
             await more(page, 'New Board');
@@ -77,7 +77,7 @@ test.describe('S15 New Board', () => {
         });
     }
 
-    test('bad: two clicks on Create make one board', async ({ browser }) => {
+    test('bad: two clicks on Create make one board', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         const before = await count();
         await more(page, 'New Board');
@@ -90,7 +90,7 @@ test.describe('S15 New Board', () => {
 });
 
 test.describe('S16 Copy this board', () => {
-    test('happy: the copy holds the same ranking and the source is left alone', async ({ browser }) => {
+    test('happy: the copy holds the same ranking and the source is left alone', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page, uid } = await expert(browser);
         await pickBoard(page, 'Dan');
         const source = await collection(`boards/${DAN}/entries`);
@@ -105,7 +105,7 @@ test.describe('S16 Copy this board', () => {
         expect(await collection(`boards/${DAN}/entries`)).toEqual(source);
     });
 
-    test('bad: a visitor\'s copy never reaches the database', async ({ browser }) => {
+    test('bad: a visitor\'s copy never reaches the database', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await open(browser, { view: 'scouting' });
         await pickBoard(page, 'Dan');
         const before = await count();
@@ -119,7 +119,7 @@ test.describe('S16 Copy this board', () => {
         expect(await count()).toBe(before);
     });
 
-    test('bad: cancelling a copy makes nothing', async ({ browser }) => {
+    test('bad: cancelling a copy makes nothing', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await pickBoard(page, 'Dan');
         const before = await count();
@@ -132,7 +132,7 @@ test.describe('S16 Copy this board', () => {
 test.describe('S17 Delete this board', () => {
     const ask = page => page.locator('.rv-inline-dialog');
 
-    test('happy: after confirming, the board is marked removed and emptied', async ({ browser }) => {
+    test('happy: after confirming, the board is marked removed and emptied', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await pickBoard(page, 'Dan');
         await make(page, 'Doomed', DAN);
@@ -144,7 +144,7 @@ test.describe('S17 Delete this board', () => {
         await expect.poll(async () => Object.keys(await collection(`boards/${id}/entries`)).length).toBe(0);
     });
 
-    test('bad: Cancel keeps the board and its entries', async ({ browser }) => {
+    test('bad: Cancel keeps the board and its entries', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await pickBoard(page, 'Dan');
         const [id] = await make(page, 'Kept', DAN);
@@ -157,7 +157,7 @@ test.describe('S17 Delete this board', () => {
     });
 
     for (const [who, email] of [['an expert', LEAD], ['a visitor', null]]) {
-        test(`bad: ${who} is not offered it on a board that is not theirs`, async ({ browser }) => {
+        test(`bad: ${who} is not offered it on a board that is not theirs`, { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer'] }, async ({ browser }) => {
             const { page } = await open(browser, { view: 'scouting', email });
             await pickBoard(page, 'Dan');
             await openMore(page);
@@ -170,7 +170,7 @@ test.describe('S17 Delete this board', () => {
 test.describe('S18 Rename Board', () => {
     const ask = page => page.locator('.rv-inline-dialog');
 
-    test('happy: the new name is stored', async ({ browser }) => {
+    test('happy: the new name is stored', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         const [id] = await make(page, 'Before');
         await more(page, 'Rename Board');
@@ -179,7 +179,7 @@ test.describe('S18 Rename Board', () => {
         await expect.poll(async () => Object.fromEntries(await boards())[id].l, { timeout: 30_000 }).toBe('After');
     });
 
-    test('bad: a blank name cannot be saved, and Cancel keeps the old one', async ({ browser }) => {
+    test('bad: a blank name cannot be saved, and Cancel keeps the old one', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         const [id] = await make(page, 'Same');
         await more(page, 'Rename Board');
@@ -189,7 +189,7 @@ test.describe('S18 Rename Board', () => {
         expect(Object.fromEntries(await boards())[id].l).toBe('Same');
     });
 
-    test('bad: it is not offered on a board one may not change', async ({ browser }) => {
+    test('bad: it is not offered on a board one may not change', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await pickBoard(page, 'Dan');
         await openMore(page);
@@ -206,7 +206,7 @@ test.describe('S21 Export Board CSV', () => {
     }
 
     for (const [who, email] of [['an expert', LEAD], ['a visitor', null]]) {
-        test(`happy: ${who} gets every ranked player`, async ({ browser }) => {
+        test(`happy: ${who} gets every ranked player`, { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:files', '@GUIDE:files', '@SPECS:viewer', '@GUIDE:viewer'] }, async ({ browser }) => {
             const { page } = await open(browser, { view: 'scouting', email });
             await pickBoard(page, 'Dan');
             await expect(page.locator('.sg-row').first()).toBeVisible();
@@ -216,7 +216,7 @@ test.describe('S21 Export Board CSV', () => {
         });
     }
 
-    test('bad: a name a spreadsheet would run as a formula is not left as one', async ({ browser }) => {
+    test('bad: a name a spreadsheet would run as a formula is not left as one', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
         const [id, p] = Object.entries(await collection('players')).find(([, p]) => p.n === 'Fernando Mendoza');
         await put(`players/${id}`, { ...p, n: '=1+1' });
         const { page } = await expert(browser);
@@ -227,7 +227,7 @@ test.describe('S21 Export Board CSV', () => {
         expect(line).toBeTruthy();
         expect(line).not.toMatch(/(^|,)"?=/);
     });
-    test('bad: a board with nobody ranked still exports a readable file', async ({ browser }) => {
+    test('bad: a board with nobody ranked still exports a readable file', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await make(page, 'Bare');
         const lines = await exported(page);

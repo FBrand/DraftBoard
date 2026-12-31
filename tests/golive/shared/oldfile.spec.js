@@ -33,14 +33,14 @@ async function offered(browser, email = LEAD) {
     return { ...it, held };
 }
 
-test('M12c happy: before a yes nothing is written, and the list says what would be', async ({ browser }) => {
+test('M12c happy: before a yes nothing is written, and the list says what would be', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const it = await offered(browser);
     await expect(dialog(it.page).getByRole('checkbox', { name: /Mine's board 2026: \d+ missing/ })).toBeChecked();
     await expect(dialog(it.page).getByRole('checkbox', { name: /Player corrections from the old app/ })).not.toBeChecked();
     expect(await database()).toBe(it.held);
 });
-test('M12c happy: unticked, a line is not restored while the ticked ones are', async ({ browser }) => {
+test('M12c happy: unticked, a line is not restored while the ticked ones are', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const it = await offered(browser);
     await dialog(it.page).getByRole('checkbox', { name: /Players you added: \d+ missing/ }).uncheck();
@@ -49,7 +49,7 @@ test('M12c happy: unticked, a line is not restored while the ticked ones are', a
     expect(Object.values(await collection('players')).filter(p => p.n === 'Zed Newcomer')).toEqual([]);
     expect(Object.values(await collection('boards')).filter(b => b.l === 'Mine')).toHaveLength(1);
 });
-test('M12c bad: closed, nothing is written, then or after a reload', async ({ browser }) => {
+test('M12c bad: closed, nothing is written, then or after a reload', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const it = await offered(browser);
     await dialog(it.page).getByRole('button', { name: 'Close' }).click();
@@ -59,7 +59,7 @@ test('M12c bad: closed, nothing is written, then or after a reload', async ({ br
     await it.page.waitForTimeout(5000);
     expect(await database()).toBe(it.held);
 });
-test('M12c bad: with nothing ticked nothing can be restored', async ({ browser }) => {
+test('M12c bad: with nothing ticked nothing can be restored', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const it = await offered(browser);
     const ticked = dialog(it.page).getByRole('checkbox', { checked: true });
@@ -67,7 +67,7 @@ test('M12c bad: with nothing ticked nothing can be restored', async ({ browser }
     await expect(restore(it.page)).toBeDisabled();
     expect(await database()).toBe(it.held);
 });
-test('M12c bad: the same file a second time adds nothing twice', async ({ browser }) => {
+test('M12c bad: the same file a second time adds nothing twice', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
     test.setTimeout(300_000);
     const it = await offered(browser);
     await restore(it.page).click();
@@ -96,7 +96,7 @@ async function visitor(browser) {
     await importBackup(it.page, MASTER);
     return { ...it, held, before };
 }
-test('M12c happy: a viewer\x27s old roster is shown to them and the database is not touched', async ({ browser }) => {
+test('M12c happy: a viewer\x27s old roster is shown to them and the database is not touched', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const it = await visitor(browser);
     await answerReview(it.page);
@@ -106,7 +106,7 @@ test('M12c happy: a viewer\x27s old roster is shown to them and the database is 
     await expect(it.page.locator('.roster-ir')).toContainText('Tyquan Thornton', { timeout: 45_000 });
     expect(await database()).toBe(it.held);
 });
-test('M12c bad: a viewer who says no keeps what was there', async ({ browser }) => {
+test('M12c bad: a viewer who says no keeps what was there', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const it = await visitor(browser);
     await answerReview(it.page);

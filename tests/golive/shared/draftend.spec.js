@@ -49,7 +49,7 @@ async function signing(page) {
     return name;
 }
 
-test('D1 happy: picks 256 and 257 finish the draft, for the follower too, and after a reload', async ({ browser }) => {
+test('D1 happy: picks 256 and 257 finish the draft, for the follower too, and after a reload', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead'] }, async ({ browser }) => {
     const { page, viewer } = await nearTheEnd(browser, 2);
     const first = await take(page);
     await stored([`256 ${first}`]);
@@ -63,7 +63,7 @@ test('D1 happy: picks 256 and 257 finish the draft, for the follower too, and af
     await expect(headline(page)).toContainText('DRAFT COMPLETE');
     await expect(headline(page)).not.toContainText('#258');
 });
-test('D1 bad: after the last pick, a click and a double click take no further pick', async ({ browser }) => {
+test('D1 bad: after the last pick, a click and a double click take no further pick', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
     const { page } = await nearTheEnd(browser, 1);
     const last = await take(page);
     await stored([`257 ${last}`]);
@@ -74,14 +74,14 @@ test('D1 bad: after the last pick, a click and a double click take no further pi
     expect(await clock()).toBe(258);
     expect(await signed()).toEqual([]);
 });
-test('D1 bad: a double click on the last card takes one pick, not two', async ({ browser }) => {
+test('D1 bad: a double click on the last card takes one pick, not two', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
     const { page } = await nearTheEnd(browser, 2);
     await available(page).nth(1).dblclick();
     await page.waitForTimeout(4000);
     expect((await held()).length).toBe(1);
     expect(await clock()).toBe(257);
 });
-test('D4 happy: Undo from a finished draft puts pick 257 back on the clock', async ({ browser }) => {
+test('D4 happy: Undo from a finished draft puts pick 257 back on the clock', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const { page, viewer } = await nearTheEnd(browser, 1);
     await take(page);
     await expect(headline(page)).toContainText('DRAFT COMPLETE');
@@ -90,7 +90,7 @@ test('D4 happy: Undo from a finished draft puts pick 257 back on the clock', asy
     await expect.poll(clock).toBe(257);
     for (const screen of [page, viewer]) await expect(headline(screen)).toContainText('#257');
 });
-test('D4 bad: with a signing made since, Undo after a reload takes the last pick, never the signing', async ({ browser }) => {
+test('D4 bad: with a signing made since, Undo after a reload takes the last pick, never the signing', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const { page } = await nearTheEnd(browser, 1);
     const last = await take(page);
     await stored([`257 ${last}`]);
@@ -104,7 +104,7 @@ test('D4 bad: with a signing made since, Undo after a reload takes the last pick
     expect(await signed()).toEqual([name]);
 });
 /* SPEC §10: Undo steps back through what was done, newest first. */
-test('D4 bad: straight after a signing, Undo takes the signing back and leaves the pick', async ({ browser }) => {
+test('D4 bad: straight after a signing, Undo takes the signing back and leaves the pick', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const { page } = await nearTheEnd(browser, 1);
     const last = await take(page);
     await stored([`257 ${last}`]);
@@ -114,7 +114,7 @@ test('D4 bad: straight after a signing, Undo takes the signing back and leaves t
     expect(await held()).toEqual([`257 ${last}`]);
     expect(await clock()).toBe(258);
 });
-test('D12 bad: a reset with signings clears the picks and keeps every signing', async ({ browser }) => {
+test('D12 bad: a reset with signings clears the picks and keeps every signing', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const { page, viewer } = await nearTheEnd(browser, 1);
     await take(page);
     await expect(headline(page)).toContainText('DRAFT COMPLETE');
@@ -127,7 +127,7 @@ test('D12 bad: a reset with signings clears the picks and keeps every signing', 
     await expect(headline(viewer)).toContainText('#1');
 });
 
-test('D3 bad: the last pick of a finished draft can be swapped, and the draft stays finished', async ({ browser }) => {
+test('D3 bad: the last pick of a finished draft can be swapped, and the draft stays finished', { tag: ['@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
     const { page, viewer } = await nearTheEnd(browser, 1);
     await take(page);
     await expect(headline(page)).toContainText('DRAFT COMPLETE');
@@ -139,7 +139,7 @@ test('D3 bad: the last pick of a finished draft can be swapped, and the draft st
     expect(await clock()).toBe(258);
     for (const screen of [page, viewer]) await expect(headline(screen)).toContainText('DRAFT COMPLETE');
 });
-test('D6 bad: a picks file loaded over a draft with signings leaves every signing', async ({ browser }) => {
+test('D6 bad: a picks file loaded over a draft with signings leaves every signing', { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft', '@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
     const { page } = await nearTheEnd(browser, 1);
     const last = await take(page);
     await stored([`257 ${last}`]);
@@ -159,7 +159,7 @@ test('D6 bad: a picks file loaded over a draft with signings leaves every signin
     await stored([`257 ${last}`]);
     expect(await signed()).toEqual([name]);
 });
-test('D9 bad: undo and reset in a private draft touch neither the official picks nor its signings', async ({ browser }) => {
+test('D9 bad: undo and reset in a private draft touch neither the official picks nor its signings', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead', '@SPECS:udfa', '@GUIDE:udfa', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const { page: leading } = await nearTheEnd(browser, 1);
     const last = await take(leading);
     const name = await signing(leading);
@@ -178,7 +178,7 @@ test('D9 bad: undo and reset in a private draft touch neither the official picks
     await expect(headline(leading)).toContainText('DRAFT COMPLETE');
 });
 
-test('D4 bad: Undo after Update Our Picks here does not take back the picks made since in another tab', async ({ browser }) => {
+test('D4 bad: Undo after Update Our Picks here does not take back the picks made since in another tab', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const { page } = await nearTheEnd(browser, 6);
     await more(page, 'Update Our Picks');
     await page.locator('.modal-content textarea').fill('255, 257');
@@ -202,7 +202,7 @@ test('D4 bad: Undo after Update Our Picks here does not take back the picks made
     expect(await held()).toEqual(picks.slice(0, -1));
 });
 
-test('D4 bad: Undo after a swap here does not take back the picks made since in another tab', async ({ browser }) => {
+test('D4 bad: Undo after a swap here does not take back the picks made since in another tab', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const { page } = await nearTheEnd(browser, 6);
     const early = await take(page);
     await stored([`252 ${early}`]);

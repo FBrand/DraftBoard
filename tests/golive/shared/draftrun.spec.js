@@ -81,7 +81,7 @@ function random(seed) {
 test.beforeEach(freshDraft);
 
 for (const seed of [SEED, SEED + 1, SEED + 2]) {
-    test(`a random draft night (seed ${seed}): picks, swaps, undos, reloads, a follower`, async ({ browser }) => {
+    test(`a random draft night (seed ${seed}): picks, swaps, undos, reloads, a follower`, { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:draft', '@GUIDE:draft', '@SPECS:draft-lead', '@GUIDE:draft-lead', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         test.setTimeout(20 * 60_000);
         const rnd = random(seed);
         const { page: viewer } = await open(browser);

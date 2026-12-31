@@ -68,12 +68,12 @@ for (const [view, title, resetName, opener, act] of [
             expect(await onScreen(other.page)).toBe(it.was);
         }
 
-        test('F3 happy: a viewer drags a player to the Cut Panel; it is theirs alone', async ({ browser }) => {
+        test('F3 happy: a viewer drags a player to the Cut Panel; it is theirs alone', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             await cutOne(it.page);
             await ownOnly(browser, it);
         });
-        test('F4 happy: a viewer adds a spot to a row; it is theirs alone', async ({ browser }) => {
+        test('F4 happy: a viewer adds a spot to a row; it is theirs alone', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows'] }, async ({ browser }) => {
             const it = await chart(browser);
             const spots = () => grid(it.page).locator('.rv-slot').count();
             const before = await spots();
@@ -85,7 +85,7 @@ for (const [view, title, resetName, opener, act] of [
             expect(await spots()).toBe(now);
             expect(await database()).toBe(it.held);
         });
-        test('F2 happy: a viewer signs a player; it is theirs alone', async ({ browser }) => {
+        test('F2 happy: a viewer signs a player; it is theirs alone', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             await it.page.locator('button', { hasText: opener }).first().click();
             const modal = it.page.locator('.modal-content');
@@ -95,7 +95,7 @@ for (const [view, title, resetName, opener, act] of [
             await expect(body(it.page)).toContainText('Gunner');
             await ownOnly(browser, it);
         });
-        test('F5 happy: a viewer\'s Undo takes their drag back, kept after a reload', async ({ browser }) => {
+        test('F5 happy: a viewer\'s Undo takes their drag back, kept after a reload', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await chart(browser);
             await cutOne(it.page);
             await undo(it.page).click();
@@ -104,14 +104,14 @@ for (const [view, title, resetName, opener, act] of [
             expect(await onScreen(it.page)).toBe(it.was);
             expect(await database()).toBe(it.held);
         });
-        test('F5 bad: with nothing done there is nothing to undo, also after a reload', async ({ browser }) => {
+        test('F5 bad: with nothing done there is nothing to undo, also after a reload', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await chart(browser);
             await expect(undo(it.page)).toBeDisabled();
             await cutOne(it.page);
             await again(it.page);
             await expect(undo(it.page)).toBeDisabled();
         });
-        test('F11 bad: cancelling the reset keeps the viewer\'s own changes', async ({ browser }) => {
+        test('F11 bad: cancelling the reset keeps the viewer\'s own changes', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
             const it = await chart(browser);
             await cutOne(it.page);
             await it.page.waitForTimeout(3000);
@@ -122,7 +122,7 @@ for (const [view, title, resetName, opener, act] of [
             expect(await onScreen(it.page)).toBe(now);
         });
         /* What an expert changes afterwards reaches them: their own copy does not hide it. */
-        test('F3 bad: after their own change, a player an expert renames is renamed for the viewer too', async ({ browser }) => {
+        test('F3 bad: after their own change, a player an expert renames is renamed for the viewer too', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:boards', '@GUIDE:boards', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
             const it = await chart(browser);
             await cutOne(it.page);
             await it.page.waitForTimeout(3000);
@@ -134,7 +134,7 @@ for (const [view, title, resetName, opener, act] of [
             await again(it.page);
             await expect(grid(it.page)).toContainText('Byexpert', { timeout: 30_000 });
         });
-        test('F9 bad: what an expert publishes afterwards is there under "Official", and the viewer\'s own stays', async ({ browser }) => {
+        test('F9 bad: what an expert publishes afterwards is there under "Official", and the viewer\'s own stays', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:chart-drag', '@GUIDE:chart-drag', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
             const it = await chart(browser);
             const mine = await cutOne(it.page);
             await it.page.waitForTimeout(3000);
@@ -198,7 +198,7 @@ test.describe('viewer, Scouting', () => {
         return { ...it, held };
     }
 
-    test('S4 bad: on the published board a viewer\'s drag changes nothing', async ({ browser }) => {
+    test('S4 bad: on the published board a viewer\'s drag changes nothing', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await published(browser);
         const before = await names(it.page);
         const held = await database();
@@ -207,7 +207,7 @@ test.describe('viewer, Scouting', () => {
         expect(await names(it.page)).toEqual(before);
         expect(await database()).toBe(held);
     });
-    test('S6 bad: on the published board a viewer is offered no tag', async ({ browser }) => {
+    test('S6 bad: on the published board a viewer is offered no tag', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await published(browser);
         const held = await database();
         const [first] = await names(it.page, 1);
@@ -215,7 +215,7 @@ test.describe('viewer, Scouting', () => {
         await expect(tags(it.page)).toHaveCount(0);
         expect(await database()).toBe(held);
     });
-    test('S7 happy: a viewer\'s note on the published board is theirs alone and kept', async ({ browser }) => {
+    test('S7 happy: a viewer\'s note on the published board is theirs alone and kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await published(browser);
         const held = await database();
         const [first] = await names(it.page, 1);
@@ -230,7 +230,7 @@ test.describe('viewer, Scouting', () => {
         expect(await database()).toBe(held);
         expect(JSON.stringify(await collectionGroup('remarks'))).not.toContain('Seen by a viewer');
     });
-    test('S16 happy: a viewer\'s copy is theirs alone and there after a reload', async ({ browser }) => {
+    test('S16 happy: a viewer\'s copy is theirs alone and there after a reload', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const it = await mine(browser);
         const before = await names(it.page);
         await again(it.page);
@@ -240,7 +240,7 @@ test.describe('viewer, Scouting', () => {
         const other = await published(browser);
         await expect(other.page.getByRole('group', { name: 'Board', exact: true })).not.toContainText('Mine');
     });
-    test('S4 happy: a viewer ranks their copy; it is theirs alone', async ({ browser }) => {
+    test('S4 happy: a viewer ranks their copy; it is theirs alone', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await mine(browser);
         const before = await names(it.page);
         await dragTo(it.page, rows(it.page).nth(2), rows(it.page).nth(0));
@@ -253,7 +253,7 @@ test.describe('viewer, Scouting', () => {
         const other = await published(browser);
         expect(await names(other.page)).toEqual(before);
     });
-    test('S6 happy: a viewer\'s tag on their copy is kept', async ({ browser }) => {
+    test('S6 happy: a viewer\'s tag on their copy is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await mine(browser);
         const [first] = await names(it.page, 1);
         await open1(it.page, first);
@@ -265,7 +265,7 @@ test.describe('viewer, Scouting', () => {
         await expect(active(it.page)).toHaveText(label);
         expect(await database()).toBe(it.held);
     });
-    test('S7 happy: a viewer\'s remark on their copy is kept and stays in their browser', async ({ browser }) => {
+    test('S7 happy: a viewer\'s remark on their copy is kept and stays in their browser', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await mine(browser);
         const [first] = await names(it.page, 1);
         await open1(it.page, first);
@@ -281,7 +281,7 @@ test.describe('viewer, Scouting', () => {
         expect(JSON.stringify(await collectionGroup('remarks'))).not.toContain('Seen by a viewer');
     });
     /* SPEC §6 and the inventory's S8 to S11: a viewer's correction stays local and hides no later shared data. */
-    test('S8 happy: a viewer\'s correction of a name is theirs alone', async ({ browser }) => {
+    test('S8 happy: a viewer\'s correction of a name is theirs alone', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await mine(browser);
         const [first] = await names(it.page, 1);
         await open1(it.page, first);
@@ -294,7 +294,7 @@ test.describe('viewer, Scouting', () => {
         await expect(rows(it.page).first()).toContainText('Spelling');
         expect(await database()).toBe(it.held);
     });
-    test('S8 bad: after a viewer\'s own correction, an expert\'s later rename of another player reaches them', async ({ browser }) => {
+    test('S8 bad: after a viewer\'s own correction, an expert\'s later rename of another player reaches them', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const it = await mine(browser);
         const [first, second] = await names(it.page, 2);
         await open1(it.page, first);
@@ -308,7 +308,7 @@ test.describe('viewer, Scouting', () => {
         await expect(rows(it.page).nth(1)).toContainText('Byexpert', { timeout: 30_000 });
         await expect(rows(it.page).first()).toContainText('Spelling');
     });
-    test('S14 happy: a viewer\'s Undo takes their ranking back', async ({ browser }) => {
+    test('S14 happy: a viewer\'s Undo takes their ranking back', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const it = await mine(browser);
         const before = await names(it.page);
         await dragTo(it.page, rows(it.page).nth(2), rows(it.page).nth(0));
@@ -353,24 +353,24 @@ test.describe('viewer, Settings', () => {
         await field(it.page, title).fill(text);
         await saveSettings(it.page);
     }
-    test('S23a happy: a viewer\'s team is kept and is theirs alone', async ({ browser }) => {
+    test('S23a happy: a viewer\'s team is kept and is theirs alone', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const it = await changed(browser);
         expect(await value(it.page, 'Team')).toBe('DEN');
         expect(await database()).toBe(it.held);
     });
-    test('S23a happy: a viewer who has changed nothing sees what an expert saves later', async ({ browser }) => {
+    test('S23a happy: a viewer who has changed nothing sees what an expert saves later', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const it = await visit(browser, 'scouting');
         await expertSaves(browser, 'Positional value', 'WR, QB, EDGE');
         expect(await value(it.page, 'Positional value')).toContain('WR,QB,EDGE');
     });
-    test('S23a bad: an expert changing another setting later still reaches the viewer', async ({ browser }) => {
+    test('S23a bad: an expert changing another setting later still reaches the viewer', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const it = await changed(browser);
         await expertSaves(browser, 'Positional value', 'WR, QB, EDGE');
         expect(await value(it.page, 'Positional value')).toContain('WR,QB,EDGE');
         await settingsWindow(it.page).getByRole('button', { name: 'Cancel' }).click();
         expect(await value(it.page, 'Team')).toBe('DEN');
     });
-    test('S23a bad: an expert changing the same setting later does not undo the viewer\'s', async ({ browser }) => {
+    test('S23a bad: an expert changing the same setting later does not undo the viewer\'s', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:undo', '@GUIDE:undo', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const it = await changed(browser);
         await expertSaves(browser, 'Team', 'KC');
         expect(await value(it.page, 'Team')).toBe('DEN');

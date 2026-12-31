@@ -36,7 +36,7 @@ async function scored() {
 }
 
 test.describe('S1 switch board', () => {
-    test('happy: the chosen board is shown, named in the address and kept after a reload', async ({ browser }) => {
+    test('happy: the chosen board is shown, named in the address and kept after a reload', { tag: ['@SPECS:navigation', '@GUIDE:navigation', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await visit(browser);
         await pickBoard(page, 'Dan');
         await showing(page, 'Dan');
@@ -48,20 +48,20 @@ test.describe('S1 switch board', () => {
         await showing(page, 'Dan');
         await expect.poll(() => names(page)).toEqual(list);
     });
-    test('bad: another\'s private board is not offered, and its address does not show it', async ({ browser }) => {
+    test('bad: another\'s private board is not offered, and its address does not show it', { tag: ['@SPECS:navigation', '@GUIDE:navigation', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         await patch(`boards/${DAN}`, { v: 'private' });
         const { page } = await visit(browser, `board=${DAN}`);
         await expect(board(page)).not.toContainText('Dan');
         await expect(rows(page).first()).toBeVisible();
     });
-    test('bad: an address naming no board still shows one', async ({ browser }) => {
+    test('bad: an address naming no board still shows one', { tag: ['@SPECS:navigation', '@GUIDE:navigation', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page } = await visit(browser, 'board=no_such_board');
         await showing(page, 'Consensus');
     });
 });
 
 test.describe('S3 the player\'s card', () => {
-    test('happy: a click opens it, named in the address, and it is open again after a reload', async ({ browser }) => {
+    test('happy: a click opens it, named in the address, and it is open again after a reload', { tag: ['@SPECS:navigation', '@GUIDE:navigation', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const { page } = await visit(browser);
         const [first] = await names(page, 1);
         await open1(page);
@@ -71,7 +71,7 @@ test.describe('S3 the player\'s card', () => {
         await loaded(page);
         await expect(card(page)).toContainText(first, { timeout: 45_000 });
     });
-    test('happy: the arrows page through the boards\' evaluations and come round', async ({ browser }) => {
+    test('happy: the arrows page through the boards\' evaluations and come round', { tag: ['@SPECS:navigation', '@GUIDE:navigation', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const { page } = await visit(browser);
         await open1(page);
         const title = () => card(page).getByText(/Evaluation/i).first().innerText();
@@ -83,7 +83,7 @@ test.describe('S3 the player\'s card', () => {
         for (let i = 0; i < 3; i += 1) await next(page).click();
         await expect.poll(title).toBe(start);
     });
-    test('bad: closed, it stays closed after a reload', async ({ browser }) => {
+    test('bad: closed, it stays closed after a reload', { tag: ['@SPECS:navigation', '@GUIDE:navigation', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const { page } = await visit(browser);
         await open1(page);
         await card(page).locator('.close-btn').click();
@@ -93,7 +93,7 @@ test.describe('S3 the player\'s card', () => {
         await page.waitForTimeout(3000);
         await expect(page.locator('.right-panel:visible .close-btn')).toHaveCount(0);
     });
-    test('bad: removed by somebody else while the card is open, the page still works', async ({ browser }) => {
+    test('bad: removed by somebody else while the card is open, the page still works', { tag: ['@SPECS:navigation', '@GUIDE:navigation', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const { page } = await visit(browser, '', ME);
         const broken = [];
         page.on('pageerror', e => broken.push(String(e).slice(0, 200)));
@@ -111,7 +111,7 @@ test.describe('S3 the player\'s card', () => {
 });
 
 test.describe('A1 the address', () => {
-    test('happy: ?board and ?player open that board with that card', async ({ browser }) => {
+    test('happy: ?board and ?player open that board with that card', { tag: ['@SPECS:navigation', '@GUIDE:navigation', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ browser }) => {
         const first = await visit(browser);
         await pickBoard(first.page, 'Dan');
         await first.page.waitForTimeout(3000);
@@ -123,7 +123,7 @@ test.describe('A1 the address', () => {
         await showing(page, 'Dan');
         await expect(card(page)).toContainText(who);
     });
-    test('bad: unknown ?player and ?help open the app all the same', async ({ browser }) => {
+    test('bad: unknown ?player and ?help open the app all the same', { tag: ['@SPECS:navigation', '@GUIDE:navigation'] }, async ({ browser }) => {
         const broken = [];
         const { page } = await visit(browser);
         page.on('pageerror', e => broken.push(String(e).slice(0, 200)));
@@ -132,13 +132,13 @@ test.describe('A1 the address', () => {
         await expect(rows(page).first()).toBeVisible({ timeout: 45_000 });
         expect(broken).toEqual([]);
     });
-    test('happy: ?matrixUrl with a web address is what the matrix link leads to', async ({ browser }) => {
+    test('happy: ?matrixUrl with a web address is what the matrix link leads to', { tag: ['@SPECS:navigation', '@GUIDE:navigation'] }, async ({ browser }) => {
         await scored();
         const { page } = await visit(browser, 'matrixUrl=https://example.com/matrix');
         await open1(page);
         await expect(card(page).locator('a[href*="example.com/matrix"]')).toHaveCount(1);
     });
-    test('bad: ?matrixUrl that runs script is refused', async ({ browser }) => {
+    test('bad: ?matrixUrl that runs script is refused', { tag: ['@SPECS:navigation', '@GUIDE:navigation'] }, async ({ browser }) => {
         await scored();
         const { page } = await visit(browser, 'matrixUrl=javascript:alert(1)');
         await open1(page);

@@ -31,7 +31,7 @@ async function offered(page, name) {
 }
 
 test.describe('S19 claim and release', () => {
-    test('happy: claimed, then released again', async ({ browser }) => {
+    test('happy: claimed, then released again', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const { page, uid } = await on(browser, 'b_2026_dan', ME);
         await more(page, 'Claim This Board');
         await expect.poll(owner, { timeout: 30_000 }).toBe(uid);
@@ -39,7 +39,7 @@ test.describe('S19 claim and release', () => {
         await more(page, 'Release Board Ownership');
         await expect.poll(owner, { timeout: 30_000 }).toBeNull();
     });
-    test('bad: a board somebody holds cannot be claimed', async ({ browser }) => {
+    test('bad: a board somebody holds cannot be claimed', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const first = await on(browser, 'b_2026_dan', OTHER);
         await more(first.page, 'Claim This Board');
         await expect.poll(owner, { timeout: 30_000 }).toBe(first.uid);
@@ -47,7 +47,7 @@ test.describe('S19 claim and release', () => {
         expect(await offered(page, 'Claim This Board')).toBe(false);
         expect(await offered(page, 'Release Board Ownership')).toBe(false);
     });
-    test('bad: claimed by two at once, one holds it and the other is not told they do', async ({ browser }) => {
+    test('bad: claimed by two at once, one holds it and the other is not told they do', { tag: ['@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
         const a = await on(browser, 'b_2026_dan', ME);
         const b = await on(browser, 'b_2026_dan', OTHER);
         await Promise.all([more(a.page, 'Claim This Board'), more(b.page, 'Claim This Board')]);
@@ -62,14 +62,14 @@ test.describe('S19 claim and release', () => {
 test.describe('S20 maintaining the shared board', () => {
     const SHARED = 'b_consensus_s_2026';
     const shown = page => page.locator('.board-switcher.maintained');
-    test('happy: taken on and given up', async ({ browser }) => {
+    test('happy: taken on and given up', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
         const { page } = await on(browser, SHARED, ME);
         await more(page, 'Maintain shared board');
         await expect(shown(page)).toContainText('You', { timeout: 30_000 });
         await more(page, 'Release shared board');
         await expect(shown(page)).toContainText('Unmaintained', { timeout: 30_000 });
     });
-    test('bad: while one maintains it, another expert can neither take it nor put them off it', async ({ browser }) => {
+    test('bad: while one maintains it, another expert can neither take it nor put them off it', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
         const first = await on(browser, SHARED, OTHER);
         await more(first.page, 'Maintain shared board');
         await expect(shown(first.page)).toContainText('You', { timeout: 30_000 });
@@ -78,7 +78,7 @@ test.describe('S20 maintaining the shared board', () => {
         expect(await offered(page, 'Maintain shared board')).toBe(false);
         expect(await offered(page, 'Release their role')).toBe(false);
     });
-    test('bad: taken on by two at once, only one is told they maintain it', async ({ browser }) => {
+    test('bad: taken on by two at once, only one is told they maintain it', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
         const a = await on(browser, SHARED, ME);
         const b = await on(browser, SHARED, OTHER);
         await Promise.all([more(a.page, 'Maintain shared board'), more(b.page, 'Maintain shared board')]);
@@ -87,7 +87,7 @@ test.describe('S20 maintaining the shared board', () => {
         for (const it of [a, b]) told.push((await shown(it.page).innerText()).includes('You'));
         expect(told.filter(Boolean).length).toBe(1);
     });
-    test('bad: the administrator can release a role somebody left behind, and its holder is told', async ({ browser }) => {
+    test('bad: the administrator can release a role somebody left behind, and its holder is told', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:chart-versions', '@GUIDE:chart-versions'] }, async ({ browser }) => {
         const first = await on(browser, SHARED, OTHER);
         await more(first.page, 'Maintain shared board');
         await expect(shown(first.page)).toContainText('You', { timeout: 30_000 });
@@ -104,11 +104,11 @@ test.describe('S20 maintaining the shared board', () => {
 });
 
 test.describe('S22 Reset Scouting', () => {
-    test('bad: with no board of one\'s own it is not offered', async ({ browser }) => {
+    test('bad: with no board of one\'s own it is not offered', { tag: ['@SPECS:ranking', '@GUIDE:ranking', '@SPECS:boards', '@GUIDE:boards', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await on(browser, 'b_2026_dan', ME);
         expect(await offered(page, 'Reset Scouting')).toBe(false);
     });
-    test('bad: Cancel keeps my board and everybody else\'s', async ({ browser }) => {
+    test('bad: Cancel keeps my board and everybody else\'s', { tag: ['@SPECS:ranking', '@GUIDE:ranking', '@SPECS:boards', '@GUIDE:boards', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await on(browser, 'b_2026_dan', ME);
         await more(page, 'Copy this board');
         await page.getByLabel('Board Name').fill('Mine');
@@ -123,7 +123,7 @@ test.describe('S22 Reset Scouting', () => {
     });
 });
 
-test('S22 happy: my board is emptied into one, nobody else\x27s is touched, and it stays so', async ({ browser }) => {
+test('S22 happy: my board is emptied into one, nobody else\x27s is touched, and it stays so', { tag: ['@SPECS:ranking', '@GUIDE:ranking', '@SPECS:boards', '@GUIDE:boards'] }, async ({ browser }) => {
     const { page, uid } = await on(browser, 'b_2026_dan', ME);
     await more(page, 'Copy this board');
     await page.getByLabel('Board Name').fill('Mine');

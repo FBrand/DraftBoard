@@ -23,19 +23,19 @@ const invite = async (page, email) => {
 };
 
 test.describe('M2 invite an expert', () => {
-    test('happy: the invite is stored and listed', async ({ browser }) => {
+    test('happy: the invite is stored and listed', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const page = await manage(browser, ADMIN);
         await invite(page, 'new@example.com');
         await expect(experts(page).getByRole('listitem').filter({ hasText: 'new@example.com' }))
             .toContainText('Invited', { timeout: 30_000 });
         expect((await doc('email2author/new@example.com')).invitedBy).toBe(ADMIN);
     });
-    test('bad: a non-admin has no way to invite', async ({ browser }) => {
+    test('bad: a non-admin has no way to invite', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const page = await manage(browser, OTHER);
         await expect(experts(page)).toContainText('Only an admin can invite or remove experts.', { timeout: 30_000 });
         await expect(form(page)).toHaveCount(0);
     });
-    test('bad: something that is no address is not invited', async ({ browser }) => {
+    test('bad: something that is no address is not invited', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:sign-in', '@GUIDE:sign-in'] }, async ({ browser }) => {
         const page = await manage(browser, ADMIN);
         const before = await invited();
         await invite(page, 'not an address');

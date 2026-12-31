@@ -44,7 +44,7 @@ const flat = text => text.replace(/\s/g, '').toUpperCase();
 
 for (const [title, value] of FIELDS) {
     test.describe(title, () => {
-        test('happy: saved, and still there after a reload', async ({ browser }) => {
+        test('happy: saved, and still there after a reload', { tag: ['@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
             const { page } = await expert(browser);
             await settings(page);
             await field(page, title).fill(value);
@@ -52,7 +52,7 @@ for (const [title, value] of FIELDS) {
             await reread(page);
             expect(flat(await field(page, title).inputValue())).toContain(flat(value));
         });
-        test('bad: Cancel keeps what was there', async ({ browser }) => {
+        test('bad: Cancel keeps what was there', { tag: ['@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
             const { page } = await expert(browser);
             await settings(page);
             const was = await field(page, title).inputValue();
@@ -66,7 +66,7 @@ for (const [title, value] of FIELDS) {
 
 for (const [title, typed] of [['Picks per round', 'abc'], ['Picks per round', '0, -5'], ['Positional value', ',,,'], ['Draft board columns', ',,,'],
     ['Who can fill whose slot', 'nonsense'], ['Athletic Matrix link', 'javascript:alert(1)']]) {
-    test(`bad: "${typed}" as ${title} is not stored, and every screen still opens`, async ({ browser }) => {
+    test(`bad: "${typed}" as ${title} is not stored, and every screen still opens`, { tag: ['@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         const broken = [];
         page.on('pageerror', e => broken.push(String(e).slice(0, 200)));
@@ -87,7 +87,7 @@ for (const [title, typed] of [['Picks per round', 'abc'], ['Picks per round', '0
 
 /* Save writes the whole window: what it was opened with, too. */
 for (const [title, value] of FIELDS.filter(([t]) => t !== 'Team')) {
-    test(`bad: ${title} changed by another expert while my window is open survives my Save of something else`, async ({ browser }) => {
+    test(`bad: ${title} changed by another expert while my window is open survives my Save of something else`, { tag: ['@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const mine = await expert(browser);
         const theirs = await expert(browser, OTHER);
         await settings(mine.page);
@@ -102,7 +102,7 @@ for (const [title, value] of FIELDS.filter(([t]) => t !== 'Team')) {
 }
 
 for (const [title, value] of [['Positional value', 'WR, QB, EDGE'], ['Draft board columns', 'WR, QB, RB']]) {
-    test(`happy: ${title} saved by one expert is in another's window on a page that was already open`, async ({ browser }) => {
+    test(`happy: ${title} saved by one expert is in another's window on a page that was already open`, { tag: ['@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const mine = await expert(browser);
         const theirs = await expert(browser, OTHER);
         await settings(mine.page);
@@ -116,7 +116,7 @@ for (const [title, value] of [['Positional value', 'WR, QB, EDGE'], ['Draft boar
 
 /* The line-up table: a tick is a setting like any other. */
 const tick = page => window_(page).getByLabel('OT at C', { exact: true });
-test('happy: a line-up tick is saved and still there after a reload', async ({ browser }) => {
+test('happy: a line-up tick is saved and still there after a reload', { tag: ['@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
     const { page } = await expert(browser);
     await settings(page);
     const was = await tick(page).isChecked();
@@ -125,7 +125,7 @@ test('happy: a line-up tick is saved and still there after a reload', async ({ b
     await reread(page);
     expect(await tick(page).isChecked()).toBe(!was);
 });
-test('bad: Cancel keeps the line-up', async ({ browser }) => {
+test('bad: Cancel keeps the line-up', { tag: ['@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
     const { page } = await expert(browser);
     await settings(page);
     const was = await tick(page).isChecked();
@@ -134,7 +134,7 @@ test('bad: Cancel keeps the line-up', async ({ browser }) => {
     await reread(page);
     expect(await tick(page).isChecked()).toBe(was);
 });
-test('bad: a special-teams name cannot be added to the line-up, and it says why', async ({ browser }) => {
+test('bad: a special-teams name cannot be added to the line-up, and it says why', { tag: ['@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
     const { page } = await expert(browser);
     await settings(page);
     const add = window_(page).locator('.lineup').locator('input[type=text]').first();
@@ -143,7 +143,7 @@ test('bad: a special-teams name cannot be added to the line-up, and it says why'
     await expect(window_(page).locator('.lineup').first()).toContainText('K is special teams');
     await expect(window_(page).getByLabel('K at C', { exact: true })).toHaveCount(0);
 });
-test('bad: a line-up tick set by another expert while my window is open survives my Save of something else', async ({ browser }) => {
+test('bad: a line-up tick set by another expert while my window is open survives my Save of something else', { tag: ['@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
     const mine = await expert(browser);
     const theirs = await expert(browser, OTHER);
     await settings(mine.page);
@@ -157,7 +157,7 @@ test('bad: a line-up tick set by another expert while my window is open survives
     expect(await tick(theirs.page).isChecked()).toBe(!was);
 });
 
-test('S23b happy: the administrator sets the app team and an expert who chose none starts with it', async ({ browser }) => {
+test('S23b happy: the administrator sets the app team and an expert who chose none starts with it', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
     await put('admins/boss@example.com', { addedBy: 'test-harness' });
     const boss = await expert(browser, 'boss@example.com');
     await settings(boss.page);
@@ -167,12 +167,12 @@ test('S23b happy: the administrator sets the app team and an expert who chose no
     await settings(other.page);
     await expect(field(other.page, 'Team')).toHaveValue('DEN', { timeout: 30_000 });
 });
-test('S23b bad: an expert who is no administrator is offered no app team', async ({ browser }) => {
+test('S23b bad: an expert who is no administrator is offered no app team', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
     const { page } = await expert(browser);
     await settings(page);
     await expect(window_(page).locator('.app-team')).toHaveCount(0);
 });
-test('S23b bad: cancelled, the app team stays', async ({ browser }) => {
+test('S23b bad: cancelled, the app team stays', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
     await put('admins/boss@example.com', { addedBy: 'test-harness' });
     const { page } = await expert(browser, 'boss@example.com');
     await settings(page);
@@ -188,7 +188,7 @@ for (const [title, typed, button, nth] of [
     ['Positional value', 'WR, QB, EDGE', 'Reset to the shipped order', 0],
     ['Draft board columns', 'WR, QB, RB', 'Reset to the shipped order', 1],
 ]) {
-    test(`S23i happy: ${title} reset to what was shipped, saved and kept`, async ({ browser }) => {
+    test(`S23i happy: ${title} reset to what was shipped, saved and kept`, { tag: ['@SPECS:undo', '@GUIDE:undo', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await settings(page);
         const shipped = flat(await field(page, title).inputValue());
@@ -200,7 +200,7 @@ for (const [title, typed, button, nth] of [
         await reread(page);
         expect(flat(await field(page, title).inputValue())).toBe(shipped);
     });
-    test(`S23i bad: ${title} reset and then cancelled stays as it was`, async ({ browser }) => {
+    test(`S23i bad: ${title} reset and then cancelled stays as it was`, { tag: ['@SPECS:undo', '@GUIDE:undo', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
         const { page } = await expert(browser);
         await settings(page);
         await field(page, title).fill(typed);
