@@ -214,3 +214,15 @@ for (const how of ['Tab', 'click']) {
         expect(await doc(`players/${id}`)).toEqual(record);
     });
 }
+
+for (const [label, value] of [['Draft Year', '2001'], ['Round', '6'], ['Pick', '199'], ['Team', 'XYZ'], ['Previous Team', 'ABC']]) {
+    test(`S9 happy: ${label} typed in the card and left with Tab is stored and shown after a reload`, async ({ browser }) => {
+        await put('settings/show', { s: await season() });
+        const it = await rosterCard(browser);
+        await typed(it.page, label, value);
+        await expect.poll(async () => JSON.stringify(await collection('players')), { timeout: 30_000 }).toContain(value);
+        await it.page.waitForTimeout(3000);
+        const again = await rosterCard(browser, it.page.context());
+        await expect(box(again.page, label)).toHaveValue(value, { timeout: 30_000 });
+    });
+}

@@ -122,3 +122,23 @@ test.describe('S22 Reset Scouting', () => {
         expect(JSON.stringify(await collection('boards'))).toBe(was);
     });
 });
+
+test('S22 happy: my board is emptied into one, nobody else\x27s is touched, and it stays so', async ({ browser }) => {
+    const { page, uid } = await on(browser, 'b_2026_dan', ME);
+    await more(page, 'Copy this board');
+    await page.getByLabel('Board Name').fill('Mine');
+    await page.getByRole('button', { name: 'Create Board', exact: true }).click();
+    await expect(page.locator('.new-board')).toHaveCount(0, { timeout: 30_000 });
+    await page.waitForTimeout(3000);
+    const mine = async () => Object.entries(await collection('boards')).filter(([, b]) => b.o === uid && !b.x);
+    const others = async () => JSON.stringify([await collection('boards/b_2026_dan/entries'), await collection('boards/b_2026_ryan/entries')]);
+    const placed = async () => (await Promise.all((await mine()).map(async ([id]) => Object.values(await collection(`boards/${id}/entries`))
+        .filter(e => !e.x && e.r != null).length))).reduce((a, b) => a + b, 0);
+    expect(await placed()).toBeGreaterThan(0);
+    const was = await others();
+    await more(page, 'Reset Scouting');
+    await page.locator('.modal-content').getByRole('button', { name: /^Reset/ }).click();
+    await expect.poll(placed, { timeout: 30_000 }).toBe(0);
+    expect((await mine()).length).toBe(1);
+    expect(await others()).toBe(was);
+});

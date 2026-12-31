@@ -173,3 +173,30 @@ test('U4 bad: Cancel keeps the signings', async ({ browser }) => {
     await reset(page, 'Cancel');
     expect(await signed()).toEqual(was);
 });
+
+test('U2 bad: another expert\x27s page does not take the signing back with its Undo', async ({ browser }) => {
+    const page = await lead(browser);
+    await sign(page);
+    const was = await signed();
+    const other = await open(browser, { view: 'udfa', email: 'second@example.com' });
+    await other.page.waitForTimeout(6000);
+    if (await undo(other.page).count() && await undo(other.page).isEnabled()) await undo(other.page).click();
+    await other.page.waitForTimeout(5000);
+    expect(await signed()).toEqual(was);
+});
+test('U4 bad: a visitor\x27s page offers no reset that reaches the signings', async ({ browser }) => {
+    const page = await lead(browser);
+    await sign(page);
+    const was = await signed();
+    const visitor = await open(browser, { view: 'udfa' });
+    await visitor.page.waitForTimeout(6000);
+    await openMore(visitor.page);
+    const item = moreItem(visitor.page, /Reset.*(UDFA|Signing)/i);
+    if (await item.count()) {
+        await item.first().click();
+        const yes = visitor.page.locator('.modal-content').getByRole('button', { name: /^(Reset|Yes|Clear)/ });
+        if (await yes.count()) await yes.first().click();
+    }
+    await visitor.page.waitForTimeout(5000);
+    expect(await signed()).toEqual(was);
+});

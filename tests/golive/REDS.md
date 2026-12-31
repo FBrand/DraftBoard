@@ -26,7 +26,7 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/cardboxes › S9 bad: on Free Agency, Team typed by somebody else, then click out of that box in the open card, is not stored over
 - shared/scouting › S5 round and tier › bad: after a reload the open card shows the stored round, and leaving its boxes changes nothing
 
-## 2. Drop lands on the overlapping spot, not under the pointer (32)
+## 2. Drop lands on the overlapping spot, or the row label, not under the pointer (on a phone no finger position reaches an empty spot with a filled one after it) (34)
 - shared/chartdrag › Roster: drag and drop › F3g happy: back out of Injury Reserve, kept after a reload, nobody lost
 - shared/chartdrag › Roster: drag and drop › F3h happy: back out of the Cut Panel, kept after a reload, nobody lost
 - shared/chartdrag › Roster: drag and drop › F3i happy: from the middle of a row to the Cut Panel and back into the gap
@@ -57,7 +57,9 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/dropaim › Free Agency: the spot under the pointer › bad: onto the empty spot at the end of a row, held by its middle
 - shared/dropaim › Free Agency: the spot under the pointer › bad: back into the gap between two players, held near its left edge
 - shared/dropaim › Free Agency: the spot under the pointer › bad: into the empty first spot of a row, held near its left edge
+- phone/charts › Roster by finger › F3b happy: a finger moves the second player into the empty spot before them
 - phone/charts › Roster by finger › F3h happy: and back out of it into the empty first spot, nobody lost
+- phone/charts › Free Agency by finger › F3b happy: a finger moves the second player into the empty spot before them
 - phone/charts › Free Agency by finger › F3h happy: and back out of it into the empty first spot, nobody lost
 
 ## 3. Reserve spots cannot be reached or hit at common widths (3)
@@ -70,7 +72,7 @@ From the full run of 30 Dec. Without a finding: none.
 - shared/chartdrag › Free Agency: drag and drop › F5 bad: Undo does not take back what another tab did since
 - shared/scouting › S14 undo › bad: it does not take back what another tab did since
 
-## 5. Draft Undo after Update Our Picks or swap wipes another tab's picks (2)
+## 5. Draft Undo after Update Our Picks or swap wipes another tab's picks (2) [known, declined by the user]
 - shared/draftend › D4 bad: Undo after Update Our Picks here does not take back the picks made since in another tab
 - shared/draftend › D4 bad: Undo after a swap here does not take back the picks made since in another tab
 
@@ -109,7 +111,7 @@ From the full run of 30 Dec. Without a finding: none.
 ## 12. Load Picks removes later signings (open, not being fixed) (1)
 - shared/draftend › D6 bad: a picks file loaded over a draft with signings leaves every signing
 
-## 13. Player can be signed twice (planned) (4) [known, declined by the user]
+## 13. Player can be signed twice (planned) (4) [known, declined by the user; asked again, 31 Dec]
 - shared/signing › F2a Sign FA › bad: signed a second time, they stand on the chart once
 - shared/signing › F2b Trade › bad: signed a second time, they stand on the chart once
 - shared/signing › F2c Add as FA Target › bad: signed a second time, they stand on the chart once
@@ -140,7 +142,7 @@ From the full run of 30 Dec. Without a finding: none.
 ## 18. Other open page keeps the old expert name (1) [known, declined by the user]
 - shared/experts › M1 Your Name › happy: another person's open page shows the new name without a reload
 
-## 19. New Board takes a CSV without a name column (1)
+## 19. New Board takes a CSV without a name column (1) [known, declined by the user]
 - shared/boards › S15 New Board › bad: a file without a name column is refused and no board is made
 
 ## 20. Save to a file / unsent list misses refused or waiting changes (4)
@@ -180,15 +182,11 @@ Planned wording (plan E, not built): "DB connection lost [2 unsaved changes]". T
 - csv/viewerhides › S8 bad: new team
 - csv/viewerhides › S9 bad: matrix then new name
 
-## 28. On a phone no finger position puts a player into an empty spot that has a filled one after it (2)
-- phone/charts › Roster by finger › F3b happy: a finger moves the second player into the empty spot before them
-- phone/charts › Free Agency by finger › F3b happy: a finger moves the second player into the empty spot before them
-
-## 29. Add Players takes a wrong file (web page, {"a":1}) as a player, "All clear" (2) [known, declined by the user]
+## 28. Add Players takes a wrong file (web page, {"a":1}) as a player, "All clear" (2) [known, declined by the user]
 - shared/entry › S13 bad: a file that is not a list adds nobody and says so
 - shared/entry › S13 bad: a web page adds nobody and says so
 
-## 30. Non-admin restore window claims the database holds everything (2) [known, declined by the user]
+## 29. Non-admin restore window claims the database holds everything (2) [known, declined by the user]
 - shared/restore › M12d admin restores published data › bad: somebody who is no admin is not offered it
 - shared/restore › M12d admin restores published data › bad: it does not claim the database holds everything while an entry is gone
 

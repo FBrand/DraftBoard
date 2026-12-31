@@ -100,7 +100,7 @@ for (const [stage, view, resetName, exportName, importName] of [
             await it.page.waitForTimeout(4000);
             expect(await chart(await official())).toEqual(was);
         });
-        test('F9 happy: published, then taken by another expert, nobody is lost', async ({ browser }) => {
+        test('F9c happy: published, then taken by another expert, nobody is lost', async ({ browser }) => {
             const a = await mine(browser);
             await cut(a);
             await maintain(a);
@@ -120,6 +120,24 @@ for (const [stage, view, resetName, exportName, importName] of [
             expect(before.filter(id => !who(after).includes(id))).toEqual([]);
             expect(new Set(who(after)).size).toBe(after.length);
             expect(await chart(await official())).toEqual(published);
+        });
+        /* Emptied by Reset: "Fill gaps" keeps what I cut cut, so a cut leaves it nothing to fill. Free agency's reset does not empty. */
+        if (view === 'roster') test('F9b happy: my emptied roster is filled from the official one', async ({ browser }) => {
+            const a = await mine(browser);
+            await maintain(a);
+            await cut(a);
+            await publish(a);
+            const b = await mine(browser, OTHER);
+            await cut(b);
+            await more(b.page, resetName);
+            const back = b.page.getByLabel('Back up first');
+            if (await back.count()) await back.uncheck();
+            await b.page.getByRole('button', { name: 'Reset', exact: true }).click();
+            await b.page.getByRole('button', { name: 'OK', exact: true }).click();
+            await expect(filled(b.page)).toHaveCount(0, { timeout: 30_000 });
+            await b.page.waitForTimeout(3000);
+            await bar(b.page).getByRole('button', { name: 'Fill gaps from official' }).click();
+            await expect.poll(() => filled(b.page).count(), { timeout: 30_000 }).toBeGreaterThan(20);
         });
         test('F9b bad: "Fill gaps" removes nobody, moves nobody and doubles nobody', async ({ browser }) => {
             const a = await mine(browser);
