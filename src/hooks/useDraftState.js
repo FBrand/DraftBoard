@@ -6,10 +6,9 @@ import { openBoardEntries } from '../data/boardEntries';
 import { castFromEntries as poolFromEntries } from '../data/boardPool';
 import { readStage, removeStage, openStages } from '../data/stageStore';
 import { openDepthCharts } from '../data/depthChartStore';
-import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE } from '../data/draftStore';
+import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE, draftUnread } from '../data/draftStore';
 import { repository } from '../data/repository';
 import { readOwnDraft, writeOwnDraft, openOwnDraft, followOwnDraft, ownDraftRead } from '../data/ownDraft';
-import { hasUnread } from '../utils/sync';
 import { onAuthChange, whenSignInChecked } from '../utils/auth';
 import { canEdit } from '../utils/permissions';
 import { PLAYERS } from '../utils/playerRegistry';
@@ -214,7 +213,7 @@ export const useDraftState = () => {
                     });
                 }
                 // A read the database did not answer leaves no error, only a draft short of picks.
-                if (hasUnread()) unread(new Error('not everything could be read'));
+                if (draftUnread()) unread(new Error('not everything could be read'));
                 else {
                     setUnreadable(false);
                     setRefusal(null);
