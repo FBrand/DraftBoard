@@ -6,6 +6,7 @@ import { match } from './matchPlayer';
 import { byId, createPlayers, fillBlanksMany } from './playerRegistry';
 import { nameKey } from './nameMatcher';
 import { canonicalPosition } from './positionTaxonomy';
+import { isDraftPick, pickNumberOf } from './draftPhase';
 
 export const NEW = 'new';
 
@@ -197,8 +198,20 @@ export function repeats(reviews) {
     });
 }
 
+/**
+ * For each line of a picks file, the draft pick number another line holds too, or
+ * null. Asked of the file's lines, which is what the import stores.
+ */
+export function sharedPicks(lines) {
+    const numbers = lines.map(line => (isDraftPick(line) ? pickNumberOf(line) : null));
+    const times = new Map();
+    numbers.forEach(n => times.set(n, (times.get(n) ?? 0) + 1));
+    return numbers.map(n => (n !== null && times.get(n) > 1 ? n : null));
+}
+
 /** Whether a row still holds its import back. */
-export const unresolved = (row, repeatOf) => !String(row.fields.name ?? '').trim() || statusOf(row) === 'open' || repeatOf >= 0;
+export const unresolved = (row, repeatOf, sharedPick = null) => !String(row.fields.name ?? '').trim()
+    || statusOf(row) === 'open' || repeatOf >= 0 || sharedPick !== null;
 
 /** What heads a review: how much is left to decide. */
 export const reviewHeading = (open, ready) => {

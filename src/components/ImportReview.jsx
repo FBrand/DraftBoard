@@ -37,12 +37,17 @@ const Row = memo(function Row({ row, index, blocked, status, spots, onReview, ex
  *
  * @param {Array} ids a key per row that stays with it
  * @param {boolean} ready every player has been searched
+ * @param {(number|null)[]} [shared] per row, the pick number another row holds too
  * @param {(i: number) => {head?: React.ReactNode, body?: React.ReactNode}} [extras]
  * @param {(i: number) => unknown} [data] what `extras(i)` draws from
  */
-export default function ImportReview({ reviews, ids, ready, onReview, spots, mayRepeat = false, extras, data }) {
+export default function ImportReview({ reviews, ids, ready, onReview, spots, mayRepeat = false, shared = [], extras, data }) {
     const repeatOf = mayRepeat ? [] : repeats(reviews);
-    const blocked = i => unresolved(reviews[i], repeatOf[i]);
+    const blocked = i => unresolved(reviews[i], repeatOf[i], shared[i] ?? null);
+    const statusText = (i) => {
+        if (repeatOf[i] >= 0) return `same as #${repeatOf[i] + 1}`;
+        return shared[i] != null ? `pick ${shared[i]} more than once` : STATUS[statusOf(reviews[i])];
+    };
     const problems = () => new Set(ids.filter((_, i) => blocked(i)));
     const [first, setFirst] = useState(() => ({ ready, ids: problems() }));
     // Once more when every player has been searched: that is when doubts appear.
@@ -61,7 +66,7 @@ export default function ImportReview({ reviews, ids, ready, onReview, spots, may
         <div className="ap-verify-list">
             {order.slice(0, shown).map(i => (
                 <Row key={ids[i]} row={reviews[i]} index={i} blocked={blocked(i)} spots={spots}
-                    status={repeatOf[i] >= 0 ? `same as #${repeatOf[i] + 1}` : STATUS[statusOf(reviews[i])]}
+                    status={statusText(i)}
                     data={data?.(i)} onReview={onReview} extras={extras} />
             ))}
         </div>

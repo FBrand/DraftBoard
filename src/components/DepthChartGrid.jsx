@@ -1,11 +1,21 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import {
     DndContext, DragOverlay, useDraggable, useDroppable,
-    useSensor, useSensors, MouseSensor, TouchSensor
+    useSensor, useSensors, MouseSensor, TouchSensor, pointerWithin
 } from '@dnd-kit/core';
 import { SPECIALIST_IDS, POS_TRANSLATIONS, slotName } from '../utils/rosterState';
 import { slotIdentity } from '../utils/formatName';
 import { isUndraftedSigning, roundForPick } from '../utils/draftPhase';
+
+// Only a droppable of the dragged thing's kind that is really under the pointer:
+// pointerWithin alone also takes one scrolled out of sight behind the Cut Panel.
+const underPointer = (args) => {
+    const kind = args.active.data.current?.kind;
+    const hits = pointerWithin({ ...args, droppableContainers: args.droppableContainers.filter(c => c.data.current?.kind === kind) });
+    if (!args.pointerCoordinates) return hits;
+    const seen = document.elementsFromPoint(args.pointerCoordinates.x, args.pointerCoordinates.y);
+    return hits.filter(h => seen.includes(h.data.droppableContainer.node.current));
+};
 
 const PS_SLOTS = 3;
 
@@ -447,7 +457,7 @@ export default function DepthChartGrid({
 
     return (
         <ReadOnly.Provider value={readOnly}>
-        <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
+        <DndContext sensors={sensors} collisionDetection={underPointer} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
             <div className="roster-body" style={{ zoom: zoomLevel }}>
                 <div className="roster-main">
                     <div className="roster-section-header">

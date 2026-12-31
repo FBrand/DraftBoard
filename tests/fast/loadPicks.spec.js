@@ -49,3 +49,22 @@ test('draft: Load Picks asks for nothing it does not keep', async ({ page }) => 
     await expect(review.getByLabel('Position', { exact: true })).toHaveValue('QB');
     await expect(review.getByLabel('Position on this board')).toHaveCount(0);
 });
+
+test('draft: two players on one pick number are not loaded until one is left out', async ({ page }) => {
+    await openWarm(page, 'draft');
+    await draftAlone(page);
+    await expect(headlineOf(page)).toContainText('DRAFT COMPLETE', { timeout: 30_000 });
+    await load(page, ['name,position,overall,team', 'Zeb Onenumber,QB,1,LV', 'Yan Othernumber,WR,1,NYJ'].join('\n'));
+    const review = page.locator('.modal-content.add-prospects');
+    const button = review.getByRole('button', { name: 'Import', exact: true });
+    await expect(review.locator('.ap-status')).toHaveText(['pick 1 more than once', 'pick 1 more than once']);
+    await expect(button).toBeDisabled();
+    // Renaming a line keeps its number.
+    await review.getByLabel('Player Name').first().fill('Zed Onenumber');
+    await expect(button).toBeDisabled();
+    await review.getByRole('button', { name: 'Leave this line out' }).first().click();
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(review).toHaveCount(0);
+    await expect(headlineOf(page)).toContainText('#2');
+});

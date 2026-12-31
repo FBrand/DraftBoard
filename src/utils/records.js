@@ -124,7 +124,7 @@ export const joinMembers = (seasonId, uid) =>
 
 /** An expert's working season and both lists, which change together. */
 const move = (uid, from, to) => [
-    ...(oneOf(AUTHORS, 'author', uid) ? [item(AUTHORS, authorFields, uid, { season: to })] : []),
+    ...(oneOf(AUTHORS, 'author', uid) ? [item(AUTHORS, authorFields, uid, { season: to, viewed: to })] : []),
     ...(from && from !== to ? [member(from, uid, false)] : []),
     member(to, uid, true),
 ];
@@ -136,6 +136,9 @@ export const leaveSeason = (uid, from, to, { hide }) => now([
     ...move(uid, from, to),
     ...(hide ? [item(SEASONS, seasonFields, from, { status: 'scrapped' })] : []),
 ]);
+
+/** The season an expert looks at: stored now or not at all. */
+export const saveViewed = (uid, viewed) => now([item(AUTHORS, authorFields, uid, { viewed })]);
 
 /** False wherever they are listed, so that somebody removed holds no season. */
 async function unlisted(uid) {
