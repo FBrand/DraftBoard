@@ -84,3 +84,37 @@ test('M12c bad: the same file a second time adds nothing twice', async ({ browse
     expect(Object.values(await collection('players')).filter(p => p.n === 'Zed Newcomer')).toHaveLength(1);
     expect(Object.values(await collection('boards')).filter(b => b.l === 'Mine')).toHaveLength(1);
 });
+
+/* Somebody with no sign-in on the shared build: the file stays in their browser. */
+async function visitor(browser) {
+    await put('settings/show', { s: await season() });
+    const it = await open(browser, { view: 'roster' });
+    await expect(it.page.locator('.rv-slot.filled').first()).toBeVisible({ timeout: 45_000 });
+    await it.page.waitForTimeout(3000);
+    const held = await database();
+    const before = await it.page.locator('.rv-slot-name').allInnerTexts();
+    await importBackup(it.page, MASTER);
+    return { ...it, held, before };
+}
+test('M12c happy: a viewer\x27s old roster is shown to them and the database is not touched', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const it = await visitor(browser);
+    await answerReview(it.page);
+    await it.page.evaluate(() => { window.__same = true; });
+    await it.page.getByRole('button', { name: 'Replace everything' }).click();
+    await it.page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
+    await expect(it.page.locator('.roster-ir')).toContainText('Tyquan Thornton', { timeout: 45_000 });
+    expect(await database()).toBe(it.held);
+});
+test('M12c bad: a viewer who says no keeps what was there', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const it = await visitor(browser);
+    await answerReview(it.page);
+    await it.page.locator('.modal-content', { has: it.page.getByRole('button', { name: 'Replace everything' }) })
+        .getByRole('button', { name: 'Cancel' }).click();
+    await it.page.reload();
+    await expect(it.page.locator('.rv-slot.filled').first()).toBeVisible({ timeout: 45_000 });
+    await it.page.waitForTimeout(3000);
+    expect(await it.page.locator('.rv-slot-name').allInnerTexts()).toEqual(it.before);
+    expect(await database()).toBe(it.held);
+});

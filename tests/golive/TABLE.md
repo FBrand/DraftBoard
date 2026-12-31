@@ -29,14 +29,14 @@
 | F2c | 1 | 4 | 0 | 1 | shared desktop | signing: yes |
 | F2d | 1 | 4 | 0 | 1 | shared desktop | signing: yes |
 | F3 | 4 | 33 | 16 | 14 | CSV desktop, phone (shared), shared desktop | chartdrag: yes, chartmatrix: yes, charts: partly, chartwidth: red on the app, dropaim: red on the app, viewer: yes |
-| F3a | 4 | 2 | 0 | 0 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
-| F3b | 4 | 0 | 0 | 2 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
-| F3c | 1 | 0 | 0 | 0 | shared desktop | chartdrag: yes |
-| F3d | 2 | 0 | 0 | 0 | shared desktop | chartdrag: yes |
-| F3e | 1 | 0 | 0 | 0 | shared desktop | chartdrag: yes |
-| F3f | 4 | 0 | 0 | 0 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
-| F3g | 1 | 0 | 0 | 1 | shared desktop | chartdrag: yes |
-| F3h | 4 | 0 | 0 | 4 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
+| F3a | 4 | 6 | 0 | 0 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
+| F3b | 4 | 4 | 0 | 2 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
+| F3c | 1 | 2 | 0 | 0 | shared desktop | chartdrag: yes |
+| F3d | 2 | 4 | 0 | 0 | shared desktop | chartdrag: yes |
+| F3e | 1 | 2 | 0 | 0 | shared desktop | chartdrag: yes |
+| F3f | 4 | 4 | 0 | 0 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
+| F3g | 1 | 2 | 0 | 1 | shared desktop | chartdrag: yes |
+| F3h | 4 | 4 | 0 | 4 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
 | F3i | 8 | 0 | 0 | 8 | shared desktop | chartdrag: yes |
 | F4 | 4 | 0 | 0 | 0 | CSV desktop, shared desktop | viewer: yes |
 | F4a | 2 | 2 | 0 | 0 | shared desktop | chartdrag: yes |
@@ -49,7 +49,7 @@
 | F7 | 2 | 12 | 0 | 6 | shared desktop | charttools: partly |
 | F8 | 1 | 2 | 0 | 0 | shared desktop | entry: yes |
 | F9 | 2 | 4 | 0 | 0 | shared desktop | charttools: partly, viewer: yes |
-| F9a | 2 | 0 | 0 | 0 | shared desktop | charttools: partly |
+| F9a | 2 | 4 | 0 | 0 | shared desktop | charttools: partly |
 | F9b | 1 | 2 | 0 | 0 | shared desktop | charttools: partly |
 | F9c | 2 | 2 | 0 | 0 | shared desktop | charttools: partly |
 | F10 | 2 | 2 | 0 | 0 | shared desktop | charttools: partly |
@@ -126,9 +126,9 @@
 | T1 | 3 | 2 | 0 | 0 | shared desktop | entry: yes |
 | T2 | 2 | 2 | 0 | 0 | shared desktop | entry: yes |
 | U1 | 3 | 3 | 0 | 0 | shared desktop | udfa: yes |
-| U1a | 1 | 1 | 0 | 0 | shared desktop | udfa: yes |
-| U1b | 1 | 0 | 0 | 0 | shared desktop | udfa: yes |
-| U1c | 1 | 0 | 0 | 0 | shared desktop | udfa: yes |
+| U1a | 1 | 3 | 0 | 0 | shared desktop | udfa: yes |
+| U1b | 1 | 2 | 0 | 0 | shared desktop | udfa: yes |
+| U1c | 1 | 2 | 0 | 0 | shared desktop | udfa: yes |
 | U2 | 1 | 2 | 0 | 0 | shared desktop | udfa: yes |
 | U3 | 1 | 4 | 0 | 2 | shared desktop | udfa: yes |
 | U4 | 1 | 2 | 0 | 0 | shared desktop | udfa: yes |
