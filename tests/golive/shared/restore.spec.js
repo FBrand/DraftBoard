@@ -188,7 +188,7 @@ test.describe('M12a an expert restores their own work', () => {
     };
     const line = (page, what) => list(page).getByRole('checkbox', { name: new RegExp(`Work's board 2026: 1 ${what}|board 2026: 1 ${what}`) }).first();
 
-    test('happy: a lost entry comes back, and the same file again has nothing left to do', { tag: ['@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
+    test('happy: a lost entry comes back, and the same file again has nothing left to do', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
         const { page, file, path, one, first } = await withBoard(browser);
         await remove(`${path}/${one}`);
         await reopened(page, file);
@@ -199,7 +199,7 @@ test.describe('M12a an expert restores their own work', () => {
         await reopened(page, file);
         await expect(list(page)).toContainText('The database holds everything in this file');
     });
-    test('bad: what was changed since is kept unless ticked', { tag: ['@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
+    test('bad: what was changed since is kept unless ticked', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
         const { page, file, path, one, two, second } = await withBoard(browser);
         await put(`${path}/${two}`, { ...second, r: 7 });
         await remove(`${path}/${one}`);
@@ -209,7 +209,7 @@ test.describe('M12a an expert restores their own work', () => {
         await expect(said(page)).toContainText('Restored:', { timeout: 90_000 });
         expect((await doc(`${path}/${two}`)).r).toBe(7);
     });
-    test('bad: what was made after the file is not deleted', { tag: ['@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
+    test('bad: what was made after the file is not deleted', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
         const { page, file, path, one, first } = await withBoard(browser);
         await put(`${path}/p_added_since`, { ...first });
         await remove(`${path}/${one}`);
@@ -222,7 +222,7 @@ test.describe('M12a an expert restores their own work', () => {
         ['a cut-off file', text => text.slice(0, text.length / 2)],
         ['a file of a newer version', text => JSON.stringify({ ...JSON.parse(text), version: 99 })],
     ]) {
-        test(`bad: ${what} is refused and says why, nothing written`, { tag: ['@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
+        test(`bad: ${what} is refused and says why, nothing written`, { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:backup', '@GUIDE:backup'] }, async ({ browser }) => {
             const { page, file, path, one } = await withBoard(browser);
             const broken = test.info().outputPath('broken.json');
             writeFileSync(broken, damage(readFileSync(file, 'utf8')));

@@ -436,7 +436,7 @@ const drag = page => dragTo(page, page.locator('.board-row .player-card').first(
     page.locator('.board-row').nth(1).locator('.slot-cell').first());
 
 test.describe('D10 edit the board on the draft screen', () => {
-    test('happy: a dragged card stays where it was put', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ page }) => {
+    test('happy: a dragged card stays where it was put', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:draft', '@GUIDE:draft'] }, async ({ page }) => {
         await ownBoardOnDraft(page);
         const before = await entries(page);
         await more(page, /Edit Board/);
@@ -450,7 +450,7 @@ test.describe('D10 edit the board on the draft screen', () => {
         await reload(page);
         await expect(rows.filter({ hasText: beside }).first()).toContainText(name);
     });
-    test('bad: without "Edit Board" a drag moves nobody', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:draft', '@GUIDE:draft'] }, async ({ page }) => {
+    test('bad: without "Edit Board" a drag moves nobody', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:csv', '@GUIDE:csv', '@SPECS:draft', '@GUIDE:draft'] }, async ({ page }) => {
         await ownBoardOnDraft(page);
         const before = await entries(page);
         await page.getByRole('button', { name: /Full Board/ }).click();

@@ -186,7 +186,7 @@ test.describe('visitor, Scouting', () => {
         await expect(other.getByRole('group', { name: 'Board', exact: true })).not.toContainText('Mine');
         await other.context().close();
     });
-    test('S4 happy: a ranking on one\'s copy is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
+    test('S4 happy: a ranking on one\'s copy is kept', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
         await mine(page);
         const before = await names(page);
         await dragTo(page, rows(page).nth(2), rows(page).nth(0));
@@ -197,7 +197,7 @@ test.describe('visitor, Scouting', () => {
         await onMine(page);
         expect(await names(page)).toEqual(want);
     });
-    test('S6 happy: a tag on one\'s copy is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
+    test('S6 happy: a tag on one\'s copy is kept', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ page }) => {
         await mine(page);
         const [first] = await names(page, 1);
         await open1(page, first);
@@ -221,7 +221,7 @@ test.describe('visitor, Scouting', () => {
         await open1(page, first);
         await expect(card(page)).toContainText('Seen by a visitor');
     });
-    test('S8 happy: a corrected name on one\'s copy is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ page }) => {
+    test('S8 happy: a corrected name on one\'s copy is kept', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:player-card', '@GUIDE:player-card'] }, async ({ page }) => {
         await mine(page);
         const [first] = await names(page, 1);
         await open1(page, first);
@@ -243,7 +243,7 @@ test.describe('visitor, Scouting', () => {
         await expect(rows(page).nth(1)).toContainText('Byfiles', { timeout: 30_000 });
         await expect(rows(page).first()).toContainText('Spelling');
     });
-    test('S14 happy: Undo takes a ranking back', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ page }) => {
+    test('S14 happy: Undo takes a ranking back', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer', '@SPECS:csv', '@GUIDE:csv', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ page }) => {
         await mine(page);
         const before = await names(page);
         await dragTo(page, rows(page).nth(2), rows(page).nth(0));

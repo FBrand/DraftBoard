@@ -336,7 +336,7 @@ test.describe('M7 the season looked at cannot be changed', () => {
         });
     }
     /* A board of one\x27s own, edited in 2026 and then left behind: only the season can be what holds it. */
-    test('bad: a board of one\x27s own takes no drag, tag or round once its season is left', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
+    test('bad: a board of one\x27s own takes no drag, tag or round once its season is left', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
         await setup();
         const { page, uid } = await open(browser, { view: 'scouting', email: ME });
         await expect(page.locator('.sg-row').first()).toBeVisible({ timeout: 45_000 });

@@ -134,6 +134,9 @@ test.describe('G4 sign out', () => {
     test('happy: signed out, and still after a reload', { tag: ['@SPECS:sign-in', '@GUIDE:sign-in', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
         const { page } = await open(browser, { email: ME });
         await signOut(page).click();
+        /* The app's own write may still be on its way, and then it rightly asks first. */
+        await page.locator('.modal-content', { hasText: 'Sign out with unsaved changes?' })
+            .getByRole('button', { name: 'Sign out' }).click({ timeout: 5000 }).catch(() => {});
         await expect(signInButton(page)).toBeVisible({ timeout: 60_000 });
         await page.reload();
         await loaded(page);

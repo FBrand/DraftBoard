@@ -59,7 +59,7 @@ for (const slow of [false, true]) {
         await rollInto(it.page, ME, 2031, slow);
         await arrived(it, 2031);
     });
-    test(`M8 happy: a used account chooses "Work in 2031" and is there, ${how}`, { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
+    test(`M8 happy: a used account chooses "Work in 2031" and is there, ${how}`, { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:saving', '@GUIDE:saving'] }, async ({ browser }) => {
         const first = await used(browser, OTHER);
         await rollInto(first.page, OTHER, 2031);
         const it = await used(browser);

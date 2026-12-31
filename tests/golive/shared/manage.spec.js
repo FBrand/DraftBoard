@@ -90,7 +90,7 @@ test.describe('M14 Reset Season', () => {
     }
     const snapshot = async uid => JSON.stringify([(await mine(uid)).map(b => b.id).sort(), (await sharedBoards()).map(b => b.id)]);
 
-    test('happy: with a backup first, my boards become one empty one and nobody else\x27s change', { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:backup', '@GUIDE:backup', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
+    test('happy: with a backup first, my boards become one empty one and nobody else\x27s change', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:backup', '@GUIDE:backup', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, uid } = await withWork(browser);
         const others = (await boards()).filter(b => b.o !== uid).map(b => b.id).sort();
         await openReset(page);
@@ -105,7 +105,7 @@ test.describe('M14 Reset Season', () => {
         expect(await entries((await mine(uid))[0].id)).toBe(0);
         expect((await boards()).filter(b => b.o !== uid).map(b => b.id).sort()).toEqual(others);
     });
-    test('bad: cancel changes nothing', { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
+    test('bad: cancel changes nothing', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, uid } = await withWork(browser);
         const before = await snapshot(uid);
         await openReset(page);
@@ -115,7 +115,7 @@ test.describe('M14 Reset Season', () => {
         await page.waitForTimeout(3000);
         expect(await snapshot(uid)).toBe(before);
     });
-    test('bad: with nothing ticked there is nothing to press', { tag: ['@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
+    test('bad: with nothing ticked there is nothing to press', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await withWork(browser);
         await openReset(page);
         for (const c of await reset(page).locator('.reset-line:not(.reset-none) input').all()) {
@@ -124,7 +124,7 @@ test.describe('M14 Reset Season', () => {
         }
         await expect(go(page)).toBeDisabled();
     });
-    test('bad: offline nothing is reset, then or later', { tag: ['@SPECS:saving', '@GUIDE:saving', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
+    test('bad: offline nothing is reset, then or later', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:saving', '@GUIDE:saving', '@SPECS:seasons', '@GUIDE:seasons', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page, uid } = await withWork(browser);
         const before = await snapshot(uid);
         await openReset(page);

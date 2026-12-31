@@ -34,14 +34,14 @@ async function adding(browser) {
 const upload = (page, text) => modal(page).locator('input[type=file]').setInputFiles({ name: 'p.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
 const TWO = 'name,position,school\nAnsel Quimby,QB,Nowhere State\nBerta Zumthor,WR,Elsewhere\n';
 
-test('S13 happy: a file is reviewed and the last button added with a finger', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
+test('S13 happy: a file is reviewed and the last button added with a finger', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:phone', '@GUIDE:phone', '@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
     const it = await adding(browser);
     await upload(it.page, TWO);
     await expect(items(it.page)).toHaveCount(2);
     await modal(it.page).getByRole('button', { name: /^Add \d+ to board/ }).tap();
     await expect.poll(count, { timeout: 30_000 }).toBe(it.size + 2);
 });
-test('R4 bad: a line left out by finger is not added', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+test('R4 bad: a line left out by finger is not added', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:phone', '@GUIDE:phone', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
     const it = await adding(browser);
     await upload(it.page, TWO);
     await items(it.page).first().locator('button', { hasText: '×' }).first().tap();
@@ -49,7 +49,7 @@ test('R4 bad: a line left out by finger is not added', { tag: ['@SPECS:phone', '
     await modal(it.page).getByRole('button', { name: /^Add \d+ to board/ }).tap();
     await expect.poll(count, { timeout: 30_000 }).toBe(it.size + 1);
 });
-test('T2 bad: the review of nothing typed says why and adds nobody', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+test('T2 bad: the review of nothing typed says why and adds nobody', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:phone', '@GUIDE:phone', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
     const it = await adding(browser);
     await modal(it.page).getByRole('button', { name: /^Review/ }).tap();
     await expect(modal(it.page)).toContainText('Add at least one player');

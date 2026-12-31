@@ -177,7 +177,8 @@ test.describe('M12a import own work', () => {
         await importing(page, file);
         await replace(page).click();
         await loaded(page);
-        await expect.poll(() => taken(page), { timeout: 30_000 }).toEqual(then);
+        /* The import reloads the page, which a read may run into: asked again. */
+        await expect.poll(() => taken(page).catch(() => null), { timeout: 30_000 }).toEqual(then);
         await reload(page);
         await expect(headline(page)).toContainText('#2');
     });
@@ -224,7 +225,8 @@ test.describe('M12b a stranger\x27s file', () => {
         expect(await taken(page)).toEqual(mine);
         await replace(page).click();
         await loaded(page);
-        await expect.poll(() => taken(page), { timeout: 30_000 }).toEqual(theirs.picks);
+        /* The import reloads the page, which a read may run into: asked again. */
+        await expect.poll(() => taken(page).catch(() => null), { timeout: 30_000 }).toEqual(theirs.picks);
     });
     test('bad: cancelled, my own work is all still there', { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:backup', '@GUIDE:backup'] }, async ({ page, browser }) => {
         const theirs = await theirFile(browser);

@@ -240,7 +240,7 @@ test.describe('viewer, Scouting', () => {
         const other = await published(browser);
         await expect(other.page.getByRole('group', { name: 'Board', exact: true })).not.toContainText('Mine');
     });
-    test('S4 happy: a viewer ranks their copy; it is theirs alone', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
+    test('S4 happy: a viewer ranks their copy; it is theirs alone', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await mine(browser);
         const before = await names(it.page);
         await dragTo(it.page, rows(it.page).nth(2), rows(it.page).nth(0));
@@ -253,7 +253,7 @@ test.describe('viewer, Scouting', () => {
         const other = await published(browser);
         expect(await names(other.page)).toEqual(before);
     });
-    test('S6 happy: a viewer\'s tag on their copy is kept', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
+    test('S6 happy: a viewer\'s tag on their copy is kept', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await mine(browser);
         const [first] = await names(it.page, 1);
         await open1(it.page, first);
@@ -265,7 +265,7 @@ test.describe('viewer, Scouting', () => {
         await expect(active(it.page)).toHaveText(label);
         expect(await database()).toBe(it.held);
     });
-    test('S7 happy: a viewer\'s remark on their copy is kept and stays in their browser', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
+    test('S7 happy: a viewer\'s remark on their copy is kept and stays in their browser', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await mine(browser);
         const [first] = await names(it.page, 1);
         await open1(it.page, first);
@@ -281,7 +281,7 @@ test.describe('viewer, Scouting', () => {
         expect(JSON.stringify(await collectionGroup('remarks'))).not.toContain('Seen by a viewer');
     });
     /* SPEC §6 and the inventory's S8 to S11: a viewer's correction stays local and hides no later shared data. */
-    test('S8 happy: a viewer\'s correction of a name is theirs alone', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
+    test('S8 happy: a viewer\'s correction of a name is theirs alone', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const it = await mine(browser);
         const [first] = await names(it.page, 1);
         await open1(it.page, first);
@@ -308,7 +308,7 @@ test.describe('viewer, Scouting', () => {
         await expect(rows(it.page).nth(1)).toContainText('Byexpert', { timeout: 30_000 });
         await expect(rows(it.page).first()).toContainText('Spelling');
     });
-    test('S14 happy: a viewer\'s Undo takes their ranking back', { tag: ['@SPECS:viewer', '@GUIDE:viewer', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
+    test('S14 happy: a viewer\'s Undo takes their ranking back', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:viewer', '@GUIDE:viewer', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const it = await mine(browser);
         const before = await names(it.page);
         await dragTo(it.page, rows(it.page).nth(2), rows(it.page).nth(0));

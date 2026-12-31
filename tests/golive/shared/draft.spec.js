@@ -641,7 +641,12 @@ test.describe('D8d release their lead', () => {
 
 const privateDoc = async uid => collection(`authors/${uid}/drafts`);
 const signOut = async page => {
-    await reloads(page, null, () => page.getByRole('button', { name: 'Sign out' }).click());
+    await reloads(page, null, async () => {
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        /* The app's own write may still be on its way, and then it rightly asks first. */
+        await page.locator('.modal-content', { hasText: 'Sign out with unsaved changes?' })
+            .getByRole('button', { name: 'Sign out' }).click({ timeout: 5000 }).catch(() => {});
+    });
 };
 
 test.describe('D9a run a private draft', () => {
@@ -891,6 +896,7 @@ test.describe('D12 reset the draft', () => {
     test('bad: cancel keeps every pick', { tag: ['@SPECS:draft', '@GUIDE:draft', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
         const { page } = await lead(browser);
         await picks(page, 2);
+        await expect.poll(async () => (await clock()).currentPick, { timeout: 30_000 }).toBe(3);
         const before = await taken();
         await more(page, 'Reset Draft');
         await page.locator('.reset-dialog').getByRole('button', { name: 'Cancel' }).click();

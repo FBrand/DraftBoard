@@ -163,20 +163,20 @@ test.describe('Scouting by finger, tablet', () => {
         await expect(rows(it.page).first()).toBeVisible({ timeout: 45_000 });
         return it;
     }
-    test('S4 happy: a finger moves the third player to the top of the ranking', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
+    test('S4 happy: a finger moves the third player to the top of the ranking', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:phone', '@GUIDE:phone', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
         const { page } = await mine(browser);
         const before = await names(page);
         await fingerDrag(page, rows(page).nth(2), rows(page).nth(0));
         await expect.poll(() => names(page), { timeout: 30_000 }).toEqual([before[2], before[0], before[1], before[3]]);
     });
-    test('S4 bad: a quick swipe scrolls the ranking and moves nobody', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
+    test('S4 bad: a quick swipe scrolls the ranking and moves nobody', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:phone', '@GUIDE:phone', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
         const { page } = await mine(browser);
         const before = await names(page);
         await fingerDrag(page, rows(page).nth(2), rows(page).nth(0), { hold: 30 });
         await page.waitForTimeout(3000);
         expect(await names(page)).toEqual(before);
     });
-    test('S6 happy: a tap opens the card and a tap sets a tag', { tag: ['@SPECS:phone', '@GUIDE:phone', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
+    test('S6 happy: a tap opens the card and a tap sets a tag', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:phone', '@GUIDE:phone', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-drag', '@GUIDE:chart-drag'] }, async ({ browser }) => {
         const { page } = await mine(browser);
         await rows(page).first().locator('.scouting-rank-card').tap();
         const tag = page.locator('.scouting-tag-btn:visible').nth(1);

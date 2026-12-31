@@ -46,7 +46,7 @@ const confirm = async (page) => {
 const TWO = 'name,position,school\nAnsel Quimby,QB,Nowhere State\nBerta Zumthor,WR,Elsewhere\n';
 
 test.describe('S13 CSV into Add Players', () => {
-    test('S13 happy: the file is reviewed first and then added once', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
+    test('S13 happy: the file is reviewed first and then added once', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
         const it = await adding(browser);
         await upload(it.page, TWO);
         await expect(items(it.page)).toHaveCount(2);
@@ -56,7 +56,7 @@ test.describe('S13 CSV into Add Players', () => {
     });
     for (const [what, text] of [['an empty file', ''], ['only headings', 'name,position,school\n'],
         ['a file that is not a list', '{"a":1}'], ['a web page', '<html><body>nothing</body></html>']]) {
-        test(`S13 bad: ${what} adds nobody and says so`, { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
+        test(`S13 bad: ${what} adds nobody and says so`, { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
             const it = await adding(browser);
             await upload(it.page, text);
             await expect(modal(it.page)).toContainText(/No players found/);
@@ -64,7 +64,7 @@ test.describe('S13 CSV into Add Players', () => {
             expect(await count()).toBe(it.size);
         });
     }
-    test('S13 bad: the same file a second time makes nobody twice', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
+    test('S13 bad: the same file a second time makes nobody twice', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
         const it = await adding(browser);
         await upload(it.page, TWO);
         await confirm(it.page);
@@ -80,7 +80,7 @@ test.describe('S13 CSV into Add Players', () => {
 });
 
 test.describe('T1 templates', () => {
-    test('T1 happy: the Add Players template, filled in, imports', { tag: ['@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
+    test('T1 happy: the Add Players template, filled in, imports', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players', '@SPECS:files', '@GUIDE:files'] }, async ({ browser }) => {
         const it = await adding(browser);
         const head = await downloaded(it.page, () => modal(it.page).getByRole('button', { name: 'CSV template' }).click());
         const columns = head.trim().split(',');
@@ -113,13 +113,13 @@ test.describe('T1 templates', () => {
 
 test.describe('T2 suggestions and Enter', () => {
     const position = page => modal(page).getByPlaceholder('e.g. EDGE').first();
-    test('T2 happy: positions players already play are suggested', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('T2 happy: positions players already play are suggested', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await adding(browser);
         await position(it.page).click();
         const list = await position(it.page).getAttribute('list');
         await expect(it.page.locator(`[id="${list}"] option[value="QB"]`)).toHaveCount(1);
     });
-    test('T2 happy: Enter goes to the next line, and on an empty one to the review', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('T2 happy: Enter goes to the next line, and on an empty one to the review', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await adding(browser);
         await names(it.page).first().fill('Ansel Quimby');
         await names(it.page).first().press('Enter');
@@ -127,7 +127,7 @@ test.describe('T2 suggestions and Enter', () => {
         await names(it.page).nth(1).press('Enter');
         await expect(items(it.page)).toHaveCount(1);
     });
-    test('T2 bad: a position nobody plays is taken as typed', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('T2 bad: a position nobody plays is taken as typed', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await adding(browser);
         await names(it.page).first().fill('Ansel Quimby');
         await position(it.page).fill('GUNNER');
@@ -135,7 +135,7 @@ test.describe('T2 suggestions and Enter', () => {
         await confirm(it.page);
         await expect.poll(async () => (await called('Ansel Quimby')).map(p => JSON.stringify(p)).join(), { timeout: 30_000 }).toContain('GUNNER');
     });
-    test('T2 bad: Enter on the first, empty line adds nobody and says why', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('T2 bad: Enter on the first, empty line adds nobody and says why', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await adding(browser);
         await names(it.page).first().press('Enter');
         await expect(modal(it.page)).toContainText('Add at least one player');

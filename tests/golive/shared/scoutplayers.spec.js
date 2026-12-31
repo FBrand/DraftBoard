@@ -44,7 +44,7 @@ async function again(page) {
 }
 
 test.describe('S2 search and filter', () => {
-    test('happy: the search narrows the ranking to the name, and clearing brings all back', { tag: ['@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
+    test('happy: the search narrows the ranking to the name, and clearing brings all back', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const { page } = await own(browser);
         const all = await rows(page).count();
         const [first] = await names(page, 1);
@@ -53,12 +53,12 @@ test.describe('S2 search and filter', () => {
         await search(page).fill('');
         await expect(rows(page)).toHaveCount(all);
     });
-    test('bad: a search nobody matches says so', { tag: ['@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
+    test('bad: a search nobody matches says so', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const { page } = await own(browser);
         await search(page).fill('zzzzqq');
         await expect(page.locator('.left-panel')).toContainText('No players matching');
     });
-    test('bad: dragging while searching keeps everybody the search hides where they were', { tag: ['@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
+    test('bad: dragging while searching keeps everybody the search hides where they were', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:ranking', '@GUIDE:ranking'] }, async ({ browser }) => {
         const { page } = await own(browser);
         const before = await names(page, 40);
         await search(page).fill('QB');
@@ -84,7 +84,7 @@ test.describe('S12 add a player', () => {
     }
     const add = page => modal(page).getByRole('button', { name: /^Add \d+ to board/ });
 
-    test('happy: a new player is added once and is still there after a reload', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('happy: a new player is added once and is still there after a reload', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const { page } = await own(browser);
         await enter(page, 'Ansel Quimby');
         await add(page).click();
@@ -94,7 +94,7 @@ test.describe('S12 add a player', () => {
         await search(page).fill('Quimby');
         await expect(rows(page)).toHaveCount(1);
     });
-    test('bad: Cancel after the review writes nothing', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('bad: Cancel after the review writes nothing', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const { page } = await own(browser);
         const size = Object.keys(await collection('players')).length;
         await enter(page, 'Ansel Quimby');
@@ -102,14 +102,14 @@ test.describe('S12 add a player', () => {
         await page.waitForTimeout(4000);
         expect(Object.keys(await collection('players')).length).toBe(size);
     });
-    test('bad: two clicks on Add make one player', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('bad: two clicks on Add make one player', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const { page } = await own(browser);
         await enter(page, 'Ansel Quimby');
         await add(page).dblclick();
         await page.waitForTimeout(6000);
         expect((await called('Ansel Quimby')).length).toBe(1);
     });
-    test('bad: a name with blanks and markup around it is stored trimmed and shown as written', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('bad: a name with blanks and markup around it is stored trimmed and shown as written', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const { page } = await own(browser);
         await enter(page, '   Ansel <b>Quimby</b>   ');
         await add(page).click();
@@ -142,7 +142,7 @@ test.describe('S10 fold a duplicate', () => {
         }
     });
     for (const drafted of [false]) {
-        test(`happy: after confirming, two undrafted records become one`, { tag: ['@SPECS:merge', '@GUIDE:merge'] }, async ({ browser }) => {
+        test(`happy: after confirming, two undrafted records become one`, { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:merge', '@GUIDE:merge'] }, async ({ browser }) => {
             await undrafted();
             const it = await own(browser);
             const said = [];
@@ -160,7 +160,7 @@ test.describe('S10 fold a duplicate', () => {
             await expect(rows(it.page)).toHaveCount(1);
         });
     }
-    test('bad: Cancel keeps both', { tag: ['@SPECS:merge', '@GUIDE:merge'] }, async ({ browser }) => {
+    test('bad: Cancel keeps both', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:merge', '@GUIDE:merge'] }, async ({ browser }) => {
         /* Two drafted records are refused by the database anyway, so Cancel is tried on two that are not. */
         await undrafted();
         const it = await own(browser);
@@ -173,7 +173,7 @@ test.describe('S10 fold a duplicate', () => {
         await it.page.waitForTimeout(4000);
         expect(JSON.stringify(await collection('players'))).toBe(was);
     });
-    test('bad: the player is not offered as a duplicate of themselves', { tag: ['@SPECS:merge', '@GUIDE:merge'] }, async ({ browser }) => {
+    test('bad: the player is not offered as a duplicate of themselves', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:merge', '@GUIDE:merge'] }, async ({ browser }) => {
         const it = await own(browser);
         const { keep } = await merging(it);
         await card(it.page).getByLabel('Fold a duplicate into this player').fill(keep);
@@ -182,7 +182,7 @@ test.describe('S10 fold a duplicate', () => {
     });
 });
 
-test('S14 bad: Undo after a look at another board takes nothing back there, and mine is still right', { tag: ['@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
+test('S14 bad: Undo after a look at another board takes nothing back there, and mine is still right', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:undo', '@GUIDE:undo'] }, async ({ browser }) => {
     const it = await own(browser);
     const before = await names(it.page);
     const theirs = JSON.stringify(await collection('boards/b_consensus_s_2026/entries'));

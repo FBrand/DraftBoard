@@ -25,16 +25,25 @@ async function board(browser) {
 
 /** Takes `source` by its middle and visits the middle of every target; says where the light was elsewhere. */
 async function sweep(page, source, targets, lit) {
+    /* A card held in the outer fifth of a list that scrolls makes it move under the pointer: not aimed there. */
+    const [top, bottom] = await source.evaluate((el) => {
+        let box = el.parentElement;
+        while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+        if (!box) return [0, innerHeight - 40];
+        const r = box.getBoundingClientRect();
+        return [r.top + r.height * 0.2, Math.min(r.bottom - r.height * 0.2, innerHeight - 40)];
+    });
     const boxes = await page.locator(targets).evaluateAll(els => els.map((el) => {
         const r = el.getBoundingClientRect();
         return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, text: el.innerText.replace(/\s+/g, ' ').slice(0, 30) };
-    }).filter(b => b.w > 0 && b.y < innerHeight - 40 && b.y > 0 && b.x < innerWidth));
+    }).filter(b => b.w > 0 && b.x < innerWidth));
+    const reached = boxes.filter(b => b.y > top && b.y < bottom);
     const s = await source.boundingBox();
     await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
     await page.mouse.down();
     await page.mouse.move(s.x + s.width / 2 + 12, s.y + s.height / 2 + 12, { steps: 4 });
     const missed = [];
-    for (const b of boxes) {
+    for (const b of reached) {
         await page.mouse.move(b.x, b.y, { steps: 3 });
         await page.waitForTimeout(50);
         const on = await page.locator(lit).evaluateAll((els, p) => els.map((el) => {
@@ -46,7 +55,7 @@ async function sweep(page, source, targets, lit) {
     }
     await page.keyboard.press('Escape');
     await page.mouse.up();
-    return { visited: boxes.length, missed };
+    return { visited: reached.length, missed };
 }
 
 /* The board is dragged on the draft screen, by its owner, on a draft of their own. */
@@ -68,13 +77,13 @@ test('D10 bad: on the draft board, every cell and card pointed at is the one tha
     expect(found.missed.slice(0, 15), `${found.missed.length} of ${found.visited}`).toEqual([]);
 });
 
-test('S4 bad: in the ranking list, every row pointed at is the one that lights up', { tag: ['@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
+test('S4 bad: in the ranking list, every row pointed at is the one that lights up', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:ranking', '@GUIDE:ranking', '@SPECS:chart-rows', '@GUIDE:chart-rows', '@SPECS:draft', '@GUIDE:draft'] }, async ({ browser }) => {
     test.setTimeout(10 * 60_000);
     const { page } = await board(browser);
     const rows = page.locator('.scouting-rank-list .scouting-rank-row');
     await expect(rows.first()).toBeVisible({ timeout: 45_000 });
     const found = await sweep(page, rows.first(), '.scouting-rank-list .scouting-rank-row', '.scouting-rank-row.drag-over');
     console.log(`list: ${found.missed.length} of ${found.visited} targets missed`);
-    expect(found.visited).toBeGreaterThan(20);
+    expect(found.visited).toBeGreaterThan(10);
     expect(found.missed.slice(0, 15), `${found.missed.length} of ${found.visited}`).toEqual([]);
 });

@@ -49,19 +49,19 @@ const candidate = page => who(page).getByRole('option', { name: /Fernando Mendoz
 const fresh = page => who(page).getByRole('option', { name: 'New player' });
 
 test.describe('R1 pick a match', () => {
-    test('R1 happy: the chosen player is taken, nobody new is made', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R1 happy: the chosen player is taken, nobody new is made', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEAR);
         await candidate(it.page).click();
         await done(it.page);
         expect(await count()).toBe(it.size);
         expect(await called('Fernando Mendozza')).toEqual([]);
     });
-    test('R1 bad: while it is undecided nothing can be added', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R1 bad: while it is undecided nothing can be added', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEAR);
         await expect(add(it.page)).toBeDisabled();
         expect(await count()).toBe(it.size);
     });
-    test('R1 bad: decided and then cancelled, nothing is written', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R1 bad: decided and then cancelled, nothing is written', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEAR);
         await candidate(it.page).click();
         await modal(it.page).locator('.close-button').click();
@@ -71,14 +71,14 @@ test.describe('R1 pick a match', () => {
 });
 
 test.describe('R2 new player', () => {
-    test('R2 happy: "New player" makes a record of its own beside the one it resembles', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R2 happy: "New player" makes a record of its own beside the one it resembles', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEAR);
         await fresh(it.page).click();
         await done(it.page);
         await expect.poll(async () => (await called('Fernando Mendozza')).length).toBe(1);
         expect(await called('Fernando Mendoza')).toHaveLength(1);
     });
-    test('R2 bad: a namesake from another school, taken as new, leaves the first one as he was', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R2 bad: a namesake from another school, taken as new, leaves the first one as he was', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const [[id, was]] = await called('Fernando Mendoza');
         const it = await review(browser, ['Fernando Mendoza', 'QB', 'Nowhere State']);
         await fresh(it.page).click();
@@ -87,7 +87,7 @@ test.describe('R2 new player', () => {
         expect(both).toHaveLength(2);
         expect(both.find(([i]) => i === id)[1]).toEqual(was);
     });
-    test('R2 bad: back to typing and forward again, nothing is written and the line is as typed', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R2 bad: back to typing and forward again, nothing is written and the line is as typed', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEAR);
         await fresh(it.page).click();
         await back(it.page).click();
@@ -100,14 +100,14 @@ test.describe('R2 new player', () => {
 
 test.describe('R3 a match\'s card', () => {
     const show = page => who(page).getByRole('button', { name: 'Card', exact: true }).first().click();
-    test('R3 happy: it opens over the review and names the player', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R3 happy: it opens over the review and names the player', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEAR);
         await show(it.page);
         /* A second window over the review's, about him. */
         await expect(it.page.getByText(/s Evaluation/)).toBeVisible();
         await expect(it.page.locator('body')).toContainText('Position Rank');
     });
-    test('R3 bad: closed with Escape, the review and what was chosen stay', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R3 bad: closed with Escape, the review and what was chosen stay', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEAR);
         await candidate(it.page).click();
         await show(it.page);
@@ -117,7 +117,7 @@ test.describe('R3 a match\'s card', () => {
         await expect(items(it.page)).toHaveCount(1);
         await expect(candidate(it.page)).toHaveAttribute('aria-selected', 'true');
     });
-    test('R3 bad: looking at the card decides nothing', { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R3 bad: looking at the card decides nothing', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:player-card', '@GUIDE:player-card', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEAR);
         await show(it.page);
         await it.page.keyboard.press('Escape');
@@ -127,20 +127,20 @@ test.describe('R3 a match\'s card', () => {
 
 test.describe('R4 leave a line out', () => {
     const out = (page, n) => items(page).nth(n).getByTitle('Remove this player').click();
-    test('R4 happy: the line left out is not added, the other is', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R4 happy: the line left out is not added, the other is', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEW, ['Berta Zumthor', 'WR', 'Elsewhere']);
         await out(it.page, 1);
         await done(it.page);
         await expect.poll(async () => (await called('Ansel Quimby')).length).toBe(1);
         expect(await called('Berta Zumthor')).toEqual([]);
     });
-    test('R4 bad: with every line left out nothing can be added', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R4 bad: with every line left out nothing can be added', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEW);
         await out(it.page, 0);
         await expect(add(it.page).or(modal(it.page).getByRole('button', { name: /^Add 0/ }))).toBeDisabled();
         expect(await count()).toBe(it.size);
     });
-    test('R4 bad: back and forth, a line left out stays out', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R4 bad: back and forth, a line left out stays out', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEW, ['Berta Zumthor', 'WR', 'Elsewhere']);
         await out(it.page, 1);
         await back(it.page).click();
@@ -150,18 +150,18 @@ test.describe('R4 leave a line out', () => {
 });
 
 test.describe('R5 back and confirm', () => {
-    test('R5 happy: what was changed in the review is what is added', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R5 happy: what was changed in the review is what is added', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEW);
         await items(it.page).first().getByLabel('School', { exact: true }).fill('Changed State');
         await done(it.page);
         await expect.poll(async () => (await called('Ansel Quimby')).map(([, p]) => JSON.stringify(p)).join()).toContain('Changed State');
     });
-    test('R5 bad: one line undecided holds back the whole list', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R5 bad: one line undecided holds back the whole list', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEW, NEAR);
         await expect(add(it.page)).toBeDisabled();
         expect(await count()).toBe(it.size);
     });
-    test('R5 bad: two clicks on Add add the list once', { tag: ['@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    test('R5 bad: two clicks on Add add the list once', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
         const it = await review(browser, NEW);
         await add(it.page).dblclick();
         await it.page.waitForTimeout(6000);

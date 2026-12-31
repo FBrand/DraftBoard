@@ -77,14 +77,14 @@ async function lookBack(page) {
 }
 
 /* SPEC §5: the closing roster is what the next free agency starts from; the new roster has the rows, no players. */
-test('M9 happy: in the new season free agency starts from my own closing roster', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
+test('M9 happy: in the new season free agency starts from my own closing roster', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const { page } = await history(browser);
     await rollOver(page);
     await tab(page, 'fa')();
     await expect(chart(page)).toContainText('Gunner', { timeout: 45_000 });
 });
-test('M9 happy: the new season\x27s draft starts at the first pick, with nothing taken', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
+test('M9 happy: the new season\x27s draft starts at the first pick, with nothing taken', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const { page } = await history(browser);
     await rollOver(page);
@@ -92,7 +92,7 @@ test('M9 happy: the new season\x27s draft starts at the first pick, with nothing
     await expect(headline(page)).toContainText('#1', { timeout: 30_000 });
     await expect(page.locator('.right-panel')).not.toContainText('Kept from 26');
 });
-test('M9 happy: a new board of my own waits, and the old one is still to be had', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
+test('M9 happy: a new board of my own waits, and the old one is still to be had', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const { page, uid } = await history(browser);
     await rollOver(page);
@@ -101,7 +101,7 @@ test('M9 happy: a new board of my own waits, and the old one is still to be had'
     expect(mine.filter(b => b.s === s31)).toHaveLength(1);
     expect(mine.filter(b => b.l === 'Kept from 26')).toHaveLength(1);
 });
-test('M9 bad: looked back at, the old season has my board, my roster and my private pick', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
+test('M9 bad: looked back at, the old season has my board, my roster and my private pick', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
     test.setTimeout(300_000);
     const { page, picked } = await history(browser);
     await rollOver(page);
@@ -115,7 +115,7 @@ test('M9 bad: looked back at, the old season has my board, my roster and my priv
     await tab(page, 'draft')();
     await expect.soft(headline(page)).toContainText('#2', { timeout: 30_000 });
 });
-test('M9 bad: the team I chose is still mine after the change of season', { tag: ['@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
+test('M9 bad: the team I chose is still mine after the change of season', { tag: ['@SPECS:boards', '@GUIDE:boards', '@SPECS:seasons', '@GUIDE:seasons'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const { page } = await history(browser);
     await rollOver(page);
