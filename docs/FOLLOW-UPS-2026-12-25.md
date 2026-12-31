@@ -83,7 +83,7 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | A45 | (fixed, live on `/firebase2/` 29 Dec) Roster and Free Agency could be edited in an old season | Both are read-only there now. Found by you. |
 | A46 | (fixed 30 Dec) "Make official" was offered to a maintainer in a season the show has left | Not offered there now. |
 | A47 | (fixed, live on `/firebase2/` 29 Dec) "Reset Draft" or "Load Picks" could be silently undone by a change arriving at the same moment | Found by the Reviewer. |
-| A48 | Waits for you: should an untouched roster follow the official one, or be a stored copy? | It follows until the first change now, and is called "Your own roster". |
+| A48 | Answered 31 Dec: an untouched roster is to be a stored copy (`PLAN-STORED-COPY-2026-12-31.md`); not built | Open: Free Agency and viewers the same? SPEC wording needs your permission. |
 | A49 | (done, live 29 Dec) "Start yours again from here" is "Continue official Draft as private"; "Release lead" is "Stop running official Draft" | |
 | A51 | (built, live 29 Dec) The new help: a tab per phase, "Help" at the bottom of each More menu (`PLAN-HELP-2026-12-29.md`) | `CLAUDE.md` still says GitHub renders the guide; the blocks show as text there. Yours to edit. |
 | A50 | `SPEC.md` lines 343-345 say an untouched roster is shown "read-only"; it is editable | New wording needs your permission, with X3, X4 and X9. |

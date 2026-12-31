@@ -34,7 +34,7 @@ the pick-loading specs, smoke, phone, push; no merge without the user's word.
 
 ## Added 31 Dec: duplicates already stored (signed)
 
-Signed on condition that the user confirms the "?" means this item.
+Signed; the user confirmed on 31 Dec that "?" means this item.
 
 The user's word on the open list: "? Needs fixing". **Read as this item; to be confirmed.**
 
