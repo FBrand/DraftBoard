@@ -97,3 +97,10 @@ Point 7's exception stays for what is then still whole: records newly made (`wri
 changes left whole in the queue by the version before.
 
 The viewers' "Not solved" (point 4) stands. Built only after B, F and the same-pick check are signed.
+
+## The player pool after a failed read (Reviewer's point, 31 Dec)
+
+Where only the boards or entries failed at the start, the recovery reads the pool again
+(`refreshPool`). **This case was never seen to fail in a test:** aborting one request takes the whole
+Firestore connection down. The case in `startGaps.spec.js` passes with and without the change and is
+a guard only. Accepted by the Reviewer as that.
