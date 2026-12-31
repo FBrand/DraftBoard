@@ -207,6 +207,8 @@ export const putSettings = docs => repository.commit(SETTINGS, Object.entries(do
     .filter(([id]) => id === 'app' || id === 'show')
     .map(([id, doc]) => ({
         id,
+        // A file holds some of the settings: the others stay.
+        merge: true,
         doc: id === 'show' ? only(doc, SHOW_KEYS)
             : Object.fromEntries(Object.entries(doc).filter(([k]) => isSettingKey(k))),
     })));
