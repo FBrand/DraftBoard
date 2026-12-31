@@ -181,6 +181,87 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             expect(await it.places()).toEqual(at);
         });
 
+        /* Each destination by itself: in a season only looked at, and with a change arriving from elsewhere. */
+        async function lookBack(it) {
+            await openSeasons(it.page);
+            await it.page.locator('#season-year').fill('2031');
+            await reloads(it.page, ME, () => it.page.getByRole('button', { name: /Roll over/i }).click());
+            await it.page.waitForTimeout(3000);
+            await openSeasons(it.page);
+            await reloads(it.page, ME, () => it.page.locator('.season-row', { hasText: '2026' }).locator('.season-open').click());
+            await tab(it.page, title).click();
+            await it.page.waitForTimeout(3000);
+        }
+        /** A second tab of the same person cuts the man at the head of the other row. */
+        async function elsewhere(it) {
+            const second = await it.page.context().newPage();
+            await second.setViewportSize({ width: 2400, height: 2600 });
+            await second.goto(`/?view=${view}`);
+            await loaded(second, ME);
+            await expect(grid(second).locator('.rv-slot.filled').first()).toBeVisible({ timeout: 45_000 });
+            const other = it.to.s[0].i;
+            await aimTo(second, card(second, it.to.n, 0, it.to.c), cuts(second));
+            await expect.poll(async () => (await it.places())[other]?.[0].startsWith(`${it.to.id}:`), { timeout: 30_000 }).toBe(false);
+            const gone = (await it.places())[other];
+            await it.page.waitForTimeout(3000);
+            return { other, gone };
+        }
+        for (const [row, what, target, pattern] of MOVES) {
+            test(`${row} bad: ${what} in a season only looked at, nothing moves`, async ({ browser }) => {
+                const it = await chart(browser);
+                await lookBack(it);
+                await expect(source(it)).toBeVisible({ timeout: 30_000 });
+                const at = await it.places();
+                if (await target(it).count()) await aimTo(it.page, source(it), target(it));
+                await it.page.waitForTimeout(3000);
+                expect(await it.places()).toEqual(at);
+            });
+            test(`${row} bad: ${what} after a change from elsewhere, both are kept`, async ({ browser }) => {
+                const it = await chart(browser);
+                const all = await it.everybody();
+                /* The other row is the destination of a move to it: that one takes the row the other tab emptied. */
+                const { other, gone } = await elsewhere(it);
+                await aimTo(it.page, source(it), target(it));
+                await stands(it, pattern(it));
+                await it.page.waitForTimeout(3000);
+                expect((await it.places())[other]).toEqual(gone);
+                expect(await it.everybody()).toEqual(all);
+            });
+        }
+        for (const [row, what, zone] of [...(ps ? [['F3g', 'back out of Injury Reserve', ir]] : []), ['F3h', 'back out of the Cut Panel', cuts]]) {
+            /** The man of the first spot put into the zone; returns his name. */
+            async function putAway(it) {
+                await aimTo(it.page, source(it), zone(it.page));
+                await expect.poll(async () => (await it.places())[it.who]?.[0].startsWith(`${it.from.id}:`), { timeout: 30_000 }).toBe(false);
+                await it.page.waitForTimeout(3000);
+                return (await collection('players'))[it.who].n;
+            }
+            const back = (it, name) => aimTo(it.page, zone(it.page).locator('.rv-slot.filled', { hasText: name }).first(), card(it.page, it.from.n, 0, it.from.c));
+            test(`${row} bad: ${what} in a season only looked at, nothing moves`, async ({ browser }) => {
+                const it = await chart(browser);
+                const name = await putAway(it);
+                await lookBack(it);
+                await expect(zone(it.page).locator('.rv-slot.filled', { hasText: name }).first()).toBeVisible({ timeout: 30_000 });
+                const at = await it.places();
+                await back(it, name);
+                await it.page.waitForTimeout(3000);
+                expect(await it.places()).toEqual(at);
+            });
+            test(`${row} bad: ${what} after a change from elsewhere, both are kept`, async ({ browser }) => {
+                const it = await chart(browser);
+                const all = await it.everybody();
+                const name = await putAway(it);
+                const { other, gone } = await elsewhere(it);
+                /* Back into the reserve: the emptied first spot is the drop fault of dropaim.spec.js, red on its own. */
+                await aimTo(it.page, zone(it.page).locator('.rv-slot.filled', { hasText: name }).first(), empty(it.page, it.from.n, reserveColumn));
+                await stands(it, new RegExp(`^${it.from.id}:\\d+$`));
+                await it.page.waitForTimeout(3000);
+                /* The cut list closes up as my man leaves it: the list he is on, not the number. */
+                expect((await it.places())[other]?.map(p => p.split(':')[0])).toEqual(gone.map(p => p.split(':')[0]));
+                expect(await it.everybody()).toEqual(all);
+            });
+        }
+
         const labels = page => grid(page).locator('.rv-pos-label').allInnerTexts();
         const order = async it => (await it.rows()).map(r => r.l);
         test('F4c happy: a row dragged down stays there after a reload, its players with it', async ({ browser }) => {

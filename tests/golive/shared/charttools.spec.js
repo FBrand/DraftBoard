@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { collection, put } from '../../shared/emulator.mjs';
-import { test, expect, open, loaded } from '../../shared/harness';
+import { test, expect, open, loaded, openSeasons, reloads } from '../../shared/harness';
 import { more, openMore, moreItem } from '../../support/header';
 import { dragTo } from '../../fast/helpers';
 
@@ -120,6 +120,34 @@ for (const [stage, view, resetName, exportName, importName] of [
             expect(before.filter(id => !who(after).includes(id))).toEqual([]);
             expect(new Set(who(after)).size).toBe(after.length);
             expect(await chart(await official())).toEqual(published);
+        });
+        test('F9a bad: Cancel on "Take official" keeps my chart', async ({ browser }) => {
+            const a = await mine(browser);
+            await maintain(a);
+            await cut(a);
+            await publish(a);
+            const b = await mine(browser, OTHER);
+            await cut(b);
+            await cut(b);
+            const was = await chart(b.uid);
+            await bar(b.page).getByRole('button', { name: 'Take official' }).click();
+            await b.page.locator('.modal-content').getByRole('button', { name: 'Cancel' }).click();
+            await b.page.waitForTimeout(5000);
+            expect(await chart(b.uid)).toEqual(was);
+        });
+        test('F9a bad: in a season only looked at, "Take official" is not offered', async ({ browser }) => {
+            const it = await mine(browser);
+            await cut(it);
+            await openSeasons(it.page);
+            await it.page.locator('#season-year').fill('2031');
+            await reloads(it.page, ME, () => it.page.getByRole('button', { name: /Roll over/i }).click());
+            await it.page.waitForTimeout(3000);
+            await openSeasons(it.page);
+            await reloads(it.page, ME, () => it.page.locator('.season-row', { hasText: '2026' }).locator('.season-open').click());
+            await it.page.locator('.view-tabbar button', { hasText: view === 'roster' ? 'Roster' : 'Free Agency' }).click();
+            await expect(filled(it.page).first()).toBeVisible({ timeout: 45_000 });
+            await it.page.waitForTimeout(3000);
+            await expect(it.page.getByRole('button', { name: 'Take official' })).toHaveCount(0);
         });
         /* Emptied by Reset: "Fill gaps" keeps what I cut cut, so a cut leaves it nothing to fill. Free agency's reset does not empty. */
         if (view === 'roster') test('F9b happy: my emptied roster is filled from the official one', async ({ browser }) => {
