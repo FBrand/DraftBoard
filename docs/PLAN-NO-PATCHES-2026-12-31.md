@@ -55,3 +55,31 @@ setting are offered, somebody else's difference is not.
   rules. No second path is added.
 - **Item 10's 55 s:** where the browser says it is offline the bar says so at once. Where it believes
   it is online, a write offline never fails, so time is the only sign there is.
+
+## With these (Reviewer's points, 31 Dec). Where they differ from the text above, they count.
+
+**E1**
+1. `attempt` is also in the dependencies of the three effects that follow the lead's draft, read
+   one's own draft and follow it. They take the season once and would otherwise stay deaf.
+2. The draft's start runs again only where `unreadable` is set. Elsewhere the draft is in use, and an
+   unwritten pick and Undo's history must stay.
+3. `rereadUnread()` fails again: the banner and its Reload button stay, nothing is mounted anew.
+4. A viewer never gets "access confirmed": the same recovery also runs on the browser's `online`
+   event, where something is unread.
+   **Not solved:** database unreachable while the browser stays online, for a viewer: Reload.
+Test, red first: after the recovery the lead makes a pick and it arrives without a click.
+
+**Stored duplicates**
+5. No ⇄ on a number two hold (`swapPick` would put one player there twice). "Keep this one" goes into
+   Undo's history.
+6. Tapping "Pick 12 is held twice." opens the pick list.
+Tests, red first: no ⇄ while doubled; keep one, Undo brings both back.
+
+**E3**
+7. Only the unsent change's own fields are merged onto what the database holds now; never the file's
+   whole document. An unsent write of a whole record (not a merge) is written only where there is no
+   such document now; otherwise it stays in the file.
+8. Each document by itself, so one refused again does not take the others down. A pick is offered
+   only while its number is free in that draft; otherwise it is shown blocked: "pick 12 is taken".
+Tests, red first: older fields of the file are not written back; a taken number is blocked; one
+refusal leaves the rest written.
