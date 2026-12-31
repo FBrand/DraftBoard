@@ -37,12 +37,15 @@ An automatic check that finds the invite gone says so where the Retry button's a
 **Cause.** A write offline neither succeeds nor fails, so it stays "on the way" for good.
 **Change.** A write on the way for 55 s (within the 60 s accepted) turns the bar into the user's own
 words, with "Save to a file":
-> DB connection lost [2 unsaved changes]
+> DB connection lost, 2 unsaved changes
 
-(one: "[1 unsaved change]"). No other sentence beside it. No "Try again": it is already sent, and the
-button would do nothing. It goes back by itself when the write lands. The "retrying" state says the
-same and keeps its "Try again". A used-up daily allowance is no lost connection: there the bar says
-the advice it has for that ("The database's daily allowance is used up…").
+(one: "1 unsaved change"). The user, 31 Dec: no brackets, and the second part only when there are
+changes. So without changes the bar says "DB connection lost" alone, with no buttons; that is known
+only where the browser reports being offline (`online`/`offline` events). "Save to a file" only with
+changes. No "Try again" for a write already sent: it would do nothing. It goes back by itself when
+the write lands. The "retrying" state says the same and keeps its "Try again". A used-up daily
+allowance is no lost connection: there the bar says the advice it has for that ("The database's daily
+allowance is used up…").
 `repository.js` (**one** timer, for the oldest still on the way; when it fires it announces and is set
 for the next: an import sends hundreds at once), `SyncStatus.jsx`. With item 5 the file holds these writes.
 **Green:** golive `header` G6.

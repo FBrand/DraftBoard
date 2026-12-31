@@ -1,5 +1,7 @@
 # D: a merge that would lose a pick is not offered (finding 4)
 
+**Not now (the user, 31 Dec: "D not now"). Not to be built until they say.**
+
 **Plan only.** Built after the Reviewer has signed and the user has said so.
 
 **Cause.** `merge` (`playerRegistry.js`) takes over only the facts the kept record lacks and turns
