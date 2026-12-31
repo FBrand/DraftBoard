@@ -83,3 +83,17 @@ Tests, red first: no ⇄ while doubled; keep one, Undo brings both back.
    only while its number is free in that draft; otherwise it is shown blocked: "pick 12 is taken".
 Tests, red first: older fields of the file are not written back; a taken number is blocked; one
 refusal leaves the rest written.
+
+## Signed (E1, stored duplicates, E3), with this for E3
+
+A whole-record write is what `rename()` makes (every correction of name, position or school), so
+under point 7 none would come back from the file. The cause is fixed: **`rename()` writes only what
+it changed** (name, position, school, aliases, `updatedAt`) as a merge, as `setFacts` does, and
+`setHidden()` the same. This also ends a second fault: a correction on a page that has not heard of
+somebody else's change writes the old value back. `playerRegistry.js`, about 10 lines. Unit test,
+red first: B changes the team, A's stale page renames, the team stays.
+
+Point 7's exception stays for what is then still whole: records newly made (`writeMany`), and
+changes left whole in the queue by the version before.
+
+The viewers' "Not solved" (point 4) stands. Built only after B, F and the same-pick check are signed.
