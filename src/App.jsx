@@ -56,6 +56,7 @@ function App() {
     keepPick,
     restartDraft,
     draftStuck,
+    refreshPool,
     updateOurPicks,
     resetDraft,
     resetSignings,
@@ -164,8 +165,9 @@ function App() {
     if (!hasUnread() && !draftStuck()) return;
     if (!await rereadUnread()) return;
     restartDraft();
+    await refreshPool();
     setRecovered(n => n + 1);
-  }, [restartDraft, draftStuck]);
+  }, [restartDraft, draftStuck, refreshPool]);
   const wasUnconfirmed = React.useRef(false);
   React.useEffect(() => {
     if (authUser?.unconfirmed) wasUnconfirmed.current = true;

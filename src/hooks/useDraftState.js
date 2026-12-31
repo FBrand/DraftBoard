@@ -145,6 +145,12 @@ export const useDraftState = () => {
     // Stays locked until the start has read everything.
     const restart = useCallback(() => { if (unreadable) setAttempt(n => n + 1); }, [unreadable]);
     const stuck = useCallback(() => unreadable, [unreadable]);
+    /** The board's players again, after a read of them that failed. No draft is touched. */
+    const refreshPool = useCallback(async () => {
+        const board = linkedBoard(new URLSearchParams(window.location.search).get('board'));
+        await openBoardEntries(board?.id ? [board.id] : []);
+        setPool(poolFromEntries(board?.id));
+    }, []);
     const unread = useCallback((error) => {
         console.error('Could not read the draft:', error);
         setUnreadable(true);
@@ -174,6 +180,7 @@ export const useDraftState = () => {
                 // be addressed, and openBoards is what loads the seasons.
                 await Promise.all([openBoards(), openDraft()]);
                 loadedSeason.current = viewedSeason();
+                const blind = draftUnread();
                 const season = seasonId();
                 await Promise.all([openStages(season), openProspects(season), openDepthCharts(season), openSetup(season)]);
                 await ensureOwnPlayers(season);
@@ -214,14 +221,19 @@ export const useDraftState = () => {
                 }
                 // A read the database did not answer leaves no error, only a draft short of picks.
                 // The season was taken early: its read may have failed then and come back since.
+                // A season that differs for another reason, such as signing in meanwhile, is
+                // App's to reload for: the open stages hold the one before.
                 const now = viewedSeason();
-                if (!draftUnread() && loadedSeason.current && loadedSeason.current.id === now?.id) {
-                    setUnreadable(false);
-                    setRefusal(null);
-                } else if (!draftUnread() && now) {
+                const wrong = !!now && loadedSeason.current?.id !== now.id && (blind || !loadedSeason.current);
+                if (draftUnread()) unread(new Error('not everything could be read'));
+                else if (wrong) {
                     setUnreadable(true);
                     setAttempt(n => n + 1);
-                } else unread(new Error('not everything could be read'));
+                } else {
+                    // No season at all, with everything read, is an empty project and no failure.
+                    setUnreadable(false);
+                    setRefusal(null);
+                }
             } catch (error) {
                 unread(error);
             } finally {
@@ -490,6 +502,7 @@ export const useDraftState = () => {
         keepPick,
         restartDraft: restart,
         draftStuck: stuck,
+        refreshPool,
         signUndrafted,
         undoAction,
         undoDraft,
