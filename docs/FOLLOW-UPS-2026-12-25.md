@@ -89,6 +89,7 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | A50 | `SPEC.md` lines 343-345 say an untouched roster is shown "read-only"; it is editable | New wording needs your permission, with X3, X4 and X9. |
 | A52 | Waits for you: "Take official" and "Fill gaps from official" (Roster, Free Agency) cannot be undone and do not say so; SPEC §9 has Undo in every stage | Found while planning the go-live fixes (`PLAN-GOLIVE-C-2026-12-30.md`); not among the ordered findings. |
 | A53 | Declined by you, 31 Dec: go-live plans A (findings 1, 7), C (3, 6) and G (12, 14 to 20). The faults remain in the app. | Plans kept as `PLAN-GOLIVE-A`, `C`, `G`; not to be built. |
+| A54 | Go-live build (your condition, 31 Dec): B (drag and drop), F (season choice) and the duplicate-pick check on loaded files are committed locally, waiting for the Reviewer's sign-off; nothing pushed | Held: E and the stored-duplicate banner (to be replanned without patches), D (your "not now"), the stored roster copy (viewers question open). |
 
 ## B. Going live
 
