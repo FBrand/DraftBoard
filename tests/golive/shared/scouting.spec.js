@@ -154,6 +154,7 @@ test.describe('S5 round and tier', () => {
             await again(it);
             await show(it, it.who);
             await expect(roundBox(it.page)).not.toHaveValue(value);
+            expect(JSON.parse(await it.mine()).r ?? null).not.toBe(Number(value));
         });
     }
 });

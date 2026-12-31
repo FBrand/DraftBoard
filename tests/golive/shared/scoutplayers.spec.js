@@ -161,11 +161,15 @@ test.describe('S10 fold a duplicate', () => {
         });
     }
     test('bad: Cancel keeps both', async ({ browser }) => {
+        /* Two drafted records are refused by the database anyway, so Cancel is tried on two that are not. */
+        await undrafted();
         const it = await own(browser);
         const { other } = await merging(it);
         const was = JSON.stringify(await collection('players'));
         await offer(it.page, other).first().click();
-        await it.page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+        const asked = it.page.locator('.rv-inline-dialog', { hasText: 'Fold ' });
+        await asked.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await expect(asked).toHaveCount(0);
         await it.page.waitForTimeout(4000);
         expect(JSON.stringify(await collection('players'))).toBe(was);
     });

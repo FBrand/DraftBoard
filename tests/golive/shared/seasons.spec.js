@@ -120,6 +120,8 @@ test.describe('M9 roll over', () => {
             await openSeasons(it.page);
             await year(it.page).fill('2031');
         }
+        /* A slow line, so that neither can have heard of the other's season when it makes its own. */
+        for (const it of [a, b]) await slowWrites(it.page);
         await Promise.all([reloads(a.page, ME, () => rollButton(a.page).click()),
             reloads(b.page, OTHER, () => rollButton(b.page).click())]);
         await a.page.waitForTimeout(3000);
@@ -137,7 +139,7 @@ test.describe('M9 roll over', () => {
         await page.route(DB, route => route.abort());
         await page.context().setOffline(true);
         await rollButton(page).click();
-        await expect(modal(page).locator('.ap-error')).toBeVisible({ timeout: 90_000 });
+        await expect.soft(modal(page).locator('.ap-error')).toBeVisible({ timeout: 90_000 });
         await page.unroute(DB);
         await page.context().setOffline(false);
         await page.waitForTimeout(8000);
