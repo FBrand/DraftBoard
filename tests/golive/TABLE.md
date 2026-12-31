@@ -1,8 +1,8 @@
 | row | happy | bad | other | red now | where | red-checked |
 |---|---|---|---|---|---|---|
-| A1 | 2 | 2 | 0 | 0 | shared desktop | scoutnav: not yet |
-| C1 | 6 | 2 | 0 | 0 | shared desktop | card: not yet |
-| C2 | 3 | 4 | 0 | 0 | shared desktop | card: not yet |
+| A1 | 2 | 2 | 0 | 0 | shared desktop | scoutnav: partly |
+| C1 | 6 | 2 | 0 | 0 | shared desktop | card: yes |
+| C2 | 3 | 4 | 0 | 0 | shared desktop | card: yes |
 | D1 | 9 | 13 | 3 | 0 | CSV desktop, phone (shared), shared desktop | draft: yes, draftend: partly, draftrun: partly, viewerhides: controls only |
 | D2 | 2 | 4 | 0 | 0 | CSV desktop, shared desktop | draft: yes |
 | D3 | 3 | 6 | 3 | 0 | CSV desktop, shared desktop | draft: yes, draftend: partly, draftrun: partly, viewerhides: controls only |
@@ -22,21 +22,21 @@
 | D10 | 3 | 7 | 0 | 0 | CSV desktop, phone (shared), shared desktop | draft: yes, dragaim: no |
 | D11 | 3 | 6 | 0 | 0 | CSV desktop, phone (shared), shared desktop | draft: yes |
 | D12 | 2 | 5 | 0 | 0 | CSV desktop, shared desktop | draft: yes, draftend: partly |
-| F1 | 4 | 6 | 0 | 2 | shared desktop | chartselector: not yet |
-| F2 | 6 | 0 | 0 | 0 | CSV desktop, phone (shared), shared desktop | charts: no, viewer: yes |
+| F1 | 4 | 6 | 0 | 2 | shared desktop | chartselector: partly |
+| F2 | 6 | 0 | 0 | 0 | CSV desktop, phone (shared), shared desktop | charts: partly, viewer: yes |
 | F2a | 1 | 4 | 0 | 1 | shared desktop | signing: yes |
 | F2b | 1 | 4 | 0 | 1 | shared desktop | signing: yes |
 | F2c | 1 | 4 | 0 | 1 | shared desktop | signing: yes |
 | F2d | 1 | 4 | 0 | 1 | shared desktop | signing: yes |
-| F3 | 4 | 33 | 16 | 14 | CSV desktop, phone (shared), shared desktop | chartdrag: yes, chartmatrix: yes, charts: no, chartwidth: red on the app, dropaim: red on the app, viewer: yes |
-| F3a | 4 | 2 | 0 | 0 | phone (shared), shared desktop | chartdrag: yes, charts: no |
-| F3b | 4 | 0 | 0 | 2 | phone (shared), shared desktop | chartdrag: yes, charts: no |
+| F3 | 4 | 33 | 16 | 14 | CSV desktop, phone (shared), shared desktop | chartdrag: yes, chartmatrix: yes, charts: partly, chartwidth: red on the app, dropaim: red on the app, viewer: yes |
+| F3a | 4 | 2 | 0 | 0 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
+| F3b | 4 | 0 | 0 | 2 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
 | F3c | 1 | 0 | 0 | 0 | shared desktop | chartdrag: yes |
 | F3d | 2 | 0 | 0 | 0 | shared desktop | chartdrag: yes |
 | F3e | 1 | 0 | 0 | 0 | shared desktop | chartdrag: yes |
-| F3f | 4 | 0 | 0 | 0 | phone (shared), shared desktop | chartdrag: yes, charts: no |
+| F3f | 4 | 0 | 0 | 0 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
 | F3g | 1 | 0 | 0 | 1 | shared desktop | chartdrag: yes |
-| F3h | 4 | 0 | 0 | 4 | phone (shared), shared desktop | chartdrag: yes, charts: no |
+| F3h | 4 | 0 | 0 | 4 | phone (shared), shared desktop | chartdrag: yes, charts: partly |
 | F3i | 8 | 0 | 0 | 8 | shared desktop | chartdrag: yes |
 | F4 | 4 | 0 | 0 | 0 | CSV desktop, shared desktop | viewer: yes |
 | F4a | 2 | 2 | 0 | 0 | shared desktop | chartdrag: yes |
@@ -45,9 +45,9 @@
 | F4d | 2 | 2 | 0 | 0 | shared desktop | chartdrag: yes |
 | F4e | 2 | 2 | 0 | 0 | shared desktop | chartdrag: yes |
 | F5 | 6 | 8 | 0 | 2 | CSV desktop, shared desktop | chartdrag: yes, viewer: yes |
-| F6 | 2 | 5 | 0 | 0 | shared desktop | chartfill: not yet |
+| F6 | 2 | 5 | 0 | 0 | shared desktop | chartfill: partly |
 | F7 | 2 | 12 | 0 | 6 | shared desktop | charttools: partly |
-| F8 | 1 | 2 | 0 | 0 | shared desktop | entry: not yet |
+| F8 | 1 | 2 | 0 | 0 | shared desktop | entry: yes |
 | F9 | 2 | 4 | 0 | 0 | shared desktop | charttools: partly, viewer: yes |
 | F9a | 2 | 0 | 0 | 0 | shared desktop | charttools: partly |
 | F9b | 1 | 2 | 0 | 0 | shared desktop | charttools: partly |
@@ -73,37 +73,37 @@
 | M6 | 1 | 3 | 0 | 0 | CSV desktop | problems: yes |
 | M7 | 1 | 5 | 0 | 0 | shared desktop | seasons: partly |
 | M8 | 3 | 2 | 0 | 1 | shared desktop | seasons: partly, seasonsused: red on the app |
-| M9 | 10 | 8 | 0 | 3 | shared desktop | seasons: partly, seasonsused: red on the app, used: not yet |
+| M9 | 10 | 8 | 0 | 3 | shared desktop | seasons: partly, seasonsused: red on the app, used: partly |
 | M10 | 7 | 4 | 0 | 1 | shared desktop | seasons: partly, seasonsused: red on the app |
 | M11 | 1 | 2 | 0 | 0 | shared desktop | manage: yes |
 | M12 | 1 | 3 | 0 | 1 | shared desktop | disaster: partly, restore: partly |
 | M12a | 2 | 8 | 0 | 0 | CSV desktop, shared desktop | backup: yes, restore: partly |
 | M12b | 2 | 2 | 0 | 0 | CSV desktop, shared desktop | backup: yes, restore: partly |
-| M12c | 2 | 3 | 0 | 0 | shared desktop | oldfile: not yet |
+| M12c | 2 | 3 | 0 | 0 | shared desktop | oldfile: partly |
 | M12d | 1 | 4 | 0 | 2 | shared desktop | restore: partly |
 | M13a | 1 | 2 | 0 | 0 | CSV desktop | backup: yes |
 | M13b | 1 | 2 | 0 | 0 | CSV desktop | backup: yes |
 | M13c | 1 | 2 | 0 | 0 | CSV desktop | backup: yes |
 | M13d | 1 | 2 | 0 | 0 | shared desktop | restore: partly |
 | M14 | 5 | 4 | 0 | 0 | shared desktop | manage: yes |
-| R1 | 1 | 2 | 0 | 0 | shared desktop | review: not yet |
-| R2 | 1 | 2 | 0 | 0 | shared desktop | review: not yet |
-| R3 | 1 | 2 | 0 | 0 | shared desktop | review: not yet |
-| R4 | 1 | 2 | 0 | 0 | shared desktop | review: not yet |
-| R5 | 1 | 2 | 0 | 0 | shared desktop | review: not yet |
-| S1 | 1 | 2 | 0 | 0 | shared desktop | scoutnav: not yet |
+| R1 | 1 | 2 | 0 | 0 | shared desktop | review: partly |
+| R2 | 1 | 2 | 0 | 0 | shared desktop | review: partly |
+| R3 | 1 | 2 | 0 | 0 | shared desktop | review: partly |
+| R4 | 1 | 2 | 0 | 0 | shared desktop | review: partly |
+| R5 | 1 | 2 | 0 | 0 | shared desktop | review: partly |
+| S1 | 1 | 2 | 0 | 0 | shared desktop | scoutnav: partly |
 | S2 | 1 | 2 | 0 | 0 | shared desktop | scoutplayers: partly |
-| S3 | 2 | 2 | 0 | 0 | shared desktop | scoutnav: not yet |
-| S4 | 4 | 6 | 0 | 0 | CSV desktop, phone (shared), shared desktop | charts: no, dragaim: no, scouting: partly, viewer: yes |
+| S3 | 2 | 2 | 0 | 0 | shared desktop | scoutnav: partly |
+| S4 | 4 | 6 | 0 | 0 | CSV desktop, phone (shared), shared desktop | charts: partly, dragaim: no, scouting: partly, viewer: yes |
 | S5 | 1 | 12 | 0 | 10 | shared desktop | cardboxes: red on the app, scouting: partly |
-| S6 | 4 | 4 | 0 | 0 | CSV desktop, phone (shared), shared desktop | charts: no, scouting: partly, viewer: yes |
+| S6 | 4 | 4 | 0 | 0 | CSV desktop, phone (shared), shared desktop | charts: partly, scouting: partly, viewer: yes |
 | S7 | 4 | 2 | 0 | 0 | CSV desktop, shared desktop | scouting: partly, viewer: yes |
 | S8 | 6 | 7 | 0 | 0 | CSV desktop, shared desktop | scouting: partly, viewer: yes, viewerhides: controls only |
 | S9 | 7 | 14 | 0 | 12 | CSV desktop, shared desktop | cardboxes: red on the app, viewerhides: controls only |
 | S10 | 8 | 8 | 0 | 6 | shared desktop | merge: yes, scoutplayers: partly |
 | S11 | 1 | 2 | 0 | 0 | shared desktop | scouting: partly |
 | S12 | 1 | 3 | 0 | 0 | shared desktop | scoutplayers: partly |
-| S13 | 1 | 5 | 0 | 0 | shared desktop | entry: not yet |
+| S13 | 1 | 5 | 0 | 0 | shared desktop | entry: yes |
 | S14 | 3 | 3 | 0 | 1 | CSV desktop, shared desktop | scouting: partly, scoutplayers: partly, viewer: yes |
 | S15 | 1 | 8 | 0 | 1 | shared desktop | boards: yes |
 | S16 | 3 | 2 | 0 | 0 | CSV desktop, shared desktop | boards: yes, viewer: yes |
@@ -123,8 +123,8 @@
 | S23g | 3 | 4 | 0 | 1 | shared desktop | settings: yes |
 | S23h | 1 | 3 | 0 | 1 | shared desktop | settings: yes |
 | S23i | 3 | 3 | 0 | 0 | shared desktop | settings: yes |
-| T1 | 3 | 2 | 0 | 0 | shared desktop | entry: not yet |
-| T2 | 2 | 2 | 0 | 0 | shared desktop | entry: not yet |
+| T1 | 3 | 2 | 0 | 0 | shared desktop | entry: yes |
+| T2 | 2 | 2 | 0 | 0 | shared desktop | entry: yes |
 | U1 | 3 | 3 | 0 | 0 | shared desktop | udfa: yes |
 | U1a | 1 | 1 | 0 | 0 | shared desktop | udfa: yes |
 | U1b | 1 | 0 | 0 | 0 | shared desktop | udfa: yes |
