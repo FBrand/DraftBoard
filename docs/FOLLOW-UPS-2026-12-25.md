@@ -89,7 +89,9 @@ Cleanups and known faults now: `PLAN-CLEANUP-2026-12-28.md`.
 | A50 | `SPEC.md` lines 343-345 say an untouched roster is shown "read-only"; it is editable | New wording needs your permission, with X3, X4 and X9. |
 | A52 | Waits for you: "Take official" and "Fill gaps from official" (Roster, Free Agency) cannot be undone and do not say so; SPEC §9 has Undo in every stage | Found while planning the go-live fixes (`PLAN-GOLIVE-C-2026-12-30.md`); not among the ordered findings. |
 | A53 | Declined by you, 31 Dec: go-live plans A (findings 1, 7), C (3, 6) and G (12, 14 to 20). The faults remain in the app. | Plans kept as `PLAN-GOLIVE-A`, `C`, `G`; not to be built. |
-| A54 | Go-live build (your condition, 31 Dec): B, F, the duplicate-pick check, E and the replanned patches are signed and pushed to `firebase0.2-upstream`, waiting for your "merge". Only D is not built (your "not now"). | Open: the stored roster copy (viewers question), restoring line-up and column order from a backup (your answer). |
+| A54 | Go-live build (your condition, 31 Dec): B, F, the duplicate-pick check, E, the replanned patches, two restore fixes, the de-duplication and the saved-file fix are signed and pushed to `firebase0.2-upstream` (`73bafed`, GitHub green, 1 Jan). Only D is not built (your "not now"). | Before your "merge": the Reviewer's go-live run without a new failure. Open: the stored roster copy (viewers question), restoring line-up and column order from a backup (your answer). |
+| A55 | Older fault: a waiting change sent into a database that has lost the record leaves only the changed fields there, and restore then does not offer the whole record from the file. Read from code, not run. | Needs your decision; no plan yet. |
+| A56 | Older fault: between signing in and the reload that follows, a drag on Roster or Free Agency can write the old season's whole chart over your own chart of the new one. Found from code by the Reviewer, who measures it and reports to you. | Nothing changed. |
 
 ## B. Going live
 
