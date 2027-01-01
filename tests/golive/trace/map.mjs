@@ -34,7 +34,7 @@ export const TAGS = {
     saving: {
         spec: ['9. Everywhere', 'Working together'], guide: ['work'],
         src: [...c('SyncStatus Toast'), ...d('savedQueue writeErrors landed holding device deviceStore indexedBacking everything settingsBinding'), ...u('sync appStorage'), ...h('useStoreChanges useStoreNotices')],
-        other: [...fast('storageFull writeRefused'), ...shared('offlineRead openPage sharedBackend onlyLooking'), ...rules('adapter appWrites writePath'), ...unit('adapterMerge deviceStore docSet everything firebaseAdapter layeredAdapter layeredReads layering pageHide persistStart publisher queueElsewhere queueOwner readyAfterWrite retryQueue storagePrefix storeAdapter unacknowledgedWrite writeErrors writeFailure writePoints writeRaces rulesCoverage backend fieldNames paths noUndefinedWritten readBudget readBudgetDocuments workflowRepro')],
+        other: [...fast('storageFull writeRefused'), ...shared('heldTwice offlineRead offlineSend openPage recoverInPlace sharedBackend startGaps onlyLooking'), ...rules('adapter appWrites writePath'), ...unit('adapterMerge deviceStore docSet everything firebaseAdapter layeredAdapter layeredReads layering pageHide persistStart publisher queueElsewhere queueOwner readyAfterWrite retryQueue unsent beforeLeaving storagePrefix storeAdapter unacknowledgedWrite writeErrors writeFailure writePoints writeRaces rulesCoverage backend fieldNames paths noUndefinedWritten readBudget readBudgetDocuments workflowRepro')],
     },
     'player-card': {
         spec: ['3. Players, boards and opinions', 'Tags', 'The player card', '12.1 Position: global base, per-board override', '12.7 Remarks group Kind → Author → Year'], guide: ['basics', 'who'],
@@ -84,7 +84,7 @@ export const TAGS = {
     draft: {
         spec: ['Draft', 'Undoing a draft'], guide: ['draft'],
         src: [...c('DraftView TopPanel_Draft BottomPanel LeftPanel RightPanel PicksModal CenterBoard CandidateCard UnrankedModal BoardDnd BoardZoom'), ...u('draftMoves draftPhase draftReconcile pickJoin picksImport team'), ...h('useDraftState'), ...d('draftStore ownDraft'), 'public/chiefs_tomahawk_chop.mp3', 'public/nfl-draft-chime.mp3'],
-        other: [...fast('archivedDraft doubleClickDraft draftComplete draftOffBoard phoneDraftHold pickAtOnce pickRound swapPick undoPicks loadPicks'), ...shared('pickField ownDraft ownDraftEdges'), ...rules('ownDraft pickAttack'), ...unit('draftMoves draftPhase draftFacts latestDraftPick ownDraft pickJoin pickStaysPrivate picksImport reconcileDraft team')],
+        other: [...fast('archivedDraft doubleClickDraft draftComplete draftOffBoard phoneDraftHold pickAtOnce pickRound swapPick undoPicks loadPicks'), ...shared('pickField ownDraft ownDraftEdges'), ...rules('ownDraft pickAttack'), ...unit('draftUnread draftMoves draftPhase draftFacts latestDraftPick ownDraft pickJoin pickStaysPrivate picksImport reconcileDraft team')],
     },
     'draft-lead': {
         spec: ['The lead drafter', 'Following a draft, or not'], guide: ['draft-experts'],
@@ -104,7 +104,7 @@ export const TAGS = {
     backup: {
         spec: ['7. Data in and out'], guide: ['work', 'old-app'],
         src: [...c('Backup RestoreDialog TickedList'), ...u('backup backupFile restore appSession sessionSerializer oldBackup oldLocal'), ...x('useBackupFile'), ...d('backupCopy restored everything')],
-        other: [...fast('backup'), ...shared('backupExpert restore restoreExtras'), ...rules('restoreWrites'), ...unit('backup backupFile restore oldLocal auditFindings')],
+        other: [...fast('backup'), ...shared('backupExpert restore restoreExtras'), ...rules('restoreWrites'), ...unit('backup backupFile restore restoreSettings unsent oldLocal auditFindings')],
     },
     undo: {
         spec: ['12.6 Undo is not global', 'Undoing a draft'], guide: ['work'],

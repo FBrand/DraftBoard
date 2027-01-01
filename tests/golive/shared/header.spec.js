@@ -351,7 +351,7 @@ test.describe('G6b the list of what was not sent', () => {
         const field = await openRemarks(page);
         await field.fill('Waiting remark');
         await field.press('Enter');
-        await expect(bar(page)).toContainText('waiting for the database', { timeout: 70_000 });
+        await expect(bar(page)).toContainText('DB connection lost, 1 unsaved change', { timeout: 70_000 });
         await expect(tryAgain(page)).toHaveCount(0);
     });
 });
