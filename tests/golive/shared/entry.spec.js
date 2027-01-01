@@ -221,7 +221,8 @@ test.describe('F8b the spot chosen in a review', () => {
         await spot(page).selectOption(other);
         /* A quarterback is offered his own row and the three specialists'. */
         expect(other).toBe('P');
-        await expect(page.locator('.roster-body')).toContainText(/PUNTER\s*Aldo/, { timeout: 30_000 });
+        await importing(page);
+        await expect.poll(() => page.locator('.roster-body').innerText(), { timeout: 30_000 }).toMatch(/PUNTER\s+Aldo/i);
     });
     test('bad: left as it is, the row of the file is taken', tags, async ({ browser }) => {
         const page = await reviewed(browser);
