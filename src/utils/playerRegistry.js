@@ -448,9 +448,9 @@ export function fillBlanksMany(entered) {
         if (!clean(record.school) && clean(school)) patch.school = clean(school);
         if (!Object.keys(patch).length) return;
         const doc = patchOf({ ...patch, updatedAt: new Date().toISOString() });
-        changes.push({ id: record.id, doc, merge: true });
+        changes.push({ id: record.id, doc });
     });
-    if (changes.length) repository.commit(PLAYERS, changes);
+    if (changes.length) repository.mergeDocs(PLAYERS, changes);
 }
 
 export const fillBlanks = (id, fields) => fillBlanksMany([{ ...fields, id }]);
@@ -548,11 +548,11 @@ export function setFactsMany(updates, opts) {
 
         const changed = changedFacts(record, patch);
         if (!changed) return;
-        changes.push({ id: record.id, doc: patchOf(changed), merge: true });
+        changes.push({ id: record.id, doc: patchOf(changed) });
         picks.push([record, changed]);
     });
 
-    if (changes.length) repository.commit(PLAYERS, changes, opts);
+    if (changes.length) repository.mergeDocs(PLAYERS, changes, opts);
     picks.forEach(([record, changed]) => announcePick(record, changed, opts));
     return changes.length;
 }
@@ -639,12 +639,12 @@ export function merge(keepId, mergeId) {
     const uses = [...new Set([...(keep.usedIn ?? []), ...(loser.usedIn ?? [])])];
     if (uses.length) patch.usedIn = uses;
 
-    const pointer = { id: loser.id, doc: playerFields.lean({ mergedInto: keep.id }), merge: true };
+    const pointer = { id: loser.id, doc: playerFields.lean({ mergedInto: keep.id }) };
     // For anybody but an expert the pointer is all: writing the kept one would
     // leave them a private copy of him. Season lists are read through it.
     const changes = repository.isExpert()
-        ? [{ id: keep.id, doc: playerFields.lean(patch), merge: true }, pointer] : [pointer];
-    return repository.commit(PLAYERS, changes).then(() => true);
+        ? [{ id: keep.id, doc: playerFields.lean(patch) }, pointer] : [pointer];
+    return repository.mergeDocs(PLAYERS, changes).then(() => true);
 }
 
 /** Test/reset hook — drops every record. */

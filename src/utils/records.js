@@ -211,11 +211,7 @@ export const settingFields = (id, doc) => (id === 'show' ? only(doc, SHOW_KEYS)
     : Object.fromEntries(Object.entries(doc).filter(([k]) => isSettingKey(k))));
 
 /** Settings as stored, from a file. */
-export const putSettings = docs => repository.commit(SETTINGS, Object.entries(docs)
+// A file holds some of the settings: the others stay.
+export const putSettings = docs => repository.mergeDocs(SETTINGS, Object.entries(docs)
     .filter(([id]) => id === 'app' || id === 'show')
-    .map(([id, doc]) => ({
-        id,
-        // A file holds some of the settings: the others stay.
-        merge: true,
-        doc: settingFields(id, doc),
-    })));
+    .map(([id, doc]) => ({ id, doc: settingFields(id, doc) })));
