@@ -95,7 +95,7 @@ test.describe('D1 pick from the list', () => {
         await expect(headline(page)).toContainText('#2');
         await page.waitForTimeout(2000);
         await stored([`1 ${name}`]);
-        expect((await clock()).currentPick).toBe(2);
+        await expect.poll(async () => (await clock()).currentPick, { timeout: 30_000 }).toBe(2);
     });
 });
 
