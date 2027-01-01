@@ -2,7 +2,6 @@
 import { collection, put } from '../../shared/emulator.mjs';
 import { test, expect, open } from '../../shared/harness';
 import { more } from '../../support/header';
-import { answerReview } from '../../support/review';
 
 const ME = 'second@example.com';
 const OTHER = 'other@example.com';
@@ -42,7 +41,9 @@ test.describe('S30 "Choose file"', () => {
         await (await chooser).setFiles(csv);
         await create(page).click();
         /* Names nobody knows are looked at before the board is made. */
-        await answerReview(page);
+        const review = page.locator('.modal-content.add-prospects');
+        await expect(review).toContainText('All clear', { timeout: 60_000 });
+        await review.getByRole('button', { name: /^(Import|Add \d+)/ }).click();
         await expect.poll(async () => Object.values(await collection('boards')).map(b => b.l), { timeout: 30_000 }).toContain('Golive Board');
         expect(Object.values(await collection('players')).map(p => p.n)).toContain('Golive Filed');
     });
