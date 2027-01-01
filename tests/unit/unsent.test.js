@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createRepository } from '../../src/data/repository';
+import { device } from '../../src/data/device';
 
 /** What has not reached the database: kept for a file, and said on the bar. */
 
@@ -109,5 +110,30 @@ describe('what could not be read', () => {
         expect(await repo.rereadUnread()).toBe(true);
         expect(repo.hasUnread()).toBe(false);
         expect(heard).toHaveBeenLastCalledWith({ a: { n: 1 } });
+    });
+});
+
+describe('the app\x27s own writes', () => {
+    const join = repo => repo.commit('seasons/s_1/members', [{ id: 'all', doc: { me: true }, merge: true }], { app: true });
+    const silent = { ...database(() => undefined), commit: () => new Promise(() => {}) };
+
+    it('are not kept for after a reload, said on the bar or put in a file', async () => {
+        const first = createRepository(silent);
+        join(first);
+        expect(first.syncState()).toMatchObject({ state: 'saved' });
+        expect(first.unsent()).toEqual([]);
+        await device.settled();
+
+        const next = createRepository(database(() => undefined));
+        await next.start();
+        expect(next.syncState()).toMatchObject({ state: 'saved' });
+        expect(next.unsent()).toEqual([]);
+    });
+
+    it('do not hide a change of the person\x27s to the same list', async () => {
+        const repo = createRepository(silent);
+        repo.commit('seasons/s_1/members', [{ id: 'all', doc: { me: false }, merge: true }]);
+        join(repo);
+        expect(repo.unsent()).toHaveLength(1);
     });
 });

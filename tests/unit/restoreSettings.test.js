@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import { repository } from '../../src/data/repository';
 import { restorePlan } from '../../src/utils/restore';
 
+// Put back: the files that share this one's modules are not all experts.
+const { isExpert } = repository.adapter;
+afterAll(() => { repository.adapter.isExpert = isExpert; });
 beforeEach(async () => {
     globalThis.resetStorage();
     repository.invalidate();

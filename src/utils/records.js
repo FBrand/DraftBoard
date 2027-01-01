@@ -119,8 +119,9 @@ export async function readMembers(seasonId) {
     return repository.loadFailed(path) ? null : repository.get(path, MEMBERS) ?? {};
 }
 
+/** The app's own doing: done again at every opening where it is still missing. */
 export const joinMembers = (seasonId, uid) =>
-    repository.commit(membersPath(seasonId), [{ id: MEMBERS, doc: { [uid]: true }, merge: true }]);
+    repository.commit(membersPath(seasonId), [{ id: MEMBERS, doc: { [uid]: true }, merge: true }], { app: true });
 
 /** An expert's working season and both lists, which change together. */
 const move = (uid, from, to) => [

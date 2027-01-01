@@ -198,6 +198,11 @@ export function createRepository(adapter, { device = browser } = {}) {
     const elsewhere = new Map();
     const others = w => !!w.by && w.by !== identity();
     const storedKey = (w, isRefused) => keyOf(w.collection, queueRecordId({ id: w.id, refused: isRefused }));
+    // Writes that are the app's own doing, which it repeats by itself: by key. Nobody made
+    // them, so they are not kept for after a reload, said on the bar, asked about or filed.
+    const appsOwn = new Set();
+    const theirs = key => !appsOwn.has(key);
+
     const asRefused = w => ({
         collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, attempts: 0, refused: true, by: w.by,
     });
@@ -246,7 +251,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         announce();
     }
 
-    function startSending(collection, id, doc, op, merge) {
+    function startSending(collection, id, doc, op, merge, app = false) {
         if (id == null) return Object.assign(() => {}, { seq: 0 });
         sortByWho();
         const by = identity();
@@ -255,6 +260,9 @@ export function createRepository(adapter, { device = browser } = {}) {
         // go out with this person's rights.
         elsewhere.delete(key);
         elsewhere.delete(storedKey({ collection, id }, true));
+        // A person's change of the same document stays theirs.
+        if (app && !sending.has(key) && !pending.has(key) && !refused.has(key)) appsOwn.add(key);
+        else if (!app) appsOwn.delete(key);
         const seq = supersede(collection, id, doc, merge);
         // A patch adds to one still unanswered, or the saved queue would hold
         // only the newer one's fields.
@@ -702,6 +710,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         // Each under its own record: a newer write of the same document may still be
         // unanswered, and neither must take the other's place.
         refused.forEach(w => byKey.set(storedKey(w, true), asRefused(w)));
+        byKey.forEach((w, at) => { if (!theirs(keyOf(w.collection, w.id))) byKey.delete(at); });
         elsewhere.forEach((w, at) => { if (!byKey.has(at)) byKey.set(at, w); });
         return [...byKey.values()];
     }
@@ -774,27 +783,29 @@ export function createRepository(adapter, { device = browser } = {}) {
             const advice = device.readable() ? UNSAVED : UNREAD_HERE;
             return { state: 'failed', unsaved: true, unread: !device.readable(), pending: pending.size, refused: 0, error: null, advice };
         }
-        if (refused.size) {
+        const count = map => [...map.keys()].filter(theirs).length;
+        const waits = count(pending), onWay = count(sending), no = count(refused);
+        if (no) {
             return {
-                state: 'failed', pending: pending.size, refused: refused.size,
+                state: 'failed', pending: waits, refused: no,
                 error: lastError, advice: lastAdvice,
             };
         }
-        if (gaveUp) return { state: 'failed', pending: pending.size, refused: 0, error: lastError, advice: lastAdvice };
+        if (gaveUp && waits) return { state: 'failed', pending: waits, refused: 0, error: lastError, advice: lastAdvice };
         // Where there is no database, none of what follows is about one.
         const database = canSignIn();
         const offline = database && globalThis.navigator?.onLine === false;
-        if (pending.size) {
+        if (waits) {
             return {
-                state: 'retrying', pending: new Set([...pending.keys(), ...sending.keys()]).size, refused: 0, error: lastError, advice: lastAdvice,
-                database, quota: [...pending.values()].every(w => w.patient),
+                state: 'retrying', pending: new Set([...pending.keys(), ...sending.keys()].filter(theirs)).size, refused: 0, error: lastError, advice: lastAdvice,
+                database, quota: [...pending].every(([key, w]) => !theirs(key) || w.patient),
             };
         }
-        if (database && sending.size && (offline || [...since.values()].some(late))) {
-            return { state: 'waiting', pending: sending.size, refused: 0, error: null, advice: null };
+        if (database && onWay && (offline || [...since].some(([key, at]) => theirs(key) && late(at)))) {
+            return { state: 'waiting', pending: onWay, refused: 0, error: null, advice: null };
         }
         if (offline) return { state: 'offline', pending: 0, refused: 0, error: null, advice: null };
-        if (inFlight) return { state: 'saving', pending: 0, sending: sending.size, refused: 0, error: null, advice: null };
+        if (inFlight && onWay) return { state: 'saving', pending: 0, sending: onWay, refused: 0, error: null, advice: null };
         return { state: 'saved', pending: 0, refused: 0, error: null, advice: null };
     }
 
@@ -1153,7 +1164,7 @@ export function createRepository(adapter, { device = browser } = {}) {
      */
     function commit(collection, changes, opts) {
         return writeBatch(changes.map(c => ({ ...c, collection })), 'commit',
-            adapter.commit && (() => adapter.commit(collection, changes, opts)));
+            adapter.commit && (() => adapter.commit(collection, changes, opts)), opts?.app);
     }
 
     /**
@@ -1184,7 +1195,7 @@ export function createRepository(adapter, { device = browser } = {}) {
     }
 
     /** What both kinds of batch do around the adapter's own call, `send`. */
-    function writeBatch(items, op, send) {
+    function writeBatch(items, op, send, app) {
         const byCollection = new Map();
         items.forEach(({ collection, id, doc, merge }) => {
             if (!byCollection.has(collection)) byCollection.set(collection, { ...(cache.get(collection) ?? {}) });
@@ -1203,7 +1214,7 @@ export function createRepository(adapter, { device = browser } = {}) {
 
         inFlight += 1;
         const settled = items.map(c => startSending(
-            c.collection, c.id, c.doc, c.doc === null ? 'remove' : 'set', c.merge,
+            c.collection, c.id, c.doc, c.doc === null ? 'remove' : 'set', c.merge, app,
         ));
         const rejected = new Set();
         saved.saveSoon();
