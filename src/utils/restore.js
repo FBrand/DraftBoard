@@ -92,6 +92,10 @@ function writable(path, id, doc, admin) {
     return kept;
 }
 
+// What a restore handles, in the words a person uses.
+const KINDS = [[/^players$/, 'player'], [/^seasons$/, 'season'], [/^boards(\/[^/]+\/entries)?$/, 'board'],
+    [/^settings$/, 'setting'], [/^draft_state$/, 'draft clock'], [SEASON_LIST, 'season list'], [CHART, 'chart'], [REMARKS, 'remark']];
+
 const SEEN = { private: 'private', expert: 'visible to experts', public: 'visible to everybody' };
 
 /** Who leads the draft is never taken from a file, only its clock. */
@@ -148,7 +152,9 @@ export async function restorePlan(parsed) {
         // A change of some fields needs the whole record to lie on: the database's, or the
         // file's where the file read that collection. Without one it would make a stump.
         if (merge && !now && !(read.has(path) && docs[id])) {
-            partial.push({ path, id, name: docs[id]?.[playerFields.map.name] ?? id });
+            const kind = KINDS.find(([of]) => of.test(path))?.[1];
+            const named = [docs[id], doc].map(d => d?.[playerFields.map.name] ?? d?.[boardFields.map.label]).find(Boolean);
+            if (kind) partial.push({ path, id, kind, name: named ?? `a ${kind}` });
             delete docs[id];
             return;
         }
@@ -295,9 +301,8 @@ export async function restorePlan(parsed) {
         }
     }
 
-    partial.forEach(({ path, id, name }) => {
-        const what = { players: 'player', seasons: 'season', boards: 'board' }[path] ?? 'record';
-        place(`part:${path}/${id}`, name, 'missing', 1, undefined, `the file does not hold the whole ${what}`);
+    partial.forEach(({ path, id, kind, name }) => {
+        place(`part:${path}/${id}`, name, 'missing', 1, undefined, `the file does not hold the whole ${kind}`);
     });
     takenPicks.forEach(({ id, pick, name }) => place(`pick:${id}`, name, 'different', 1, undefined, `pick ${pick} is taken`));
 

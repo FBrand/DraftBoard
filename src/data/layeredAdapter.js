@@ -40,6 +40,9 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
     const errors = new Map();     // why a read failed
     const failed = new Set();     // the last read failed, or the listener died
     const first = new Map();      // the first answer of a followed one
+    // collection -> ids in `shared` made by a sent change of fields, the record under it unknown:
+    // shown, never published.
+    const stumps = new Map();
 
     // ── This person's own work, in this browser ─────────────────────────────
     const AREA = 'mine';
@@ -80,6 +83,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
         shared.set(collection, { ...(docs ?? {}) });
         answered.add(collection);
         failed.delete(collection);
+        stumps.delete(collection);
     };
 
     /** Reads from the backend; calls at the same time share one read. */
@@ -111,6 +115,10 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
     const applied = (changes) => {
         changes.forEach(({ collection, id, doc, merge }) => {
             const docs = { ...(shared.get(collection) ?? {}) };
+            if (!merge || doc === null) stumps.get(collection)?.delete(id);
+            else if (!docs[id] && (!answered.has(collection) || remote.partly?.(collection))) {
+                stumps.set(collection, (stumps.get(collection) ?? new Set()).add(id));
+            }
             if (doc === null) delete docs[id];
             else docs[id] = merge ? { ...(docs[id] ?? {}), ...doc } : doc;
             shared.set(collection, docs);
@@ -153,7 +161,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
     const adapter = {
         peek: view,
         /** What the backend said, without this person's own work. */
-        published: path => ({ ...(shared.get(path) ?? {}) }),
+        published: path => Object.fromEntries(Object.entries(shared.get(path) ?? {}).filter(([id]) => !stumps.get(path)?.has(id))),
 
         /**
          * Both layers. The backend is asked once per collection: a second whole
@@ -200,7 +208,7 @@ export function createLayeredAdapter(remote, { canWrite, onRemoteError, layer: r
         /** Drops what the backend said and what is mine, for this collection. */
         async clear(path) {
             const held = Object.keys(mine.get(path) ?? {}).map(id => [path, id]);
-            [shared, mine, loading, errors, first].forEach(m => m.delete(path));
+            [shared, mine, loading, errors, first, stumps].forEach(m => m.delete(path));
             [answered, read, failed].forEach(s => s.delete(path));
             await remember(held);
         },

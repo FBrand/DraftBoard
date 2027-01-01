@@ -23,7 +23,7 @@ function held(last) {
     const data = { ...(last?.copy ?? {}) };
     const at = { ...(last?.at ?? {}) };
     repository.collections().forEach((path) => {
-        data[path] = { ...(data[path] ?? {}), ...repository.published(path) };
+        data[path] = repository.published(path, data[path]);
         // Read, not only written to: what it holds is whole records.
         if (repository.hasRead(path)) at[path] = repository.readAt(path) ?? Date.now();
     });

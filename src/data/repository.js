@@ -79,13 +79,13 @@ export function createRepository(adapter, { device = browser } = {}) {
      * Whatever the store returned, with anything still queued laid on top.
      * A pending write is by definition newer than the store's answer.
      */
-    function withPending(collection, docs) {
+    function withPending(collection, docs, { recordsOnly = false } = {}) {
         const merged = { ...(docs ?? {}) };
         const lay = (w) => {
             if (w.collection !== collection) return;
             if (w.doc === null) delete merged[w.id];
-            else if (w.merge) merged[w.id] = { ...(merged[w.id] ?? {}), ...w.doc };
-            else merged[w.id] = w.doc;
+            else if (!w.merge) merged[w.id] = w.doc;
+            else if (merged[w.id] || !recordsOnly) merged[w.id] = { ...(merged[w.id] ?? {}), ...w.doc };
         };
         sending.forEach(lay);   // sent, not acknowledged
         pending.forEach(lay);   // refused, waiting to be retried
@@ -555,9 +555,15 @@ export function createRepository(adapter, { device = browser } = {}) {
         return withPending(collection, { ...known, ...(cache.get(collection) ?? {}) });
     }
 
-    /** As `docs`, without what this person keeps over the store: what is published, their unsent edits included. */
-    function published(collection) {
-        return adapter.published ? withPending(collection, adapter.published(collection)) : cache.get(collection) ?? {};
+    /**
+     * As `docs`, without what this person keeps over the store: what is published, their unsent edits
+     * included. `known`: records the caller holds, for the edits to lie on. Where the collection is not
+     * read whole, a change of some fields with no record under it is left out.
+     */
+    function published(collection, known = {}) {
+        const store = adapter.published?.(collection) ?? (loaded.has(collection) ? cache.get(collection) : {});
+        const recordsOnly = !loaded.has(collection) || scoped.has(collection);
+        return withPending(collection, { ...known, ...store }, { recordsOnly });
     }
 
     /** When the store last said what is held: now while it is followed. */

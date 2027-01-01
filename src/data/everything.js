@@ -80,7 +80,7 @@ export async function readEverything({ saved = {}, at = {} } = {}) {
     if (!saved.players) await ensureAllPlayers().catch(() => missing.push('players'));
     const loaded = await read('players');
     if (saved.players) {
-        copy.players = { ...saved.players, ...(repository.hasRead('players') ? repository.published('players') : {}) };
+        copy.players = repository.hasRead('players') ? repository.published('players', saved.players) : { ...saved.players };
         data.players = copy.players;
     }
     const players = Object.keys({ ...copy.players, ...loaded });

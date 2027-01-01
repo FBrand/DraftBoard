@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { repository } from '../../src/data/repository';
 import { device } from '../../src/data/device';
 import { restorePlan } from '../../src/utils/restore';
+import { backupFile } from '../../src/utils/backupFile';
 import { readOwnDraft, writeOwnDraft } from '../../src/data/ownDraft';
 
 // Node has no IndexedDB; the saved copy of earlier exports is a second one.
@@ -593,5 +594,96 @@ describe('an unsent change with no whole record to lie on', () => {
         await repository.set('players', 'p_2', { n: 'Two', y: 2026, k: 12 });
         const offered = await places(twice());
         expect(Object.keys(offered)).toEqual(['pick:p_1:different']);
+    });
+});
+
+describe('a file saved while a change of fields waits', () => {
+    const JOE = { n: 'Joe Doe', p: 'QB', s: 'Old', y: 2026 };
+    const copy = docs => ({ who: me(), copy: { players: docs }, at: { players: 1000 } });
+    let hung;
+
+    /** Writes that get no answer, as with the database out of reach. */
+    const noAnswer = () => {
+        let answer;
+        const wait = new Promise((resolve) => { answer = resolve; });
+        const spy = vi.spyOn(repository.adapter, 'commit').mockReturnValue(wait);
+        hung = async () => { answer(); await new Promise(done => setTimeout(done, 0)); spy.mockRestore(); };
+    };
+    const change = (id, doc) => repository.commit('players', [{ id, doc, merge: true }]);
+    const saveHere = async () => JSON.parse(await backupFile({ here: true }));
+
+    beforeEach(() => { hung = null; });
+    afterEach(async () => {
+        await hung?.();
+    });
+
+    it('holds the whole record of the copy with the change on it, and restores it whole', async () => {
+        saved.copy = copy({ p_1: JOE });
+        noAnswer();
+        change('p_1', { s: 'New' });
+        const written = await saveHere();
+        expect(written.data.players.p_1).toEqual({ ...JOE, s: 'New' });
+
+        await hung();
+        repository.invalidate();
+        await repository.set('authors', me(), { n: 'Me', e: 'a@x' });
+        await repository.set('admins', 'a@x', { addedBy: 'x' });
+        await (await places(written))['players:missing'].apply();
+        expect(repository.get('players', 'p_1')).toEqual({ ...JOE, s: 'New' });
+    });
+
+    it('holds no record where nothing but the change is known, and restore says so', async () => {
+        noAnswer();
+        change('p_1', { s: 'New' });
+        const written = await saveHere();
+        expect(written.data.players?.p_1).toBeUndefined();
+        expect(written.unsent).toEqual([expect.objectContaining({ id: 'p_1', doc: { s: 'New' } })]);
+
+        await hung();
+        repository.invalidate();
+        await repository.set('authors', me(), { n: 'Me', e: 'a@x' });
+        await repository.set('admins', 'a@x', { addedBy: 'x' });
+        const offered = await places(written);
+        expect(offered['part:players/p_1:missing']).toMatchObject({ label: 'a player', blocked: 'the file does not hold the whole player' });
+    });
+
+    it('is the same after a removal, whether the page had read the players or not', async () => {
+        saved.copy = copy({ p_1: JOE, p_2: { n: 'Two' } });
+        const spy = vi.spyOn(repository.adapter, 'remove').mockReturnValue(new Promise(() => {}));
+        repository.remove('players', 'p_1');
+        const unread = (await saveHere()).data.players;
+        await repository.ready('players');
+        const read = (await saveHere()).data.players;
+        spy.mockRestore();
+        expect(unread).toEqual({ p_2: { n: 'Two' } });
+        expect(read).toEqual(unread);
+        await repository.set('players', 'p_1', JOE);
+    });
+
+    it('holds the whole record on a page that loaded one season only', async () => {
+        // As the app's own adapter: it can narrow, and says what the store said. Here nothing of p_1.
+        Object.assign(repository.adapter, { scope: () => {}, published: () => ({}) });
+        try {
+            saved.copy = copy({ p_1: JOE });
+            repository.scope('players', 'u', 's_9');
+            await repository.ready('players');
+            noAnswer();
+            change('p_1', { s: 'New' });
+            expect((await saveHere()).data.players.p_1).toEqual({ ...JOE, s: 'New' });
+            expect(JSON.parse(await backupFile()).data.players.p_1).toEqual({ ...JOE, s: 'New' });
+        } finally {
+            await repository.unscope('players');
+            delete repository.adapter.scope;
+            delete repository.adapter.published;
+        }
+    });
+
+    it('is no line in a restore for what a restore does not handle, and never an id', async () => {
+        const offered = await restorePlan(file({}, { unsent: [
+            changed('seasons/s_1/members', 'all', { [me()]: true }),
+            changed('author_names', me(), { n: 'New name' }),
+            changed('seasons', 's_7', { t: 'open' }),
+        ] }));
+        expect(offered.filter(p => p.key.startsWith('part:')).map(p => p.label)).toEqual(['a season']);
     });
 });
