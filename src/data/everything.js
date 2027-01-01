@@ -51,10 +51,9 @@ export async function readEverything({ saved = {}, at = {} } = {}) {
             // Loaded and not followed: the page's own is as old as the copy could be.
             await repository.reread(path, { quiet: true }).catch(() => {});
         }
-        const denied = repository.loadFailed(path) && repository.adapter.readError?.(path)?.code === 'permission-denied';
+        const failed = repository.notRead(path);
         // What the rules keep from this person is not part of their data. A test names each.
-        if (denied && globalThis.__DB_TRACE) console.log(`[trace] refused ${path}`);
-        const failed = repository.loadFailed(path) && !denied;
+        if (!failed && repository.loadFailed(path) && globalThis.__DB_TRACE) console.log(`[trace] refused ${path}`);
         if (repository.hasRead(path) && !failed) {
             copy[path] = repository.published(path);
             dates[path] = repository.readAt(path) ?? Date.now();

@@ -814,6 +814,11 @@ export function createRepository(adapter, { device = browser } = {}) {
         return unread.size > 0;
     }
 
+    /** Not read, and not because the rules keep it from this person. */
+    function notRead(collection) {
+        return loadFailed(collection) && adapter.readError?.(collection)?.code !== 'permission-denied';
+    }
+
     /** Reads again what could not be read, and tells whoever listens. True once nothing is missing. */
     async function rereadUnread() {
         await Promise.all([...unread].map(collection => reread(collection).then(() => notify(collection), () => {})));
@@ -1330,7 +1335,11 @@ export function createRepository(adapter, { device = browser } = {}) {
         refusedWrites, discardRefused, unsent, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, commitNow, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
-        identity, isExpert, isQueued, isLanded, isSending, hasUnread, rereadUnread, whoChanged,
+        identity, isExpert, isQueued, isLanded, isSending, hasUnread, rereadUnread, notRead, whoChanged,
+        /** Changes fields of documents, the rest of each kept: `[{id, doc}]`. Through `commit`, as any write. */
+        mergeDocs(collection, changes, opts) {
+            return this.commit(collection, changes.map(c => ({ ...c, merge: true })), opts);
+        },
     };
 }
 

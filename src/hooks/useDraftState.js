@@ -25,6 +25,13 @@ import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 import { ensureAllPlayers, ensureOwnPlayers } from '../utils/seasonPlayers';
 import { indexOfPlayer } from '../utils/nameMatcher';
 
+/** Reads the board on screen. Who is in the pool, by id, is from its own entries. */
+async function readBoardPool() {
+    const board = linkedBoard(new URLSearchParams(window.location.search).get('board'));
+    await openBoardEntries(board?.id ? [board.id] : []);
+    return poolFromEntries(board?.id);
+}
+
 const DRAFT_STORAGE_KEY = 'nfl_draft_board_state';
 
 const chimeAudio = new Audio(`${import.meta.env.BASE_URL}nfl-draft-chime.mp3`);
@@ -147,9 +154,7 @@ export const useDraftState = () => {
     const stuck = useCallback(() => unreadable, [unreadable]);
     /** The board's players again, after a read of them that failed. No draft is touched. */
     const refreshPool = useCallback(async () => {
-        const board = linkedBoard(new URLSearchParams(window.location.search).get('board'));
-        await openBoardEntries(board?.id ? [board.id] : []);
-        setPool(poolFromEntries(board?.id));
+        setPool(await readBoardPool());
     }, []);
     const unread = useCallback((error) => {
         console.error('Could not read the draft:', error);
@@ -175,7 +180,6 @@ export const useDraftState = () => {
     useEffect(() => {
         const loadInitialData = async () => {
             try {
-                const params = new URLSearchParams(window.location.search);
                 // The season has to be known before anything filed under it can
                 // be addressed, and openBoards is what loads the seasons.
                 await Promise.all([openBoards(), openDraft()]);
@@ -184,10 +188,7 @@ export const useDraftState = () => {
                 const season = seasonId();
                 await Promise.all([openStages(season), openProspects(season), openDepthCharts(season), openSetup(season)]);
                 await ensureOwnPlayers(season);
-                const board = linkedBoard(params.get('board'));
-                await openBoardEntries(board?.id ? [board.id] : []);
-                // Who is in the pool, by id, from the board's own entries.
-                const parsedPlayers = poolFromEntries(board?.id);
+                const parsedPlayers = await readBoardPool();
 
                 // Picks as documents — see data/draftStore.js. The blob is the
                 // older shape: read once, written out as picks, and dropped.

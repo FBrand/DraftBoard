@@ -20,7 +20,7 @@ import { entriesPath, putEntries } from '../data/boardEntries';
 import { accessPath, askAccess, putChart, setChartVisibility, visibilitySaid } from '../data/depthChartStore';
 import { landed } from '../data/landed';
 import { createStoredBoard, holdBoard, invitePerson, makeAdmin, mergeStored, putSeasons, putSettings, settingFields, unremoveBoard } from './records';
-import { putPlayers } from './playerRegistry';
+import { PLAYER_KEYS, putPlayers } from './playerRegistry';
 import { addToSeasons } from './seasonPlayers';
 import { correctPlayers, inWords } from './oldBackup';
 import { removeFromSeasons } from './prospects';
@@ -80,11 +80,10 @@ const step = async (path, docs, put) => {
 
 // Written by many: a file may not put a whole one of these over what is held.
 const SHARED = new Set(['players', 'settings', 'draft_state']);
-const PLAYER_FIELDS = new Set(Object.values(playerFields.map));
 
 /** What a restore may write of one unsent change. The team is an admin's to say. */
 function writable(path, id, doc, admin) {
-    if (path === 'players') return only(doc, PLAYER_FIELDS);
+    if (path === 'players') return only(doc, PLAYER_KEYS);
     // Never who leads.
     if (path === 'draft_state') return only(doc, new Set(['value']));
     if (path !== 'settings') return doc;

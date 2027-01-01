@@ -31,7 +31,7 @@ export const write = (collection, fields, record) => {
 
 /** The fields named, nothing else. */
 export const patch = (collection, fields, id, changes) =>
-    repository.commit(collection, [{ id, doc: fields.lean(changes), merge: true }]);
+    repository.mergeDocs(collection, [{ id, doc: fields.lean(changes) }]);
 
 /** The same, for a batch that must land with something else. */
 export const item = (collection, fields, id, changes) =>
@@ -121,7 +121,7 @@ export async function readMembers(seasonId) {
 
 /** The app's own doing: done again at every opening where it is still missing. */
 export const joinMembers = (seasonId, uid) =>
-    repository.commit(membersPath(seasonId), [{ id: MEMBERS, doc: { [uid]: true }, merge: true }], { app: true });
+    repository.mergeDocs(membersPath(seasonId), [{ id: MEMBERS, doc: { [uid]: true } }], { app: true });
 
 /** An expert's working season and both lists, which change together. */
 const move = (uid, from, to) => [
@@ -204,7 +204,7 @@ export const holdBoard = (id, holder) => patch(BOARDS_COLLECTION, boardFields, i
 export const setSetting = (id, doc, { merge } = {}) => repository.commit(SETTINGS, [{ id, doc, merge }]);
 
 /** Fields of one document as stored, from a file: the rest of it stays. */
-export const mergeStored = (collection, id, doc) => repository.commit(collection, [{ id, doc, merge: true }]);
+export const mergeStored = (collection, id, doc) => repository.mergeDocs(collection, [{ id, doc }]);
 
 /** What of a settings document a file may write. */
 export const settingFields = (id, doc) => (id === 'show' ? only(doc, SHOW_KEYS)

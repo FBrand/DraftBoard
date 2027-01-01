@@ -124,10 +124,10 @@ function lean(record) {
 /** Fields of several players as they are to be: `[{id, patch}]`, long names. */
 export function patchPlayers(changes) {
     if (!changes.length) return;
-    repository.commit(PLAYERS, changes.map(({ id, patch }) => ({ id, doc: playerFields.lean(patch), merge: true })));
+    repository.mergeDocs(PLAYERS, changes.map(({ id, patch }) => ({ id, doc: playerFields.lean(patch) })));
 }
 
-const PLAYER_KEYS = new Set(Object.values(playerFields.map));
+export const PLAYER_KEYS = new Set(Object.values(playerFields.map));
 
 /** Players as stored, from a file; each stays in every season he has been put in since. */
 export function putPlayers(docs, now = {}) {
@@ -145,7 +145,7 @@ function patchOf(changed) {
     return playerFields.lean({ ...changed, updatedAt: Date.parse(changed.updatedAt) });
 }
 
-const changeOne = (id, changed) => repository.commit(PLAYERS, [{ id, doc: patchOf(changed), merge: true }]);
+const changeOne = (id, changed, opts) => repository.mergeDocs(PLAYERS, [{ id, doc: patchOf(changed) }], opts);
 
 function writeMany(records) {
     repository.commit(PLAYERS, records.map(r => ({ id: r.id, doc: lean(r) })));
@@ -487,7 +487,7 @@ export function setFacts(id, patch, opts) {
     const changed = changedFacts(record, patch);
     if (!changed) return false;
 
-    repository.commit(PLAYERS, [{ id: record.id, doc: patchOf(changed), merge: true }], opts);
+    changeOne(record.id, changed, opts);
     announcePick(record, changed, opts);
     return true;
 }
