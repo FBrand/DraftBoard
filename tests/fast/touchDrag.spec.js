@@ -14,28 +14,33 @@ import { dragTo, expect, openWarm } from './helpers';
  * Playwright's touchscreen only taps, so the gesture is dispatched over CDP:
  * press, HOLD past the activation delay, move, lift.
  */
-test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-test('roster: a finger can drag a player, and a quick swipe still scrolls', async ({ page }) => {
-    await openWarm(page, 'roster');
-    await page.waitForSelector('.roster-grid', { timeout: 45_000 });
-
+/**
+ * A finger from `from` to `to`: pressed, held past the activation delay, moved, lifted.
+ * Playwright's touchscreen only taps, so it is dispatched over CDP.
+ */
+async function fingerDrag(page, from, to, { hold = 350, steps = 14, beforeLift } = {}) {
     const cdp = await page.context().newCDPSession(page);
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
         type,
         touchPoints: type === 'touchEnd' ? [] : [{ x: Math.round(x), y: Math.round(y), radiusX: 12, radiusY: 12, force: 1 }],
     });
-    async function fingerDrag(from, to, { hold = 350, steps = 14 } = {}) {
-        await touch('touchStart', from.x, from.y);
-        await page.waitForTimeout(hold);
-        for (let i = 1; i <= steps; i += 1) {
-            await touch('touchMove', from.x + (to.x - from.x) * (i / steps), from.y + (to.y - from.y) * (i / steps));
-            await page.waitForTimeout(40);
-        }
-        await page.waitForTimeout(200);
-        await touch('touchEnd', to.x, to.y);
-        await page.waitForTimeout(1_200);
+    await touch('touchStart', from.x, from.y);
+    await page.waitForTimeout(hold);
+    for (let i = 1; i <= steps; i += 1) {
+        await touch('touchMove', from.x + (to.x - from.x) * (i / steps), from.y + (to.y - from.y) * (i / steps));
+        await page.waitForTimeout(40);
     }
+    await page.waitForTimeout(200);
+    await beforeLift?.();
+    await touch('touchEnd', to.x, to.y);
+    await page.waitForTimeout(1_200);
+}
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+test('roster: a finger can drag a player, and a quick swipe still scrolls', async ({ page }) => {
+    await openWarm(page, 'roster');
+    await page.waitForSelector('.roster-grid', { timeout: 45_000 });
 
     const onRoster = () => page.evaluate(() => {
         const cuts = new Set(document.querySelectorAll('.roster-cuts-list .rv-slot-name'));
@@ -64,7 +69,7 @@ test('roster: a finger can drag a player, and a quick swipe still scrolls', asyn
     const aName = await nameAt(visible[0]);
     const bName = await nameAt(visible[1]);
 
-    await fingerDrag(await centre(visible[0]), await centre(visible[1]));
+    await fingerDrag(page, await centre(visible[0]), await centre(visible[1]));
 
     const aAfter = await nameAt(visible[0]);
     const bAfter = await nameAt(visible[1]);
@@ -74,7 +79,7 @@ test('roster: a finger can drag a player, and a quick swipe still scrolls', asyn
     // A quick swipe is how the chart is scrolled; it must not carry anybody.
     const stillThere = await nameAt(visible[0]);
     const c = await centre(visible[0]);
-    await fingerDrag(c, { x: c.x, y: c.y - 220 }, { hold: 60, steps: 6 });
+    await fingerDrag(page, c, { x: c.x, y: c.y - 220 }, { hold: 60, steps: 6 });
     expect(await onRoster(), 'a quick swipe dragged a player instead of scrolling').toContain(stillThere);
 });
 
@@ -111,19 +116,7 @@ for (const out of [0, 2]) test(`roster: a finger drops a player into the empty s
     const to = await centre(0);
     expect(to.x, 'the empty spot is on screen').toBeGreaterThan(0);
 
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: type === 'touchEnd' ? [] : [{ x: Math.round(x), y: Math.round(y), radiusX: 12, radiusY: 12, force: 1 }],
-    });
-    await touch('touchStart', from.x, from.y);
-    await page.waitForTimeout(350);
-    for (let i = 1; i <= 14; i += 1) {
-        await touch('touchMove', from.x + (to.x - from.x) * (i / 14), from.y + (to.y - from.y) * (i / 14));
-        await page.waitForTimeout(40);
-    }
-    await page.waitForTimeout(200);
-    await touch('touchEnd', to.x, to.y);
+    await fingerDrag(page, from, to);
     await expect.poll(() => nameIn(0)).toBe(second);
     expect(await nameIn(1)).toBe('');
 });
@@ -151,22 +144,13 @@ for (const out of [0, 2]) test(`roster: a finger takes a player from the Cut Pan
     const target = await spot.boundingBox();
     const from = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
     const to = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: type === 'touchEnd' ? [] : [{ x: Math.round(x), y: Math.round(y), radiusX: 12, radiusY: 12, force: 1 }],
+    await fingerDrag(page, from, to, {
+        // The carried card is drawn 1.05 times the size.
+        beforeLift: async () => {
+            const carried = await page.locator('.rv-drag-overlay').boundingBox();
+            expect(carried.width / source.width).toBeCloseTo(1.05, 1);
+        },
     });
-    await touch('touchStart', from.x, from.y);
-    await page.waitForTimeout(350);
-    for (let i = 1; i <= 14; i += 1) {
-        await touch('touchMove', from.x + (to.x - from.x) * (i / 14), from.y + (to.y - from.y) * (i / 14));
-        await page.waitForTimeout(40);
-    }
-    await page.waitForTimeout(200);
-    const carried = await page.locator('.rv-drag-overlay').boundingBox();
-    // The carried card is drawn 1.05 times the size.
-    expect(carried.width / source.width).toBeCloseTo(1.05, 1);
-    await touch('touchEnd', to.x, to.y);
     await expect.poll(async () => ((await spot.locator('.rv-slot-name').count())
         ? (await spot.locator('.rv-slot-name').innerText()).trim() : '')).toBe(name);
 });

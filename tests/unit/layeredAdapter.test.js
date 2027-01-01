@@ -332,3 +332,105 @@ describe('a saved queue', () => {
         expect(sent.sort()).toEqual(['refused', 'waiting']);
     });
 });
+
+describe('a sent change of fields that made a document', () => {
+    /** A remote whose writes succeed and whose reads and listener answer what the test says. */
+    const remote = ({ partly = false } = {}) => {
+        const src = pushable();
+        src.answer = {};
+        Object.assign(src.adapter, { load: async () => src.answer, commit: async () => {}, partly: () => partly });
+        return src;
+    };
+    const merge = (layered, path, id, doc) => layered.commit(path, [{ id, doc, merge: true }]);
+
+    it.each([
+        'seasons/s_1/members', 'maintainers', 'draft_state', 'authors', 'author_names', 'settings',
+        'seasons/s_1/setup', 'boards', 'seasons', 'players',
+    ])('is shown and not published where %s never answered', async (path) => {
+        const layered = createLayeredAdapter(remote().adapter, {});
+        await merge(layered, path, 'x', { a: 1 });
+        expect(layered.peek(path)).toEqual({ x: { a: 1 } });
+        expect(layered.published(path)).toEqual({});
+        await merge(layered, path, 'x', { b: 2 });
+        expect(layered.peek(path)).toEqual({ x: { a: 1, b: 2 } });
+        expect(layered.published(path)).toEqual({});
+    });
+
+    it('is published once written whole, also after a removal', async () => {
+        const layered = createLayeredAdapter(remote().adapter, {});
+        await merge(layered, 'boards', 'x', { a: 1 });
+        await layered.set('boards', 'x', { l: 'Whole' });
+        expect(layered.published('boards')).toEqual({ x: { l: 'Whole' } });
+        await merge(layered, 'boards', 'y', { a: 1 });
+        await layered.remove('boards', 'y');
+        await layered.set('boards', 'y', { l: 'Again' });
+        expect(layered.published('boards').y).toEqual({ l: 'Again' });
+    });
+
+    it('is published once the store has answered', async () => {
+        const src = remote();
+        const layered = createLayeredAdapter(src.adapter, {});
+        await merge(layered, 'boards', 'x', { a: 1 });
+        src.answer = { x: { l: 'Dan', a: 1 } };
+        await layered.load('boards');
+        expect(layered.published('boards')).toEqual(src.answer);
+
+        await merge(layered, 'authors', 'x', { a: 1 });
+        layered.watch('authors', () => {});
+        src.emit({ x: { n: 'Dan' } });
+        expect(layered.published('authors')).toEqual({ x: { n: 'Dan' } });
+    });
+
+    it('creates a record where the collection was read whole', async () => {
+        const layered = createLayeredAdapter(remote().adapter, {});
+        await layered.load('settings');
+        await merge(layered, 'settings', 'app', { a: 1 });
+        expect(layered.published('settings')).toEqual({ app: { a: 1 } });
+    });
+
+    it('is not published for a player outside the loaded season, and the next answer drops it', async () => {
+        const src = remote({ partly: true });
+        const layered = createLayeredAdapter(src.adapter, {});
+        layered.watch('players', () => {});
+        src.emit({ p_1: { n: 'In' } });
+        await merge(layered, 'players', 'p_2', { s: 'x' });
+        await merge(layered, 'players', 'p_1', { s: 'y' });
+        expect(layered.peek('players').p_2).toEqual({ s: 'x' });
+        expect(layered.published('players')).toEqual({ p_1: { n: 'In', s: 'y' } });
+        src.emit({ p_1: { n: 'In' } });
+        expect(layered.peek('players')).toEqual(layered.published('players'));
+    });
+});
+
+describe('what is published of a collection', () => {
+    const repository = (remote = {}) => createRepository(createLayeredAdapter({
+        load: async () => ({}), set: () => new Promise(() => {}), commit: () => new Promise(() => {}), remove: () => new Promise(() => {}), ...remote,
+    }, {}));
+    const merge = (repo, id, doc) => { repo.commit('players', [{ id, doc, merge: true }]); };
+
+    it('leaves out a waiting change that has no record under it, until the collection is read', async () => {
+        const repo = repository();
+        merge(repo, 'p_1', { s: 'New' });
+        expect(repo.published('players')).toEqual({});
+        expect(repo.published('players', { p_1: { n: 'Joe', s: 'Old' } })).toEqual({ p_1: { n: 'Joe', s: 'New' } });
+        await repo.ready('players');
+        expect(repo.published('players')).toEqual({ p_1: { s: 'New' } });
+    });
+
+    it.each(['players', 'boards/b_1/entries', 'evaluations/p_1/remarks'])('keeps a whole record waiting for %s, read or not', async (path) => {
+        const repo = repository();
+        repo.set(path, 'x', { n: 'New' });
+        expect(repo.published(path)).toEqual({ x: { n: 'New' } });
+        await repo.ready(path);
+        expect(repo.published(path)).toEqual({ x: { n: 'New' } });
+    });
+
+    it('leaves out a waiting change to a player outside the one season loaded', async () => {
+        const repo = repository({ scope: () => {}, load: async () => ({ p_1: { n: 'In' } }) });
+        repo.scope('players', 'u', 's_1');
+        await repo.ready('players');
+        merge(repo, 'p_2', { s: 'x' });
+        expect(repo.published('players')).toEqual({ p_1: { n: 'In' } });
+        expect(repo.published('players', { p_2: { n: 'Out' } }).p_2).toEqual({ n: 'Out', s: 'x' });
+    });
+});

@@ -159,3 +159,14 @@ describe('what has not reached the database', () => {
         }
     });
 });
+
+describe('a file made from what the page holds', () => {
+    it('says which collections it read, and no others', async () => {
+        await repository.ready('players');
+        await repository.set('players', 'p_1', { n: 'One' });
+        repository.commit('seasons', [{ id: 's_1', doc: { t: 'open' }, merge: true }]);
+        const parsed = JSON.parse(await backupFile({ here: true }));
+        expect(Object.keys(parsed.read)).toContain('players');
+        expect(Object.keys(parsed.read)).not.toContain('seasons');
+    });
+});

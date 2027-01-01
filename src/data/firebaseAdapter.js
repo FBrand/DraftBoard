@@ -146,6 +146,9 @@ export function createFirebaseAdapter({ identity = null, isExpert = null } = {})
             else scopes.delete(path);
         },
 
+        /** Whether only part of the collection is read. */
+        partly: path => scopes.has(path),
+
         /** Reads this collection as several queries; see `alternatives`. */
         queries(path, make) { alternatives.set(path, make); },
 

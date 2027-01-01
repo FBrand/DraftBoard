@@ -20,7 +20,7 @@ import { entriesPath, putEntries } from '../data/boardEntries';
 import { accessPath, askAccess, putChart, setChartVisibility, visibilitySaid } from '../data/depthChartStore';
 import { landed } from '../data/landed';
 import { createStoredBoard, holdBoard, invitePerson, makeAdmin, mergeStored, putSeasons, putSettings, settingFields, unremoveBoard } from './records';
-import { putPlayers } from './playerRegistry';
+import { PLAYER_KEYS, putPlayers } from './playerRegistry';
 import { addToSeasons } from './seasonPlayers';
 import { correctPlayers, inWords } from './oldBackup';
 import { removeFromSeasons } from './prospects';
@@ -80,11 +80,10 @@ const step = async (path, docs, put) => {
 
 // Written by many: a file may not put a whole one of these over what is held.
 const SHARED = new Set(['players', 'settings', 'draft_state']);
-const PLAYER_FIELDS = new Set(Object.values(playerFields.map));
 
 /** What a restore may write of one unsent change. The team is an admin's to say. */
 function writable(path, id, doc, admin) {
-    if (path === 'players') return only(doc, PLAYER_FIELDS);
+    if (path === 'players') return only(doc, PLAYER_KEYS);
     // Never who leads.
     if (path === 'draft_state') return only(doc, new Set(['value']));
     if (path !== 'settings') return doc;
@@ -92,6 +91,10 @@ function writable(path, id, doc, admin) {
     if (!admin) delete kept.session_team_v1;
     return kept;
 }
+
+// What a restore handles, in the words a person uses.
+const KINDS = [[/^players$/, 'player'], [/^seasons$/, 'season'], [/^boards(\/[^/]+\/entries)?$/, 'board'],
+    [/^settings$/, 'setting'], [/^draft_state$/, 'draft clock'], [SEASON_LIST, 'season list'], [CHART, 'chart'], [REMARKS, 'remark']];
 
 const SEEN = { private: 'private', expert: 'visible to experts', public: 'visible to everybody' };
 
@@ -129,15 +132,36 @@ export async function restorePlan(parsed) {
     const { data, waiting } = mapped(file, live);
     const me = repository.identity();
     const admin = await amAdmin();
+    // One change per document, the refused and so older one first: none of them is lost.
+    const byDoc = new Map();
+    [...asked].sort((a, b) => !!b.refused - !!a.refused).forEach((w) => {
+        const key = `${w.collection}/${w.id}`;
+        const held = byDoc.get(key);
+        byDoc.set(key, held && w.merge ? { ...held, doc: { ...held.doc, ...w.doc } } : w);
+    });
     // Of each change only what a restore may write: nothing else is compared or called restored.
-    const unsent = asked.map(w => ({ ...w, doc: writable(w.collection, w.id, w.doc, admin) })).filter(w => Object.keys(w.doc).length);
+    const unsent = [...byDoc.values()].map(w => ({ ...w, doc: writable(w.collection, w.id, w.doc, admin) })).filter(w => Object.keys(w.doc).length);
     const sent = new Map(unsent.map(w => [`${w.collection}/${w.id}`, w]));
+    // The file's players before any change is laid on them.
+    const original = { ...data.players };
+    const read = new Set(Object.keys(parsed.read ?? {}));
+    const partial = [];
     unsent.forEach(({ collection: path, id, doc, merge }) => {
         const now = live[path]?.[id];
         const docs = (data[path] ??= {});
-        // A change is laid on what the database holds now, never on the file's copy. A whole
-        // record of a shared kind cannot be told apart from older fields: only where there is none.
-        if (merge) docs[id] = { ...now, ...doc };
+        // A change of some fields needs the whole record to lie on: the database's, or the
+        // file's where the file read that collection. Without one it would make a stump.
+        if (merge && !now && !(read.has(path) && docs[id])) {
+            const kind = KINDS.find(([of]) => of.test(path))?.[1];
+            const named = [docs[id], doc].map(d => d?.[playerFields.map.name] ?? d?.[boardFields.map.label]).find(Boolean);
+            if (kind) partial.push({ path, id, kind, name: named ?? `a ${kind}` });
+            delete docs[id];
+            return;
+        }
+        // A change is laid on what the database holds now, and on the file's copy only where it
+        // holds nothing. A whole record of a shared kind cannot be told apart from older fields:
+        // only where there is none.
+        if (merge) docs[id] = { ...(now ?? writable(path, id, docs[id] ?? {}, admin)), ...doc };
         else docs[id] = now && SHARED.has(path) ? now : doc;
     });
     // Entries, charts and remarks were looked for under what is there now. What
@@ -155,15 +179,22 @@ export async function restorePlan(parsed) {
     // a swap takes it from one and gives it to the other.
     const { draftPick: PICK, draftYear: YEAR, mergedInto: MERGED } = playerFields.map;
     const picks = unsent.filter(w => w.collection === 'players' && PICK in w.doc);
-    const after = { ...live.players };
-    unsent.filter(w => w.collection === 'players').forEach(({ id, doc }) => { after[id] = { ...after[id], ...doc }; });
+    // With what this restore brings back: for an admin, the file's players the database lacks.
+    const after = { ...(admin ? original : {}), ...live.players };
+    unsent.filter(w => w.collection === 'players').forEach(({ id }) => { if (data.players?.[id]) after[id] = data.players[id]; });
     const takenPicks = [];
     picks.filter(w => w.doc[PICK] != null).forEach(({ id, doc }) => {
         const of = after[id]?.[YEAR];
         const held = Object.entries(after).some(([other, p]) => other !== id && !p[MERGED] && p[PICK] === doc[PICK] && p[YEAR] === of);
         if (!held) return;
-        takenPicks.push({ id, pick: doc[PICK], name: live.players?.[id]?.[playerFields.map.name] ?? id });
-        delete data.players?.[id];
+        takenPicks.push({ id, pick: doc[PICK], name: data.players?.[id]?.[playerFields.map.name] ?? id });
+        // The change is not made. A lost player still comes back as the file has them, without
+        // that number.
+        if (live.players?.[id] || !original[id] || !read.has('players')) delete data.players?.[id];
+        else {
+            const { [PICK]: filed, ...rest } = original[id];
+            data.players[id] = filed === doc[PICK] ? rest : original[id];
+        }
     });
     const clears = id => sent.get(`players/${id}`)?.doc[PICK] === null;
     /**
@@ -270,6 +301,9 @@ export async function restorePlan(parsed) {
         }
     }
 
+    partial.forEach(({ path, id, kind, name }) => {
+        place(`part:${path}/${id}`, name, 'missing', 1, undefined, `the file does not hold the whole ${kind}`);
+    });
     takenPicks.forEach(({ id, pick, name }) => place(`pick:${id}`, name, 'different', 1, undefined, `pick ${pick} is taken`));
 
     if (!admin) {

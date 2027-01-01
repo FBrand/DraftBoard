@@ -1,7 +1,7 @@
-import { collection, put, putAll, remove } from './emulator.mjs';
-import { test, expect, open, loaded, signIn } from './harness';
+import { collection, put, remove } from './emulator.mjs';
+import { test, expect, open, loaded, reloads, signIn } from './harness';
+import { DB, freshDraft } from './draftSetup';
 
-const DB = /127\.0\.0\.1:808\d/;
 const missing = page => page.locator('.season-banner', { hasText: 'Could not load' });
 const available = page => page.locator('.left-panel .player-card');
 const sameLoad = page => page.evaluate(() => window.__sameLoad === true);
@@ -10,11 +10,7 @@ const mark = page => page.evaluate(() => { window.__sameLoad = true; });
 test('the board\x27s entries fail at the start: the players arrive with the connection, without a reload', async ({ browser }) => {
     test.setTimeout(240_000);
     /* The seeded draft is over: nobody would be left to show. */
-    await putAll(Object.entries(await collection('players')).filter(([, p]) => p.y === 2026)
-        .map(([id, p]) => [`players/${id}`,
-            Object.fromEntries(Object.entries(p).filter(([k]) => !['y', 'k', 't', 'u', 'd'].includes(k)))]));
-    const season = Object.entries(await collection('seasons')).find(([, x]) => x.y === 2026)[0];
-    await put(`draft_state/${season}`, { value: { currentPick: 1, ourPicksLeft: [9, 29], remotePicks: [] } });
+    await freshDraft();
     const { page } = await open(browser);
     await expect(available(page).first()).toBeVisible({ timeout: 45_000 });
     const all = await available(page).count();
@@ -55,8 +51,6 @@ test('signing in to another season on an open Roster starts the page there', asy
 
     const { page } = await open(browser, { view: 'roster' });
     await expect(page.locator('.roster-view')).toBeVisible({ timeout: 45_000 });
-    await mark(page);
-    await signIn(page, ME);
+    await reloads(page, ME, () => signIn(page, ME));
     await expect(page.locator('.season-banner', { hasText: '2026 is here to look at' })).toBeVisible({ timeout: 90_000 });
-    expect(await sameLoad(page), 'the open Roster was read for another season').toBe(false);
 });
