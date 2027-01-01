@@ -28,7 +28,8 @@ beforeEach(async () => {
     await repository.set('admins', 'a@x', { addedBy: 'x' });
 });
 
-const file = (data, more = {}) => ({ format: 'draftboard-session', version: 2, exportedAt: '2026-01-01T00:00:00.000Z', owner: { id: me() }, data, ...more });
+const file = (data, more = {}) => ({ format: 'draftboard-session', version: 2, exportedAt: '2026-01-01T00:00:00.000Z', owner: { id: me() }, data,
+    read: Object.fromEntries(Object.keys(data).map(path => [path, '2026-01-01T00:00:00.000Z'])), ...more });
 const places = async parsed => Object.fromEntries((await restorePlan(parsed)).map(p => [p.key, p]));
 
 describe('what a restore offers', () => {
@@ -554,5 +555,44 @@ describe('unsent changes to what the database has lost', () => {
         ));
         await offered['settings:missing'].apply();
         expect(repository.get('settings', 'app')).toEqual({ position_value_v1: 'file', athletic_matrix_url: 'mine' });
+    });
+});
+
+describe('an unsent change with no whole record to lie on', () => {
+    const unsent = (collection, id, doc, more = {}) => ({ collection, id, doc, op: 'set', merge: true, ...more });
+
+    it('is shown and not made, where neither the database nor the file has the record', async () => {
+        const offered = await places(file({}, { unsent: [unsent('players', 'p_9', { s: 'New' }), unsent('seasons', 's_9', { t: 'scrapped' })] }));
+        expect(offered['players:missing']).toBeUndefined();
+        expect(offered['seasons:missing']).toBeUndefined();
+        expect(offered['part:players/p_9:missing']).toMatchObject({ on: false, blocked: 'the file does not hold the whole player' });
+        expect(offered['part:seasons/s_9:missing']).toMatchObject({ blocked: 'the file does not hold the whole season' });
+    });
+
+    it('is not made on the part of a record a file holds without having read it', async () => {
+        const offered = await places(file({ players: { p_9: { s: 'New' } } },
+            { read: {}, unsent: [unsent('players', 'p_9', { s: 'New' })] }));
+        expect(offered['players:missing']).toBeUndefined();
+        expect(offered['part:players/p_9:missing']).toMatchObject({ on: false });
+    });
+
+    const twice = () => file(
+        { players: { p_1: { n: 'One', y: 2026 }, p_2: { n: 'Two', y: 2026, k: 12 } } },
+        { unsent: [unsent('players', 'p_1', { y: 2026, k: 12 }, { refused: true })] },
+    );
+
+    it('does not give a pick the file gives another: both come back, one number held once', async () => {
+        const offered = await places(twice());
+        expect(offered['pick:p_1:different']).toMatchObject({ blocked: 'pick 12 is taken' });
+        await offered['players:missing'].apply();
+        expect(repository.get('players', 'p_1')).toEqual({ n: 'One', y: 2026 });
+        expect(repository.get('players', 'p_2').k).toBe(12);
+    });
+
+    it('and against a database that has everything, offers only what is refused there too', async () => {
+        await repository.set('players', 'p_1', { n: 'One', y: 2026 });
+        await repository.set('players', 'p_2', { n: 'Two', y: 2026, k: 12 });
+        const offered = await places(twice());
+        expect(Object.keys(offered)).toEqual(['pick:p_1:different']);
     });
 });
