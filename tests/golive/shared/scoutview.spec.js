@@ -130,13 +130,16 @@ test.describe('S27 who can see my board', () => {
         await menu.click();
         return await page.getByRole('menuitem', { name: 'Mine', exact: true }).count() > 0;
     };
-    test('happy: "Everyone" is stored and still chosen after a reload', { tag: T('boards') }, async ({ browser }) => {
+    test('happy: another choice is stored and still chosen after a reload', { tag: T('boards') }, async ({ browser }) => {
         const page = await scouting(browser, { own: true });
-        await see(page).selectOption('public');
+        /* A copy can start out as anything: choose something it is not. */
+        const other = await see(page).inputValue() === 'public' ? 'expert' : 'public';
+        await see(page).selectOption(other);
+        await expect(see(page)).toHaveValue(other);
         await page.waitForTimeout(3000);
         await page.reload();
         await loaded(page, ME);
-        await expect(see(page)).toHaveValue('public', { timeout: 45_000 });
+        await expect(see(page)).toHaveValue(other, { timeout: 45_000 });
     });
     test('bad: "Just you" is not offered to another expert', { tag: T('boards') }, async ({ browser }) => {
         const page = await scouting(browser, { own: true });
