@@ -24,6 +24,7 @@ const WINDOWS = [
         '.modal-content:has(h2:text-is("Update Your Picks"))', false, ['draft']],
     ['Draft Unranked Player', 'draft', async p => { await more(p, 'Run private Draft'); await p.getByRole('button', { name: '+ Draft Unranked Player' }).click(); },
         '.modal-content:has(.picks-form)', true, ['add-players', 'draft']],
+    ['Paste depth chart source', 'roster', p => more(p, 'Paste Depth Chart Source'), '.roster-paste-box', true, ['files']],
 ];
 
 for (const [name, view, how, box, outside, groups] of WINDOWS) {
@@ -46,6 +47,14 @@ for (const [name, view, how, box, outside, groups] of WINDOWS) {
         test('happy: × closes it and nothing is written', { tag }, async ({ browser }) => {
             const { page, window_, before } = await opened(browser);
             await window_.locator('.close-button, .close-btn').first().click();
+            await expect(window_).toHaveCount(0);
+            await unchanged(page, before);
+        });
+        test('bad: its Cancel closes it and writes nothing', { tag }, async ({ browser }) => {
+            const { page, window_, before } = await opened(browser);
+            const cancel = window_.getByRole('button', { name: 'Cancel', exact: true });
+            test.skip(!await cancel.count(), 'this window has no Cancel button');
+            await cancel.click();
             await expect(window_).toHaveCount(0);
             await unchanged(page, before);
         });

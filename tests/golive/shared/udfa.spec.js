@@ -203,3 +203,55 @@ test('U4 bad: a visitor\x27s page offers no reset that reaches the signings', { 
     await visitor.page.waitForTimeout(5000);
     expect(await signed()).toEqual(was);
 });
+
+/* "+ Sign Unranked Player" and, for each of the window's three buttons, what it must not do. */
+const form = page => page.locator('.modal-content');
+const unranked = async (page, name = 'Golive Unranked') => {
+    await page.getByRole('button', { name: '+ Sign Unranked Player' }).click();
+    await form(page).getByLabel('Player Name').fill(name);
+    await form(page).getByLabel('Position', { exact: true }).fill('QB');
+};
+const golive = async () => (await players()).filter(p => p.n === 'Golive Unranked');
+
+for (const button of ['Sign UDFA', 'Sign · No Team', 'Minicamp Invite']) {
+    test(`U5 happy: an unranked player through ${button} is recorded once`, { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+        const page = await lead(browser);
+        await unranked(page);
+        await form(page).getByRole('button', { name: button }).click();
+        await expect(form(page)).toHaveCount(0);
+        await expect.poll(async () => (await golive()).length, { timeout: 30_000 }).toBe(1);
+        await go(page);
+        expect(await golive()).toHaveLength(1);
+    });
+}
+test('U5 bad: without a name none of the three buttons can be pressed', { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    const page = await lead(browser);
+    await unranked(page, '   ');
+    for (const button of ['Sign UDFA', 'Sign · No Team', 'Minicamp Invite']) {
+        await expect(form(page).getByRole('button', { name: button })).toBeDisabled();
+    }
+});
+test('U5 bad: closed with the ×, nobody is recorded', { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:add-players', '@GUIDE:add-players'] }, async ({ browser }) => {
+    const page = await lead(browser);
+    await unranked(page);
+    await form(page).locator('.close-button').click();
+    await page.waitForTimeout(3000);
+    expect(await golive()).toEqual([]);
+});
+for (const button of ['Sign · No Team', 'Minicamp Invite']) {
+    const id = button === 'Minicamp Invite' ? 'U1c' : 'U1b';
+    test(`${id} bad: before the draft is over ${button} is not offered`, { tag: ['@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
+        const page = await lead(browser, 200);
+        await board(page).first().click();
+        await page.waitForTimeout(2000);
+        await expect(page.getByRole('button', { name: button })).toHaveCount(0);
+        expect(await signed()).toEqual([]);
+    });
+    test(`${id} bad: two clicks on ${button} take one player`, { tag: ['@SPECS:udfa', '@GUIDE:udfa'] }, async ({ browser }) => {
+        const page = await lead(browser);
+        const count = await board(page).count();
+        await board(page).first().click();
+        await page.getByRole('button', { name: button }).dblclick();
+        await expect(board(page)).toHaveCount(count - 1);
+    });
+}
