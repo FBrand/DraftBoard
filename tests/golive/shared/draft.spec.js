@@ -1091,6 +1091,14 @@ test.describe('D6b leave a line of a picks file out', () => {
         await expect(review(page).getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
         expect(await taken()).toEqual([]);
     });
+    test('bad: a click beside the review writes nothing', tags, async ({ browser }) => {
+        const page = await asked(browser);
+        await page.mouse.click(5, 700);
+        await expect(out(page)).toHaveCount(0);
+        await page.waitForTimeout(3000);
+        expect(await taken()).toEqual([]);
+        expect(await players('Golive Keeper')).toEqual([]);
+    });
     test('bad: left out and then Cancel writes nothing', tags, async ({ browser }) => {
         const page = await asked(browser);
         await out(page).first().click();

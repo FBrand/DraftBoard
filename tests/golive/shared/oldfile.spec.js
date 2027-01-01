@@ -118,3 +118,32 @@ test('M12c bad: a viewer who says no keeps what was there', { tag: ['@SPECS:view
     expect(await it.page.locator('.rv-slot-name').allInnerTexts()).toEqual(it.before);
     expect(await database()).toBe(it.held);
 });
+
+test.describe('M12h closing the list of an old file', () => {
+    const tags = { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:backup', '@GUIDE:backup'] };
+    const cross = page => dialog(page).locator('.close-btn');
+    test('happy: × closes it and nothing is written', tags, async ({ browser }) => {
+        test.setTimeout(240_000);
+        const it = await offered(browser);
+        await cross(it.page).click();
+        await expect(dialog(it.page)).toHaveCount(0);
+        await it.page.waitForTimeout(3000);
+        expect(await database()).toBe(it.held);
+    });
+    test('bad: a click on the list itself keeps it open', tags, async ({ browser }) => {
+        test.setTimeout(240_000);
+        const it = await offered(browser);
+        await dialog(it.page).locator('h2').click();
+        await expect(dialog(it.page)).toBeVisible();
+    });
+    test('bad: closed by the × after unticking, nothing is written after a reload', tags, async ({ browser }) => {
+        test.setTimeout(240_000);
+        const it = await offered(browser);
+        await dialog(it.page).getByRole('checkbox', { name: /Players you added: \d+ missing/ }).uncheck();
+        await cross(it.page).click();
+        await it.page.reload();
+        await loaded(it.page, LEAD);
+        await it.page.waitForTimeout(5000);
+        expect(await database()).toBe(it.held);
+    });
+});

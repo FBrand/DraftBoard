@@ -50,3 +50,80 @@ test.describe('M12e the boxes of an old file', () => {
         for (const box of await dialog(page).getByRole('checkbox').all()) await expect(box).not.toBeChecked();
     });
 });
+
+/* An old file that had somebody removed: the second box. */
+const withRemoval = () => {
+    const file_ = JSON.parse(master());
+    const season = Object.keys(JSON.parse(file_.data.db_seasons))[0];
+    file_.data[`db_seasons/${season}/stages`] = JSON.stringify({
+        prospects_v1: { value: { players: [], hidden: [{ name: 'Fernando Mendoza', position: 'QB', school: 'Indiana' }] } },
+    });
+    return JSON.stringify(file_);
+};
+const him = page => page.locator('.scouting-rank-row', { hasText: 'Fernando Mendoza' });
+const ranking = async page => {
+    await page.goto('/?view=scouting');
+    await loaded(page);
+    await expect(page.locator('.scouting-rank-row').first()).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(3000);
+};
+const removal = page => dialog(page).getByRole('checkbox', { name: /Also remove the players you had removed/ });
+async function offeredRemoval(page) {
+    await ranking(page);
+    await expect(him(page).first()).toBeVisible();
+    await importBackup(page, file(withRemoval()));
+    await answerReview(page);
+    await expect(removal(page)).not.toBeChecked();
+}
+const replace = async page => {
+    await page.evaluate(() => { window.__same = true; });
+    await page.getByRole('button', { name: 'Replace everything' }).click();
+    await page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
+    await loaded(page);
+};
+
+test.describe('M12f remove who the old app had removed', () => {
+    test('happy: ticked, the player is gone after the import', { tag: T('csv', 'backup') }, async ({ page }) => {
+        await offeredRemoval(page);
+        await removal(page).check();
+        await replace(page);
+        await ranking(page);
+        await expect(him(page)).toHaveCount(0);
+    });
+    test('bad: left unticked, the player stays', { tag: T('csv', 'backup') }, async ({ page }) => {
+        await offeredRemoval(page);
+        await replace(page);
+        await ranking(page);
+        await expect(him(page).first()).toBeVisible();
+    });
+    test('bad: ticked and then Cancel, the player stays', { tag: T('csv', 'backup') }, async ({ page }) => {
+        await offeredRemoval(page);
+        await removal(page).check();
+        await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+        await ranking(page);
+        await expect(him(page).first()).toBeVisible();
+    });
+});
+
+test.describe('M12g leaving "Import backup?"', () => {
+    const box = page => page.locator('.rv-inline-dialog .modal-content');
+    const names = page => page.locator('.rv-slot-name').allInnerTexts();
+    const shown = async page => { await asked(page); return names(page); };
+    test('happy: × closes it and nothing is imported', { tag: T('csv', 'backup') }, async ({ page }) => {
+        const before = await shown(page);
+        await box(page).locator('.close-btn').click();
+        await expect(box(page)).toHaveCount(0);
+        expect(await names(page)).toEqual(before);
+    });
+    test('bad: a click on the window itself keeps it open', { tag: T('csv', 'backup') }, async ({ page }) => {
+        await shown(page);
+        await box(page).locator('h2').click();
+        await expect(box(page)).toBeVisible();
+    });
+    test('bad: a click beside it closes it and nothing is imported', { tag: T('csv', 'backup') }, async ({ page }) => {
+        const before = await shown(page);
+        await page.mouse.click(5, 600);
+        await expect(box(page)).toHaveCount(0);
+        expect(await names(page)).toEqual(before);
+    });
+});

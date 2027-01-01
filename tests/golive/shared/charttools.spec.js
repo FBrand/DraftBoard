@@ -302,3 +302,50 @@ for (const [stage, view, resetName, exportName, importName] of [
         }
     });
 }
+
+/* The button beside an official chart's maintainer, for the administrator. */
+test.describe('F10b release another\'s role on a chart', () => {
+    const tags = { tag: ['@SPECS:chart-versions', '@GUIDE:chart-versions', '@SPECS:sign-in', '@GUIDE:sign-in'] };
+    const ADMIN = 'boss@example.com';
+    const release = page => page.getByRole('button', { name: 'Release their role' });
+    const on = async (browser, email) => {
+        const s = Object.entries(await collection('seasons')).find(([, x]) => x.y === 2026)[0];
+        await put('settings/show', { s });
+        const { page } = await open(browser, { view: 'roster', email });
+        await page.setViewportSize({ width: 2400, height: 2400 });
+        await page.waitForTimeout(3000);
+        return page;
+    };
+    const held = async browser => {
+        const theirs = await on(browser, 'second@example.com');
+        await theirs.getByRole('button', { name: 'Maintain it' }).click();
+        await expect(theirs.getByText(/You maintain the official/)).toBeVisible({ timeout: 30_000 });
+        await put(`admins/${ADMIN}`, { addedBy: 'test-harness' });
+        const page = await on(browser, ADMIN);
+        await expect(release(page)).toBeVisible({ timeout: 30_000 });
+        return { page, theirs };
+    };
+    const yes = page => page.locator('.rv-inline-dialog .save-pill');
+    test('happy: asked first, then the holder is told and it is free', tags, async ({ browser }) => {
+        const { page, theirs } = await held(browser);
+        await release(page).click();
+        await yes(page).click();
+        await expect(release(page)).toHaveCount(0, { timeout: 30_000 });
+        await expect(theirs.getByText(/You maintain the official/)).toHaveCount(0, { timeout: 30_000 });
+    });
+    test('bad: Cancel leaves the role where it was', tags, async ({ browser }) => {
+        const { page, theirs } = await held(browser);
+        await release(page).click();
+        await page.locator('.rv-inline-dialog .cancel-pill').click();
+        await page.waitForTimeout(3000);
+        await expect(release(page)).toBeVisible();
+        await expect(theirs.getByText(/You maintain the official/)).toBeVisible();
+    });
+    test('bad: one who is no administrator is not offered it', tags, async ({ browser }) => {
+        const theirs = await on(browser, 'second@example.com');
+        await theirs.getByRole('button', { name: 'Maintain it' }).click();
+        await expect(theirs.getByText(/You maintain the official/)).toBeVisible({ timeout: 30_000 });
+        const page = await on(browser, 'other@example.com');
+        await expect(release(page)).toHaveCount(0);
+    });
+});

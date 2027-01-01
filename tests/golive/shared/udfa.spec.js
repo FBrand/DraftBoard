@@ -255,3 +255,30 @@ for (const button of ['Sign · No Team', 'Minicamp Invite']) {
         await expect(board(page)).toHaveCount(count - 1);
     });
 }
+
+/* A position is free text with suggestions: what a click on the field does. */
+test.describe('U6 the position field\'s suggestions', () => {
+    const tags = { tag: ['@SPECS:udfa', '@GUIDE:udfa', '@SPECS:add-players', '@GUIDE:add-players'] };
+    const field = page => form(page).getByLabel('Position', { exact: true });
+    const open_ = async browser => {
+        const page = await lead(browser);
+        await page.getByRole('button', { name: '+ Sign Unranked Player' }).click();
+        await field(page).click();
+        /* The first click opens the browser's own list; one on the field already in use reads it again. */
+        await field(page).click();
+        return page;
+    };
+    test('happy: a click offers the positions players play', tags, async ({ browser }) => {
+        const page = await open_(browser);
+        const list = await field(page).getAttribute('list');
+        await expect.poll(() => page.locator(`[id="${list}"] option`).count()).toBeGreaterThan(3);
+    });
+    test('bad: it fills nothing in by itself', tags, async ({ browser }) => {
+        const page = await open_(browser);
+        await expect(field(page)).toHaveValue('');
+    });
+    test('bad: it signs nobody', tags, async ({ browser }) => {
+        await open_(browser);
+        expect(await signed()).toEqual([]);
+    });
+});

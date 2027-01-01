@@ -186,3 +186,53 @@ test.describe('F8 pasted depth chart', () => {
         expect(await count()).toBe(size);
     });
 });
+
+test.describe('F8b the spot chosen in a review', () => {
+    const tags = { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:chart-rows', '@GUIDE:chart-rows'] };
+    const spot = page => items(page).first().locator('select:has(option:text-is("— where he lines up —"))');
+    /* A row of the chart that is not the one the file names. */
+    const another = async page => {
+        const now = await spot(page).inputValue();
+        return (await spot(page).locator('option').evaluateAll(o => o.map(x => x.value))).find(v => v && v !== now && !/QB/.test(v));
+    };
+    const reviewed = async browser => {
+        const { page } = await expert(browser, 'roster');
+        await more(page, 'Paste Depth Chart Source');
+        await page.locator('textarea.roster-paste-textarea').fill(table(line('QB', 'Quimby, Aldo')));
+        await page.getByRole('button', { name: 'Process' }).click();
+        await expect(items(page)).toHaveCount(1);
+        return page;
+    };
+    const importing = async page => {
+        await modal(page).getByRole('button', { name: 'Import', exact: true }).click();
+        await expect(modal(page)).toHaveCount(0, { timeout: 30_000 });
+        await page.waitForTimeout(3000);
+    };
+    const rowOf = page => page.evaluate(() => {
+        const slot = [...document.querySelectorAll('.roster-grid .rv-slot.filled')].find(s => s.textContent.includes('Quimby'));
+        if (!slot) return null;
+        let cell = slot.closest('.roster-grid > *');
+        while (cell && !cell.classList.contains('rv-pos-cell')) cell = cell.previousElementSibling;
+        return cell?.textContent ?? null;
+    });
+    test('happy: the chosen row is where the player lands', tags, async ({ browser }) => {
+        const page = await reviewed(browser);
+        const other = await another(page);
+        await spot(page).selectOption(other);
+        /* A quarterback is offered his own row and the three specialists'. */
+        expect(other).toBe('P');
+        await expect(page.locator('.roster-body')).toContainText(/PUNTER\s*Aldo/, { timeout: 30_000 });
+    });
+    test('bad: left as it is, the row of the file is taken', tags, async ({ browser }) => {
+        const page = await reviewed(browser);
+        await importing(page);
+        expect(await rowOf(page)).toContain('QB');
+    });
+    test('bad: chosen and then Cancel puts nobody on the chart', tags, async ({ browser }) => {
+        const page = await reviewed(browser);
+        await spot(page).selectOption(await another(page));
+        await modal(page).getByRole('button', { name: 'Cancel' }).click();
+        await page.waitForTimeout(2000);
+        expect(await rowOf(page)).toBeNull();
+    });
+});
