@@ -1,5 +1,5 @@
 import { collection, put, remove } from './emulator.mjs';
-import { test, expect, open, loaded, signIn } from './harness';
+import { test, expect, open, loaded, reloads, signIn } from './harness';
 import { DB, freshDraft } from './draftSetup';
 
 const missing = page => page.locator('.season-banner', { hasText: 'Could not load' });
@@ -51,8 +51,6 @@ test('signing in to another season on an open Roster starts the page there', asy
 
     const { page } = await open(browser, { view: 'roster' });
     await expect(page.locator('.roster-view')).toBeVisible({ timeout: 45_000 });
-    await mark(page);
-    await signIn(page, ME);
+    await reloads(page, ME, () => signIn(page, ME));
     await expect(page.locator('.season-banner', { hasText: '2026 is here to look at' })).toBeVisible({ timeout: 90_000 });
-    expect(await sameLoad(page), 'the open Roster was read for another season').toBe(false);
 });
