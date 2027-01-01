@@ -40,6 +40,8 @@ async function again(it) {
     await it.page.reload();
     await loaded(it.page, ME);
     await expect(rows(it.page).first()).toBeVisible({ timeout: 45_000 });
+    /* Until the board is read every rank is "???" (finding 31): what is shown then is not what was stored. */
+    await expect(rows(it.page).first().locator('.scouting-rank-num')).not.toHaveText('???', { timeout: 30_000 });
 }
 /* The address keeps the card that was open: a second click would close it. */
 const show = async (it, name) => {

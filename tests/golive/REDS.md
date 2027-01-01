@@ -1,6 +1,7 @@
 # Red tests by finding
 
-From the full run of 31 Dec: 835 tests, 703 passed, 132 red. One red is not listed, as it passed 4 of 4 times alone (flaky): shared/scouting S14 happy, a drag is taken back. Without a finding: none.
+From the full run of 1 Jan on app e5572fd: 836 tests, 755 passed, 81 red; one of the 81 was a test fault, fixed since. Without a finding: none.
+Numbers are kept from earlier lists. No red test any more: 2, 3, 10, 16, 17, 20, 22.
 
 ## 1. Card boxes save old or empty values on leaving them (22) [known, declined by the user]
 - shared/cardboxes › S5 bad: a matrix score somebody else types while the card is open survives a Tab through it
@@ -25,47 +26,6 @@ From the full run of 31 Dec: 835 tests, 703 passed, 132 red. One red is not list
 - shared/cardboxes › S9 bad: on Free Agency, Team typed by somebody else, then Tab out of that box in the open card, is not stored over
 - shared/cardboxes › S9 bad: on Free Agency, Team typed by somebody else, then click out of that box in the open card, is not stored over
 - shared/scouting › S5 round and tier › bad: after a reload the open card shows the stored round, and leaving its boxes changes nothing
-
-## 2. Drop lands on the overlapping spot, or the row label, not under the pointer (on a phone no finger position reaches an empty spot with a filled one after it) (34)
-- phone/charts › Free Agency by finger › F3b happy: a finger moves the second player into the empty spot before them
-- phone/charts › Free Agency by finger › F3h happy: and back out of it into the empty first spot, nobody lost
-- phone/charts › Roster by finger › F3b happy: a finger moves the second player into the empty spot before them
-- phone/charts › Roster by finger › F3h happy: and back out of it into the empty first spot, nobody lost
-- shared/chartdrag › Free Agency: drag and drop › F3h happy: back out of the Cut Panel, kept after a reload, nobody lost
-- shared/chartdrag › Free Agency: drag and drop › F3i happy: from the middle of a row to another row and back into the gap
-- shared/chartdrag › Free Agency: drag and drop › F3i happy: from the middle of a row to the Cut Panel and back into the gap
-- shared/chartdrag › Free Agency: drag and drop › F3i happy: from the middle of a row to the reserve and back into the gap
-- shared/chartdrag › Roster: drag and drop › F3g happy: back out of Injury Reserve, kept after a reload, nobody lost
-- shared/chartdrag › Roster: drag and drop › F3h happy: back out of the Cut Panel, kept after a reload, nobody lost
-- shared/chartdrag › Roster: drag and drop › F3i happy: from the middle of a row to Injury Reserve and back into the gap
-- shared/chartdrag › Roster: drag and drop › F3i happy: from the middle of a row to another row and back into the gap
-- shared/chartdrag › Roster: drag and drop › F3i happy: from the middle of a row to the Cut Panel and back into the gap
-- shared/chartdrag › Roster: drag and drop › F3i happy: from the middle of a row to the practice squad and back into the gap
-- shared/chartdrag › Roster: drag and drop › F3i happy: from the middle of a row to the reserve and back into the gap
-- shared/chartmatrix › Free Agency: the drag matrix › a random run of drags and undos (seed 1) › seed 1 step 1: Cole Christiansen D-LB.W-0:5 to cuts
-- shared/chartmatrix › Free Agency: the drag matrix › a random run of drags and undos (seed 2) › seed 2 step 1: Chamarri Conner D-S.S-0:0 to O-RG-0:2
-- shared/chartmatrix › Free Agency: the drag matrix › a random run of drags and undos (seed 3) › seed 3 step 1: Melvin Smith Jr. D-CB.L-0:1 to cuts
-- shared/chartmatrix › Free Agency: the drag matrix › every kind of start onto every kind of target, empty and taken › 53 first -> empty 53 last: Chris Jones D-DT.1T-0:0 to O-WR.Z-0:2
-- shared/chartmatrix › Roster: the drag matrix › a random run of drags and undos (seed 1) › seed 1 step 1: Amari McNeill D-DT.1T-0:6 to cuts
-- shared/chartmatrix › Roster: the drag matrix › a random run of drags and undos (seed 2) › seed 2 step 1: Cam Jones D-LB.W-0:7 to O-RG-0:1
-- shared/chartmatrix › Roster: the drag matrix › a random run of drags and undos (seed 3) › seed 3 step 1: Wesley Bissainthe D-LB.W-0:6 to ir
-- shared/chartmatrix › Roster: the drag matrix › every kind of start onto every kind of target, empty and taken › 53 first -> empty 53 last: Chris Jones D-DT.1T-0:0 to O-WR.Z-0:2
-- shared/dropaim › Free Agency: the spot under the pointer › bad: back into the gap between two players, held by its middle
-- shared/dropaim › Free Agency: the spot under the pointer › bad: back into the gap between two players, held near its left edge
-- shared/dropaim › Free Agency: the spot under the pointer › bad: into the empty first spot of a row, held by its middle
-- shared/dropaim › Free Agency: the spot under the pointer › bad: into the empty first spot of a row, held near its left edge
-- shared/dropaim › Free Agency: the spot under the pointer › bad: onto the empty spot at the end of a row, held by its middle
-- shared/dropaim › Roster: the spot under the pointer › bad: back into the gap between two players, held by its middle
-- shared/dropaim › Roster: the spot under the pointer › bad: back into the gap between two players, held near its left edge
-- shared/dropaim › Roster: the spot under the pointer › bad: into the empty first spot of a row, held by its middle
-- shared/dropaim › Roster: the spot under the pointer › bad: into the empty first spot of a row, held near its left edge
-- shared/dropaim › Roster: the spot under the pointer › bad: onto the empty spot at the end of a row, held by its middle
-- shared/dropaim › Roster: the spot under the pointer › bad: onto the empty spot at the end of a row, held near its left edge
-
-## 3. Reserve spots cannot be reached or hit at common widths (3)
-- shared/chartwidth › F3 bad: at 1280x720 every reserve spot of the Roster can be reached and takes the drop aimed at it
-- shared/chartwidth › F3 bad: at 1440x900 every reserve spot of the Roster can be reached and takes the drop aimed at it
-- shared/chartwidth › F3 bad: at 1920x1080 every reserve spot of the Roster can be reached and takes the drop aimed at it
 
 ## 4. Undo takes back another tab's change (charts, Scouting) (3) [known, declined by the user]
 - shared/chartdrag › Free Agency: drag and drop › F5 bad: Undo does not take back what another tab did since
@@ -100,10 +60,6 @@ From the full run of 31 Dec: 835 tests, 703 passed, 132 red. One red is not list
 - csv/draft › D6 export and load picks › bad: a file that is not a picks file writes nothing by itself
 - shared/draft › D6 export and load picks › bad: a file that is not a picks file writes nothing by itself
 
-## 10. Two players on one pick number accepted (2)
-- csv/draft › D6 export and load picks › bad: two players on one pick number block the import
-- shared/draft › D6 export and load picks › bad: two players on one pick number block the import
-
 ## 11. Update Our Picks drops or keeps bad numbers silently (2) [known, declined by the user]
 - csv/draft › D5 update our picks › bad: only pick numbers that can exist are kept, each once
 - shared/draft › D5 update our picks › bad: only pick numbers that can exist are kept, each once
@@ -117,28 +73,16 @@ From the full run of 31 Dec: 835 tests, 703 passed, 132 red. One red is not list
 - shared/signing › F2c Add as FA Target › bad: signed a second time, they stand on the chart once
 - shared/signing › F2d Add as Trade Target › bad: signed a second time, they stand on the chart once
 
-## 14. Folding two picked players loses a pick / offered without reason (7)
+## 14. Folding two picked players loses a pick / offered without reason (6)
 - shared/merge › S10 bad: another expert folding two picks into one is refused and told why
 - shared/merge › S10 bad: another expert is refused where one has a pick and the other signed undrafted that year
 - shared/merge › S10 bad: another expert, where only the folded one has a pick, is refused and told why
 - shared/merge › S10 bad: the lead folding two picks into one is refused and told why
 - shared/merge › S10 bad: the lead is refused where one has a pick and the other signed undrafted that year
 - shared/scoutplayers › S10 fold a duplicate › bad: two drafted records are not offered for folding, and both stay
-- shared/scoutplayers › S10 fold a duplicate › bad: two drafted records are not offered for folding, and both stay
 
 ## 15. Image export error names a button that is not there (1) [known, declined by the user]
 - shared/draft › D7 export the board as an image › bad: the failure message sends nobody to a button that is not there
-
-## 16. Offline pick not sent until Retry (1)
-- shared/draft › Draft, connection and two pages › the waiting pick is sent once the database can be reached again, without a click
-
-## 17. Choosing a season goes wrong when saving is slow / used account (6)
-- shared/draft › Draft, an old season › "Back to" the season worked in goes there, though the write is slow
-- shared/draft › Draft, an old season › choosing a season one has moved on from opens it, though the write is slow
-- shared/seasonsused › M10 happy: a used account rolls back and is in the old season, though the write is slow
-- shared/seasonsused › M8 happy: a used account chooses "Work in 2031" and is there, though the write is slow
-- shared/seasonsused › M9 happy: a used account rolls over and is in the new season, at usual speed
-- shared/seasonsused › M9 happy: a used account rolls over and is in the new season, though the write is slow
 
 ## 18. Other open page keeps the old expert name (1) [known, declined by the user]
 - shared/experts › M1 Your Name › happy: another person's open page shows the new name without a reload
@@ -146,19 +90,8 @@ From the full run of 31 Dec: 835 tests, 703 passed, 132 red. One red is not list
 ## 19. New Board takes a CSV without a name column (1) [known, declined by the user]
 - shared/boards › S15 New Board › bad: a file without a name column is refused and no board is made
 
-## 20. Save to a file / unsent list misses refused or waiting changes (4)
-- shared/header › G6b save to a file › happy: the file holds the change that was not sent
-- shared/header › G6b save to a file › happy: while the change is only waiting, the file holds it
-- shared/header › G6b the list of what was not sent › bad: after 55 seconds of waiting it is called unsaved, and "Try again" is not offered
-- shared/header › G6b the list of what was not sent › happy: the file carries the waiting change in "unsent"
-
-## 21. "Saving…" forever, no "unsaved" without a connection (2)
-Planned wording (plan E, not built): "DB connection lost [2 unsaved changes]". The tests that look for "unsaved" (header G6, G6b, the draft one) change when it is built.
-- shared/header › G6 the connection gone › bad: within a minute the change is called unsaved and a file is offered
+## 21. "Saving…" forever, no "unsaved" without a connection (1)
 - shared/restore › M12 what a restore must not do › bad: the connection goes in the middle, what is not written is named, the same file finishes
-
-## 22. Sign out while saving does not ask (sometimes) (1)
-- shared/header › G4 sign out › bad: with a change still waiting for the connection, it asks too
 
 ## 23. Roll over accepts an earlier year (1) [known, declined by the user]
 - shared/seasons › M9 roll over › bad: an earlier year that was never there is not started
@@ -194,4 +127,7 @@ Planned wording (plan E, not built): "DB connection lost [2 unsaved changes]". T
 ## 30. A scouting board stores a round of 0 or -2 (2)
 - shared/scouting › S5 round and tier › bad: a negative number is not stored as a round
 - shared/scouting › S5 round and tier › bad: zero is not stored as a round
+
+## 31. Scouting shows the ranking before the board is read: all ??? for a moment, and a drag in that time is dropped (1)
+- shared/scouting › S2 bad: after a reload the first ranking shown carries ranks, on a slow line
 
