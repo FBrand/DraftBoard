@@ -129,15 +129,23 @@ export async function restorePlan(parsed) {
     const { data, waiting } = mapped(file, live);
     const me = repository.identity();
     const admin = await amAdmin();
+    // One change per document, the refused and so older one first: none of them is lost.
+    const byDoc = new Map();
+    [...asked].sort((a, b) => !!b.refused - !!a.refused).forEach((w) => {
+        const key = `${w.collection}/${w.id}`;
+        const held = byDoc.get(key);
+        byDoc.set(key, held && w.merge ? { ...held, doc: { ...held.doc, ...w.doc } } : w);
+    });
     // Of each change only what a restore may write: nothing else is compared or called restored.
-    const unsent = asked.map(w => ({ ...w, doc: writable(w.collection, w.id, w.doc, admin) })).filter(w => Object.keys(w.doc).length);
+    const unsent = [...byDoc.values()].map(w => ({ ...w, doc: writable(w.collection, w.id, w.doc, admin) })).filter(w => Object.keys(w.doc).length);
     const sent = new Map(unsent.map(w => [`${w.collection}/${w.id}`, w]));
     unsent.forEach(({ collection: path, id, doc, merge }) => {
         const now = live[path]?.[id];
         const docs = (data[path] ??= {});
-        // A change is laid on what the database holds now, never on the file's copy. A whole
-        // record of a shared kind cannot be told apart from older fields: only where there is none.
-        if (merge) docs[id] = { ...now, ...doc };
+        // A change is laid on what the database holds now, and on the file's copy only where it
+        // holds nothing. A whole record of a shared kind cannot be told apart from older fields:
+        // only where there is none.
+        if (merge) docs[id] = { ...(now ?? writable(path, id, docs[id] ?? {}, admin)), ...doc };
         else docs[id] = now && SHARED.has(path) ? now : doc;
     });
     // Entries, charts and remarks were looked for under what is there now. What
@@ -156,13 +164,13 @@ export async function restorePlan(parsed) {
     const { draftPick: PICK, draftYear: YEAR, mergedInto: MERGED } = playerFields.map;
     const picks = unsent.filter(w => w.collection === 'players' && PICK in w.doc);
     const after = { ...live.players };
-    unsent.filter(w => w.collection === 'players').forEach(({ id, doc }) => { after[id] = { ...after[id], ...doc }; });
+    unsent.filter(w => w.collection === 'players').forEach(({ id }) => { after[id] = data.players[id]; });
     const takenPicks = [];
     picks.filter(w => w.doc[PICK] != null).forEach(({ id, doc }) => {
         const of = after[id]?.[YEAR];
         const held = Object.entries(after).some(([other, p]) => other !== id && !p[MERGED] && p[PICK] === doc[PICK] && p[YEAR] === of);
         if (!held) return;
-        takenPicks.push({ id, pick: doc[PICK], name: live.players?.[id]?.[playerFields.map.name] ?? id });
+        takenPicks.push({ id, pick: doc[PICK], name: data.players?.[id]?.[playerFields.map.name] ?? id });
         delete data.players?.[id];
     });
     const clears = id => sent.get(`players/${id}`)?.doc[PICK] === null;

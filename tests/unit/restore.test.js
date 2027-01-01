@@ -509,3 +509,50 @@ describe('unsent changes, as far as they may be written', () => {
         expect((await places(file({}, changes())))['settings:different']).toBeUndefined();
     });
 });
+
+describe('unsent changes to what the database has lost', () => {
+    const unsent = (collection, id, doc, more = {}) => ({ collection, id, doc, op: 'set', merge: true, ...more });
+
+    it('are laid on the file\'s copy: the player comes back whole', async () => {
+        const offered = await places(file(
+            { players: { p_1: { n: 'One', p: 'QB', s: 'Old', y: 2026 } } },
+            { unsent: [unsent('players', 'p_1', { s: 'New' })] },
+        ));
+        await offered['players:missing'].apply();
+        expect(repository.get('players', 'p_1')).toEqual({ n: 'One', p: 'QB', s: 'New', y: 2026 });
+    });
+
+    it('are laid on the file\'s copy: the board comes back under its season', async () => {
+        await repository.set('seasons', 's_1', { y: 2026, t: 'open' });
+        await repository.set('settings', 'show', { s: 's_1' });
+        const board = { l: 'Mine', a: me(), o: me(), s: 's_1', v: 'expert' };
+        const offered = await places(file({ seasons: { s_1: { y: 2026, t: 'open' } }, boards: { b_1: board } },
+            { unsent: [unsent('boards', 'b_1', { l: 'Renamed' })] }));
+        const line = offered['boards/b_1/entries:missing'];
+        expect(line).toMatchObject({ label: 'Renamed\'s board 2026' });
+        expect(line.blocked).toBeUndefined();
+        await line.apply();
+        expect(repository.get('boards', 'b_1')).toMatchObject({ l: 'Renamed', s: 's_1', a: me() });
+    });
+
+    it('are all made, where one document has two', async () => {
+        await repository.set('players', 'p_1', { n: 'One', p: 'QB' });
+        const offered = await places(file({}, { unsent: [
+            unsent('players', 'p_1', { p: 'WR' }),
+            unsent('players', 'p_1', { s: 'Refused school', p: 'TE' }, { refused: true }),
+        ] }));
+        await offered['players:different'].apply();
+        // The refused one is the older: the one still waiting counts where both say something.
+        expect(repository.get('players', 'p_1')).toEqual({ n: 'One', p: 'WR', s: 'Refused school' });
+    });
+
+    it('do not carry the team into a document written anew by somebody who is no admin', async () => {
+        await repository.remove('admins', 'a@x');
+        const offered = await places(file(
+            { settings: { app: { session_team_v1: 'LV', position_value_v1: 'file' } } },
+            { unsent: [unsent('settings', 'app', { athletic_matrix_url: 'mine' })] },
+        ));
+        await offered['settings:missing'].apply();
+        expect(repository.get('settings', 'app')).toEqual({ position_value_v1: 'file', athletic_matrix_url: 'mine' });
+    });
+});
