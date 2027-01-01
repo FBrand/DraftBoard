@@ -389,3 +389,123 @@ describe('a file of the old app, restored a second time', () => {
         }
     });
 });
+
+describe('unsent changes in one\'s own file', () => {
+    const unsent = (collection, id, doc, more = {}) => ({ collection, id, doc, op: 'set', ...more });
+
+    it('are offered as changes to what the database holds now, field by field', async () => {
+        await repository.set('players', 'p_1', { n: 'One', t: 'LV' });
+        const offered = await places(file(
+            { players: { p_1: { n: 'One', t: 'KC', s: 'Old' } } },
+            { unsent: [unsent('players', 'p_1', { s: 'Ohio State' }, { merge: true, refused: true })] },
+        ));
+        expect(offered['players:different'].count).toBe(1);
+        await offered['players:different'].apply();
+        expect(repository.get('players', 'p_1')).toMatchObject({ n: 'One', t: 'LV', s: 'Ohio State' });
+    });
+
+    it('bring back what was never stored', async () => {
+        const offered = await places(file({}, { unsent: [unsent('evaluations/p_1/remarks', me(), { s_1: { s: [{ t: 'refused' }] } }, { refused: true })] }));
+        expect(offered['remarks:missing'].count).toBe(1);
+        await offered['remarks:missing'].apply();
+        expect(repository.get('evaluations/p_1/remarks', me())).toEqual({ s_1: { s: [{ t: 'refused' }] } });
+    });
+
+    it('do not write a whole shared record over one the database holds', async () => {
+        await repository.set('players', 'p_1', { n: 'Now' });
+        const offered = await places(file({ players: { p_1: { n: 'Then' } } }, { unsent: [unsent('players', 'p_1', { n: 'Then' })] }));
+        expect(offered['players:different']).toBeUndefined();
+    });
+
+    it('are not taken from somebody else\'s file', async () => {
+        const offered = await places(file({}, { owner: { id: 'them' }, unsent: [unsent('evaluations/p_1/remarks', me(), { s_1: {} })] }));
+        expect(offered['remarks:missing']).toBeUndefined();
+    });
+});
+
+describe('one\'s own unsent changes, for an expert who is no admin', () => {
+    const unsent = (collection, id, doc, more = {}) => ({ collection, id, doc, op: 'set', merge: true, ...more });
+    beforeEach(async () => { await repository.remove('admins', 'a@x'); });
+
+    it('are offered for players and settings, and nothing else of the file', async () => {
+        await repository.set('players', 'p_1', { n: 'One', t: 'LV' });
+        await repository.set('players', 'p_2', { n: 'Two' });
+        await repository.set('settings', 'app', { session_team_v1: 'KC', position_value_v1: 'now' });
+        const offered = await places(file(
+            { players: { p_1: { n: 'One' }, p_2: { n: 'Older' } } },
+            { unsent: [unsent('players', 'p_1', { s: 'Ohio State' }), unsent('settings', 'app', { athletic_matrix_url: '3', session_team_v1: 'LV' }),
+                unsent('settings', 'show', { s: 's_9' })] },
+        ));
+        expect(offered['players:different'].count).toBe(1);
+        await offered['players:different'].apply();
+        expect(repository.get('players', 'p_1')).toMatchObject({ s: 'Ohio State', t: 'LV' });
+        expect(repository.get('players', 'p_2')).toEqual({ n: 'Two' });
+        await offered['settings:different'].apply();
+        expect(repository.get('settings', 'app')).toMatchObject({ session_team_v1: 'KC', position_value_v1: 'now' });
+        expect(repository.get('settings', 'show')).toBeNull();
+    });
+
+    it('do not take a pick number somebody else holds', async () => {
+        await repository.set('players', 'p_1', { n: 'One' });
+        await repository.set('players', 'p_2', { n: 'Two', y: 2026, k: 12 });
+        const offered = await places(file({}, { unsent: [unsent('players', 'p_1', { y: 2026, k: 12 })] }));
+        expect(offered['players:different']).toBeUndefined();
+        expect(offered['pick:p_1:different']).toMatchObject({ blocked: 'pick 12 is taken', on: false });
+    });
+
+    it('are written one by one, so that one refused does not take the others down', async () => {
+        await repository.set('players', 'p_1', { n: 'One' });
+        await repository.set('players', 'p_2', { n: 'Two' });
+        const offered = await places(file({}, { unsent: [unsent('players', 'p_1', { s: 'A' }), unsent('players', 'p_2', { s: 'B' })] }));
+        const commit = repository.adapter.commit;
+        repository.adapter.commit = (path, changes, opts) => (changes.some(c => c.id === 'p_1')
+            ? Promise.reject(Object.assign(new Error('no'), { code: 'permission-denied' }))
+            : commit(path, changes, opts));
+        try {
+            await expect(offered['players:different'].apply()).rejects.toThrow();
+        } finally {
+            repository.adapter.commit = commit;
+        }
+        expect(repository.get('players', 'p_2')).toMatchObject({ s: 'B' });
+    });
+});
+
+describe('unsent changes, as far as they may be written', () => {
+    const unsent = (collection, id, doc) => ({ collection, id, doc, op: 'set', merge: true });
+
+    it('take a swapped pick from one and give it to the other, together', async () => {
+        await repository.set('players', 'p_1', { n: 'One', y: 2026, k: 12 });
+        await repository.set('players', 'p_2', { n: 'Two' });
+        const offered = await places(file({}, { unsent: [unsent('players', 'p_2', { y: 2026, k: 12 }), unsent('players', 'p_1', { k: null })] }));
+        expect(offered['pick:p_2:different']).toBeUndefined();
+        expect(offered['players:different'].count).toBe(2);
+        await offered['players:different'].apply();
+        expect([repository.get('players', 'p_1').k, repository.get('players', 'p_2').k]).toEqual([null, 12]);
+    });
+
+    it('write only the fields a restore knows, and of the clock only its value', async () => {
+        await repository.set('players', 'p_1', { n: 'One' });
+        await repository.set('settings', 'show', { s: 's_1' });
+        await repository.set('draft_state', 's_1', { value: { currentPick: 1 }, o: me() });
+        const offered = await places(file({}, { unsent: [
+            unsent('players', 'p_1', { s: 'Ohio', junk: 1 }),
+            unsent('draft_state', 's_1', { value: { currentPick: 5 }, o: 'somebody' }),
+        ] }));
+        await offered['players:different'].apply();
+        await offered['draft_state:different'].apply();
+        expect(repository.get('players', 'p_1')).toEqual({ n: 'One', s: 'Ohio' });
+        expect(repository.get('draft_state', 's_1')).toEqual({ value: { currentPick: 5 }, o: me() });
+    });
+
+    it('bring an admin\'s own team change back, and offer nobody else a change of the team', async () => {
+        const changes = () => ({ unsent: [unsent('settings', 'app', { session_team_v1: 'LV' })] });
+        await repository.set('settings', 'app', { session_team_v1: 'KC' });
+        const admins = await places(file({}, changes()));
+        await admins['settings:different'].apply();
+        expect(repository.get('settings', 'app').session_team_v1).toBe('LV');
+
+        await repository.set('settings', 'app', { session_team_v1: 'KC' });
+        await repository.remove('admins', 'a@x');
+        expect((await places(file({}, changes())))['settings:different']).toBeUndefined();
+    });
+});

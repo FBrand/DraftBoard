@@ -119,8 +119,9 @@ export async function readMembers(seasonId) {
     return repository.loadFailed(path) ? null : repository.get(path, MEMBERS) ?? {};
 }
 
+/** The app's own doing: done again at every opening where it is still missing. */
 export const joinMembers = (seasonId, uid) =>
-    repository.commit(membersPath(seasonId), [{ id: MEMBERS, doc: { [uid]: true }, merge: true }]);
+    repository.commit(membersPath(seasonId), [{ id: MEMBERS, doc: { [uid]: true }, merge: true }], { app: true });
 
 /** An expert's working season and both lists, which change together. */
 const move = (uid, from, to) => [
@@ -202,11 +203,19 @@ export const holdBoard = (id, holder) => patch(BOARDS_COLLECTION, boardFields, i
 
 export const setSetting = (id, doc, { merge } = {}) => repository.commit(SETTINGS, [{ id, doc, merge }]);
 
+/** Fields of one document as stored, from a file: the rest of it stays. */
+export const mergeStored = (collection, id, doc) => repository.commit(collection, [{ id, doc, merge: true }]);
+
+/** What of a settings document a file may write. */
+export const settingFields = (id, doc) => (id === 'show' ? only(doc, SHOW_KEYS)
+    : Object.fromEntries(Object.entries(doc).filter(([k]) => isSettingKey(k))));
+
 /** Settings as stored, from a file. */
 export const putSettings = docs => repository.commit(SETTINGS, Object.entries(docs)
     .filter(([id]) => id === 'app' || id === 'show')
     .map(([id, doc]) => ({
         id,
-        doc: id === 'show' ? only(doc, SHOW_KEYS)
-            : Object.fromEntries(Object.entries(doc).filter(([k]) => isSettingKey(k))),
+        // A file holds some of the settings: the others stay.
+        merge: true,
+        doc: settingFields(id, doc),
     })));

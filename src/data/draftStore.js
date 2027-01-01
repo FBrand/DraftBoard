@@ -21,6 +21,7 @@
  * "which pick are we on" has one answer.
  */
 import { repository } from './repository';
+import { ownDraftRead } from './ownDraft';
 import { claim, release, holderOf, iHold, pendingOn, saveHeld, removeHeld } from './holding';
 import { getSessionTeam } from '../utils/appSettings';
 import { seasonFields } from './fieldNames';
@@ -32,6 +33,13 @@ import { markSeason } from '../utils/seasonPlayers';
 import { openRegistry } from '../utils/playerRegistry';
 
 export const DRAFT_STATE = 'draft_state';
+
+/**
+ * Whether something the draft is made of could not be read: what is on screen is
+ * then short of what is stored. One the person may not read is not missing.
+ */
+export const draftUnread = () => !ownDraftRead() || ['seasons', 'settings', 'players', DRAFT_STATE].some(path =>
+    repository.loadFailed(path) && repository.adapter.readError?.(path)?.code !== 'permission-denied');
 
 /** The season a draft belongs to. Still the id; nothing else needs saying. */
 export const draftScope = (seasonId) => `${seasonId ?? '_'}`;

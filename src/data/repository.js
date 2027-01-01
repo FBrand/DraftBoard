@@ -198,6 +198,11 @@ export function createRepository(adapter, { device = browser } = {}) {
     const elsewhere = new Map();
     const others = w => !!w.by && w.by !== identity();
     const storedKey = (w, isRefused) => keyOf(w.collection, queueRecordId({ id: w.id, refused: isRefused }));
+    // Writes that are the app's own doing, which it repeats by itself: by key. Nobody made
+    // them, so they are not kept for after a reload, said on the bar, asked about or filed.
+    const appsOwn = new Set();
+    const theirs = key => !appsOwn.has(key);
+
     const asRefused = w => ({
         collection: w.collection, id: w.id, doc: w.doc, op: w.op, merge: w.merge, attempts: 0, refused: true, by: w.by,
     });
@@ -246,7 +251,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         announce();
     }
 
-    function startSending(collection, id, doc, op, merge) {
+    function startSending(collection, id, doc, op, merge, app = false) {
         if (id == null) return Object.assign(() => {}, { seq: 0 });
         sortByWho();
         const by = identity();
@@ -255,14 +260,23 @@ export function createRepository(adapter, { device = browser } = {}) {
         // go out with this person's rights.
         elsewhere.delete(key);
         elsewhere.delete(storedKey({ collection, id }, true));
+        // A person's change of the same document stays theirs.
+        if (app && !sending.has(key) && !pending.has(key) && !refused.has(key)) appsOwn.add(key);
+        else if (!app) appsOwn.delete(key);
         const seq = supersede(collection, id, doc, merge);
-        let write = { collection, id, doc, op, merge, seq, by };
         // A patch adds to one still unanswered, or the saved queue would hold
         // only the newer one's fields.
         const held = sending.get(key);
+        let write = { collection, id, doc, op, merge, seq, by };
         if (merge && doc && held?.doc && held.by === by) write = { ...write, doc: { ...held.doc, ...doc }, merge: held.merge };
         sending.set(key, write);
-        const done = () => { if (sending.get(key) === write) sending.delete(key); };
+        if (!since.has(key)) since.set(key, Date.now());
+        watchLate();
+        const done = () => {
+            if (sending.get(key) !== write) return;
+            sending.delete(key);
+            since.delete(key);
+        };
         done.seq = seq;
         done.by = by;
         return done;
@@ -696,6 +710,7 @@ export function createRepository(adapter, { device = browser } = {}) {
         // Each under its own record: a newer write of the same document may still be
         // unanswered, and neither must take the other's place.
         refused.forEach(w => byKey.set(storedKey(w, true), asRefused(w)));
+        byKey.forEach((w, at) => { if (!theirs(keyOf(w.collection, w.id))) byKey.delete(at); });
         elsewhere.forEach((w, at) => { if (!byKey.has(at)) byKey.set(at, w); });
         return [...byKey.values()];
     }
@@ -739,27 +754,70 @@ export function createRepository(adapter, { device = browser } = {}) {
         announce();
     });
 
+    // A write made without a connection neither lands nor fails: time is the only sign there is.
+    const LATE_MS = 55_000;
+    // Beside the writes, not in them: a write is stored as it is, and compared between tabs.
+    const since = new Map();   // key -> when this document went on its way
+    const late = at => Date.now() - at >= LATE_MS;
+    let lateTimer = null;
+    /** One timer, for the oldest still on the way that is not late yet. */
+    function watchLate() {
+        if (lateTimer) return;
+        const oldest = Math.min(...[...since.values()].filter(at => !late(at)));
+        if (!Number.isFinite(oldest)) return;
+        lateTimer = setTimeout(() => { lateTimer = null; announce(); watchLate(); }, oldest + LATE_MS - Date.now());
+    }
+    globalThis.addEventListener?.('online', () => announce());
+    globalThis.addEventListener?.('offline', () => announce());
+
+    /** This person's writes the database does not hold, waiting or refused: for a backup file. */
+    function unsent() {
+        return unlanded().filter(w => !others(w)).map(({ collection, id, doc, op, merge, refused: no }) => ({
+            collection, id, doc, op, ...(merge ? { merge } : {}), ...(no ? { refused: true } : {}),
+        }));
+    }
+
     /** What the UI shows: are we saved, saving, behind, or beaten. */
     function syncState() {
         if (unkept) {
             const advice = device.readable() ? UNSAVED : UNREAD_HERE;
             return { state: 'failed', unsaved: true, unread: !device.readable(), pending: pending.size, refused: 0, error: null, advice };
         }
-        if (refused.size) {
+        const count = map => [...map.keys()].filter(theirs).length;
+        const waits = count(pending), onWay = count(sending), no = count(refused);
+        if (no) {
             return {
-                state: 'failed', pending: pending.size, refused: refused.size,
+                state: 'failed', pending: waits, refused: no,
                 error: lastError, advice: lastAdvice,
             };
         }
-        if (gaveUp) return { state: 'failed', pending: pending.size, refused: 0, error: lastError, advice: lastAdvice };
-        if (pending.size) return { state: 'retrying', pending: pending.size, refused: 0, error: lastError, advice: lastAdvice };
-        if (inFlight) return { state: 'saving', pending: 0, refused: 0, error: null, advice: null };
+        if (gaveUp && waits) return { state: 'failed', pending: waits, refused: 0, error: lastError, advice: lastAdvice };
+        // Where there is no database, none of what follows is about one.
+        const database = canSignIn();
+        const offline = database && globalThis.navigator?.onLine === false;
+        if (waits) {
+            return {
+                state: 'retrying', pending: new Set([...pending.keys(), ...sending.keys()].filter(theirs)).size, refused: 0, error: lastError, advice: lastAdvice,
+                database, quota: [...pending].every(([key, w]) => !theirs(key) || w.patient),
+            };
+        }
+        if (database && onWay && (offline || [...since].some(([key, at]) => theirs(key) && late(at)))) {
+            return { state: 'waiting', pending: onWay, refused: 0, error: null, advice: null };
+        }
+        if (offline) return { state: 'offline', pending: 0, refused: 0, error: null, advice: null };
+        if (inFlight && onWay) return { state: 'saving', pending: 0, sending: onWay, refused: 0, error: null, advice: null };
         return { state: 'saved', pending: 0, refused: 0, error: null, advice: null };
     }
 
     /** Whether something the app asked for has still not been read. */
     function hasUnread() {
         return unread.size > 0;
+    }
+
+    /** Reads again what could not be read, and tells whoever listens. True once nothing is missing. */
+    async function rereadUnread() {
+        await Promise.all([...unread].map(collection => reread(collection).then(() => notify(collection), () => {})));
+        return !unread.size;
     }
 
     /** Whether a write to this document is still waiting to be sent again. */
@@ -1106,7 +1164,7 @@ export function createRepository(adapter, { device = browser } = {}) {
      */
     function commit(collection, changes, opts) {
         return writeBatch(changes.map(c => ({ ...c, collection })), 'commit',
-            adapter.commit && (() => adapter.commit(collection, changes, opts)));
+            adapter.commit && (() => adapter.commit(collection, changes, opts)), opts?.app);
     }
 
     /**
@@ -1137,7 +1195,7 @@ export function createRepository(adapter, { device = browser } = {}) {
     }
 
     /** What both kinds of batch do around the adapter's own call, `send`. */
-    function writeBatch(items, op, send) {
+    function writeBatch(items, op, send, app) {
         const byCollection = new Map();
         items.forEach(({ collection, id, doc, merge }) => {
             if (!byCollection.has(collection)) byCollection.set(collection, { ...(cache.get(collection) ?? {}) });
@@ -1156,7 +1214,7 @@ export function createRepository(adapter, { device = browser } = {}) {
 
         inFlight += 1;
         const settled = items.map(c => startSending(
-            c.collection, c.id, c.doc, c.doc === null ? 'remove' : 'set', c.merge,
+            c.collection, c.id, c.doc, c.doc === null ? 'remove' : 'set', c.merge, app,
         ));
         const rejected = new Set();
         saved.saveSoon();
@@ -1269,10 +1327,10 @@ export function createRepository(adapter, { device = browser } = {}) {
 
     return {
         ready, readyVia, ensureLoaded, docs, view, storedDocs, isLoaded, hasRead, published, readAt, collections, loadFailed, isLive, canSignIn, follow, get, all,
-        refusedWrites, discardRefused, reread, dropPrivate, forget, scope, unscope, 
+        refusedWrites, discardRefused, unsent, reread, dropPrivate, forget, scope, unscope, 
         set, update, remove, commit, commitMany, commitNow, clear, subscribe, invalidate,
         start, onWriteError, onSyncChange, syncState, retryNow, adapter, replaceOwn,
-        identity, isExpert, isQueued, isLanded, isSending, hasUnread, whoChanged,
+        identity, isExpert, isQueued, isLanded, isSending, hasUnread, rereadUnread, whoChanged,
     };
 }
 

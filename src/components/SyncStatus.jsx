@@ -34,16 +34,22 @@ export default function SyncStatus({ onExport }) {
     // kept both in one queue and merged both into reads, could not tell you
     // which you had.
     const refusedCount = sync.refused ?? 0;
+    const lost = `DB connection lost, ${sync.pending} unsaved change${sync.pending === 1 ? '' : 's'}`;
+    // A used-up allowance is no lost connection, and a build without a database has none to lose.
+    let retrying = sync.quota ? sync.advice : lost;
+    if (!sync.database) retrying = `${sync.pending} unsaved — retrying`;
     const label = sync.unsaved ? 'Changes are not being kept' : {
         saving: 'Saving…',
-        retrying: `${sync.pending} unsaved — retrying`,
+        offline: 'DB connection lost',
+        waiting: lost,
+        retrying,
         failed: refusedCount
             ? `${refusedCount} change${refusedCount === 1 ? '' : 's'} the database refused`
             : `${sync.pending} unsaved — could not save`,
     }[sync.state];
 
     return (
-        <div className={`sync-status sync-status--${sync.state}`} role="status">
+        <div className={`sync-status sync-status--${sync.state === 'waiting' || sync.state === 'offline' ? 'retrying' : sync.state}`} role="status">
             <span className="sync-dot" aria-hidden="true" />
             {/* The advice is the useful half. "Could not save" tells somebody
                 to worry; "there is no room left, save to a file and clear old
@@ -53,16 +59,19 @@ export default function SyncStatus({ onExport }) {
                 <span className="sync-advice">{sync.advice}</span>
             )}
 
-            {(sync.state === 'retrying' || sync.state === 'failed') && (
+            {(sync.state === 'retrying' || sync.state === 'waiting' || sync.state === 'failed') && (
                 <>
                     {/* Offered while it is still trying, not only once it has
                         given up: somebody who knows the connection is back
                         should not have to sit out a backoff, and somebody who
                         wants their work in a file should not have to wait for
                         the app to despair first. */}
-                    <button type="button" className="ap-link" onClick={() => retryNow()}>
-                        Try again
-                    </button>
+                    {/* A write still on the way is sent already: nothing to try. */}
+                    {sync.state !== 'waiting' && (
+                        <button type="button" className="ap-link" onClick={() => retryNow()}>
+                            Try again
+                        </button>
+                    )}
                     {/* The file holds what is in this page. Where the storage
                         could not be read that is not the person's saved work. */}
                     {!sync.unread && (
@@ -70,8 +79,8 @@ export default function SyncStatus({ onExport }) {
                             Save to a file
                         </button>
                     )}
-                    {!sync.unread && !sync.unsaved && (
-                        <span className="sync-advice">Importing the file does not send them.</span>
+                    {sync.state === 'failed' && !sync.unread && !sync.unsaved && (
+                        <span className="sync-advice">Importing the file offers them again.</span>
                     )}
                 </>
             )}
@@ -90,7 +99,7 @@ export default function SyncStatus({ onExport }) {
             {confirmingDiscard && (
                 <ConfirmDialog
                     title="Discard these changes?"
-                    message={`${refusedCount} change${refusedCount === 1 ? '' : 's'} the database refused to accept will be thrown away. The board already shows what the database holds — these are being kept only so you can retry them or take a copy. This cannot be undone; to keep a record of them, cancel and use "Save to a file" first; importing that file does not send them.`}
+                    message={`${refusedCount} change${refusedCount === 1 ? '' : 's'} the database refused to accept will be thrown away. The board already shows what the database holds — these are being kept only so you can retry them or take a copy. This cannot be undone; to keep a record of them, cancel and use "Save to a file" first; importing that file offers those you are allowed to write.`}
                     confirmLabel="Discard and reload"
                     onConfirm={() => { discardRefused(); window.location.reload(); }}
                     onCancel={() => setConfirmingDiscard(false)}
