@@ -7,6 +7,9 @@ import { collection, collectionGroup, put } from '../../shared/emulator.mjs';
 import { test, expect, open, loaded } from '../../shared/harness';
 import { more } from '../../support/header';
 
+/* Each of these takes up to 75 s alone, and more than the usual limit late in a long run. */
+test.describe.configure({ timeout: 300_000 });
+
 const LEAD = 'lead@example.com';
 const OTHER = 'second@example.com';
 const season = async () => Object.entries(await collection('seasons')).find(([, s]) => s.y === 2026)[0];

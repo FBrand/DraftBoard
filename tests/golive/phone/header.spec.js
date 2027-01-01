@@ -73,6 +73,9 @@ test.describe('G3, G4 sign in and out', () => {
         await expect(signOut(page)).toBeVisible({ timeout: 60_000 });
         await page.evaluate(() => { window.__same = true; });
         await signOut(page).tap();
+        /* The app's own write may still be on its way, and then it rightly asks first. */
+        await page.locator('.modal-content', { hasText: 'Sign out with unsaved changes?' })
+            .getByRole('button', { name: 'Sign out' }).tap({ timeout: 5000 }).catch(() => {});
         await page.waitForFunction(() => !window.__same, null, { timeout: 60_000 });
         await loaded(page);
         await expect(signInButton(page)).toBeVisible();

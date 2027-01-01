@@ -25,6 +25,8 @@ for (const [stage, view, title, ps] of [['rosterState', 'roster', 'Roster', PS],
             await addSpot(it.page);
             const base = `seasons/${s}/charts/${stage}/scopes/${it.uid}`;
             await expect.poll(async () => Object.keys(await collection(`${base}/rows`)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+            /* The Cut Panel and the reserve are stored apart from the rows, and can arrive later. */
+            await expect.poll(async () => Object.keys(await collection(`${base}/bands`)).length, { timeout: 30_000 }).toBeGreaterThan(0);
             await it.page.waitForTimeout(2000);
             const rows = async () => Object.entries(await collection(`${base}/rows`)).map(([id, r]) => ({ id, ...r }))
                 .filter(r => r.f === 'offense').sort((a, b) => a.order - b.order);
