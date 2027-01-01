@@ -1,0 +1,47 @@
+name: Go-live
+
+# The go-live suite, every action on screen: runs when a pull request into the preview is
+# opened or reopened, and on nothing else. To run it again, close and reopen the request.
+on:
+  pull_request:
+    types: [ opened, reopened ]
+    branches: [ firebase0.2 ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: golive-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  golive:
+    name: go-live (${{ matrix.part }} of 12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+      - run: npm ci
+      - run: docker pull -q mcr.microsoft.com/playwright:v1.55.1-noble
+      # Known reds fail it too: the next step tells them from new ones.
+      - run: npm run test:full -- --config playwright.golive.config.js --fully-parallel --shard=${{ matrix.part }}/12 || true
+        env:
+          LIMIT: 1500
+      - if: always()
+        run: node tests/golive/trace/result.mjs dist-full-logs/browser.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: golive-${{ matrix.part }}
+          path: |
+            dist-full-logs
+            test-results
+          retention-days: 7

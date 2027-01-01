@@ -205,3 +205,10 @@ it can be a step of a test that already opens that screen.
 Assert what a person would notice, and say why in a comment when the reason
 is not obvious from the name. Several tests here exist because of a specific
 bug; the comment naming it is the reason the test is still the right shape.
+
+## The go-live suite (`tests/golive/`)
+
+Every action on screen, with a good and two bad cases each. It runs on GitHub in twelve parts when a
+pull request into `firebase0.2` is opened or reopened (`.github/workflows/golive.yml`), never whole on
+a developer's machine. A part is red only for a test that is not listed in `tests/golive/REDS.md`.
+For a change, `node tests/golive/trace/which.mjs` names the files to run.
