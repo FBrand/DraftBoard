@@ -212,4 +212,15 @@ for (const [title, typed, button, nth] of [
         await reread(page);
         await expect(field(page, title)).toHaveValue(mine);
     });
+    test(`S23i bad: ${title} reset and not saved writes nothing`, { tag: ['@SPECS:undo', '@GUIDE:undo', '@SPECS:settings', '@GUIDE:settings'] }, async ({ browser }) => {
+        const { page } = await expert(browser);
+        await settings(page);
+        await field(page, title).fill(typed);
+        await save(page);
+        await reread(page);
+        const before = JSON.stringify(await collection('settings'));
+        await window_(page).getByRole('button', { name: button }).nth(nth).click();
+        await page.waitForTimeout(2000);
+        expect(JSON.stringify(await collection('settings'))).toBe(before);
+    });
 }

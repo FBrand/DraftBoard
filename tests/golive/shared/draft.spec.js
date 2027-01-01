@@ -1065,3 +1065,38 @@ test.describe('Draft, an old season', () => {
         await closed(page);
     });
 });
+
+/* The review of a picks file: leaving one of its lines out. */
+test.describe('D6b leave a line of a picks file out', () => {
+    const TWO = ['name,position,overall,team', 'Golive Keeper,QB,1,KC', 'Golive Leaver,WR,2,KC'].join('\n');
+    const out = page => review(page).getByRole('button', { name: 'Leave this line out' });
+    const asked = async browser => {
+        const { page } = await lead(browser);
+        await load(page, TWO);
+        await expect(out(page)).toHaveCount(2);
+        return page;
+    };
+    const tags = { tag: ['@SPECS:files', '@GUIDE:files', '@SPECS:draft', '@GUIDE:draft'] };
+    test('happy: the other line is imported, the one left out is not', tags, async ({ browser }) => {
+        const page = await asked(browser);
+        await out(page).nth(1).click();
+        await review(page).getByRole('button', { name: 'Import', exact: true }).click();
+        await stored(['1 Golive Keeper']);
+        expect(await players('Golive Leaver')).toEqual([]);
+    });
+    test('bad: with every line left out nothing can be imported', tags, async ({ browser }) => {
+        const page = await asked(browser);
+        await out(page).first().click();
+        await out(page).first().click();
+        await expect(review(page).getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+        expect(await taken()).toEqual([]);
+    });
+    test('bad: left out and then Cancel writes nothing', tags, async ({ browser }) => {
+        const page = await asked(browser);
+        await out(page).first().click();
+        await review(page).getByRole('button', { name: 'Cancel' }).click();
+        await page.waitForTimeout(3000);
+        expect(await taken()).toEqual([]);
+        expect(await players('Golive Keeper')).toEqual([]);
+    });
+});

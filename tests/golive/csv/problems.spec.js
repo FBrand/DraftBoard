@@ -38,3 +38,32 @@ test.describe('M6 Data problems', () => {
         await expect(problems(page).filter({ hasText: '2026/picks.csv' }).first()).toBeVisible();
     });
 });
+
+test.describe('M6b closing Data problems', () => {
+    const box = page => page.locator('.modal-content', { hasText: 'Data problems' });
+    const tags = { tag: ['@SPECS:csv', '@GUIDE:csv', '@SPECS:sign-in', '@GUIDE:sign-in'] };
+    const shown = async page => {
+        await start(page, { '2026/players.csv': 'name,position,school\nAlex Arno,QB,Somewhere\n,RB,Nowhere\n' });
+        await manage(page, /Data problems/);
+        await expect(problems(page)).toHaveCount(1);
+    };
+    test('happy: × closes it and it can be opened again', tags, async ({ page }) => {
+        await shown(page);
+        await box(page).locator('.close-button').click();
+        await expect(box(page)).toHaveCount(0);
+        await manage(page, /Data problems/);
+        await expect(problems(page)).toHaveCount(1);
+    });
+    test('bad: a click on the window itself does not close it', tags, async ({ page }) => {
+        await shown(page);
+        await box(page).locator('h2').click();
+        await expect(box(page)).toBeVisible();
+    });
+    test('bad: a click beside it closes it and the fault is still reported', tags, async ({ page }) => {
+        await shown(page);
+        await page.mouse.click(5, 600);
+        await expect(box(page)).toHaveCount(0);
+        await manage(page, /Data problems/);
+        await expect(problems(page)).toHaveCount(1);
+    });
+});

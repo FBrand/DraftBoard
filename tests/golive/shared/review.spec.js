@@ -168,3 +168,31 @@ test.describe('R5 back and confirm', () => {
         expect(await called('Ansel Quimby')).toHaveLength(1);
     });
 });
+
+/* The card over the review has its own page around it. */
+test.describe('R3b close a match\'s card', () => {
+    const tags = { tag: ['@SPECS:player-card', '@GUIDE:player-card', '@SPECS:add-players', '@GUIDE:add-players'] };
+    const shown = async browser => {
+        const it = await review(browser, NEAR);
+        await who(it.page).getByRole('button', { name: 'Card', exact: true }).first().click();
+        await expect(it.page.getByText(/s Evaluation/)).toBeVisible();
+        return it;
+    };
+    test('happy: a click beside the card closes it and the review stays', tags, async ({ browser }) => {
+        const it = await shown(browser);
+        await it.page.mouse.click(5, 700);
+        await expect(it.page.getByText(/s Evaluation/)).toHaveCount(0);
+        await expect(modal(it.page)).toBeVisible();
+    });
+    test('bad: a click on the card itself keeps it open', tags, async ({ browser }) => {
+        const it = await shown(browser);
+        await it.page.getByText(/s Evaluation/).click();
+        await expect(it.page.getByText(/s Evaluation/)).toBeVisible();
+    });
+    test('bad: closing it adds nobody', tags, async ({ browser }) => {
+        const it = await shown(browser);
+        await it.page.mouse.click(5, 700);
+        await it.page.waitForTimeout(3000);
+        expect(await count()).toBe(it.size);
+    });
+});
