@@ -1,28 +1,41 @@
 /**
- * What one part of the go-live run says, for GitHub: how many passed, and which red
- * tests are not in REDS.md. Those alone fail the part, and so does a part cut short.
+ * What one part of the run said, as JSON for report.mjs: how many passed, and every red test
+ * with its error. A red one listed in REDS.md carries the finding it belongs to.
  *
- *   node tests/golive/trace/result.mjs dist-full-logs/browser.log
+ *   node tests/golive/trace/result.mjs <part> dist-full-logs/browser.log result.json
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
+const [part, from, to] = process.argv.slice(2);
 const plain = s => s.replace(/\x1b\[[0-9;]*m/g, '').replace(/ @(SPECS|GUIDE):[\w-]+/g, '').replace(/\s+/g, ' ').trim();
-const log = readFileSync(process.argv[2], 'utf8').split('\n').map(plain);
-const known = new Set(readFileSync(new URL('../REDS.md', import.meta.url), 'utf8').split('\n')
-    .filter(l => l.startsWith('- ')).map(l => plain(l.slice(2))));
+const log = existsSync(from) ? readFileSync(from, 'utf8').split('\n').map(plain) : [];
 
-const red = new Set();
-log.forEach((line) => {
-    const at = line.match(/^✘ .*tests\/golive\/(\w+)\/(\w+)\.spec\.js:\d+:\d+ › (.*?)( \([\d.]+(ms|s|m)\))?$/);
-    if (at) red.add(`${at[1]}/${at[2]} › ${at[3]}`);
+const known = new Map();
+let finding = null;
+readFileSync(new URL('../REDS.md', import.meta.url), 'utf8').split('\n').forEach((l) => {
+    if (l.startsWith('## ')) finding = l.slice(3);
+    else if (l.startsWith('- ')) known.set(plain(l.slice(2)), finding);
 });
-const fresh = [...red].filter(r => !known.has(r));
+
+const SAYS = /^((?:\w*Error|Test timeout|Expected|Received|Locator)\b.*|> \d+ \|.*)/;
+/** The lines under "1) … title", up to the next test. */
+function errorOf(title) {
+    const at = log.findIndex(l => /^\d+\) /.test(l) && l.includes(title));
+    if (at < 0) return [];
+    const next = log.slice(at + 1).findIndex(l => /^\d+\) /.test(l));
+    return log.slice(at + 1, next < 0 ? undefined : at + 1 + next).filter(l => SAYS.test(l) && !l.startsWith('Error Context')).slice(0, 5);
+}
+
+const red = new Map();
+log.forEach((line) => {
+    const m = line.match(/^✘ .*?tests\/([\w/]+)\.spec\.js:\d+:\d+ › (.*?)( \([\d.]+(ms|s|m)\))?$/);
+    if (!m) return;
+    const test = `${m[1].replace(/^golive\//, '')} › ${m[2]}`;
+    red.set(test, { test, finding: known.get(test) ?? null, error: errorOf(m[2]) });
+});
 const count = word => Number(log.map(l => l.match(new RegExp(`^(\\d+) ${word}\\b`))).filter(Boolean).at(-1)?.[1] ?? 0);
 
-// One notice: GitHub shows only the first few of a step.
-const say = (kind, lines) => console.log(`::${kind}::${lines.join('\n').replace(/%/g, '%25').replace(/\n/g, '%0A')}`);
-say('notice', [`${count('passed')} passed, ${red.size} red, ${red.size - fresh.length} of them known`, ...[...red].filter(r => known.has(r)).map(r => `known: ${r}`)]);
-const errors = name => log.slice(log.findIndex(l => /^\d+\) /.test(l) && l.includes(name.split(' › ').at(-1)))).filter(l => /^(\w*Error|Test timeout|Expected|Received|> \d+ \|)/.test(l)).slice(0, 5);
-if (fresh.length) say('error', fresh.flatMap(r => [`NEW: ${r}`, ...errors(r).map(l => `    ${l}`)]));
-if (!count('passed') || count('did not run')) say('error', ['This part was cut short or ran nothing.']);
-process.exit(fresh.length || !count('passed') || count('did not run') ? 1 : 0);
+writeFileSync(to, JSON.stringify({
+    part, passed: count('passed'), skipped: count('skipped'), red: [...red.values()],
+    cut: !count('passed') || count('did not run') > 0,
+}));

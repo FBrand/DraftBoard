@@ -41,6 +41,17 @@ test('the lead\x27s draft stays locked until it has been read again, and keeps i
     await page.reload({ waitUntil: 'commit' });
     const missing = page.locator('.season-banner', { hasText: 'Could not load' });
     await expect(missing).toBeVisible({ timeout: 90_000 });
+    // From here on every drawing is looked at: Undo may open only on a draft that shows its pick.
+    // Looking once, at a moment of our own, came too late where the reads were quick.
+    await page.evaluate(() => {
+        window.__early = [];
+        const look = () => {
+            const undo = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Undo');
+            const clock = [...document.querySelectorAll('.pick-info')].map(e => e.textContent).join(' ');
+            if (undo && !undo.disabled && !clock.includes('#2')) window.__early.push(clock);
+        };
+        new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
     await page.unroute(DB);
     // The reads take their time.
     await page.route(DB, async (route) => {
@@ -50,12 +61,10 @@ test('the lead\x27s draft stays locked until it has been read again, and keeps i
     await page.context().setOffline(true);
     await page.context().setOffline(false);
     await expect(page.locator('.session-user-name')).toHaveText('lead', { timeout: 90_000 });
-    await expect(missing).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
-
     await expect(missing).toHaveCount(0, { timeout: 120_000 });
     await expect(headline(page)).toContainText('#2', { timeout: 60_000 });
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+    expect(await page.evaluate(() => window.__early), 'Undo was open before the draft was read').toEqual([]);
     expect(await taken()).toBe(1);
 });
 

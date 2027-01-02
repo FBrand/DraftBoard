@@ -1,7 +1,8 @@
 name: Go-live
 
-# The go-live suite, every action on screen: runs when a pull request into the preview is
-# opened or reopened, and on nothing else. To run it again, close and reopen the request.
+# Everything in a browser, for a pull request into the preview: the go-live suite (every action
+# on screen) and the regular suites. Runs when the request is opened or reopened, and on nothing
+# else; to run it again, close and reopen it. Every failed test is named in a comment there.
 on:
   pull_request:
     types: [ opened, reopened ]
@@ -15,47 +16,102 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  golive:
-    name: go-live (${{ matrix.part }})
+  part:
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [ 1/12, 2/12, 3/12, 4/12, 5/12, 6/12, 7/12, 8/12, 9/12, 10/12, 11/12, 12/12 ]
-        only: [ "" ]
         # These write every player before each test, which slows a database down the longer it
-        # runs: each has parts, and so databases, of its own.
+        # runs: each has parts, and so databases, of its own. `regular` is the suite of each push.
         include:
-          - { part: udfa 1/3, only: udfa, shard: 1/3 }
-          - { part: udfa 2/3, only: udfa, shard: 2/3 }
-          - { part: udfa 3/3, only: udfa, shard: 3/3 }
-          - { part: draftend 1/2, only: draftend, shard: 1/2 }
-          - { part: draftend 2/2, only: draftend, shard: 2/2 }
-          - { part: merge 1/2, only: merge, shard: 1/2 }
-          - { part: merge 2/2, only: merge, shard: 2/2 }
+          - { part: go-live 1/12, shard: 1/12 }
+          - { part: go-live 2/12, shard: 2/12 }
+          - { part: go-live 3/12, shard: 3/12 }
+          - { part: go-live 4/12, shard: 4/12 }
+          - { part: go-live 5/12, shard: 5/12 }
+          - { part: go-live 6/12, shard: 6/12 }
+          - { part: go-live 7/12, shard: 7/12 }
+          - { part: go-live 8/12, shard: 8/12 }
+          - { part: go-live 9/12, shard: 9/12 }
+          - { part: go-live 10/12, shard: 10/12 }
+          - { part: go-live 11/12, shard: 11/12 }
+          - { part: go-live 12/12, shard: 12/12 }
+          - { part: go-live udfa 1/3, only: udfa, shard: 1/3 }
+          - { part: go-live udfa 2/3, only: udfa, shard: 2/3 }
+          - { part: go-live udfa 3/3, only: udfa, shard: 3/3 }
+          - { part: go-live draftend 1/2, only: draftend, shard: 1/2 }
+          - { part: go-live draftend 2/2, only: draftend, shard: 2/2 }
+          - { part: go-live merge 1/2, only: merge, shard: 1/2 }
+          - { part: go-live merge 2/2, only: merge, shard: 2/2 }
+          - { part: go-live used, only: used, shard: 1/1 }
+          - { part: regular shared, regular: shared }
+          - { part: regular local, regular: local }
+          - { part: regular csv, regular: csv }
+          - { part: regular phone, regular: phone }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: 'npm'
       - run: npm ci
       - run: docker pull -q mcr.microsoft.com/playwright:v1.55.1-noble
-      # Known reds fail it too: the next step tells them from new ones.
-      - run: sh scripts/full-suite.sh --config playwright.golive.config.js --fully-parallel "$WHICH" "$TESTS" "--shard=$SHARD" || true
+      # A failed test does not fail the part: the report below names them all.
+      - name: Run the tests
+        run: |
+          if [ -n "$REGULAR" ]; then
+            sh scripts/full-suite.sh "--project=$REGULAR" || true
+          else
+            sh scripts/full-suite.sh --config playwright.golive.config.js --fully-parallel "$WHICH" "$TESTS" "--shard=$SHARD" || true
+          fi
         env:
           LIMIT: 1500
+          REGULAR: ${{ matrix.regular }}
           WHICH: ${{ matrix.only && '--grep' || '--grep-invert' }}
-          TESTS: ${{ matrix.only && format('shared/{0}[.]spec', matrix.only) || 'shared/(udfa|draftend|merge)[.]spec' }}
-          SHARD: ${{ matrix.shard || matrix.part }}
+          TESTS: ${{ matrix.only && format('shared/{0}[.]spec', matrix.only) || 'shared/(udfa|draftend|merge|used)[.]spec' }}
+          SHARD: ${{ matrix.shard }}
       - if: always()
-        run: node tests/golive/trace/result.mjs dist-full-logs/browser.log
-      - uses: actions/upload-artifact@v4
-        if: failure()
+        run: node tests/golive/trace/result.mjs "${{ matrix.part }}" dist-full-logs/browser.log result.json
+      - if: always()
+        uses: actions/upload-artifact@v7
         with:
-          name: golive-${{ strategy.job-index }}
+          name: result-${{ strategy.job-index }}
+          path: result.json
+          retention-days: 7
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ strategy.job-index }}
           path: |
             dist-full-logs
             test-results
+          if-no-files-found: ignore
           retention-days: 7
+
+  result:
+    name: Result
+    if: always()
+    needs: part
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: result-*
+          path: results
+      - id: report
+        run: node tests/golive/trace/report.mjs results 24 report.md
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      - if: always()
+        run: |
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment "$NUMBER" --body-file report.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}

@@ -210,5 +210,6 @@ bug; the comment naming it is the reason the test is still the right shape.
 
 Every action on screen, with a good and two bad cases each. It runs on GitHub in parts when a
 pull request into `firebase0.2` is opened or reopened (`.github/workflows/golive.yml`), never whole on
-a developer's machine. A part is red only for a test that is not listed in `tests/golive/REDS.md`.
+a developer's machine. The regular browser suites run with it, and a comment on the
+request names every failed test. `Result` is red for one that is not listed in `tests/golive/REDS.md`.
 For a change, `node tests/golive/trace/which.mjs` names the files to run.

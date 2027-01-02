@@ -11,7 +11,9 @@ name: Tests
 on:
   push:
     branches: [ master, pastel-lantern, firebase, firebase0.2, firebase0.2-upstream ]
+  # A pull request into the preview has its own run (golive.yml), and each push to its branch this one.
   pull_request:
+    branches-ignore: [ firebase0.2 ]
 
 # A newer push makes the run before it pointless.
 concurrency:
@@ -22,8 +24,8 @@ jobs:
   unit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: 'npm'
@@ -38,13 +40,13 @@ jobs:
     if: startsWith(github.ref, 'refs/heads/firebase') || startsWith(github.base_ref, 'firebase')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: 'npm'
       # firebase-tools 15 needs Java 21 for the emulator.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -64,8 +66,8 @@ jobs:
     if: ${{ !startsWith(github.ref, 'refs/heads/firebase0.2') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: 'npm'
@@ -94,8 +96,8 @@ jobs:
           - part: phone
             args: --project=phone
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: 'npm'
@@ -108,7 +110,7 @@ jobs:
           grep -hE '^ +[0-9]+ (passed|failed|skipped|flaky)' dist-full-logs/browser.log | sed 's/^ */::notice::/'
           grep -hE '✘' dist-full-logs/browser.log | sed 's/^ */::error::/' || true
           sed 's/\x1b\[[0-9;]*m//g' dist-full-logs/browser.log | grep -E '^ +(([A-Za-z]*Error|Expected|Received)[: ]|> +[0-9]+ \||- waiting for )' | head -8 | sed 's/^ */::error::/' || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: logs-${{ strategy.job-index }}
