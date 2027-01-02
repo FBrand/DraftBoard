@@ -45,7 +45,8 @@ test.describe('S30 "Choose file"', () => {
         await expect(review).toContainText('All clear', { timeout: 60_000 });
         await review.getByRole('button', { name: /^(Import|Add \d+)/ }).click();
         await expect.poll(async () => Object.values(await collection('boards')).map(b => b.l), { timeout: 30_000 }).toContain('Golive Board');
-        expect(Object.values(await collection('players')).map(p => p.n)).toContain('Golive Filed');
+        /* A write of its own, which may land after the board. */
+        await expect.poll(async () => Object.values(await collection('players')).map(p => p.n), { timeout: 30_000 }).toContain('Golive Filed');
     });
     test('bad: without a file nothing can be created', { tag: T('boards', 'files') }, async ({ browser }) => {
         const { page } = await window_(browser);
