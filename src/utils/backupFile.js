@@ -21,12 +21,15 @@ export const leaveFileData = () => backToLive();
 /** The saved copy with what the page holds over it, document by document; nothing is read. */
 function held(last) {
     const data = { ...(last?.copy ?? {}) };
+    const at = { ...(last?.at ?? {}) };
     repository.collections().forEach((path) => {
-        data[path] = { ...(data[path] ?? {}), ...repository.published(path) };
+        data[path] = repository.published(path, data[path]);
+        // Read, not only written to: what it holds is whole records.
+        if (repository.hasRead(path)) at[path] = repository.readAt(path) ?? Date.now();
     });
     return {
         data: Object.fromEntries(Object.entries(data).filter(([, docs]) => Object.keys(docs).length)),
-        at: last?.at ?? {},
+        at,
         missing: ['whatever this page and earlier files had not read'],
     };
 }
@@ -66,6 +69,8 @@ export async function backupFile({ here = false } = {}) {
         owner: { id: repository.identity(), expert: repository.isExpert() },
         ...(repository.isExpert() ? { note: 'Other experts’ private boards are not in this file: each backs up their own.' } : {}),
         missing, read, data, own, drafts, settings,
+        // What the database does not hold: see utils/restore.
+        unsent: repository.unsent(),
     }, null, 1);
 }
 

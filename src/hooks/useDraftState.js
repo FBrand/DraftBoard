@@ -6,7 +6,7 @@ import { openBoardEntries } from '../data/boardEntries';
 import { castFromEntries as poolFromEntries } from '../data/boardPool';
 import { readStage, removeStage, openStages } from '../data/stageStore';
 import { openDepthCharts } from '../data/depthChartStore';
-import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE } from '../data/draftStore';
+import { readDraft, writeDraft, hasDraft, openDraft, iAmLead, DRAFT_STATE, draftUnread } from '../data/draftStore';
 import { repository } from '../data/repository';
 import { readOwnDraft, writeOwnDraft, openOwnDraft, followOwnDraft, ownDraftRead } from '../data/ownDraft';
 import { onAuthChange, whenSignInChecked } from '../utils/auth';
@@ -24,6 +24,13 @@ import { setFacts, setFactsMany, byId } from '../utils/playerRegistry';
 import { getSessionTeam as sessionTeam, draftYear } from '../utils/appSettings';
 import { ensureAllPlayers, ensureOwnPlayers } from '../utils/seasonPlayers';
 import { indexOfPlayer } from '../utils/nameMatcher';
+
+/** Reads the board on screen. Who is in the pool, by id, is from its own entries. */
+async function readBoardPool() {
+    const board = linkedBoard(new URLSearchParams(window.location.search).get('board'));
+    await openBoardEntries(board?.id ? [board.id] : []);
+    return poolFromEntries(board?.id);
+}
 
 const DRAFT_STORAGE_KEY = 'nfl_draft_board_state';
 
@@ -138,18 +145,28 @@ export const useDraftState = () => {
 
     // What could not be read must not be written over: saving an empty draft
     // clears the picks of everybody it does not list.
-    const unreadable = useRef(false);
+    // State, so that it opens in the same drawing that shows what was read.
+    const [unreadable, setUnreadable] = useState(false);
+    // Counted up to run the start again, where it could not read the draft.
+    const [attempt, setAttempt] = useState(0);
+    // Stays locked until the start has read everything.
+    const restart = useCallback(() => { if (unreadable) setAttempt(n => n + 1); }, [unreadable]);
+    const stuck = useCallback(() => unreadable, [unreadable]);
+    /** The board's players again, after a read of them that failed. No draft is touched. */
+    const refreshPool = useCallback(async () => {
+        setPool(await readBoardPool());
+    }, []);
     const unread = useCallback((error) => {
         console.error('Could not read the draft:', error);
-        unreadable.current = true;
+        setUnreadable(true);
         setRefusal({ message: 'The draft could not be read, so it cannot be changed. Reload to try again.' });
     }, []);
 
     // A season you are only looking at is a record. The lead's draft is shared,
     // so it also closes when the season viewers see has moved past it. Somebody
     // following has nothing of his own to change.
-    const editable = useCallback(() => !unreadable.current && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
-        && (iAmLead(seasonId()) || (alone && ownReady)), [seasonId, alone, ownReady]);
+    const editable = useCallback(() => !unreadable && canEdit({ kind: 'stage', shared: iAmLead(seasonId()) })
+        && (iAmLead(seasonId()) || (alone && ownReady)), [unreadable, seasonId, alone, ownReady]);
 
     /** Makes a move of this person's own: only those are written. */
     const act = useCallback((next) => {
@@ -163,18 +180,15 @@ export const useDraftState = () => {
     useEffect(() => {
         const loadInitialData = async () => {
             try {
-                const params = new URLSearchParams(window.location.search);
                 // The season has to be known before anything filed under it can
                 // be addressed, and openBoards is what loads the seasons.
                 await Promise.all([openBoards(), openDraft()]);
                 loadedSeason.current = viewedSeason();
+                const blind = draftUnread();
                 const season = seasonId();
                 await Promise.all([openStages(season), openProspects(season), openDepthCharts(season), openSetup(season)]);
                 await ensureOwnPlayers(season);
-                const board = linkedBoard(params.get('board'));
-                await openBoardEntries(board?.id ? [board.id] : []);
-                // Who is in the pool, by id, from the board's own entries.
-                const parsedPlayers = poolFromEntries(board?.id);
+                const parsedPlayers = await readBoardPool();
 
                 // Picks as documents — see data/draftStore.js. The blob is the
                 // older shape: read once, written out as picks, and dropped.
@@ -206,6 +220,21 @@ export const useDraftState = () => {
                         currentPick: typeof savedState.currentPick === 'number' ? savedState.currentPick : 1,
                     });
                 }
+                // A read the database did not answer leaves no error, only a draft short of picks.
+                // The season was taken early: its read may have failed then and come back since.
+                // A season that differs for another reason, such as signing in meanwhile, is
+                // App's to reload for: the open stages hold the one before.
+                const now = viewedSeason();
+                const wrong = !!now && loadedSeason.current?.id !== now.id && (blind || !loadedSeason.current);
+                if (draftUnread()) unread(new Error('not everything could be read'));
+                else if (wrong) {
+                    setUnreadable(true);
+                    setAttempt(n => n + 1);
+                } else {
+                    // No season at all, with everything read, is an empty project and no failure.
+                    setUnreadable(false);
+                    setRefusal(null);
+                }
             } catch (error) {
                 unread(error);
             } finally {
@@ -214,7 +243,8 @@ export const useDraftState = () => {
         };
 
         loadInitialData();
-    }, []);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [attempt]);
 
     // Following the lead: a pick reaches every open board within about a
     // second, the same way ScoutingView already follows a board's entries.
@@ -237,7 +267,8 @@ export const useDraftState = () => {
         const stopPlayers = repository.follow(PLAYERS, adopt);
         const stopDraft = repository.follow(DRAFT_STATE, adopt);
         return () => { stopPlayers(); stopDraft(); };
-    }, [loading, seasonId, alone]);
+        // The season is known only once the start has run: `attempt` follows it anew.
+    }, [loading, seasonId, alone, attempt]);
 
     // An expert's own draft is the database's: read it once they are known.
     useEffect(() => {
@@ -257,7 +288,7 @@ export const useDraftState = () => {
             setDraft(shown ? fromSaved(shown) : moves.NEW_DRAFT);
         }).catch(unread);
         return () => { left = true; };
-    }, [loading, person, seasonId, unread]);
+    }, [loading, person, seasonId, unread, attempt]);
 
     // The same expert's other pages draft on the same draft.
     useEffect(() => {
@@ -268,7 +299,7 @@ export const useDraftState = () => {
             // What was just done here is not written yet, and must not be taken back.
             if (own && acted.current === null) setDraft(held => fromSaved(own, held));
         });
-    }, [loading, alone, person, seasonId]);
+    }, [loading, alone, person, seasonId, attempt]);
 
     // Persist State
     useEffect(() => {
@@ -374,6 +405,13 @@ export const useDraftState = () => {
         act(state);
     }, [draft, act, saveHistory, privatePick, alreadyTaken, editable, tooLate, idOf, alone]);
 
+    /** A number two players hold: one keeps it. */
+    const keepPick = useCallback((pickNumber, playerId) => {
+        if (!editable()) return;
+        saveHistory();
+        act(moves.keepPick(draft, pickNumber, playerId));
+    }, [draft, act, saveHistory, editable]);
+
     const undoAction = useCallback(() => {
         if (!history || !editable()) return;
         act(history);
@@ -462,6 +500,10 @@ export const useDraftState = () => {
         columnOrder: getColumnOrder(),
         draftPlayer,
         swapPick,
+        keepPick,
+        restartDraft: restart,
+        draftStuck: stuck,
+        refreshPool,
         signUndrafted,
         undoAction,
         undoDraft,

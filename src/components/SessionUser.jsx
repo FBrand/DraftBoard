@@ -1,13 +1,11 @@
 import React from 'react';
-import { onAuthChange, signInExpert, signOutExpert, recheckAccess } from '../utils/auth';
+import { onAuthChange, signInExpert, signOutExpert, recheckAccess, refusalSaid } from '../utils/auth';
 import { canSignIn } from '../utils/session';
-import { syncState } from '../utils/sync';
+import { unsentBeforeLeaving } from '../utils/sync';
 import { voiceName } from '../utils/people';
 import { AUTHOR_NAMES } from '../utils/records';
 import useStoreChanges from '../hooks/useStoreChanges';
 import { ConfirmDialog } from './Dialogs';
-
-const unsaved = () => { const s = syncState(); return (s.pending ?? 0) + (s.refused ?? 0); };
 
 /** What was on screen held this person's unsent changes: the page starts again without them. */
 const leave = async () => { await signOutExpert(); window.location.reload(); };
@@ -84,7 +82,13 @@ export default function SessionUser() {
                     type="button"
                     className="view-tab"
                     disabled={busy}
-                    onClick={() => (unsaved() ? setLeaving(unsaved()) : attempt(leave))}
+                    onClick={async () => {
+                        setBusy(true);
+                        const left = await unsentBeforeLeaving();
+                        setBusy(false);
+                        if (left) setLeaving(left);
+                        else attempt(leave);
+                    }}
                     title="Stop writing to the shared boards and go back to watching"
                 >Sign out</button>
                 {leaving > 0 && (
@@ -120,7 +124,7 @@ export default function SessionUser() {
 
     return (
         <span className="session-user">
-            {problem && <span className="session-user-problem" role="status">{problem}</span>}
+            {(problem ?? refusalSaid()) && <span className="session-user-problem" role="status">{problem ?? refusalSaid()}</span>}
             <button
                 type="button"
                 className="view-tab"

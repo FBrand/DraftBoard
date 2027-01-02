@@ -134,6 +134,49 @@ describe('auth.js state machine', () => {
         expect([who.isExpert(), who.currentUserId()]).toEqual([true, auth.currentUserId()]);
     });
 
+    it('asks again by itself while unconfirmed, every half minute and when the connection is back', async () => {
+        const auth = await bootAnonymous();
+        vi.useFakeTimers();
+        const heard = {};
+        vi.stubGlobal('window', { addEventListener: (type, fn) => { heard[type] = fn; }, removeEventListener: (type) => { delete heard[type]; }, location: { reload: () => {} } });
+        try {
+            allowedResult = new Error('offline');
+            await fireAuthChange(makeUser());
+            await vi.advanceTimersByTimeAsync(30_000);
+            expect(auth.currentUser().unconfirmed).toBe(true);
+
+            allowedResult = 'yes';
+            await vi.advanceTimersByTimeAsync(30_000);
+            expect(auth.isExpert()).toBe(true);
+            expect(heard.online).toBeUndefined();
+
+            allowedResult = new Error('offline');
+            await fireAuthChange(makeUser());
+            allowedResult = 'yes';
+            heard.online();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(auth.currentUser().unconfirmed).toBe(false);
+        } finally {
+            vi.useRealTimers();
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('that finds the invite gone keeps what it has to say', async () => {
+        const auth = await bootAnonymous();
+        vi.useFakeTimers();
+        try {
+            allowedResult = new Error('offline');
+            await fireAuthChange(makeUser());
+            allowedResult = 'no';
+            await vi.advanceTimersByTimeAsync(30_000);
+            expect(auth.isExpert()).toBe(false);
+            expect(auth.refusalSaid()).toMatch(/has not been invited/);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('a backend that asks who is signed in before anything can answer says so', async () => {
         const who = await import('../../src/data/who');
         const said = vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -148,3 +148,25 @@ describe('what only says how the screen was left', () => {
         expect(localStorage.getItem('draft_board_focus')).toBe('true');
     });
 });
+
+describe('what has not reached the database', () => {
+    it('is listed in the file beside the published data', async () => {
+        const unsent = vi.spyOn(repository, 'unsent').mockReturnValue([{ collection: 'boards', id: 'b', doc: { l: 'Waiting' }, op: 'set' }]);
+        try {
+            expect(JSON.parse(await backupFile({ here: true })).unsent).toEqual([{ collection: 'boards', id: 'b', doc: { l: 'Waiting' }, op: 'set' }]);
+        } finally {
+            unsent.mockRestore();
+        }
+    });
+});
+
+describe('a file made from what the page holds', () => {
+    it('says which collections it read, and no others', async () => {
+        await repository.ready('players');
+        await repository.set('players', 'p_1', { n: 'One' });
+        repository.commit('seasons', [{ id: 's_1', doc: { t: 'open' }, merge: true }]);
+        const parsed = JSON.parse(await backupFile({ here: true }));
+        expect(Object.keys(parsed.read)).toContain('players');
+        expect(Object.keys(parsed.read)).not.toContain('seasons');
+    });
+});

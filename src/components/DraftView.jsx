@@ -14,6 +14,7 @@ import { draftQuestion } from '../utils/reset';
 import ImportModal from './ImportModal';
 import { picksFrom, reviewPickRows } from '../utils/picksImport';
 import { draftYear } from '../utils/appSettings';
+import { sharedPicks } from '../utils/reviewRow';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
 import { isDraftComplete, isUndraftedSigning, isDraftPick } from '../utils/draftPhase';
 import usePlayerTags from '../hooks/usePlayerTags';
@@ -28,7 +29,7 @@ import { readCsvFile } from '../utils/csvFile';
 export default function DraftView({
     players, ourPicksLeft, draftedPlayers, yourPicks, currentPick,
     draftPlayer, updateOurPicks,
-    resetDraft, undoAction, swapPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs, boardId,
+    resetDraft, undoAction, swapPick, keepPick, draftEditable, independent, following, setIndependent, columnOrder, importDraftState, onInfoOpen, signUndrafted, placePlayer, readAs, boardId,
 }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const tagFor = usePlayerTags(boardId);
@@ -84,6 +85,8 @@ export default function DraftView({
     });
     const [showLeftSidebar, setShowLeftSidebar] = useState(false);
     const [showRightSidebar, setShowRightSidebar] = useState(false);
+    // A number two players hold, as an older file could be loaded: settled in the pick list.
+    const twice = sharedPicks(draftedPlayers).find(n => n !== null) ?? null;
 
     React.useEffect(() => {
         rememberPref('draft_board_focus', isFocusMode);
@@ -112,6 +115,14 @@ export default function DraftView({
                 onToggleFocus={() => setIsFocusMode(f => !f)}
                 onSetFocus={setIsFocusMode}
             />
+
+            {draftEditable && twice !== null && (
+                <div className="season-banner">
+                    <button type="button" className="ap-link" onClick={() => { setIsFocusMode(false); setShowRightSidebar(true); }}>
+                        Pick {twice} is held twice.
+                    </button>
+                </div>
+            )}
 
             {!isFocusMode && (
                 <>
@@ -172,6 +183,7 @@ export default function DraftView({
                             currentPick={currentPick}
                             onInfoOpen={onInfoOpen}
                             onSwap={draftEditable ? setSwapAt : undefined}
+                            onKeep={draftEditable ? keepPick : undefined}
                         />
                     )}
                 </div>

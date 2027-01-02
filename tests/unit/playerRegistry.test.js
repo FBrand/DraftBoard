@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { repository } from '../../src/data/repository';
 import {
-    PLAYERS, openRegistry, resolveAll, byId, fillMany, setFacts, clearRegistry,
+    PLAYERS, openRegistry, resolveAll, byId, fillMany, setFacts, clearRegistry, rename, setHidden,
 } from '../../src/utils/playerRegistry';
 
 async function freshRegistry(candidates) {
@@ -76,5 +76,23 @@ describe('fillMany', () => {
         if (realCommit) adapter.commit = realCommit;
 
         expect(writes).toBe(1);
+    });
+});
+
+describe('a correction on a page that has not heard of another change', () => {
+    it('writes only what it changed: the other change stays', async () => {
+        const [id] = await freshRegistry([{ name: 'Fernando Mendoza', position: 'QB', school: 'Indiana' }]);
+        setFacts(id, { team: 'LV' });
+        // Another person moves him; this page is not told.
+        const stored = (await repository.adapter.load(PLAYERS))[id];
+        await repository.adapter.set(PLAYERS, id, { ...stored, t: 'KC' });
+
+        rename(id, { school: 'Ohio State' });
+        expect((await repository.adapter.load(PLAYERS))[id]).toMatchObject({ s: 'Ohio State', t: 'KC' });
+
+        setHidden(id, true);
+        expect((await repository.adapter.load(PLAYERS))[id]).toMatchObject({ h: true, t: 'KC' });
+        setHidden(id, false);
+        expect(byId(id).hidden).toBeFalsy();
     });
 });

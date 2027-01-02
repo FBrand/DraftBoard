@@ -3,7 +3,7 @@ import PlayerCard from './PlayerCard';
 import { getSessionTeam } from '../utils/appSettings';
 import { isDraftPick, lastDraftPick } from '../utils/draftPhase';
 
-const RightPanel = ({ draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
+const RightPanel = ({ draftedPlayers, currentPick, onInfoOpen, onSwap, onKeep }) => {
     const scrollRef = useRef(null);
     const currentPickRef = useRef(null);
 
@@ -28,6 +28,37 @@ const RightPanel = ({ draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
 
     const renderPickCard = (p) => {
         const isCurrent = p.overall === currentPick;
+        // A pick in the tracker is a player like any other: a click tells you who he is.
+        const card = (player, team, current) => (
+            <PlayerCard
+                player={player}
+                team={team}
+                displayPick={p.overall}
+                isBest={false}
+                noStrikethrough={true}
+                isCurrent={current}
+                onClick={player.name ? onInfoOpen : undefined}
+                onInfoOpen={player.name ? onInfoOpen : undefined}
+                alwaysClickable
+            />
+        );
+        // Two players on one number are both shown, and one of them is kept. No swap
+        // while it lasts: it would put one player there twice.
+        const holders = draftedPlayers.filter(dp => dp.pickNumber === p.overall && isDraftPick(dp));
+        if (holders.length > 1) {
+            return (
+                <div key={p.overall} className="tracker-twice" ref={isCurrent ? currentPickRef : null}>
+                    {holders.map((holder, nth) => (
+                        <div key={`${holder.playerId ?? holder.name}-${nth}`} className="tracker-pick">
+                            {card(holder, holder.team || '-', false)}
+                            {onKeep && (
+                                <button type="button" className="ap-link" onClick={() => onKeep(p.overall, holder.playerId)}>Keep this one</button>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            );
+        }
         let player = draftedPlayers.find(dp => dp.pickNumber === p.overall);
         if (!player) {
             player = { name: "", position: "", overallRank: "", drafted: false };
@@ -35,19 +66,7 @@ const RightPanel = ({ draftedPlayers, currentPick, onInfoOpen, onSwap }) => {
 
         return (
             <div key={p.overall} className="tracker-pick" ref={isCurrent ? currentPickRef : null}>
-                <PlayerCard
-                    player={player}
-                    team={p.team}
-                    displayPick={p.overall}
-                    isBest={false}
-                    noStrikethrough={true}
-                    isCurrent={isCurrent}
-                    // A pick in the tracker is a player like any other: a
-                    // click should tell you who he is. These were inert.
-                    onClick={player.name ? onInfoOpen : undefined}
-                    onInfoOpen={player.name ? onInfoOpen : undefined}
-                    alwaysClickable
-                />
+                {card(player, p.team, isCurrent)}
                 {onSwap && draftedPlayers.some(dp => dp.pickNumber === p.overall && isDraftPick(dp)) && (
                     <button
                         type="button"

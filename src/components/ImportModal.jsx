@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import useEscapeKey from '../hooks/useEscapeKey';
 import { ensureAllPlayers } from '../utils/seasonPlayers';
-import { refresh, repeats, statusOf, unresolved, reviewHeading } from '../utils/reviewRow';
+import { refresh, repeats, sharedPicks, statusOf, unresolved, reviewHeading } from '../utils/reviewRow';
 import { loadRegistry } from '../utils/playerRegistry';
 import ImportReview from './ImportReview';
 
@@ -28,7 +28,8 @@ export default function ImportModal({ title, rows, review, note, spots, mayRepea
 
     const reviews = reviewed.map(r => r.review);
     const repeatOf = mayRepeat ? [] : repeats(reviews);
-    const open = reviews.filter((r, i) => unresolved(r, repeatOf[i])).length;
+    const shared = sharedPicks(reviewed);
+    const open = reviews.filter((r, i) => unresolved(r, repeatOf[i], shared[i])).length;
     const fresh = reviews.filter(r => statusOf(r) === 'new').length;
     const leaveOut = i => setReviewed(prev => prev.filter((_, j) => j !== i));
 
@@ -44,7 +45,7 @@ export default function ImportModal({ title, rows, review, note, spots, mayRepea
                     {fresh > 0 && ` ${fresh} the app has never seen — importing adds them as new players.`}
                     {note && ` ${note(reviewed)}`}
                 </p>
-                <ImportReview reviews={reviews} ids={reviewed.map(r => r.key)} ready={everyone} spots={spots} mayRepeat={mayRepeat}
+                <ImportReview reviews={reviews} ids={reviewed.map(r => r.key)} ready={everyone} spots={spots} mayRepeat={mayRepeat} shared={shared}
                     onReview={(i, next) => setReviewed(prev => prev.map((r, j) => (j === i ? { ...r, review: next } : r)))}
                     extras={i => ({ head: (
                         <button type="button" className="ap-remove" title="Leave this line out" aria-label="Leave this line out"

@@ -13,7 +13,8 @@ import SyncStatus from './components/SyncStatus';
 import SessionUser from './components/SessionUser';
 import { followSignedInSeason } from './utils/playerRegistry';
 import { takeUpTeam } from './utils/team';
-import { currentSeason, joinSeasonList, viewedSeason, setViewedSeason } from './utils/seasons';
+import { hasUnread, rereadUnread } from './utils/sync';
+import { currentSeason, joinSeasonList, viewedSeason, setViewedSeason, chooseSeason } from './utils/seasons';
 import { editRefusal } from './utils/permissions';
 import { onAuthChange } from './utils/auth';
 import { dataReport } from './utils/session';
@@ -52,6 +53,10 @@ function App() {
     setIndependent,
     draftPlayer,
     swapPick,
+    keepPick,
+    restartDraft,
+    draftStuck,
+    refreshPool,
     updateOurPicks,
     resetDraft,
     resetSignings,
@@ -117,6 +122,7 @@ function App() {
   const [infoPlayer, setInfoPlayer] = useState(null);
 
   const [toast, setToast] = useState(null);
+  const [goingBack, setGoingBack] = useState(false);
   React.useEffect(() => {
     if (draftRefusal) setToast({ message: draftRefusal.message, tone: 'error' });
   }, [draftRefusal]);
@@ -151,6 +157,36 @@ function App() {
     onChanged: () => setSeasonEpoch(n => n + 1),
     onError: message => setToast({ message, tone: 'error' }),
   });
+
+  // What could not be read while the database was away is read again once it answers, and
+  // the stage is drawn anew, as on arrival. No reload: the rest of the page stays.
+  const [recovered, setRecovered] = useState(0);
+  const recover = React.useCallback(async () => {
+    if (!hasUnread() && !draftStuck()) return;
+    if (!await rereadUnread()) return;
+    restartDraft();
+    await refreshPool();
+    setRecovered(n => n + 1);
+  }, [restartDraft, draftStuck, refreshPool]);
+  const wasUnconfirmed = React.useRef(false);
+  React.useEffect(() => {
+    if (authUser?.unconfirmed) wasUnconfirmed.current = true;
+    else if (wasUnconfirmed.current && authUser?.isAllowed) {
+      wasUnconfirmed.current = false;
+      recover();
+    }
+  }, [authUser, recover]);
+  // A viewer has no access to be confirmed: the connection coming back is what there is.
+  React.useEffect(() => {
+    const back = () => { if (!wasUnconfirmed.current) recover(); };
+    window.addEventListener('online', back);
+    // The first read after it can fail too: asked again while something is missing.
+    const again = unread || draftStuck() ? setInterval(back, 30_000) : null;
+    return () => {
+      window.removeEventListener('online', back);
+      clearInterval(again);
+    };
+  }, [recover, unread, draftStuck]);
 
   const stageRefusal = editRefusal({ kind: 'stage' });
 
@@ -199,7 +235,7 @@ function App() {
       </div>
 
       {/* Keyed by stage, so leaving a broken one clears the message. */}
-      <ErrorBoundary key={view} onExport={downloadHere}>
+      <ErrorBoundary key={`${view}-${recovered}`} onExport={downloadHere}>
       {/* Like Roster, doesn't gate on Draft's loading state — masterPlayers/
           draftedPlayers are only used for name-display metadata, same as
           RosterView, and work fine with whatever's available so far. */}
@@ -224,6 +260,7 @@ function App() {
               resetDraft={resetDraft}
               undoAction={undoDraft}
               swapPick={swapPick}
+              keepPick={keepPick}
               independent={independent}
               following={following}
               setIndependent={setIndependent}
@@ -302,8 +339,18 @@ function App() {
           <button
             type="button"
             className="action-pill"
-            onClick={() => { setViewedSeason(currentSeason()?.id); window.location.reload(); }}
-          >Back to {currentSeason()?.year}</button>
+            disabled={goingBack}
+            onClick={async () => {
+              setGoingBack(true);
+              try {
+                await chooseSeason(currentSeason()?.id);
+                window.location.reload();
+              } catch (err) {
+                setToast({ message: err.message, tone: 'error' });
+                setGoingBack(false);
+              }
+            }}
+          >{goingBack ? 'Opening…' : `Back to ${currentSeason()?.year}`}</button>
         </div>
       )}
 
